@@ -1,0 +1,55 @@
+import "StdLibrary.fcc" as Std
+import "EditorGenLib.fcc" as Editor
+import "./Types.fcc" as Local
+
+[platform_client]
+static graph Operations {
+  func CastAliases() {
+    var renamed CustomHudWidgetID = EResWidget.First as CustomHudWidgetID
+    var base AssetConfigID = EResWidget.First as AssetConfigID
+    var equivalentEnum EResLegacyWidget = EResWidget.First as EResLegacyWidget
+    var text string = EResWidget.First as string
+  }
+
+  func CastQualified(value object) CustomHudWidgetID {
+    return value as Std.CustomHudWidgetID
+  }
+
+  func Compare(other MeshID, items List<int>, flag bool, bound CustomHudWidgetID) bool {
+    var eq = other == EResWidget.First
+    var different = items != flag
+    var ordered = bound < EResWidget.First
+    var none = bound >= nil
+    return eq && different && ordered && none
+  }
+
+  func Truthy(items List<int>, n int) bool {
+    if EResWidget.First {
+      while items {
+        break
+      }
+    }
+    return !n
+  }
+
+  func Read(value CustomUIWidgetID) int {
+    return 1
+  }
+
+  func UseAlias() int {
+    var fn func(value CustomHudWidgetID) int = Read
+    return fn(EResLegacyWidget.First)
+  }
+
+  func ReturnUnrelatedCarrier() ItemID {
+    return EResWidget.First
+  }
+
+  func NullableDeclarations() {
+    var renamed CustomHudWidgetID = nil
+    var asset MaterialID = nil
+    var componentValue CarrierComponent = nil
+    var color Color = nil
+    var kind Type = nil
+  }
+}

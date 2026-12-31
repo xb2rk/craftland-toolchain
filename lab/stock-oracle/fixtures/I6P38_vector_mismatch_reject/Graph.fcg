@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Math.fcc" as Math
+static graph P {
+  func Run(a Vector3, b Vector2) Vector3 {
+    var x Vector3 = a + b
+    return x
+  }
+}

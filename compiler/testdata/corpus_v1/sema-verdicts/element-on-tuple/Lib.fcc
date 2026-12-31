@@ -1,0 +1,4 @@
+[element int]
+tuple P {
+  Low int = 0
+}

@@ -1,0 +1,23 @@
+{
+  "id": "io-fab-cache-skip",
+  "title": "Fab (AssetBundle) import: skip zip re-read when CheckCacheUpToDate hits",
+  "description": "Production (promoted 2026-12-30 after warm PVZ evidence: fab slow-import rows gone, llf-done 7.65s->3.06s): the fab onImport handler T always re-reads the whole .fab zip via JSZip (A()) before w() asks CheckCacheUpToDate whether the extracted Cache/<fileId> tree is still fresh, so warm opens pay full zip parse (0.5-9.6s/file measured) for a cache check that would have passed. Gate A()+w() behind the same CheckCacheUpToDate(assetPath, meta) test w() itself uses, plus manifest-present and cache-dir-exists guards; any doubt falls through to stock behavior verbatim. GIF handler has the analogous structure but additionally needs atlas spriteNames preservation, so it is deliberately out of scope here pending its own probe. Measure on warm PVZ/Steal-An-Egg opens: importSingle-slow rows for .fab should vanish while loads stay correct.",
+  "risk": "medium",
+  "status": "production",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "template": "async function T(e,t,i,r){const a=n.V.Get($v1.B),s=n.V.Get($v2.Ol);let l=s.JoinPath(a.CurrentProjectFolder,\"Cache\",t.fileId);if(!r){if(l=await A(e,t,i,a,s),null==l)return null;if(\"skip\"===l)return\"skip\";let r=await w(t,a,e,s,l);if(0==r)return null;1==r&&(i=null)}",
+          "replace": "async function T(e,t,i,r){const a=n.V.Get($v1.B),s=n.V.Get($v2.Ol);let l=s.JoinPath(a.CurrentProjectFolder,\"Cache\",t.fileId);if(!r){let __fcSkip=false;try{__fcSkip=!!(t.manifest&&s.ExistsSync(l)&&a.CheckCacheUpToDate(e,t))}catch(_){}if(!__fcSkip){if(l=await A(e,t,i,a,s),null==l)return null;if(\"skip\"===l)return\"skip\";let r=await w(t,a,e,s,l);if(0==r)return null;1==r&&(i=null)}}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

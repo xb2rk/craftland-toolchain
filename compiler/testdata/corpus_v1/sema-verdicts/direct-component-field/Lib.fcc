@@ -1,0 +1,3 @@
+component Comp {
+  HP int
+}

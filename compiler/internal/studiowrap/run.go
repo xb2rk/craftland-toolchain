@@ -1,319 +1,125 @@
 package studiowrap
 
 import (
-	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"craftland/compiler/backend"
-	"craftland/compiler/cache"
-	"craftland/compiler/contract"
+	"craftland/compiler/internal/backend"
+	"craftland/compiler/internal/blobstore"
+	"craftland/compiler/internal/parity"
+	"craftland/compiler/internal/session"
 )
 
-// Compiler is the narrow backend surface the wrapper needs. Tests inject a
-// fake implementation; production uses the public compiler backend.
-type Compiler interface {
-	LoadInputs(ctx context.Context, opts backend.LoadOptions) (contract.PreparedInputs, error)
-	Name() string
-	Version() string
-	Dialect() string
-	Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error)
-}
-
-type parityCompiler interface {
-	CompileForParity(context.Context, contract.PreparedInputs, contract.CompileOptions) (contract.VerifiedBundle, *backend.ParitySourceIndex, error)
-}
-
-// StockRunner executes the real stock compiler for direct and fallback paths.
+// StockRunner executes the real stock compiler. The process
+// machinery lives in the binary (cmd/fcwrap), not here: this
+// package stays free of os/exec (archguard core purity), and
+// tests inject fakes through the same seam.
 type StockRunner interface {
-	Run(ctx context.Context, exe string, args []string, dir string, stdout, stderr io.Writer) int
+	Run(exe string, args []string, dir string, stdout, stderr io.Writer) int
 }
 
-// Config overrides runtime dependencies. Zero fields use production defaults.
-type Config struct {
-	Args          []string
-	Cwd           string
-	ExeDir        string
-	Getenv        func(string) string
-	Stdout        io.Writer
-	Stderr        io.Writer
-	StockPath     string
-	CacheRoot     string
-	TelemetryPath string
-	Workers       int
-	LockTimeout   time.Duration
-	LockPoll      time.Duration
-	Compiler      Compiler
-	Runner        StockRunner
-	Now           func() time.Time
-	// Compare compares a stock output directory with emitter bundle files at
-	// the canonical level. Zero uses the compiler's canonical comparator.
-	Compare func(backend.ParityRequest) (backend.ParityReport, error)
+// Hooks are the injectable dependencies of Run (stock execution
+// and the backend compile seam) so routing is hermetically
+// testable without a real stock binary.
+type Hooks struct {
+	Stock      StockRunner
+	LoadInputs func(backend.LoadOptions) (backend.PreparedInputs, error)
+	Compile    func(backend.PreparedInputs, backend.CompileOptions) (backend.VerifiedBundle, error)
 }
 
-type defaultCompiler struct {
-	backend *backend.Backend
-}
-
-func newDefaultCompiler() *defaultCompiler {
-	return &defaultCompiler{backend: backend.New()}
-}
-
-func (d *defaultCompiler) LoadInputs(ctx context.Context, opts backend.LoadOptions) (contract.PreparedInputs, error) {
-	return backend.LoadInputs(ctx, opts)
-}
-func (d *defaultCompiler) Name() string    { return d.backend.Name() }
-func (d *defaultCompiler) Version() string { return d.backend.Version() }
-func (d *defaultCompiler) Dialect() string { return d.backend.Dialect() }
-func (d *defaultCompiler) Compile(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, error) {
-	return d.backend.Compile(ctx, in, opts)
-}
-
-func (d *defaultCompiler) CompileForParity(ctx context.Context, in contract.PreparedInputs, opts contract.CompileOptions) (contract.VerifiedBundle, *backend.ParitySourceIndex, error) {
-	return d.backend.CompileForParity(ctx, in, opts)
-}
-
-type execRunner struct{}
-
-func (execRunner) Run(ctx context.Context, exe string, args []string, dir string, stdout, stderr io.Writer) int {
-	cmd := exec.CommandContext(ctx, exe, args...)
-	cmd.Dir = dir
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	cmd.Stdin = os.Stdin
-	err := cmd.Run()
-	if err == nil {
-		return 0
+func defaultHooks(stock StockRunner) Hooks {
+	b := backend.New()
+	return Hooks{
+		Stock:      stock,
+		LoadInputs: backend.LoadInputs,
+		Compile:    b.Compile,
 	}
-	if exitErr, ok := err.(*exec.ExitError); ok {
-		return exitErr.ExitCode()
+}
+
+// Run is the slot entry point: ownExe is this wrapper binary's
+// path (used for stock discovery and self-delegation guard),
+// cwd is the invocation working directory (Studio = project
+// root), stock is the production process runner supplied by
+// the binary. Returns the process exit code; output always
+// comes from exactly one producer (stock or ours), never both.
+func Run(args []string, ownExe, cwd string, stdout, stderr io.Writer, stock StockRunner) int {
+	return run(args, ownExe, cwd, stdout, stderr, defaultHooks(stock))
+}
+
+func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hooks) int {
+	exeDir := filepath.Dir(ownExe)
+	cleaned, dev := extractDevFlags(args)
+	parsed := parseInvocation(cleaned)
+	kind := strings.TrimSpace(os.Getenv("FCC_BUILD_KIND"))
+
+	// Project root estimate for config discovery (from -i).
+	projectRoot := ""
+	if v := parsed.values["-i"]; v != "" {
+		projectRoot = filepath.Dir(resolvePath(cwd, v))
 	}
-	fmt.Fprintf(stderr, "fcwrap: stock compiler: %v\n", err)
-	return 1
-}
+	cfgPath := FindConfigFile(dev.configPath, projectRoot, exeDir)
+	cfg, cfgWarning := resolveConfig(cfgPath, dev)
+	cfg.DangerousLocal = slotDangerousConsent(exeDir)
 
-type emitterError struct {
-	stage  string
-	err    error
-	bundle contract.VerifiedBundle
-}
-
-func (e *emitterError) Error() string { return e.err.Error() }
-func (e *emitterError) Unwrap() error { return e.err }
-
-type emitterRun struct {
-	bundle      contract.VerifiedBundle
-	identity    contract.BundleIdentity
-	cacheHit    bool
-	parityIndex *backend.ParitySourceIndex
-}
-
-// runEmitterBundle returns a verified cache/compile result for the prepared
-// generation. The caller decides whether to publish or compare its files.
-func runEmitterBundle(ctx context.Context, cfg Config, in contract.PreparedInputs, opts contract.CompileOptions, store *cache.Store, shadow bool,
-	profileMark func(string), addWarning func(string)) (emitterRun, error) {
-	var res emitterRun
-	res.identity = in.Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion)
-	if store != nil {
-		bundle, hit, cacheErr := store.Get(res.identity)
-		profileMark("cacheGet")
-		if cacheErr != nil {
-			addWarning(cacheErr.Error())
+	event := newEvent(kind, cfg.Mode, filepath.Base(projectRoot))
+	event.Purpose = strings.TrimSpace(os.Getenv("FCC_COMPILE_PURPOSE"))
+	event.TraceID = strings.TrimSpace(os.Getenv("FCC_TRACE_ID"))
+	event.EditorDigest = strings.TrimSpace(os.Getenv("FCC_EDITORGEN_DIGEST"))
+	if cfgWarning != "" {
+		event.Warning = cfgWarning
+	}
+	finish := func(status, reason string, code int) int {
+		event.Status = status
+		event.Reason = reason
+		event.Exit = code
+		if err := appendTelemetry(cfg.TelemetryPathOrDefault(), event); err != nil {
+			fmt.Fprintf(stderr, "fcwrap: telemetry: %v\n", err)
 		}
-		if hit {
-			res.bundle = bundle
-			res.cacheHit = true
-			return res, nil
+		return code
+	}
+	warn := func(format string, args ...any) {
+		msg := fmt.Sprintf(format, args...)
+		if event.Warning != "" {
+			event.Warning += "; "
 		}
-	}
-	var bundle contract.VerifiedBundle
-	var err error
-	if compiler, ok := cfg.Compiler.(parityCompiler); shadow && ok {
-		bundle, res.parityIndex, err = compiler.CompileForParity(ctx, in, opts)
-	} else {
-		bundle, err = cfg.Compiler.Compile(ctx, in, opts)
-	}
-	profileMark("compile")
-	if err != nil {
-		res.bundle = bundle
-		return res, &emitterError{stage: "compile", err: err, bundle: bundle}
-	}
-	if !bundle.Validation.Valid || bundle.Identity != res.identity {
-		res.bundle = bundle
-		return res, &emitterError{stage: "validation", err: fmt.Errorf("validation-failed"), bundle: bundle}
-	}
-	if store != nil {
-		if err := store.Put(bundle); err != nil {
-			addWarning("cache-put:" + err.Error())
-		}
-		profileMark("cachePut")
-	}
-	res.bundle = bundle
-	return res, nil
-}
-
-// Main is the command entry point using process defaults.
-func Main(args []string, stdout, stderr io.Writer) int {
-	cwd, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintf(stderr, "fcwrap: %v\n", err)
-		return 1
-	}
-	exeDir := ""
-	if exe, err := os.Executable(); err == nil {
-		exeDir = filepath.Dir(exe)
-	}
-	return Run(context.Background(), Config{
-		Args: args, Cwd: cwd, ExeDir: exeDir, Stdout: stdout, Stderr: stderr,
-	})
-}
-
-// Run executes one Studio compiler invocation. Preview invocations try the
-// emitter and L3 cache; Publish, delegated flags, unsupported invocations
-// and emitter errors fall back to the stock compiler directly.
-func Run(ctx context.Context, cfg Config) int {
-	if cfg.Cwd == "" {
-		cfg.Cwd, _ = os.Getwd()
-	}
-	if cfg.ExeDir == "" {
-		if exe, err := os.Executable(); err == nil {
-			cfg.ExeDir = filepath.Dir(exe)
-		}
-	}
-	if cfg.Getenv == nil {
-		cfg.Getenv = os.Getenv
-	}
-	if cfg.Stdout == nil {
-		cfg.Stdout = os.Stdout
-	}
-	if cfg.Stderr == nil {
-		cfg.Stderr = os.Stderr
-	}
-	if cfg.Compiler == nil {
-		cfg.Compiler = newDefaultCompiler()
-	}
-	if cfg.Runner == nil {
-		cfg.Runner = execRunner{}
-	}
-	if cfg.Compare == nil {
-		cfg.Compare = backend.CompareOutputs
+		event.Warning += msg
+		fmt.Fprintf(stderr, "fcwrap: %s\n", msg)
 	}
 
-	start := time.Now()
-	cwd := cfg.Cwd
-	parsed := parseInvocation(cfg.Args)
-	rawKind := cfg.Getenv("FCC_BUILD_KIND")
-	rawPurpose := strings.TrimSpace(cfg.Getenv("FCC_COMPILE_PURPOSE"))
-	if len(rawPurpose) > 32 {
-		rawPurpose = rawPurpose[:32]
-	}
-	event := telemetryEvent{
-		Time:    nowString(cfg.Now),
-		Kind:    rawKind,
-		Purpose: rawPurpose,
-		Exit:    1,
-		Reason:  "",
-	}
-
-	cacheRoot := cfg.CacheRoot
-	if parsed.devCache != "" {
-		cacheRoot = parsed.devCache
-	}
-	if cacheRoot == "" {
-		cacheRoot = cfg.Getenv("FC_CACHE_DIR")
-	}
-	if cacheRoot == "" {
-		if dir, err := os.UserCacheDir(); err == nil && dir != "" {
-			cacheRoot = filepath.Join(dir, "craftland-toolchain", "cache")
-		} else {
-			cacheRoot = filepath.Join(cfg.ExeDir, ".fc-cache")
+	stockExe := resolveStockExe(cfg, ownExe)
+	runStock := func(reason string) int {
+		if stockExe == "" {
+			fmt.Fprintf(stderr, "fcwrap: stock compiler not found (set stockExe in config or FC_WRAP_STOCK_EXE)\n")
+			return finish("error", "stock-not-found:"+reason, 1)
 		}
-	}
-	if !filepath.IsAbs(cacheRoot) {
-		cacheRoot = filepath.Join(cwd, filepath.FromSlash(cacheRoot))
-	}
-	cacheRoot = filepath.Clean(cacheRoot)
-	telemetryPath := cfg.TelemetryPath
-	if telemetryPath == "" {
-		telemetryPath = cfg.Getenv("FC_WRAPPER_TELEMETRY")
-	}
-	if telemetryPath == "" {
-		telemetryPath = filepath.Join(cacheRoot, "telemetry.jsonl")
-	} else if !filepath.IsAbs(telemetryPath) {
-		telemetryPath = filepath.Join(cwd, filepath.FromSlash(telemetryPath))
-	}
-
-	stock := cfg.StockPath
-	if stock == "" {
-		stock = cfg.Getenv("FC_WRAPPER_STOCK")
-	}
-	if stock != "" && !filepath.IsAbs(stock) {
-		stock = filepath.Join(cwd, filepath.FromSlash(stock))
-	}
-	if stock == "" {
-		stock = findStockCompiler(cfg.ExeDir)
-	}
-
-	finish := func(route, reason string, exit int) int {
-		event.Route = route
-		event.Reason = shortReason(reason)
-		event.Exit = exit
-		event.ElapsedMS = time.Since(start).Milliseconds()
-		_ = appendTelemetry(telemetryPath, event)
-		return exit
-	}
-	runStock := func(route, reason string) int {
-		if stock == "" {
-			fmt.Fprintln(cfg.Stderr, "fcwrap: stock compiler not found beside wrapper")
-			return finish("error", "stock-not-found", 1)
-		}
-		code := cfg.Runner.Run(ctx, stock, append([]string(nil), parsed.args...), cwd, cfg.Stdout, cfg.Stderr)
-		return finish(route, reason, code)
-	}
-	addWarning := func(w string) {
-		if w == "" {
-			return
-		}
-		if event.Warning == "" {
-			event.Warning = w
-		} else {
-			event.Warning += "; " + w
-		}
+		code := hooks.Stock.Run(stockExe, cleaned, cwd, stdout, stderr)
+		return finish("stock-direct", reason, code)
 	}
 
 	if parsed.delegateReason != "" {
-		return runStock("stock-direct", parsed.delegateReason)
+		return runStock(parsed.delegateReason)
 	}
 
-	var kind contract.InvocationKind
-	switch rawKind {
-	case "publish":
-		event.Kind = string(contract.InvocationPublish)
-		return runStock("stock-direct", "publish-direct")
-	case "build":
-		return runStock("stock-direct", "build-direct")
-	case "", "preview", "editor":
-		kind = contract.InvocationPreview
-		event.Kind = string(kind)
-	default:
-		return runStock("stock-direct", "unsupported-build-kind:"+rawKind)
+	// Invocation kind routing: serve/editor own the
+	// preview/editor (debug) flows; publish/build are
+	// stock-owned unless dangerous mode is unlocked — the
+	// explicit experiment switch for answering publish/build
+	// with this compiler (see resolveRoute).
+	r := resolveRoute(kind, cfg)
+	if r.stockReason != "" {
+		return runStock(r.stockReason)
 	}
-
-	mode, modeReason := resolveMode(cfg.Getenv("FC_WRAPPER_MODE"), cfg.Getenv("FC_WRAPPER_ROLLBACK"))
-	if mode == "" {
-		event.Mode = strings.TrimSpace(cfg.Getenv("FC_WRAPPER_MODE"))
-		return runStock("stock-direct", modeReason)
+	if r.dangerous {
+		event.Dangerous = true
+		warn("DANGEROUS: %s invocation answered by this compiler (publish replacement)", strings.ToLower(kind))
 	}
-	event.Mode = mode
-	if mode == "off" {
-		return runStock("stock-direct", modeReason)
+	if reason := modeStockReason(cfg.Mode); reason != "" {
+		return runStock(reason)
 	}
 
 	assetsAbs := resolvePath(cwd, parsed.values["-i"])
@@ -323,354 +129,415 @@ func Run(ctx context.Context, cfg Config) int {
 	if info, err := os.Stat(symbolAbs); err == nil && info.IsDir() {
 		symbolAbs = filepath.Join(symbolAbs, "EditorGenSymbol.json")
 	}
-	if !sameLocalPath(symbolAbs, filepath.Join(egenAbs, "EditorGenSymbol.json")) {
-		return runStock("stock-fallback", "unsupported-symbol-path")
+	if !samePath(symbolAbs, filepath.Join(egenAbs, "EditorGenSymbol.json")) {
+		return runStock("unsupported-symbol-path")
 	}
-	rootAbs := filepath.Dir(assetsAbs)
-	if !projectAllowed(cfg.Getenv("FC_WRAPPER_ALLOWLIST"), rootAbs, cwd) {
-		return runStock("stock-direct", "not-allowlisted")
+	rootAbs := projectRoot
+	if !projectAllowed(cfg.Allowlist, rootAbs, cwd) {
+		return runStock("not-allowlisted")
 	}
-
-	lockPath := filepath.Join(cacheRoot, "locks", lockNameForPath(rootAbs))
-	lockTimeout := cfg.LockTimeout
-	if lockTimeout == 0 {
-		lockTimeout = 10 * time.Minute
-	}
-	profileOn := cfg.Getenv("FC_WRAPPER_PROFILE") != ""
-	profileStart := time.Now()
-	profileLast := profileStart
-	profileMark := func(stage string) {
-		if !profileOn {
-			return
-		}
-		now := time.Now()
-		fmt.Fprintf(cfg.Stderr, "fcwrap-profile %s %.1fms\n", stage, float64(now.Sub(profileLast))/float64(time.Millisecond))
-		profileLast = now
+	if cfg.Mode == ModeDangerous && len(cfg.Allowlist) == 0 {
+		return runStock("dangerous-needs-allowlist")
 	}
 
-	lock, err := acquireProjectLock(ctx, lockPath, lockTimeout, cfg.LockPoll)
+	cacheRoot := cfg.CacheRootOrDefault()
+	lock, err := acquireProjectLock(filepath.Join(cacheRoot, "locks", lockNameForPath(rootAbs)), cfg.LockTimeout(), 100*time.Millisecond)
 	if err != nil {
-		fmt.Fprintf(cfg.Stderr, "fcwrap: project lock: %v\n", err)
+		fmt.Fprintf(stderr, "fcwrap: project lock: %v\n", err)
 		return finish("error", "lock:"+err.Error(), 1)
 	}
 	defer lock.Release()
-	profileMark("lock")
 
-	store, storeErr := cache.Open(cacheRoot)
-	if storeErr != nil {
-		addWarning("cache-open:" + storeErr.Error())
-		store = nil
-	}
-
-	loadOptions := backend.LoadOptions{
-		ProjectID: filepath.Base(rootAbs), Kind: kind, Root: rootAbs, AssetsDir: assetsAbs, EditorGenDir: egenAbs,
-		CompilerPath: stock, ToolchainDir: filepath.Dir(stock), Debug: parsed.has["-d"],
-		DialectProfilesPath: resolveOptionalPath(cwd, cfg.Getenv("FC_WRAPPER_DIALECT_PROFILES")),
-		DialectID:           strings.TrimSpace(cfg.Getenv("FC_WRAPPER_DIALECT_ID")),
-	}
-	compileOptions := contract.CompileOptions{Workers: resolveWorkers(cfg, parsed.devWorkers), CacheDir: filepath.Join(cacheRoot, "v2", "inc")}
-	if mode == "shadow" {
-		if stock == "" {
-			fmt.Fprintln(cfg.Stderr, "fcwrap: stock compiler not found beside wrapper")
-			return finish("error", "stock-not-found", 1)
+	var store *blobstore.Store
+	if cfg.CacheEnabled {
+		policy := blobstore.DefaultPolicy(cacheRoot)
+		if cfg.CacheMaxBytes > 0 {
+			policy.MaxBytes = cfg.CacheMaxBytes
 		}
-		shadow := newShadowEvent(cfg, mode, rootAbs, 0)
-		shadowLog := shadowLogPath(cfg, cwd, cacheRoot)
-		in, loadErr := cfg.Compiler.LoadInputs(ctx, loadOptions)
-		profileMark("loadInputs")
-		stockStart := time.Now()
-		stockCode := cfg.Runner.Run(ctx, stock, append([]string(nil), parsed.args...), cwd, cfg.Stdout, cfg.Stderr)
-		shadow.StockMS = time.Since(stockStart).Milliseconds()
-		profileMark("stock")
-		shadow.ExitCode = stockCode
-		if stockCode != 0 {
-			shadow.Status = "stock-failed"
-			if err := appendShadowLog(shadowLog, shadow); err != nil {
-				addWarning("shadow-log:" + err.Error())
-			}
-			event.ShadowStatus = shadow.Status
-			return finish("shadow-stock", "stock-failed", stockCode)
+		if cfg.CacheMaxAgeDays > 0 {
+			policy.MaxAge = time.Duration(cfg.CacheMaxAgeDays) * 24 * time.Hour
 		}
-		emitterStart := time.Now()
-		var res emitterRun
-		var emitterErr error
-		if loadErr != nil {
-			emitterErr = &emitterError{stage: "snapshot", err: loadErr}
+		if st, oerr := blobstore.Open(policy); oerr == nil {
+			store = st
 		} else {
-			res, emitterErr = runEmitterBundle(ctx, cfg, in, compileOptions, store, true, profileMark, addWarning)
+			warn("cache-open: %v", oerr)
 		}
-		shadow.EmitterMS = time.Since(emitterStart).Milliseconds()
-		if res.identity.Key != "" {
-			shadow.IdentityKey = res.identity.Key
-			event.IdentityKey = res.identity.Key
-			event.Producer = res.identity.Producer
-			event.ProducerVersion = res.identity.ProducerVersion
-			event.SourcesDigest = res.identity.SourcesDigest
-			event.EditorGenDigest = res.identity.EditorGenDigest
-			event.EditorGenRawDigest = res.identity.EditorGenRawDigest
-			event.EditorStable = res.identity.EditorStable
-			event.EditorVolatile = res.identity.EditorVolatile
-			event.SourceCount = res.identity.SourceCount
-			event.EditorGenCount = res.identity.EditorGenFileCount
-			event.Debug = res.identity.Debug
-			event.Optimize = res.identity.Optimize
-			event.IdentityChanged = identityDiff(cacheRoot, res.identity)
-		}
-		if emitterErr != nil {
-			shadow.Status = "emitter-error"
-			shadow.CacheHit = res.cacheHit
-			shadow.Error = shortReason(emitterErr.Error())
-			if err := appendShadowLog(shadowLog, shadow); err != nil {
-				addWarning("shadow-log:" + err.Error())
-			}
-			addWarning("shadow:" + emitterErr.Error())
-			event.ShadowStatus = shadow.Status
-			if ee, ok := emitterErr.(*emitterError); ok && ee.stage == "compile" {
-				event.Diagnostics = len(ee.bundle.Diagnostics)
-				v := ee.bundle.Validation
-				event.Validation = &v
-			}
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", ctxErr)
-			}
-			return finish("shadow-stock", "shadow-emitter-error", stockCode)
-		}
-		shadow.CacheHit = res.cacheHit
-		event.CacheHit = res.cacheHit
-		event.Files = len(res.bundle.Files)
-		event.Bytes = bundleByteSize(res.bundle.Files)
-		compareStart := time.Now()
-		report, compareErr := cfg.Compare(backend.ParityRequest{
-			AssetsDir:     assetsAbs,
-			EditorGenDir:  egenAbs,
-			CompilerPath:  stock,
-			ToolchainDir:  filepath.Dir(stock),
-			StockDir:      outAbs,
-			EmitterFiles:  res.bundle.Files,
-			Debug:         res.identity.Debug,
-			Inputs:        &in,
-			SourceIndex:   res.parityIndex,
-			SourceOptions: compileOptions,
-		})
-		shadow.CompareMS = time.Since(compareStart).Milliseconds()
-		profileMark("compare")
-		if compareErr == nil {
-			after, err := cfg.Compiler.LoadInputs(ctx, loadOptions)
-			profileMark("verifyShadowInputs")
-			if err != nil {
-				compareErr = fmt.Errorf("recheck shadow generation: %w", err)
-			} else if after.Identity(cfg.Compiler.Name(), cfg.Compiler.Version(), contract.ValidatorVersion) != res.identity {
-				compareErr = fmt.Errorf("shadow generation changed while stock and candidate were running")
-			}
-		}
-		if compareErr != nil {
-			shadow.Status = "compare-error"
-			shadow.Error = shortReason(compareErr.Error())
-			if err := appendShadowLog(shadowLog, shadow); err != nil {
-				addWarning("shadow-log:" + err.Error())
-			}
-			addWarning("shadow-compare:" + compareErr.Error())
-			event.ShadowStatus = shadow.Status
-			return finish("shadow-stock", "shadow-compare-error", stockCode)
-		}
-		shadow.Status = shadowStatus(report)
-		shadow.SourceIndexReused = res.parityIndex != nil
-		shadow.Diff = newShadowDiff(report)
-		if err := appendShadowLog(shadowLog, shadow); err != nil {
-			addWarning("shadow-log:" + err.Error())
-		}
-		event.ShadowStatus = shadow.Status
-		event.ShadowEqual = report.Equal()
-		event.ShadowDiff = report.TotalDiff()
-		return finish("shadow-stock", "shadow-"+shadow.Status, stockCode)
 	}
 
-	in, err := cfg.Compiler.LoadInputs(ctx, loadOptions)
-	profileMark("loadInputs")
+	invKind := backend.InvocationPreview
+	if strings.EqualFold(kind, "publish") {
+		invKind = backend.InvocationPublish
+	}
+	loadOpts := backend.LoadOptions{
+		ProjectID: filepath.Base(rootAbs),
+		Kind:      invKind,
+		AssetsDir: assetsAbs,
+		// The slot binary lives in the release dir itself; hinting
+		// exeDir makes load independent of the machine's install
+		// root (per-user vs Program Files vs custom).
+		ReleaseDir:   cfg.ReleaseDir,
+		ReleaseHints: []string{exeDir},
+		EditorDir:    egenAbs,
+	}
+	compileOpts := backend.CompileOptions{
+		Mode:     session.ModeFull,
+		Manifest: parsed.has["-g"],
+		Cache:    store,
+		Workers:  cfg.Workers,
+		Debug:    parsed.has["-d"],
+	}
+
+	if cfg.Mode == ModeShadow {
+		return runShadow(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, loadOpts, compileOpts)
+	}
+	return runEditor(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, loadOpts, compileOpts)
+}
+
+// route is the pure kind×mode routing decision (Phase 10
+// tour T12): stockReason non-empty delegates to stock with
+// that telemetry reason; dangerous marks a publish/build
+// invocation answered by our compiler.
+type route struct {
+	stockReason string
+	dangerous   bool
+}
+
+// resolveRoute decides kind routing without any I/O:
+// publish/build are stock-owned unless dangerous mode is
+// unlocked (mode + env/dev-flag consent, or mode + slot-local
+// consent); preview/editor kinds proceed unless dangerous
+// mode is set but not unlocked.
+func resolveRoute(kind string, cfg Config) route {
+	dangerousUnlocked := cfg.Mode == ModeDangerous && (cfg.DangerousEnv || cfg.DangerousLocal)
+	switch k := strings.ToLower(kind); k {
+	case "publish", "build":
+		if !dangerousUnlocked {
+			return route{stockReason: k + "-direct"}
+		}
+		return route{dangerous: true}
+	case "", "preview", "editor":
+		if cfg.Mode == ModeDangerous && !dangerousUnlocked {
+			return route{stockReason: "dangerous-not-unlocked"}
+		}
+		return route{}
+	default:
+		return route{stockReason: "unsupported-build-kind:" + kind}
+	}
+}
+
+// modeStockReason returns the stock-delegation reason for a
+// mode that does not serve, or "" for serving modes.
+func modeStockReason(mode string) string {
+	switch mode {
+	case ModeOff:
+		return "mode-off"
+	case ModeShadow, ModeServe, ModeEditor, ModeDangerous:
+		return ""
+	default:
+		return "unsupported-mode:" + mode
+	}
+}
+
+// runEditor compiles with our backend and publishes into the
+// slot output. Any failure falls back to stock (with telemetry):
+// an editor build must never be worse than stock.
+func runEditor(cfg Config, event *telemetryEvent, finish func(string, string, int) int, warn func(string, ...any),
+	hooks Hooks, stockExe string, cleaned []string, cwd string, stdout, stderr io.Writer, outAbs string,
+	loadOpts backend.LoadOptions, compileOpts backend.CompileOptions) int {
+	fallback := func(reason string) int {
+		warn("%s: falling back to stock", reason)
+		if stockExe == "" {
+			return finish("error", reason+":stock-not-found", 1)
+		}
+		code := hooks.Stock.Run(stockExe, cleaned, cwd, stdout, stderr)
+		return finish("stock-fallback", reason, code)
+	}
+	in, err := hooks.LoadInputs(loadOpts)
 	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", ctxErr)
-			return finish("error", "canceled:"+ctxErr.Error(), 1)
-		}
-		return runStock("stock-fallback", "snapshot:"+err.Error())
+		return fallback("editor-load-failed:" + err.Error())
 	}
-	res, err := runEmitterBundle(ctx, cfg, in, compileOptions, store, false, profileMark, addWarning)
-	if res.identity.Key != "" {
-		event.IdentityKey = res.identity.Key
-		event.Producer = res.identity.Producer
-		event.ProducerVersion = res.identity.ProducerVersion
-		event.SourcesDigest = res.identity.SourcesDigest
-		event.EditorGenDigest = res.identity.EditorGenDigest
-		event.EditorGenRawDigest = res.identity.EditorGenRawDigest
-		event.EditorStable = res.identity.EditorStable
-		event.EditorVolatile = res.identity.EditorVolatile
-		event.SourceCount = res.identity.SourceCount
-		event.EditorGenCount = res.identity.EditorGenFileCount
-		event.Debug = res.identity.Debug
-		event.Optimize = res.identity.Optimize
-		event.IdentityChanged = identityDiff(cacheRoot, res.identity)
+	event.Sources = in.SourceCount
+	start := time.Now()
+	vb, cerr := hooks.Compile(in, compileOpts)
+	event.EmitMS = time.Since(start).Milliseconds()
+	recordCompileOutcome(cfg, event, vb)
+	if cerr != nil {
+		printDiagnostics(stderr, vb)
+		return fallback("editor-compile-failed:" + cerr.Error())
 	}
+	if err := backend.Publish(outAbs, vb); err != nil {
+		return fallback("editor-publish-failed:" + err.Error())
+	}
+	return finish("ok", cfg.Mode, 0)
+}
+
+// runShadow runs stock first (its output is the published one),
+// then compiles the same inputs aside and compares canonically.
+// Exit code is always stock's: shadow never changes an outcome.
+func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, int) int, warn func(string, ...any),
+	hooks Hooks, stockExe string, cleaned []string, cwd string, stdout, stderr io.Writer, outAbs string,
+	loadOpts backend.LoadOptions, compileOpts backend.CompileOptions) int {
+	if stockExe == "" {
+		fmt.Fprintf(stderr, "fcwrap: stock compiler not found (shadow needs stock)\n")
+		return finish("error", "stock-not-found", 1)
+	}
+	start := time.Now()
+	stockCode := hooks.Stock.Run(stockExe, cleaned, cwd, stdout, stderr)
+	event.StockMS = time.Since(start).Milliseconds()
+	if stockCode != 0 {
+		event.Shadow = "stock-failed"
+		return finish("stock-failed", "shadow-stock-failed", stockCode)
+	}
+	in, err := hooks.LoadInputs(loadOpts)
 	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
-			return finish("error", "canceled:"+ctxErr.Error(), 1)
-		}
-		stage := "compile"
-		if ee, ok := err.(*emitterError); ok {
-			stage = ee.stage
-		}
-		switch stage {
-		case "validation":
-			return runStock("stock-fallback", "validation-failed")
-		default:
-			event.Diagnostics = len(res.bundle.Diagnostics)
-			v := res.bundle.Validation
-			event.Validation = &v
-			return runStock("stock-fallback", "compile:"+err.Error())
-		}
+		warn("shadow load: %v", err)
+		event.Shadow = "emitter-failed"
+		return finish("emitter-failed", "shadow-load", 0)
 	}
-	if res.cacheHit {
-		if err := writeBundleAtomic(outAbs, res.bundle.Files); err != nil {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
-				return finish("error", "canceled:"+ctxErr.Error(), 1)
+	event.Sources = in.SourceCount
+	start = time.Now()
+	vb, cerr := hooks.Compile(in, compileOpts)
+	event.EmitMS = time.Since(start).Milliseconds()
+	recordCompileOutcome(cfg, event, vb)
+	if cerr != nil {
+		printDiagnostics(stderr, vb)
+		warn("shadow compile: %v", cerr)
+		event.Shadow = "emitter-failed"
+		return finish("emitter-failed", "shadow-compile", 0)
+	}
+	stockFiles, rerr := readTree(outAbs)
+	if rerr != nil {
+		warn("shadow read stock tree: %v", rerr)
+		event.Shadow = "emitter-failed"
+		return finish("emitter-failed", "shadow-read-stock", 0)
+	}
+	rep := compareShadow(stockFiles, vb, in)
+	event.Diffs = rep.TotalDiff()
+	event.Sample = sampleDiffs(rep, 16)
+	if rep.Equal() {
+		event.Shadow = "equal"
+		return finish("equal", "shadow", 0)
+	}
+	event.Shadow = "diff"
+	return finish("diff", "shadow", 0)
+}
+
+// printDiagnostics surfaces compile diagnostics on stderr
+// (rule + message, capped) before a stock fallback: telemetry
+// only counts them, so without this the editor output would
+// show the fallback without ever showing why ours failed.
+func printDiagnostics(stderr io.Writer, vb backend.VerifiedBundle) {
+	for i, d := range vb.Diagnostics {
+		if i >= 16 {
+			fmt.Fprintf(stderr, "fcwrap: ... and %d more diagnostic(s)\n", len(vb.Diagnostics)-i)
+			return
+		}
+		loc := ""
+		if d.Span.StartLine > 0 && d.Span.Path != "" {
+			loc = fmt.Sprintf("%s:%d:%d: ", d.Span.Path, d.Span.StartLine, d.Span.StartCol)
+		}
+		fmt.Fprintf(stderr, "fcwrap: %s%s: %s\n", loc, d.Rule, d.Message)
+	}
+}
+
+// recordCompileOutcome stamps the pairing telemetry (Phase 11.5)
+// from one finished backend compile: the L3 outcome as a recorded
+// fact and the structured error count. Runs on failure too — the
+// VerifiedBundle carries diagnostics even when Compile errors.
+func recordCompileOutcome(cfg Config, event *telemetryEvent, vb backend.VerifiedBundle) {
+	event.Cache = cacheOutcome(cfg, vb)
+	event.DiagErrors = len(vb.Validation.Errors)
+}
+
+// cacheOutcome folds config + bundle into the telemetry cache
+// vocabulary: disabled when the L3 store is off, else the
+// bundle's own hit/miss report.
+func cacheOutcome(cfg Config, vb backend.VerifiedBundle) string {
+	if !cfg.CacheEnabled {
+		return "disabled"
+	}
+	if vb.CacheHit() {
+		return "hit"
+	}
+	return "miss"
+}
+
+// compareShadow runs the canonical comparator stock-vs-candidate.
+func compareShadow(stockFiles map[string][]byte, vb backend.VerifiedBundle, in backend.PreparedInputs) parity.Report {
+	if oracle := vb.ReturnOracle(); oracle != nil {
+		return parity.Compare(stockFiles, vb.Files, in.Generation.Editor, oracle)
+	}
+	return parity.Compare(stockFiles, vb.Files, in.Generation.Editor)
+}
+
+func sampleDiffs(rep parity.Report, limit int) []string {
+	var out []string
+	add := func(prefix string, items []string) {
+		for _, s := range items {
+			if len(out) >= limit {
+				return
 			}
-			return runStock("stock-fallback", "output:"+err.Error())
+			out = append(out, prefix+s)
 		}
-		profileMark("writeOutput")
-		event.CacheHit = true
-		event.Files = len(res.bundle.Files)
-		event.Bytes = bundleByteSize(res.bundle.Files)
-		return finish("emitter-cache-hit", "", 0)
 	}
-	if err := writeBundleAtomic(outAbs, res.bundle.Files); err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			fmt.Fprintf(cfg.Stderr, "fcwrap: %v\n", err)
-			return finish("error", "canceled:"+ctxErr.Error(), 1)
+	add("missing-stock:", rep.MissingStock())
+	add("missing-candidate:", rep.MissingCandidate())
+	add("assembly:", rep.AssemblyDiffs())
+	add("graph:", rep.GraphDiffs())
+	add("manifest:", rep.ManifestDiffs())
+	return out
+}
+
+// readTree loads a directory tree into slash-relative file map.
+func readTree(root string) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
-		return runStock("stock-fallback", "output:"+err.Error())
+		if d.IsDir() {
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		files[filepath.ToSlash(rel)] = data
+		return nil
+	})
+	return files, err
+}
+
+// resolveStockExe finds the real stock compiler: config, env,
+// sibling aliases, then the stock release dir. It never returns
+// the wrapper's own path (self-delegation would loop forever).
+func resolveStockExe(cfg Config, ownExe string) string {
+	ownAbs, _ := filepath.Abs(ownExe)
+	candidates := []string{}
+	if cfg.StockExe != "" {
+		candidates = append(candidates, cfg.StockExe)
 	}
-	profileMark("writeOutput")
-	event.Files = len(res.bundle.Files)
-	event.Bytes = bundleByteSize(res.bundle.Files)
-	return finish("emitter-compile", "", 0)
+	if env := os.Getenv("FC_WRAP_STOCK_EXE"); env != "" {
+		candidates = append(candidates, env)
+	}
+	exeDir := filepath.Dir(ownAbs)
+	candidates = append(candidates,
+		// Slot installs park the real stock binary beside the
+		// wrapper as *.real.exe (crafttool swapInstall backup):
+		// when running from the Studio slot, that sibling IS
+		// the stock to delegate to.
+		filepath.Join(exeDir, "fccompile_external.real.exe"),
+		filepath.Join(exeDir, "fccompile.real.exe"),
+		filepath.Join(exeDir, "fccompile.stock.exe"),
+		filepath.Join(exeDir, "stock-fccompile.exe"),
+		// Plain sibling stock in the slot dir (any install root),
+		// ahead of guessed standard release paths.
+		filepath.Join(exeDir, "fccompile.exe"),
+		filepath.Join(releaseDirDefault(cfg, exeDir), "fccompile.exe"),
+	)
+	for _, c := range candidates {
+		abs, err := filepath.Abs(c)
+		if err != nil || samePath(abs, ownAbs) {
+			continue
+		}
+		if st, err := os.Stat(abs); err == nil && !st.IsDir() {
+			return abs
+		}
+	}
+	return ""
+}
+
+// releaseDirDefault mirrors backend's release resolution for
+// stock-exe discovery: explicit config > $CRAFTLAND_STOCK_RELEASE
+// > $CRAFTLAND_STUDIO_DIR-derived path > the wrapper's own exe
+// dir (slot installs live in the release dir at any install
+// root) > the first standard install root actually holding a
+// stock fccompile.exe. The caller stats the joined candidate
+// and rejects the wrapper's own path, so a guessed fallback is
+// harmless.
+func releaseDirDefault(cfg Config, exeDir string) string {
+	if cfg.ReleaseDir != "" {
+		return cfg.ReleaseDir
+	}
+	if env := os.Getenv("CRAFTLAND_STOCK_RELEASE"); env != "" {
+		return env
+	}
+	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
+		return filepath.Join(studio, "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	}
+	if exeDir != "" {
+		if st, err := os.Stat(filepath.Join(exeDir, "fccompile.exe")); err == nil && !st.IsDir() {
+			return exeDir
+		}
+	}
+	for _, d := range standardReleaseRoots() {
+		if st, err := os.Stat(filepath.Join(d, "fccompile.exe")); err == nil && !st.IsDir() {
+			return d
+		}
+	}
+	return exeDir
+}
+
+// standardReleaseRoots lists the stock release dir under each
+// standard Studio install root (per-user LocalAppData, Program
+// Files, Program Files (x86)), mirroring backend's candidates.
+func standardReleaseRoots() []string {
+	rel := filepath.Join("resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	dirs := []string{}
+	seen := map[string]bool{}
+	add := func(d string) {
+		key := strings.ToLower(filepath.Clean(d))
+		if d != "" && !seen[key] {
+			seen[key] = true
+			dirs = append(dirs, d)
+		}
+	}
+	if cache, err := os.UserCacheDir(); err == nil {
+		add(filepath.Join(cache, "Programs", "Craftland Studio", rel))
+	}
+	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if root := os.Getenv(env); root != "" {
+			add(filepath.Join(root, "Craftland Studio", rel))
+		}
+	}
+	return dirs
+}
+
+// projectAllowed: empty allowlist allows everything; entries
+// match by basename (case-insensitive) or absolute path.
+func projectAllowed(allowlist []string, rootAbs, cwd string) bool {
+	if len(allowlist) == 0 {
+		return true
+	}
+	for _, entry := range allowlist {
+		e := strings.TrimSpace(entry)
+		if e == "" {
+			continue
+		}
+		if e == "*" {
+			return true
+		}
+		if strings.EqualFold(filepath.Base(rootAbs), e) {
+			return true
+		}
+		if samePath(resolvePath(cwd, e), rootAbs) {
+			return true
+		}
+	}
+	return false
 }
 
 func resolvePath(cwd, p string) string {
 	if filepath.IsAbs(p) {
 		return filepath.Clean(p)
 	}
-	return filepath.Join(cwd, filepath.FromSlash(p))
+	return filepath.Clean(filepath.Join(cwd, p))
 }
 
-func resolveOptionalPath(cwd, p string) string {
-	p = strings.TrimSpace(p)
-	if p == "" {
-		return ""
-	}
-	return resolvePath(cwd, p)
-}
-
-func sameLocalPath(a, b string) bool {
-	aa, errA := filepath.Abs(a)
-	bb, errB := filepath.Abs(b)
-	if errA == nil && errB == nil {
-		return strings.EqualFold(filepath.Clean(aa), filepath.Clean(bb))
-	}
+func samePath(a, b string) bool {
 	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
-}
-
-func fileSHA256Hex(path string) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
-}
-
-func findStockCompiler(exeDir string) string {
-	// Never delegate to ourselves: after a multi-name install the
-	// sibling slot files (fccompile.exe, fccompile_external_OB56.exe)
-	// may be this same binary, so candidates matching the running
-	// executable's hash are skipped.
-	ownHash := ""
-	if own, err := os.Executable(); err == nil {
-		ownHash, _ = fileSHA256Hex(own)
-	}
-	isSelf := func(path string) bool {
-		if ownHash == "" {
-			return false
-		}
-		h, err := fileSHA256Hex(path)
-		return err == nil && h == ownHash
-	}
-	// Prefer known stock backups (created by crafttool install), then
-	// the original slot names, then any hashed/original-named backup.
-	for _, name := range []string{
-		"fccompile_external.real.exe",
-		"fccompile_external_OB56.real.exe",
-		"fccompile.real.exe",
-		"fccompile_external_OB56.exe",
-		"fccompile.exe",
-	} {
-		path := filepath.Join(exeDir, name)
-		if info, err := os.Stat(path); err == nil && !info.IsDir() && !isSelf(path) {
-			return path
-		}
-	}
-	entries, err := os.ReadDir(exeDir)
-	if err != nil {
-		return ""
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || len(name) != len("fccompile_external_")+8+len(".exe") ||
-			!strings.HasPrefix(name, "fccompile_external_") || !strings.HasSuffix(name, ".exe") {
-			continue
-		}
-		hashPart := name[len("fccompile_external_") : len("fccompile_external_")+8]
-		candidate := filepath.Join(exeDir, name)
-		if isLowerHex8(hashPart) && !isSelf(candidate) {
-			return candidate
-		}
-	}
-	// Last resort: any non-self *.real.exe backup.
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".real.exe") {
-			continue
-		}
-		candidate := filepath.Join(exeDir, name)
-		if !isSelf(candidate) {
-			return candidate
-		}
-	}
-	return ""
-}
-
-func isLowerHex8(s string) bool {
-	if len(s) != 8 {
-		return false
-	}
-	for _, c := range s {
-		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-			return false
-		}
-	}
-	return true
-}
-
-func shortReason(s string) string {
-	s = strings.ReplaceAll(s, "\r", " ")
-	s = strings.ReplaceAll(s, "\n", " ")
-	s = strings.TrimSpace(s)
-	if len(s) > 512 {
-		s = s[:512]
-	}
-	return s
 }

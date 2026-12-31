@@ -1,564 +1,365 @@
 package validate
 
-// Bundle, manifest and assembly validation entry point.
-
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"fmt"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
-	"craftland/compiler/contract"
-	"craftland/compiler/internal/compwire"
-	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/assembly"
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/parallel"
+	"craftland/compiler/internal/toolchain"
+	"craftland/compiler/internal/wire"
 )
 
-// Options is the complete input to an independent validation run.
+// Diagnostic rules emitted by this package. One rule per check
+// family so mutation fixtures can pin the exact rejection.
+const (
+	RuleInvalid      contract.RuleID = "validate.invalid"
+	RuleUnknownField contract.RuleID = "validate.unknown_field"
+	RuleUnresolved   contract.RuleID = "validate.unresolved"
+	RuleOwner        contract.RuleID = "validate.owner"
+	RuleLink         contract.RuleID = "validate.link"
+	RuleInventory    contract.RuleID = "validate.inventory"
+)
+
+// Options is the complete input to an independent validation
+// run. Files is the materialized bundle tree (assembly.Bundle
+// .Files shape). Editor may be nil (hermetic bundles validate
+// against assembly-declared tables only). Roles maps a
+// FuncCaller opcode code to the operand-role profile (V1
+// generation registry); nil skips caller-role checks, exactly
+// as V1 skipped signature checks without a Context.
 type Options struct {
-	Files        map[string][]byte
-	Identity     contract.BundleIdentity
-	Proof        contract.Proof
-	Context      *generation.Context
-	EditorGenDir string
-	Editor       generation.EditorDeclarations
-	// Workers bounds parallel per-graph validation. Zero or negative means
-	// sequential. Worker count never changes the reported result: errors
-	// are collected in sorted graph-ID order.
+	Files  map[string][]byte
+	Editor *toolchain.EditorSnapshot
+	// Mirror is the stock builtin mirror (BuiltinSymbol.json
+	// tables): builtin assemblies are not part of the bundle,
+	// so stock type/enum/component/prop/event references
+	// resolve from these declarations, exactly like V1's
+	// generation.Context tables.
+	Mirror *toolchain.Mirror
+	// AllocatedEnums maps locally allocated editor enum IDs
+	// (negative snapshot enums allocated by the session
+	// symbol phase) to their names.
+	AllocatedEnums map[dialect.ID]string
+	// DerivedIDs maps allocator-interned derived type IDs
+	// (collection/func shapes from the session symbol phase)
+	// to their structural keys. Stock declares no assembly
+	// entry for func-class derived IDs either (probe P8:
+	// signature-class IDs appear only in caller ReturnType),
+	// so they resolve from this table, exactly like V1's
+	// generation.Context derived tables.
+	DerivedIDs map[dialect.ID]string
+	Roles      map[uint64]assembly.OperandRole
+	// Workers caps the per-graph fan-out pools; 0 selects
+	// parallel.Effective's default. Diagnostics are identical
+	// for any worker count (canonical-order merges).
 	Workers int
 }
 
-type manifestDoc struct {
-	ScriptDepend        map[string]manifestRow     `json:"ScriptDepend"`
-	ModuleDepend        []string                   `json:"ModuleDepend"`
-	ForceExportScripts  map[string][]string        `json:"ForceExportScripts"`
-	GraphID2Path        map[string]string          `json:"GraphID2Path"`
-	ElementEnumValueIDs map[string]json.RawMessage `json:"ElementEnumValueIDs"`
-}
-
-type manifestRow struct {
-	Scripts          []string            `json:"Scripts"`
-	ComponentItems   []uint64            `json:"ComponentItems"`
-	PartialPropItems map[string][]uint64 `json:"PartialPropItems"`
-	EnumItems        []uint64            `json:"EnumItems"`
-	EventItems       []uint64            `json:"EventItems"`
-}
-
-const (
-	manifestFile = "ScriptManifest.json"
-
-	opInvokeGraphFunc = 1012
-	opStartGraphFunc  = 1013
-	opSetGraphField   = 2002
-	opGetGraphField   = 2003
-	opGlobalEntity    = 10002
-)
-
-func genericDeclarationName(m *compwire.Msg) string {
-	tag, _ := compwire.MsgVar(m, compwire.UgcTypeFieldGenericsID)
-	t0, _ := compwire.MsgVar(m, compwire.UgcTypeFieldT0ID)
-	t1, _ := compwire.MsgVar(m, compwire.UgcTypeFieldT1ID)
-	switch {
-	case tag == 1 && t1 == 0:
-		return fmt.Sprintf("struct:List<%d>", t0)
-	case tag == 216:
-		return fmt.Sprintf("struct:Map<%d,%d>", t0, t1)
-	default:
-		return fmt.Sprintf("struct:generic:%d<%d,%d>", tag, t0, t1)
+// Validate re-checks a bundle from its bytes alone and returns
+// every failure found as diagnostics (empty Bag = valid).
+// Checks whose inputs are missing (undecodable manifest,
+// missing graph blob) report and skip only their dependents,
+// so one tamper yields its own rejection, not a cascade.
+func Validate(opts Options) *contract.Bag {
+	bag := &contract.Bag{}
+	fail := func(rule contract.RuleID, format string, args ...any) {
+		bag.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
 	}
-}
-
-func validateExternalGraphLink(f *compwire.Msg, fields map[string]bool, fieldID string) error {
-	op, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType)
-	if op != opGetGraphField || !fields[fieldID] {
-		return fmt.Errorf("invalid external graph field reference")
-	}
-	params := compwire.MsgList(f, compwire.FuncCallerFieldParams)
-	if len(params) == 0 {
-		return fmt.Errorf("incomplete external graph field reference")
-	}
-	host := compwire.MsgFirst(params[0], compwire.VarValueFieldFuncValue)
-	hostOp, _ := compwire.MsgVar(host, compwire.FuncCallerFieldType)
-	if hostOp != opGlobalEntity || compwire.MsgStr(host, compwire.FuncCallerFieldName) != "Invoke GetGlobalEntity" ||
-		len(compwire.MsgList(host, compwire.FuncCallerFieldParams)) != 0 {
-		return fmt.Errorf("invalid external graph receiver")
-	}
-	return nil
-}
-
-var callerKindTags = map[uint64]bool{55: true, 56: true, 1012: true, 1013: true, 1014: true, 1015: true}
-
-// Validate returns a structured result; Result.Valid is true only when
-// every check passes.
-func Validate(opts Options) contract.ValidationResult {
-	if err := ValidateErr(opts); err != nil {
-		return contract.ValidationResult{Valid: false, Errors: []string{err.Error()}}
-	}
-	return contract.ValidationResult{Valid: true}
-}
-
-// ValidateErr performs the checks and returns the first failure.
-func ValidateErr(opts Options) error {
 	files := opts.Files
 	if len(files) == 0 {
-		return fmt.Errorf("validate: empty bundle")
+		fail(RuleInvalid, "validate: empty bundle")
+		return bag
 	}
-	if err := contract.VerifyIdentity(opts.Identity); err != nil {
-		return fmt.Errorf("validate: identity: %w", err)
-	}
-	if opts.Proof.Identity != opts.Identity {
-		return fmt.Errorf("validate: proof identity differs from bundle identity")
-	}
-	if opts.Proof.Version != contract.ValidatorVersion {
-		return fmt.Errorf("validate: unsupported proof version %q", opts.Proof.Version)
-	}
-	if err := contract.VerifyProof(opts.Proof, files); err != nil {
-		return fmt.Errorf("validate: proof: %w", err)
-	}
-	manifestData, ok := files[manifestFile]
+	manifestData, ok := files[assembly.ScriptManifestFileName]
 	if !ok {
-		return fmt.Errorf("validate: missing %s", manifestFile)
+		fail(RuleInventory, "validate: missing %s", assembly.ScriptManifestFileName)
+		return bag
 	}
-	var manifest manifestDoc
+	var manifest assembly.ScriptManifest
 	dec := json.NewDecoder(bytes.NewReader(manifestData))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&manifest); err != nil {
-		return fmt.Errorf("validate: manifest: %w", err)
+		fail(RuleInvalid, "validate: manifest: %v", err)
+		return bag
 	}
 	if len(manifest.GraphID2Path) == 0 {
-		return fmt.Errorf("validate: manifest has no graph inventory")
+		fail(RuleInventory, "validate: manifest has no graph inventory")
 	}
 	if manifest.ScriptDepend == nil {
-		return fmt.Errorf("validate: manifest has no ScriptDepend table")
+		fail(RuleInventory, "validate: manifest has no ScriptDepend table")
 	}
 
-	// Decode every assembly and build the declared symbol tables.
-	types := map[uint64]string{}
-	enums := map[uint64]string{}
-	components := map[uint64]string{}
-	events := map[uint64]string{}
-	apis := map[uint64]string{}
-	propNames := map[uint64]string{}
-	propOwners := map[uint64]uint64{}
-	propsByOwner := map[uint64]map[uint64]bool{}
-	declare := func(space string, id uint64, name string) error {
-		if id == 0 || name == "" {
-			return fmt.Errorf("validate: invalid %s declaration %d=%q", space, id, name)
-		}
-		var table map[uint64]string
-		switch space {
-		case "type":
-			table = types
-		case "enum":
-			table = enums
-		case "event":
-			table = events
-		case "api":
-			table = apis
-		}
-		if old, exists := table[id]; exists && old != name {
-			return fmt.Errorf("validate: %s %d conflicts: %q vs %q", space, id, old, name)
-		}
-		table[id] = name
-		return nil
+	t := newSymbolTables(opts.Editor)
+	t.loadAssemblies(files, opts.Workers, bag, fail)
+	t.mergeEditor(opts.Editor, fail)
+	t.mergeMirror(opts.Mirror, fail)
+	for id, name := range opts.AllocatedEnums {
+		t.declare(wire.EnumType_TypeID, id, name, fail)
 	}
+	for id := range opts.DerivedIDs {
+		t.derived[id] = true
+	}
+	t.validateAliases(fail)
+	t.mergeEditorProps(opts.Editor)
 
-	assemblies := map[string]*compwire.Msg{}
-	aliases := map[uint64]*compwire.Msg{}
-	var assemblyIDs []string
-	for name := range files {
-		if strings.HasSuffix(name, ".fccb") {
-			assemblyIDs = append(assemblyIDs, name)
-		}
-	}
-	sort.Strings(assemblyIDs)
-	for _, name := range assemblyIDs {
-		m, err := decodeBlob(files[name], "Assembly")
-		if err != nil {
-			return fmt.Errorf("validate: assembly %s: %w", name, err)
-		}
-		if err := checkUnknown(m, "Assembly"); err != nil {
-			return fmt.Errorf("validate: assembly %s: %w", name, err)
-		}
-		assemblies[name] = m
-		tree := compwire.MsgFirst(m, compwire.AssemblyFieldCustomTypeMap)
-		for _, ty := range compwire.MsgList(tree, compwire.TypeTreeFieldTypeMap) {
-			id, _ := compwire.MsgVar(ty, compwire.UgcTypeFieldID)
-			name := compwire.MsgStr(ty, compwire.UgcTypeFieldName)
-			declareKind, _ := compwire.MsgVar(ty, compwire.UgcTypeFieldDeclare)
-			if declareKind == 4 {
-				if id == 0 || aliases[id] != nil {
-					return fmt.Errorf("validate: duplicate or zero alias ID %d", id)
-				}
-				aliases[id] = ty
-				if name == "" {
-					name = fmt.Sprintf("anonymous alias %d", id)
-				}
-			}
-			if name == "" && declareKind == 16 {
-				// Structural generic declarations (List/Map instantiations)
-				// carry no display name; give them a deterministic structural
-				// identity so signature/store type references resolve.
-				name = genericDeclarationName(ty)
-			}
-			if err := declare("type", id, name); err != nil {
-				return err
-			}
-		}
-		for _, en := range compwire.MsgList(m, compwire.AssemblyFieldCustomEnumData) {
-			id, _ := compwire.MsgVar(en, compwire.EnumTypeFieldTypeID)
-			if name := compwire.MsgStr(en, compwire.EnumTypeFieldName); name != "" {
-				if err := declare("enum", id, name); err != nil {
-					return err
-				}
-			}
-		}
-		for _, ev := range compwire.MsgList(m, compwire.AssemblyFieldCustomEventData) {
-			id, _ := compwire.MsgVar(ev, compwire.CustomEventFieldID)
-			if err := declare("event", id, compwire.MsgStr(ev, compwire.CustomEventFieldName)); err != nil {
-				return err
-			}
-		}
-		for _, api := range compwire.MsgList(m, 4) {
-			id, _ := compwire.MsgVar(api, 2)
-			if err := declare("api", id, compwire.MsgStr(api, 3)); err != nil {
-				return err
-			}
-		}
-		for _, prop := range compwire.MsgList(tree, compwire.TypeTreeFieldCmpProps) {
-			id, _ := compwire.MsgVar(prop, compwire.TypePropFieldID)
-			pname := compwire.MsgStr(prop, compwire.TypePropFieldName)
-			if id == 0 || pname == "" {
-				return fmt.Errorf("validate: assembly %s has invalid property %d=%q", name, id, pname)
-			}
-			if old := propNames[id]; old != "" && old != pname {
-				return fmt.Errorf("validate: property %d conflicts: %q vs %q", id, old, pname)
-			}
-			propNames[id] = pname
-		}
-		for _, comp := range compwire.MsgList(tree, compwire.TypeTreeFieldComponents) {
-			owner, _ := compwire.MsgVar(comp, compwire.TypeCompFieldID)
-			ownerName := types[owner]
-			if ownerName == "" {
-				return fmt.Errorf("validate: assembly %s component %d has no type declaration", name, owner)
-			}
-			components[owner] = ownerName
-			for _, pid := range compwire.MsgPacked(comp, compwire.TypeCompFieldProps) {
-				if propNames[pid] == "" {
-					return fmt.Errorf("validate: assembly %s component %s references undefined property %d", name, ownerName, pid)
-				}
-				if old, exists := propOwners[pid]; exists && old != owner {
-					return fmt.Errorf("validate: property %d has multiple owners %d and %d", pid, old, owner)
-				}
-				propOwners[pid] = owner
-				if propsByOwner[owner] == nil {
-					propsByOwner[owner] = map[uint64]bool{}
-				}
-				propsByOwner[owner][pid] = true
-			}
-		}
-	}
-	for pid := range propNames {
-		if _, owned := propOwners[pid]; !owned {
-			return fmt.Errorf("validate: property %d (%s) has no owner", pid, propNames[pid])
-		}
-	}
+	// Graph inventory: every declared graph must exist, decode,
+	// carry its own ID, and bind to its manifest path.
+	graphsByID := inventoryGraphs(files, manifest, opts.Workers, bag, fail)
 
-	// Merge EditorGen declarations supplied by the caller (paired input).
-	editor := opts.Editor
-	for id, name := range editor.Components {
-		if err := declare("type", id, name); err != nil {
-			return err
-		}
-		components[id] = name
-	}
-	for id, name := range editor.Enums {
-		if err := declare("enum", id, name); err != nil {
-			return err
-		}
-	}
-	for id, name := range editor.Events {
-		if err := declare("event", id, name); err != nil {
-			return err
-		}
-	}
-	if err := validateAliases(aliases, types, enums, opts.Context); err != nil {
-		return err
-	}
-	partial := generation.PartialFields{}
-	if opts.EditorGenDir != "" {
-		for id, field := range generation.ReadPartialFields(opts.EditorGenDir) {
-			partial[id] = field
-		}
-	}
-	for id, field := range editor.Properties {
-		partial[id] = field
-	}
-	for id, field := range partial {
-		if _, exists := propOwners[id]; exists {
-			continue
-		}
-		if field.Owner == 0 || field.Component == "" || field.Name == "" {
-			// Ignore synthetic zero fields rather than accepting an empty owner.
-			continue
-		}
-		propOwners[id] = field.Owner
-		propNames[id] = field.Name
-	}
-	var resourceKeys map[uint64]string
-	if opts.EditorGenDir != "" {
-		resourceKeys = generation.ResourceKeyIDs(opts.EditorGenDir)
-	}
+	// ScriptDepend rows: IDs must resolve, partial props must
+	// belong to their declared owner.
+	allowedProps := t.checkScriptDepend(files, manifest, opts.Workers, bag)
 
-	// Validate graph inventory and graph blobs.
-	graphs := map[string]*compwire.Msg{}
-	graphsByID := map[string]*compwire.Msg{}
-	for gid, rel := range manifest.GraphID2Path {
+	// Per-graph semantic checks (signatures, rule events,
+	// caller roles, cross-graph links).
+	t.checkAllGraphs(graphsByID, manifest, allowedProps, opts, bag)
+
+	validateForceExports(manifest, fail)
+	return bag
+}
+
+// inventoryGraphs decodes every declared graph blob in parallel
+// (per-graph Bags merged in sorted-gid order), then flags
+// unreferenced files. Diagnostics land in bag in gid order.
+func inventoryGraphs(files map[string][]byte, manifest assembly.ScriptManifest, workers int, bag *contract.Bag, fail failFunc) map[string]*wire.Msg {
+	// Graph inventory: every declared graph must exist, decode,
+	// carry its own ID, and bind to its manifest path. Decoding
+	// is independent per graph (files/manifest read-only), so it
+	// fans out on the pool into per-index slots (Phase 9.3,
+	// second wave); diagnostics and the graphsByID table rebuild
+	// in sorted-gid order below.
+	inventoryGids := contract.SortedKeys(manifest.GraphID2Path)
+	decoded := make([]*wire.Msg, len(inventoryGids))
+	decodeBags := make([]*contract.Bag, len(inventoryGids))
+	parallel.ForContext(context.Background(), parallel.Effective(workers), len(inventoryGids), func(_, i int) {
+		gid := inventoryGids[i]
+		localBag := &contract.Bag{}
+		defer func() { decodeBags[i] = localBag }()
+		fail := func(rule contract.RuleID, format string, args ...any) {
+			localBag.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
+		}
+		rel := manifest.GraphID2Path[gid]
 		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid || strings.Contains(gid, "\\") {
-			return fmt.Errorf("validate: invalid graph ID %q", gid)
+			fail(RuleInventory, "validate: invalid graph ID %q", gid)
+			return
 		}
 		if !strings.HasSuffix(rel, ".fcg") {
-			return fmt.Errorf("validate: graph path %q is not an .fcg", rel)
+			fail(RuleInventory, "validate: graph path %q is not an .fcg", rel)
+			return
 		}
-		if source := generation.BlobSourcePath(gid); strings.TrimPrefix(source, "./") != strings.TrimPrefix(rel, "./") {
-			return fmt.Errorf("validate: graph ID %q does not bind to %q", gid, rel)
+		if source := assembly.BlobSourcePath(gid); strings.TrimPrefix(source, "./") != strings.TrimPrefix(rel, "./") {
+			fail(RuleInventory, "validate: graph ID %q does not bind to %q", gid, rel)
+			return
 		}
 		data, ok := files[gid]
 		if !ok {
-			return fmt.Errorf("validate: missing graph blob %q", gid)
+			fail(RuleInventory, "validate: missing graph blob %q", gid)
+			return
 		}
-		g, err := decodeBlob(data, "Graph")
-		if err != nil {
-			return fmt.Errorf("validate: graph %s (%s): %w", gid, rel, err)
+		g := wire.DecodeBlob(data, wire.MsgGraph)
+		if g == nil {
+			fail(RuleInvalid, "validate: graph %s (%s): missing UGC blob envelope or empty payload", gid, rel)
+			return
 		}
-		if err := checkUnknown(g, "Graph"); err != nil {
-			return fmt.Errorf("validate: graph %s: %w", gid, err)
+		if err := checkUnknown(g); err != nil {
+			fail(RuleUnknownField, "validate: graph %s: %v", gid, err)
 		}
-		if got := compwire.MsgStr(g, compwire.GraphFieldID); got != gid {
-			return fmt.Errorf("validate: graph %s (%s) carries ID %q", gid, rel, got)
+		if got := g.GetString(wire.Graph_ID); got != gid {
+			fail(RuleInventory, "validate: graph %s (%s) carries ID %q", gid, rel, got)
+			return
 		}
-		graphs[rel] = g
-		graphsByID[gid] = g
+		decoded[i] = g
+	})
+	graphsByID := map[string]*wire.Msg{}
+	for i, gid := range inventoryGids {
+		if b := decodeBags[i]; b != nil {
+			for _, d := range b.Items() {
+				bag.Add(d)
+			}
+		}
+		if decoded[i] != nil {
+			graphsByID[gid] = decoded[i]
+		}
 	}
-	for name := range files {
-		if name == manifestFile || strings.HasSuffix(name, ".fccb") || strings.HasSuffix(name, ".json") {
+	for _, name := range contract.SortedKeys(files) {
+		if name == assembly.ScriptManifestFileName || strings.HasSuffix(name, ".fccb") || strings.HasSuffix(name, ".json") {
 			continue
 		}
 		if _, known := graphsByID[name]; !known {
-			return fmt.Errorf("validate: unreferenced graph blob %q", name)
+			fail(RuleInventory, "validate: unreferenced graph blob %q", name)
 		}
 	}
+	return graphsByID
+}
 
-	// Validate ScriptDepend rows and collect partial property allowances.
-	allowedProps := map[string]map[uint64]bool{}
-	for graphID, row := range manifest.ScriptDepend {
-		if !filepath.IsLocal(graphID) || filepath.Base(graphID) != graphID || strings.Contains(graphID, "\\") {
-			return fmt.Errorf("validate: invalid dependency key %q", graphID)
+// checkScriptDepend validates ScriptDepend rows in parallel
+// (per-gid Bags merged in sorted order) and returns each
+// graph's allowed partial-prop set for the per-graph checks.
+func (t *symbolTables) checkScriptDepend(files map[string][]byte, manifest assembly.ScriptManifest, workers int, bag *contract.Bag) map[string]map[dialect.ID]bool {
+	// ScriptDepend rows: IDs must resolve, partial props must
+	// belong to their declared owner.
+	// Dependency rows check independently per gid (symbol
+	// tables/files read-only; the allowed set is built locally),
+	// so this loop fans out the same way (Phase 9.3 wave 2).
+	depGids := contract.SortedKeys(manifest.ScriptDepend)
+	allowedSlots := make([]map[dialect.ID]bool, len(depGids))
+	depBags := make([]*contract.Bag, len(depGids))
+	parallel.ForContext(context.Background(), parallel.Effective(workers), len(depGids), func(_, i int) {
+		gid := depGids[i]
+		localBag := &contract.Bag{}
+		defer func() { depBags[i] = localBag }()
+		fail := func(rule contract.RuleID, format string, args ...any) {
+			localBag.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
 		}
-		if manifest.GraphID2Path[graphID] == "" {
-			if _, ok := files[graphID+".fccb"]; !ok {
-				return fmt.Errorf("validate: orphan dependency row %q", graphID)
+		row := manifest.ScriptDepend[gid]
+		if !filepath.IsLocal(gid) || filepath.Base(gid) != gid || strings.Contains(gid, "\\") {
+			fail(RuleInventory, "validate: invalid dependency key %q", gid)
+			return
+		}
+		if manifest.GraphID2Path[gid] == "" {
+			if _, ok := files[gid+".fccb"]; !ok {
+				fail(RuleInventory, "validate: orphan dependency row %q", gid)
 			}
 		}
 		for _, script := range row.Scripts {
 			if !filepath.IsLocal(script) || filepath.Base(script) != script || strings.Contains(script, "\\") {
-				return fmt.Errorf("validate: %s: invalid script dependency %q", graphID, script)
+				fail(RuleInventory, "validate: %s: invalid script dependency %q", gid, script)
+				continue
 			}
 			if manifest.GraphID2Path[script] == "" {
 				if _, ok := files[script+".fccb"]; !ok {
-					return fmt.Errorf("validate: %s: missing script dependency %q", graphID, script)
+					fail(RuleInventory, "validate: %s: missing script dependency %q", gid, script)
 				}
 			}
 		}
-		for _, id := range row.ComponentItems {
-			if !resolvesType(types, components, id) && !resolvesEnum(enums, types, id, opts.Context) && !ctxScalar(opts.Context, id) && resourceKeys[id] == "" {
-				return fmt.Errorf("validate: %s: ComponentItems has no declaration for %d", graphID, id)
+		// Manifest rows stay uint64 on the wire artifact; the
+		// typed conversion happens here, at validate's JSON edge.
+		for _, raw := range row.ComponentItems {
+			id := dialect.IDFromUint64(raw)
+			if !t.resolvesType(id) && !t.resolvesEnum(id) && !t.scalarPins[id] {
+				fail(RuleUnresolved, "validate: %s: ComponentItems has no declaration for %d", gid, id)
 			}
 		}
-		for _, id := range row.EnumItems {
-			if !resolvesEnum(enums, types, id, opts.Context) && resourceKeys[id] == "" {
-				return fmt.Errorf("validate: %s: EnumItems has no declaration for %d", graphID, id)
+		for _, raw := range row.EnumItems {
+			id := dialect.IDFromUint64(raw)
+			if !t.resolvesEnum(id) {
+				fail(RuleUnresolved, "validate: %s: EnumItems has no declaration for %d", gid, id)
 			}
 		}
-		for _, id := range row.EventItems {
-			if !resolvesEvent(events, id, opts.Context) {
-				return fmt.Errorf("validate: %s: EventItems has no declaration for %d", graphID, id)
+		for _, raw := range row.EventItems {
+			id := dialect.IDFromUint64(raw)
+			if !t.resolvesEvent(id) {
+				fail(RuleUnresolved, "validate: %s: EventItems has no declaration for %d", gid, id)
 			}
 		}
-		allowed := map[uint64]bool{}
-		for ownerKey, ids := range row.PartialPropItems {
-			owner, err := strconv.ParseUint(ownerKey, 10, 64)
-			if err != nil || strconv.FormatUint(owner, 10) != ownerKey {
-				return fmt.Errorf("validate: %s: invalid partial owner %q", graphID, ownerKey)
+		allowed := map[dialect.ID]bool{}
+		for _, ownerKey := range contract.SortedKeys(row.PartialPropItems) {
+			ownerRaw, err := strconv.ParseUint(ownerKey, 10, 64)
+			if err != nil || strconv.FormatUint(ownerRaw, 10) != ownerKey {
+				fail(RuleOwner, "validate: %s: invalid partial owner %q", gid, ownerKey)
+				continue
 			}
-			for _, id := range ids {
-				if !propertyOwnedBy(owner, id, types, components, propNames, propOwners, partial, opts.Context) {
-					return fmt.Errorf("validate: %s: PropID %d does not belong to owner %d", graphID, id, owner)
+			owner := dialect.IDFromUint64(ownerRaw)
+			for _, raw := range row.PartialPropItems[ownerKey] {
+				id := dialect.IDFromUint64(raw)
+				if !t.propertyOwnedBy(owner, id) {
+					fail(RuleOwner, "validate: %s: PropID %d does not belong to owner %d", gid, id, owner)
 				}
 				allowed[id] = true
 			}
 		}
-		allowedProps[graphID] = allowed
-	}
-
-	// Build generation maps for the shared signature validator.
-	gm := generation.GenMaps{TypeByID: map[uint64]string{}, EnumByTID: map[uint64]generation.EnumInfo{}}
-	for id, name := range types {
-		gm.TypeByID[id] = name
-	}
-	for id, name := range enums {
-		gm.EnumByTID[id] = generation.EnumInfo{Name: name}
-	}
-	for id, name := range editor.Components {
-		gm.TypeByID[id] = name
-	}
-	for id, name := range editor.Enums {
-		gm.EnumByTID[id] = generation.EnumInfo{Name: name}
-	}
-	for id := range resourceKeys {
-		if _, ok := gm.EnumByTID[id]; !ok {
-			gm.EnumByTID[id] = generation.EnumInfo{}
+		allowedSlots[i] = allowed
+	})
+	allowedProps := map[string]map[dialect.ID]bool{}
+	for i, gid := range depGids {
+		if b := depBags[i]; b != nil {
+			for _, d := range b.Items() {
+				bag.Add(d)
+			}
+		}
+		if allowedSlots[i] != nil {
+			allowedProps[gid] = allowedSlots[i]
 		}
 	}
+	return allowedProps
+}
 
-	// Graph member inventory for link validation.
-	type graphMembers struct {
-		functions map[string]string // FuncCaller.ID -> name
-		fields    map[string]bool
+// checkAllGraphs runs the per-graph semantic checks in
+// parallel with per-index Bags merged in sorted-gid order
+// (diagnostics identical for any worker count).
+func (t *symbolTables) checkAllGraphs(graphsByID map[string]*wire.Msg, manifest assembly.ScriptManifest, allowedProps map[string]map[dialect.ID]bool, opts Options, bag *contract.Bag) {
+	// Per-graph semantic checks (signatures, rule events,
+	// caller roles, cross-graph links). checkGraph only reads
+	// the symbol tables/manifest/members, so graphs check in
+	// parallel with per-index Bags merged in sorted-gid order
+	//: diagnostics identical for any worker count.
+	members := graphMembersOf(graphsByID)
+	gids := contract.SortedKeys(graphsByID)
+	graphBags := make([]*contract.Bag, len(gids))
+	parallel.ForContext(context.Background(), parallel.Effective(opts.Workers), len(gids), func(_, i int) {
+		b := &contract.Bag{}
+		gfail := func(rule contract.RuleID, format string, args ...any) {
+			b.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
+		}
+		t.checkGraph(gids[i], graphsByID[gids[i]], manifest, members, allowedProps[gids[i]], opts, gfail)
+		graphBags[i] = b
+	})
+	for _, b := range graphBags {
+		for _, d := range b.Items() {
+			bag.Add(d)
+		}
 	}
+}
+
+// graphMember inventory: functions and fields a graph declares,
+// keyed by registration string, for cross-graph link checks.
+type graphMembers struct {
+	functions map[string]string
+	fields    map[string]bool
+}
+
+func graphMembersOf(graphsByID map[string]*wire.Msg) map[string]graphMembers {
 	members := map[string]graphMembers{}
 	for gid, g := range graphsByID {
 		m := graphMembers{functions: map[string]string{}, fields: map[string]bool{}}
-		for _, f := range compwire.MsgList(g, compwire.GraphFieldFunctions) {
-			m.functions[compwire.MsgStr(f, compwire.FuncCallerFieldID)] = compwire.MsgStr(f, compwire.FuncCallerFieldName)
+		for _, f := range g.GetMessages(wire.Graph_Functions) {
+			m.functions[f.GetString(wire.FuncCaller_ID)] = f.GetString(wire.FuncCaller_Name)
 		}
-		for _, v := range compwire.MsgList(g, compwire.GraphFieldVariables) {
-			m.fields[compwire.MsgStr(v, compwire.VarDefFieldID)] = true
+		for _, v := range g.GetMessages(wire.Graph_Variables) {
+			m.fields[v.GetString(wire.VarDef_ID)] = true
 		}
 		members[gid] = m
 	}
+	return members
+}
 
-	graphIDs := make([]string, 0, len(graphsByID))
-	for gid := range graphsByID {
-		graphIDs = append(graphIDs, gid)
-	}
-	sort.Strings(graphIDs)
-	checkGraph := func(gid string, g *compwire.Msg) error {
-		rel := manifest.GraphID2Path[gid]
-		if opts.Context != nil {
-			if err := generation.ValidateGraphSignatures(files[gid], gm, opts.Context); err != nil {
-				return fmt.Errorf("validate: %s: %w", rel, err)
-			}
-		}
-		// Rule event listeners must reference declared events.
-		for _, rule := range compwire.MsgList(g, compwire.GraphFieldRules) {
-			if id, ok := compwire.MsgVar(rule, compwire.RuleFieldEventType); ok && id != 0 {
-				if !resolvesEvent(events, id, opts.Context) {
-					return fmt.Errorf("validate: %s: unresolved rule event %d", rel, id)
-				}
-			}
-			if c := compwire.MsgFirst(rule, compwire.RuleFieldCallerData); c != nil {
-				if err := checkCallerRoles(c, opts.Context, events, allowedProps[gid], rel); err != nil {
-					return err
-				}
-			}
-		}
-		for _, fn := range compwire.MsgList(g, compwire.GraphFieldFunctions) {
-			if err := checkCallerRoles(fn, opts.Context, events, allowedProps[gid], rel); err != nil {
-				return err
-			}
-		}
-		for _, v := range compwire.MsgList(g, compwire.GraphFieldVariables) {
-			if vv := compwire.MsgFirst(v, compwire.VarDefFieldValue); vv != nil {
-				if err := checkVVRoles(vv, opts.Context, events, allowedProps[gid], rel); err != nil {
-					return err
-				}
-			}
-		}
-		// Cross-graph links require a recorded dependency edge.
-		row := manifest.ScriptDepend[gid]
-		if err := walkCallers(g, "Graph", func(f *compwire.Msg) error {
-			op, _ := compwire.MsgVar(f, compwire.FuncCallerFieldType)
-			fn := op == opInvokeGraphFunc || op == opStartGraphFunc
-			if !fn && op != opGetGraphField && op != opSetGraphField {
-				return nil
-			}
-			p := compwire.MsgList(f, compwire.FuncCallerFieldParams)
-			if len(p) < 3 {
-				return fmt.Errorf("%s: incomplete graph link", rel)
-			}
-			to := compwire.MsgStr(p[1], compwire.VarValueFieldStringValue)
-			at := compwire.MsgStr(p[2], compwire.VarValueFieldStringValue)
-			if fields, external := opts.Editor.Graphs[to]; external {
-				if manifest.GraphID2Path[to] != "" || containsString(row.Scripts, to) {
-					return fmt.Errorf("%s: external graph registration appears in project inventory", rel)
-				}
-				if err := validateExternalGraphLink(f, fields, at); err != nil {
-					return fmt.Errorf("%s: %w", rel, err)
-				}
-				return nil
-			}
-			target, ok := members[to]
-			if !ok || manifest.GraphID2Path[to] == "" {
-				return fmt.Errorf("%s: unknown graph link target %q", rel, to)
-			}
-			if to != gid && !containsString(row.Scripts, to) {
-				return fmt.Errorf("%s: graph link %q missing from Scripts dependency", rel, to)
-			}
-			if fn {
-				name := strings.TrimPrefix(compwire.MsgStr(f, compwire.FuncCallerFieldName), "Invoke ")
-				if target.functions[at] == "" || target.functions[at] != name {
-					return fmt.Errorf("%s: function %q does not belong to linked graph", rel, name)
-				}
-			} else if !target.fields[at] {
-				return fmt.Errorf("%s: property %q does not belong to linked graph", rel, at)
-			}
-			return nil
-		}); err != nil {
-			return fmt.Errorf("validate: %w", err)
-		}
-		return nil
-	}
-	workers := opts.Workers
-	if workers < 1 {
-		workers = 1
-	}
-	if workers > len(graphIDs) {
-		workers = len(graphIDs)
-	}
-	graphErrs := make([]error, len(graphIDs))
-	if workers <= 1 {
-		for i, gid := range graphIDs {
-			graphErrs[i] = checkGraph(gid, graphsByID[gid])
-		}
-	} else {
-		next := make(chan int)
-		var wg sync.WaitGroup
-		for range workers {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				for i := range next {
-					graphErrs[i] = checkGraph(graphIDs[i], graphsByID[graphIDs[i]])
-				}
-			}()
-		}
-		for i := range graphIDs {
-			next <- i
-		}
-		close(next)
-		wg.Wait()
-	}
-	for _, err := range graphErrs {
-		if err != nil {
-			return err
+// opcodeCode resolves a dialect opcode handle to its pinned
+// wire code for role/link tables keyed by code.
+func opcodeCode(op dialect.Opcode) uint64 {
+	code, _ := op.Code()
+	return code
+}
+
+var (
+	opInvokeGraphFunc = opcodeCode(dialect.OpInvokeGraphFunc)
+	opStartGraphFunc  = opcodeCode(dialect.OpStartGraphFunc)
+	opSetGraphField   = opcodeCode(dialect.OpSetGraphField)
+	opGetGraphField   = opcodeCode(dialect.OpGetGraphField)
+	opGlobalEntity    = opcodeCode(dialect.OpGlobalEntity)
+)
+
+func containsString(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
 		}
 	}
-	if err := validateForceExports(manifest, files); err != nil {
-		return err
-	}
-	return nil
+	return false
 }

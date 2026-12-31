@@ -11,9 +11,9 @@ import (
 )
 
 // DefaultWorkers is the default parallelism cap for compile work.
-// Measured on PVZ cold compile: 4 workers beat 8/16 (contention in
-// preencode/bindLower grows CPU totals without reducing wall time),
-// so defaults stay modest; callers may still pass explicit counts.
+// Measured on PVZ cold compile (V1): 4 workers beat 8/16
+// (contention grows CPU totals without reducing wall time), so
+// defaults stay modest; callers may still pass explicit counts.
 func DefaultWorkers() int {
 	n := runtime.NumCPU()
 	if n > 4 {
@@ -25,10 +25,25 @@ func DefaultWorkers() int {
 	return n
 }
 
+// Effective maps a caller-configured worker count to the
+// count the pool should run: <=0 means the default cap.
+// Pipeline stages take explicit counts (configurable via
+// backend/studiowrap config, Phase 9.6) instead of reading the
+// default themselves, so tuning stays a caller decision.
+// (Named Effective, not Resolve: lower/emit ban the Resolve
+// selector as a sema resolution entry point.)
+func Effective(workers int) int {
+	if workers <= 0 {
+		return DefaultWorkers()
+	}
+	return workers
+}
+
 // ForContext runs fn(worker, index) for every index in [0, jobs).
-// Work is claimed atomically so uneven graph sizes self-balance; results are
-// written into caller-owned per-index slots and merged by the caller in
-// canonical order. Cancellation stops new claims after the current item.
+// Work is claimed atomically so uneven per-item sizes self-balance;
+// results are written into caller-owned per-index slots and merged
+// by the caller in canonical order, so worker count never changes
+// output. Cancellation stops new claims after the current item.
 func ForContext(ctx context.Context, workers, jobs int, fn func(worker, index int)) {
 	if jobs <= 0 {
 		return

@@ -1,0 +1,282 @@
+{
+  "Path": "valid/ob56_switch.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": null,
+  "Graph": {
+    "Static": false,
+    "Name": "G",
+    "Body": [
+      {
+        "Async": false,
+        "Name": "F",
+        "NameSpan": {
+          "File": 1,
+          "Path": "valid/ob56_switch.fcg",
+          "StartByte": 17,
+          "EndByte": 18,
+          "StartLine": 2,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "value",
+              "NameSpan": {
+                "File": 1,
+                "Path": "valid/ob56_switch.fcg",
+                "StartByte": 19,
+                "EndByte": 24,
+                "StartLine": 2,
+                "StartCol": 10
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/ob56_switch.fcg",
+                    "StartByte": 25,
+                    "EndByte": 28,
+                    "StartLine": 2,
+                    "StartCol": 16
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/ob56_switch.fcg",
+                  "StartByte": 25,
+                  "EndByte": 28,
+                  "StartLine": 2,
+                  "StartCol": 16
+                }
+              },
+              "Default": {
+                "Kind": 1,
+                "Text": "0",
+                "Neg": false,
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/ob56_switch.fcg",
+                  "StartByte": 31,
+                  "EndByte": 32,
+                  "StartLine": 2,
+                  "StartCol": 22
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "valid/ob56_switch.fcg",
+                "StartByte": 19,
+                "EndByte": 32,
+                "StartLine": 2,
+                "StartCol": 10
+              }
+            }
+          ],
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Subject": {
+                "Name": "value",
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/ob56_switch.fcg",
+                  "StartByte": 47,
+                  "EndByte": 52,
+                  "StartLine": 3,
+                  "StartCol": 12
+                }
+              },
+              "Clauses": [
+                {
+                  "Value": {
+                    "Kind": 1,
+                    "Text": "1",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/ob56_switch.fcg",
+                      "StartByte": 64,
+                      "EndByte": 65,
+                      "StartLine": 4,
+                      "StartCol": 10
+                    }
+                  },
+                  "Body": [
+                    {
+                      "Kind": 1,
+                      "Callee": {
+                        "Name": "Foo",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/ob56_switch.fcg",
+                          "StartByte": 73,
+                          "EndByte": 76,
+                          "StartLine": 5,
+                          "StartCol": 7
+                        }
+                      },
+                      "Args": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/ob56_switch.fcg",
+                        "StartByte": 73,
+                        "EndByte": 78,
+                        "StartLine": 5,
+                        "StartCol": 7
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/ob56_switch.fcg",
+                    "StartByte": 59,
+                    "EndByte": 63,
+                    "StartLine": 4,
+                    "StartCol": 5
+                  }
+                },
+                {
+                  "Value": {
+                    "Kind": 1,
+                    "Text": "2",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/ob56_switch.fcg",
+                      "StartByte": 88,
+                      "EndByte": 89,
+                      "StartLine": 6,
+                      "StartCol": 10
+                    }
+                  },
+                  "Body": [
+                    {
+                      "Kind": 1,
+                      "Callee": {
+                        "Name": "Bar",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/ob56_switch.fcg",
+                          "StartByte": 97,
+                          "EndByte": 100,
+                          "StartLine": 7,
+                          "StartCol": 7
+                        }
+                      },
+                      "Args": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/ob56_switch.fcg",
+                        "StartByte": 97,
+                        "EndByte": 102,
+                        "StartLine": 7,
+                        "StartCol": 7
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/ob56_switch.fcg",
+                    "StartByte": 83,
+                    "EndByte": 87,
+                    "StartLine": 6,
+                    "StartCol": 5
+                  }
+                },
+                {
+                  "Value": null,
+                  "Body": [
+                    {
+                      "Kind": 1,
+                      "Callee": {
+                        "Name": "Baz",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/ob56_switch.fcg",
+                          "StartByte": 122,
+                          "EndByte": 125,
+                          "StartLine": 9,
+                          "StartCol": 7
+                        }
+                      },
+                      "Args": null,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/ob56_switch.fcg",
+                        "StartByte": 122,
+                        "EndByte": 127,
+                        "StartLine": 9,
+                        "StartCol": 7
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/ob56_switch.fcg",
+                    "StartByte": 107,
+                    "EndByte": 114,
+                    "StartLine": 8,
+                    "StartCol": 5
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "valid/ob56_switch.fcg",
+                "StartByte": 40,
+                "EndByte": 133,
+                "StartLine": 3,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "valid/ob56_switch.fcg",
+            "StartByte": 34,
+            "EndByte": 137,
+            "StartLine": 2,
+            "StartCol": 25
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "valid/ob56_switch.fcg",
+          "StartByte": 12,
+          "EndByte": 137,
+          "StartLine": 2,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": null,
+    "Span_": {
+      "File": 1,
+      "Path": "valid/ob56_switch.fcg",
+      "StartByte": 0,
+      "EndByte": 139,
+      "StartLine": 1,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "valid/ob56_switch.fcg",
+    "StartByte": 0,
+    "EndByte": 140,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

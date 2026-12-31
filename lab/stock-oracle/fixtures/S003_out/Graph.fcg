@@ -1,0 +1,15 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph OutForms {
+  func Producer(out var a int, out var b string) {
+    a = 7
+    b = "ok"
+  }
+
+  func Caller() int {
+    var total int = 0
+    Producer(out var x, out var s)
+    total = x
+    return total
+  }
+}

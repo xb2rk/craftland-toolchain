@@ -1,0 +1,17 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func A(value Number) BigFloat { var r BigFloat = value
+    return r }
+  func B(bf BigFloat) Number { var n Number = bf
+    return n }
+  func TakeN(v Number) int { return 1 }
+  func C(bf BigFloat) int { return TakeN(bf) }
+  func D() int { return TakeN(42) }
+  func E(v int64) Number { var x Number = v
+    return x }
+  func F(v float) Number { var x Number = v
+    return x }
+  func G(v Number) int { return TakeN(v) }
+  func H(v int) BigFloat { var x BigFloat = v
+    return x }
+}

@@ -1,0 +1,6 @@
+import "./AmbA.fcc" as Same
+import "./AmbB.fcc" as Same
+
+static graph DupAliasGraph {
+  Value int = 0
+}

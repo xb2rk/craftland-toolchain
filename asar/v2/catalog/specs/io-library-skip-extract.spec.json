@@ -1,0 +1,41 @@
+{
+  "id": "io-library-skip-extract",
+  "title": "Trial P3: skip .library re-extract and force-copy when cache is already current",
+  "description": "Phase 12 P3: every open, loadProject force-copies each official .library from the ExtraDataRoot package dir (CopyFileSync + .meta) and loadLibrary then JSZip-loads the whole zip in memory, parses manifest.json, deletes Cache/<name> and re-unzips everything, for every library. (a) Force-copy only when the destination is missing, size differs, or the source is newer (size+mtimeMs, the same fields fe.v fingerprints). (b) loadLibrary: when Cache/<name>/.fc-lib-marker matches the zip size+mtimeMs and the extracted manifest.json parses with UUID==filename, reuse the extracted manifest and skip both the in-memory zip load and the delete+unzip; otherwise stock path, writing the marker after a successful unzip. Registration (addLibraryGFiles, ResPackages, UgcItems) is untouched and still runs every open from the same manifest object shape. Marker mismatch, corrupt extracted manifest, or readOnly with missing cache all fall through to stock behavior. Gate: warm opens show lp-loadpackage-fire/official phases down, library contents identical in the tree, no missing-preview or ResPackage errors.",
+  "risk": "medium",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0-lib-head",
+          "count": 1,
+          "find": "let r,a=Ce.FileName(e,!1),s=Ce.JoinPath(this.projectFolder,\"Cache\",a);try{if(\"ff.library\"===a)return null;let e=Ce.ReadFileSync(i);",
+          "replace": "let r,__fcSkip=false,a=Ce.FileName(e,!1),s=Ce.JoinPath(this.projectFolder,\"Cache\",a);try{if(\"ff.library\"===a)return null;try{const __st=Ce.StatSync(i);if(__st){const __sig=__st.size+\":\"+__st.mtimeMs,__mk=Ce.JoinPath(s,\".fc-lib-marker\");if(Ce.ExistsSync(__mk)&&Ce.ReadFileSync(__mk,\"utf8\")===__sig){const __mf=Ce.JoinPath(s,\"manifest.json\");if(Ce.ExistsSync(__mf)){const __mr=JSON.parse(Ce.ReadFileSync(__mf,\"utf8\"));if(__mr&&__mr.UUID===a)r=__mr,__fcSkip=true}}}}catch(_){}if(!__fcSkip){let e=Ce.ReadFileSync(i);"
+        },
+        {
+          "id": "t0p1-lib-head-close",
+          "count": 1,
+          "find": "if(r.UUID!=a)return console.log(`skip library since file name not same: ${a}`),null}catch(u){return null}",
+          "replace": "if(r.UUID!=a)return console.log(`skip library since file name not same: ${a}`),null}}catch(u){return null}"
+        },
+        {
+          "id": "t0p2-lib-unzip",
+          "count": 1,
+          "find": ",!this.readOnly)try{o.ik.DeleteDirectory(s),await Ce.UnzipAsync(i,s)}catch(u){return null}try{console.log(\"manifest\",r);",
+          "replace": ",!this.readOnly&&!__fcSkip)try{o.ik.DeleteDirectory(s),await Ce.UnzipAsync(i,s);try{const __st=Ce.StatSync(i);__st&&Ce.WriteFileSync(Ce.JoinPath(s,\".fc-lib-marker\"),__st.size+\":\"+__st.mtimeMs,\"utf8\")}catch(_){}}catch(u){return null}try{console.log(\"manifest\",r);"
+        },
+        {
+          "id": "t0p3-force-copy",
+          "count": 1,
+          "find": "if(\"library\"===t.type&&t.import===L.Yz.force){let i=Ce.JoinPath(l,t.name,t.path);Ce.CopyFileSync(i,e),Ce.CopyFileSync(i+\".meta\",e+\".meta\")}",
+          "replace": "if(\"library\"===t.type&&t.import===L.Yz.force){let i=Ce.JoinPath(l,t.name,t.path);const __fcD=Ce.ExistsSync(e)?Ce.StatSync(e):null,__fcQ=Ce.ExistsSync(i)?Ce.StatSync(i):null;if(!__fcD||!__fcQ||__fcD.size!==__fcQ.size||__fcQ.mtimeMs>__fcD.mtimeMs)Ce.CopyFileSync(i,e),Ce.CopyFileSync(i+\".meta\",e+\".meta\")}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1254 @@
+{
+  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "StdLibrary",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+        "StartByte": 0,
+        "EndByte": 37,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"./Types.fcc\"",
+      "Alias": "Types",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+        "StartByte": 38,
+        "EndByte": 67,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Probe",
+    "Body": [
+      {
+        "Name": "_Initial",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+          "StartByte": 110,
+          "EndByte": 118,
+          "StartLine": 6,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 2,
+            "Name": "int",
+            "Family": 0,
+            "Args": null,
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+              "StartByte": 119,
+              "EndByte": 122,
+              "StartLine": 6,
+              "StartCol": 12
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+            "StartByte": 119,
+            "EndByte": 122,
+            "StartLine": 6,
+            "StartCol": 12
+          }
+        },
+        "Init": {
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "Stage",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 125,
+                "EndByte": 130,
+                "StartLine": 6,
+                "StartCol": 18
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+              "StartByte": 125,
+              "EndByte": 130,
+              "StartLine": 6,
+              "StartCol": 18
+            }
+          },
+          "Name": "Ready",
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+            "StartByte": 125,
+            "EndByte": 136,
+            "StartLine": 6,
+            "StartCol": 18
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+          "StartByte": 110,
+          "EndByte": 136,
+          "StartLine": 6,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Try",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+          "StartByte": 145,
+          "EndByte": 148,
+          "StartLine": 8,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "x",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 149,
+                "EndByte": 150,
+                "StartLine": 8,
+                "StartCol": 12
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 151,
+                    "EndByte": 154,
+                    "StartLine": 8,
+                    "StartCol": 14
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 151,
+                  "EndByte": 154,
+                  "StartLine": 8,
+                  "StartCol": 14
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 149,
+                "EndByte": 154,
+                "StartLine": 8,
+                "StartCol": 12
+              }
+            },
+            {
+              "Out": true,
+              "Name": "result",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 164,
+                "EndByte": 170,
+                "StartLine": 8,
+                "StartCol": 27
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 171,
+                    "EndByte": 174,
+                    "StartLine": 8,
+                    "StartCol": 34
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 171,
+                  "EndByte": 174,
+                  "StartLine": 8,
+                  "StartCol": 34
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 156,
+                "EndByte": 174,
+                "StartLine": 8,
+                "StartCol": 19
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "bool",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 176,
+                "EndByte": 180,
+                "StartLine": 8,
+                "StartCol": 39
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+              "StartByte": 176,
+              "EndByte": 180,
+              "StartLine": 8,
+              "StartCol": 39
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Op": 1,
+              "Target": {
+                "Name": "result",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 187,
+                  "EndByte": 193,
+                  "StartLine": 9,
+                  "StartCol": 5
+                }
+              },
+              "Value": {
+                "Name": "x",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 196,
+                  "EndByte": 197,
+                  "StartLine": 9,
+                  "StartCol": 14
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 187,
+                "EndByte": 197,
+                "StartLine": 9,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Kind": 6,
+                "Text": "true",
+                "Neg": false,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 209,
+                  "EndByte": 213,
+                  "StartLine": 10,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 202,
+                "EndByte": 213,
+                "StartLine": 10,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+            "StartByte": 181,
+            "EndByte": 217,
+            "StartLine": 8,
+            "StartCol": 44
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+          "StartByte": 140,
+          "EndByte": 217,
+          "StartLine": 8,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "ReadStage",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+          "StartByte": 226,
+          "EndByte": 235,
+          "StartLine": 13,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": null,
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "Stage",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 238,
+                "EndByte": 243,
+                "StartLine": 13,
+                "StartCol": 20
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+              "StartByte": 238,
+              "EndByte": 243,
+              "StartLine": 13,
+              "StartCol": 20
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Object": {
+                  "Name": "Stage",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 257,
+                    "EndByte": 262,
+                    "StartLine": 14,
+                    "StartCol": 12
+                  }
+                },
+                "Name": "Ready",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 263,
+                  "EndByte": 268,
+                  "StartLine": 14,
+                  "StartCol": 18
+                },
+                "DotSpan": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 262,
+                  "EndByte": 263,
+                  "StartLine": 14,
+                  "StartCol": 17
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 257,
+                  "EndByte": 268,
+                  "StartLine": 14,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 250,
+                "EndByte": 268,
+                "StartLine": 14,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+            "StartByte": 244,
+            "EndByte": 272,
+            "StartLine": 13,
+            "StartCol": 26
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+          "StartByte": 221,
+          "EndByte": 272,
+          "StartLine": 13,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Exercise",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+          "StartByte": 281,
+          "EndByte": 289,
+          "StartLine": 17,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "n",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 290,
+                "EndByte": 291,
+                "StartLine": 17,
+                "StartCol": 17
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 292,
+                    "EndByte": 295,
+                    "StartLine": 17,
+                    "StartCol": 19
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 292,
+                  "EndByte": 295,
+                  "StartLine": 17,
+                  "StartCol": 19
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 290,
+                "EndByte": 295,
+                "StartLine": 17,
+                "StartCol": 17
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 297,
+                "EndByte": 300,
+                "StartLine": 17,
+                "StartCol": 24
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+              "StartByte": 297,
+              "EndByte": 300,
+              "StartLine": 17,
+              "StartCol": 24
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Kind": 1,
+              "Callee": {
+                "Name": "ReadStage",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 307,
+                  "EndByte": 316,
+                  "StartLine": 18,
+                  "StartCol": 5
+                }
+              },
+              "Args": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 307,
+                "EndByte": 318,
+                "StartLine": 18,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "state",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 327,
+                  "EndByte": 332,
+                  "StartLine": 19,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Callee": {
+                    "Name": "ReadStage",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 335,
+                      "EndByte": 344,
+                      "StartLine": 19,
+                      "StartCol": 17
+                    }
+                  },
+                  "Args": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 335,
+                    "EndByte": 346,
+                    "StartLine": 19,
+                    "StartCol": 17
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 323,
+                  "EndByte": 346,
+                  "StartLine": 19,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 323,
+                "EndByte": 346,
+                "StartLine": 19,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "ok",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 355,
+                  "EndByte": 357,
+                  "StartLine": 20,
+                  "StartCol": 9
+                },
+                "Type": null,
+                "Init": {
+                  "Callee": {
+                    "Name": "Try",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 360,
+                      "EndByte": 363,
+                      "StartLine": 20,
+                      "StartCol": 14
+                    }
+                  },
+                  "Args": [
+                    {
+                      "Name": "n",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 364,
+                        "EndByte": 365,
+                        "StartLine": 20,
+                        "StartCol": 18
+                      }
+                    },
+                    {
+                      "Name": "captured",
+                      "NameSpan": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 375,
+                        "EndByte": 383,
+                        "StartLine": 20,
+                        "StartCol": 29
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 367,
+                        "EndByte": 383,
+                        "StartLine": 20,
+                        "StartCol": 21
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 360,
+                    "EndByte": 384,
+                    "StartLine": 20,
+                    "StartCol": 14
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 351,
+                  "EndByte": 384,
+                  "StartLine": 20,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 351,
+                "EndByte": 384,
+                "StartLine": 20,
+                "StartCol": 5
+              }
+            },
+            {
+              "Cond": {
+                "Op": 12,
+                "Left": {
+                  "Callee": {
+                    "Name": "Try",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 392,
+                      "EndByte": 395,
+                      "StartLine": 21,
+                      "StartCol": 8
+                    }
+                  },
+                  "Args": [
+                    {
+                      "Name": "captured",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 396,
+                        "EndByte": 404,
+                        "StartLine": 21,
+                        "StartCol": 12
+                      }
+                    },
+                    {
+                      "Name": "first",
+                      "NameSpan": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 414,
+                        "EndByte": 419,
+                        "StartLine": 21,
+                        "StartCol": 30
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 406,
+                        "EndByte": 419,
+                        "StartLine": 21,
+                        "StartCol": 22
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 392,
+                    "EndByte": 420,
+                    "StartLine": 21,
+                    "StartCol": 8
+                  }
+                },
+                "Right": {
+                  "Op": 10,
+                  "Left": {
+                    "Name": "first",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 424,
+                      "EndByte": 429,
+                      "StartLine": 21,
+                      "StartCol": 40
+                    }
+                  },
+                  "Right": {
+                    "Kind": 1,
+                    "Text": "0",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 432,
+                      "EndByte": 433,
+                      "StartLine": 21,
+                      "StartCol": 48
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 430,
+                    "EndByte": 431,
+                    "StartLine": 21,
+                    "StartCol": 46
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 424,
+                    "EndByte": 433,
+                    "StartLine": 21,
+                    "StartCol": 40
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 421,
+                  "EndByte": 423,
+                  "StartLine": 21,
+                  "StartCol": 37
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 392,
+                  "EndByte": 433,
+                  "StartLine": 21,
+                  "StartCol": 8
+                }
+              },
+              "Then": {
+                "Stmts": [
+                  {
+                    "Decl": {
+                      "Name": "inner",
+                      "NameSpan": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 446,
+                        "EndByte": 451,
+                        "StartLine": 22,
+                        "StartCol": 11
+                      },
+                      "Type": null,
+                      "Init": {
+                        "Name": "first",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                          "StartByte": 454,
+                          "EndByte": 459,
+                          "StartLine": 22,
+                          "StartCol": 19
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 442,
+                        "EndByte": 459,
+                        "StartLine": 22,
+                        "StartCol": 7
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 442,
+                      "EndByte": 459,
+                      "StartLine": 22,
+                      "StartCol": 7
+                    }
+                  },
+                  {
+                    "Value": {
+                      "Name": "inner",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 473,
+                        "EndByte": 478,
+                        "StartLine": 23,
+                        "StartCol": 14
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 466,
+                      "EndByte": 478,
+                      "StartLine": 23,
+                      "StartCol": 7
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 434,
+                  "EndByte": 484,
+                  "StartLine": 21,
+                  "StartCol": 50
+                }
+              },
+              "Else": {
+                "Cond": {
+                  "Callee": {
+                    "Name": "Try",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 493,
+                      "EndByte": 496,
+                      "StartLine": 24,
+                      "StartCol": 15
+                    }
+                  },
+                  "Args": [
+                    {
+                      "Name": "n",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 497,
+                        "EndByte": 498,
+                        "StartLine": 24,
+                        "StartCol": 19
+                      }
+                    },
+                    {
+                      "Name": "second",
+                      "NameSpan": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 508,
+                        "EndByte": 514,
+                        "StartLine": 24,
+                        "StartCol": 30
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 500,
+                        "EndByte": 514,
+                        "StartLine": 24,
+                        "StartCol": 22
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 493,
+                    "EndByte": 515,
+                    "StartLine": 24,
+                    "StartCol": 15
+                  }
+                },
+                "Then": {
+                  "Stmts": [
+                    {
+                      "Value": {
+                        "Name": "second",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                          "StartByte": 531,
+                          "EndByte": 537,
+                          "StartLine": 25,
+                          "StartCol": 14
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 524,
+                        "EndByte": 537,
+                        "StartLine": 25,
+                        "StartCol": 7
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 516,
+                    "EndByte": 543,
+                    "StartLine": 24,
+                    "StartCol": 38
+                  }
+                },
+                "Else": null,
+                "ElseSpan": {
+                  "File": 0,
+                  "Path": "",
+                  "StartByte": 0,
+                  "EndByte": 0,
+                  "StartLine": 0,
+                  "StartCol": 0
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 490,
+                  "EndByte": 543,
+                  "StartLine": 24,
+                  "StartCol": 12
+                }
+              },
+              "ElseSpan": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 485,
+                "EndByte": 489,
+                "StartLine": 24,
+                "StartCol": 7
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 389,
+                "EndByte": 543,
+                "StartLine": 21,
+                "StartCol": 5
+              }
+            },
+            {
+              "Cond": {
+                "Op": 12,
+                "Left": {
+                  "Name": "ok",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 551,
+                    "EndByte": 553,
+                    "StartLine": 27,
+                    "StartCol": 8
+                  }
+                },
+                "Right": {
+                  "Op": 6,
+                  "Left": {
+                    "Value": {
+                      "Value": {
+                        "Name": "state",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                          "StartByte": 558,
+                          "EndByte": 563,
+                          "StartLine": 27,
+                          "StartCol": 15
+                        }
+                      },
+                      "Type": {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 2,
+                          "Name": "int",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                            "StartByte": 567,
+                            "EndByte": 570,
+                            "StartLine": 27,
+                            "StartCol": 24
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                          "StartByte": 567,
+                          "EndByte": 570,
+                          "StartLine": 27,
+                          "StartCol": 24
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 558,
+                        "EndByte": 570,
+                        "StartLine": 27,
+                        "StartCol": 15
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 557,
+                      "EndByte": 571,
+                      "StartLine": 27,
+                      "StartCol": 14
+                    }
+                  },
+                  "Right": {
+                    "Kind": 1,
+                    "Text": "0",
+                    "Neg": false,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 575,
+                      "EndByte": 576,
+                      "StartLine": 27,
+                      "StartCol": 32
+                    }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 572,
+                    "EndByte": 574,
+                    "StartLine": 27,
+                    "StartCol": 29
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                    "StartByte": 557,
+                    "EndByte": 576,
+                    "StartLine": 27,
+                    "StartCol": 14
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 554,
+                  "EndByte": 556,
+                  "StartLine": 27,
+                  "StartCol": 11
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 551,
+                  "EndByte": 576,
+                  "StartLine": 27,
+                  "StartCol": 8
+                }
+              },
+              "Then": {
+                "Stmts": [
+                  {
+                    "Value": {
+                      "Name": "captured",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 592,
+                        "EndByte": 600,
+                        "StartLine": 28,
+                        "StartCol": 14
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                      "StartByte": 585,
+                      "EndByte": 600,
+                      "StartLine": 28,
+                      "StartCol": 7
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 577,
+                  "EndByte": 606,
+                  "StartLine": 27,
+                  "StartCol": 34
+                }
+              },
+              "Else": null,
+              "ElseSpan": {
+                "File": 0,
+                "Path": "",
+                "StartByte": 0,
+                "EndByte": 0,
+                "StartLine": 0,
+                "StartCol": 0
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 548,
+                "EndByte": 606,
+                "StartLine": 27,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Name": "first",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                  "StartByte": 618,
+                  "EndByte": 623,
+                  "StartLine": 30,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                "StartByte": 611,
+                "EndByte": 623,
+                "StartLine": 30,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+            "StartByte": 301,
+            "EndByte": 627,
+            "StartLine": 17,
+            "StartCol": 28
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+          "StartByte": 276,
+          "EndByte": 627,
+          "StartLine": 17,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": [
+      {
+        "Kind": 1,
+        "Name": "platform_server",
+        "Type": null,
+        "Types": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+          "StartByte": 69,
+          "EndByte": 86,
+          "StartLine": 4,
+          "StartCol": 1
+        }
+      }
+    ],
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+      "StartByte": 69,
+      "EndByte": 629,
+      "StartLine": 4,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+    "StartByte": 0,
+    "EndByte": 630,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

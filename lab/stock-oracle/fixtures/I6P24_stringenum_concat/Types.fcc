@@ -1,0 +1,5 @@
+[element string]
+enum Mood {
+  Calm = "calm"
+  Bright = "bright"
+}

@@ -1,0 +1,4 @@
+[platform_server]
+graph Main {
+  func G(out var a int = 1) bool { a = 2; return true }
+}

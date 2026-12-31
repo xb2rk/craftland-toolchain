@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run(a BigFloat, b int) BigFloat {
+    var x BigFloat = a
+    x %= b
+    return x
+  }
+}

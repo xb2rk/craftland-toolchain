@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Math.fcc" as Math
+
+static graph AmbiguousImport {
+  func Run() Number {
+    return Log(2.0, 3.0)
+  }
+}

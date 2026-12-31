@@ -1,158 +1,116 @@
-// Package alloc owns deterministic, key-addressed ID allocation for the
-// compiler (wave V2-3b, D-047/D-048).
-//
-// The allocator assigns every symbol a stable ID derived from its
-// namespace and canonical name/signature (or derived-type key) in
-// [effective seed + 1, 2^53 - 1]. Adding, removing or reordering
-// unrelated graph bodies therefore never changes an existing symbol ID,
-// which is the prerequisite for the machine-local per-graph cache.
-// Collisions and reserved EditorGen IDs are resolved by deterministic
-// keyed probing; exhausting the range is fail-closed through Exceeded.
-//
-// This package intentionally depends only on the syntax index model.
-// The former back-pointer to the editor snapshot is gone: callers pass
-// the editor-derived allocation inputs (floor, reserved IDs, tuple
-// assembly) explicitly through Editor, and read editor semantics from
-// their own editor handle. Per-graph bind facts and element-enum
-// witnesses are recorded in the same Allocator because their lifecycle
-// is the allocator lifecycle (created with the editor allocation, read
-// by dependency indexing and the L2 codec under the same freeze rules).
 package alloc
 
 import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
-	"sync"
 
-	"craftland/compiler/internal/syntax"
+	"craftland/compiler/internal/dialect"
 )
 
-type eventSite struct{ file, name string }
-
-// Allocator is the deterministic ID assignment for one compilation.
-// Types, Props and Events are the named spaces; derived holds internened
-// structural types; facts/elements are the per-file bind records the
-// symbol phase and lowering workers populate under the freeze rules.
-type Allocator struct {
-	SeedEff        uint64
-	Types          map[string]uint64
-	Props          map[string]uint64
-	Events         map[string]uint64
-	eventSites     map[eventSite]uint64
-	Order          []string // allocation trace, for audit/debugging
-	Exceeded       bool
-	reserved       map[uint64]bool
-	derived        map[string]DerivedType
-	facts          map[string]*Facts
-	elements       map[string]EnumValue
-	elementStorage map[string]uint64
-	Debug          bool
-	frozen         bool // derived/runtime IDs are immutable
-	missingMu      sync.Mutex
-	missingTypes   map[string]bool // requests made after freeze, fail-closed
-	taken          map[uint64]string
-}
+// Space is a named allocation space. The string value is the hash
+// namespace byte-for-byte (V1: "type", "prop", "event"), so it is
+// part of the ID contract, not a display label.
+type Space string
 
 const (
-	allocFloor  = 100000
-	StableMaxID = (uint64(1) << 53) - 1
+	SpaceType  Space = "type"
+	SpaceProp  Space = "prop"
+	SpaceEvent Space = "event"
 )
 
-// NewAllocator returns an empty allocator at an effective seed, for
-// tests and probes that need the ID mechanics without a full index.
-func NewAllocator(seedEff uint64) *Allocator {
+// FormatVersion identifies the StableHash byte format. Cache
+// keys embed it (Phase 9.1b) so a format change busts L3
+// entries instead of silently reusing numbers from another
+// scheme. Bump only when the hash input format changes.
+const FormatVersion = "stablehash-v1"
+
+// maxCollisionRounds bounds the keyed-salt probe in StableID
+// (V2 policy lesson): a key whose first 1024 candidate slots are
+// all reserved or taken fails closed via Exceeded instead of
+// scanning an unbounded range. With the 2^53-scale span, reaching
+// the bound needs 1024 consecutive collisions for one key.
+const maxCollisionRounds = 1024
+
+// Allocator assigns deterministic IDs for one compilation. The
+// named spaces are keyed by caller-built identity strings (for
+// example module-qualified type identities from the sema registry),
+// never by bare names alone: two modules may declare the same type
+// name and must receive different IDs.
+//
+// All identity arithmetic is in the dialect.ID domain (int64);
+// uint64 appears only inside StableHash, the byte-level hash the
+// ID is derived from. The seed passed to New is already the
+// effective seed (editor UIDSeed raised to dialect.IDFloor,
+// computed by the toolchain Generation), and reserved holds
+// editor-owned IDs probing must skip.
+type Allocator struct {
+	seedEff  dialect.ID
+	reserved map[dialect.ID]bool
+	taken    map[dialect.ID]string
+	spaces   map[Space]map[string]dialect.ID
+	derived  map[string]DerivedType
+	frozen   bool
+	missing  map[string]bool
+	exceeded bool
+}
+
+// New builds an empty allocator. reserved holds editor-owned IDs
+// that probing must skip. The reserved set is copied.
+func New(seedEff dialect.ID, reserved map[dialect.ID]bool) *Allocator {
+	res := make(map[dialect.ID]bool, len(reserved))
+	for id := range reserved {
+		res[id] = true
+	}
 	return &Allocator{
-		SeedEff:        seedEff,
-		Types:          map[string]uint64{},
-		Props:          map[string]uint64{},
-		Events:         map[string]uint64{},
-		reserved:       map[uint64]bool{},
-		elements:       map[string]EnumValue{},
-		elementStorage: map[string]uint64{},
+		seedEff:  seedEff,
+		reserved: res,
+		taken:    map[dialect.ID]string{},
+		spaces:   map[Space]map[string]dialect.ID{},
+		derived:  map[string]DerivedType{},
 	}
 }
 
-// Index is the allocation input: the indexed files in project order.
-// Order is the file order from the index builder; allocation itself
-// runs in import-topological order derived from Files.
-type Index struct {
-	Files map[string]*syntax.FileIndex
-	Order []string
+// Exceeded reports whether the allocatable range was exhausted
+// (seed at/above the ceiling, or no free ID found within the
+// bounded probe). Session turns this into a diagnostic; the
+// allocator never reports on its own.
+func (a *Allocator) Exceeded() bool { return a.exceeded }
+
+// StableHash is the deterministic keyed hash behind StableID:
+// sha256(namespace || 0 || key || 0 || salt), first 8 bytes
+// big-endian, masked to dialect.MaxStableID. Exported so tests and
+// diagnostics can reproduce candidate IDs from the documented
+// formula (the V1 byte format, preserved for ID parity; the salt
+// is decimal text — V2's binary-salt variant is deliberately not
+// adopted because the byte format is part of the cache contract).
+func StableHash(namespace, key string, salt uint64) uint64 {
+	h := sha256.New()
+	fmt.Fprintf(h, "%s\x00%s\x00%d", namespace, key, salt)
+	sum := h.Sum(nil)
+	return binary.BigEndian.Uint64(sum[:8]) & dialect.MaxStableID.Uint64()
 }
 
-// Editor carries the editor-derived allocation inputs. A nil Editor is
-// the editor-less allocation (no reserved IDs, default floor, no
-// derived/facts tables), matching the pre-extraction behavior.
-type Editor struct {
-	Floor         uint64
-	Reserved      map[uint64]bool
-	TupleAssembly bool
-}
-
-// ensureTaken builds the collision table from already-assigned named and
-// derived symbols. Every later allocation checks this table and reserved.
-func (a *Allocator) ensureTaken() {
-	if a.taken != nil {
-		return
-	}
-	a.taken = map[uint64]string{}
-	for _, space := range []struct {
-		name  string
-		items map[string]uint64
-	}{{"type", a.Types}, {"prop", a.Props}, {"event", a.Events}} {
-		for name, id := range space.items {
-			a.taken[id] = space.name + "\x00" + name
-		}
-	}
-	for name, t := range a.derived {
-		a.taken[t.ID] = "derived\x00" + name
-	}
-}
-
-func (a *Allocator) eventID(file, name string) uint64 {
-	if a.eventSites != nil {
-		if id := a.eventSites[eventSite{file, name}]; id != 0 {
-			return id
-		}
-	}
-	return a.Events[name]
-}
-
-// EventID returns the allocated ID for an event name, preferring the
-// per-site allocation when the same event name is declared in several
-// files.
-func (a *Allocator) EventID(file, name string) uint64 { return a.eventID(file, name) }
-
-// IsReserved reports whether id is in the editor-reserved set that
-// StableID probing must avoid.
-func (a *Allocator) IsReserved(id uint64) bool { return a.reserved[id] }
-
-// Reserve marks an ID as editor-reserved so StableID probing avoids it.
-func (a *Allocator) Reserve(id uint64) {
-	if a.reserved == nil {
-		a.reserved = map[uint64]bool{}
-	}
-	a.reserved[id] = true
-}
-
-// StableID derives a key-addressed ID in [SeedEff+1, 2^53-1]. Reordering
-// files or a graph body never changes a symbol's ID; reserved EditorGen IDs
-// and collisions probe deterministically with a keyed salt. Exhausting the
-// entire range is reported through Exceeded and fails closed.
-func (a *Allocator) StableID(namespace, key string) uint64 {
-	a.ensureTaken()
-	minID := a.SeedEff + 1
-	if minID > StableMaxID || StableMaxID < minID {
-		a.Exceeded = true
+// StableID derives a key-addressed ID in [seedEff+1,
+// dialect.MaxStableID], probing with a keyed salt past reserved
+// IDs and collisions, bounded by maxCollisionRounds. It returns
+// 0 (and sets Exceeded) only when the range is empty or the bound
+// is exhausted. A key's slot sequence depends only on its
+// namespace+key, the seed and the reserved set — never on when
+// other keys allocated — except that a slot already taken by a
+// different key is skipped, which is why bulk callers use
+// AllocateSet (sorted assignment) rather than raw StableID.
+func (a *Allocator) StableID(namespace, key string) dialect.ID {
+	if a.seedEff >= dialect.MaxStableID {
+		a.exceeded = true
 		return 0
 	}
-	span := StableMaxID - minID + 1
-	for salt := uint64(0); salt < span; salt++ {
-		h := stableHash(namespace, key, salt)
-		id := minID + h%span
+	minID := a.seedEff + 1
+	span := uint64(dialect.MaxStableID - a.seedEff) // == MaxStableID-minID+1
+	for salt := uint64(0); salt < maxCollisionRounds; salt++ {
+		id := minID + dialect.ID(StableHash(namespace, key, salt)%span)
 		if id == 0 || a.reserved[id] {
 			continue
 		}
@@ -162,241 +120,78 @@ func (a *Allocator) StableID(namespace, key string) uint64 {
 		a.taken[id] = namespace + "\x00" + key
 		return id
 	}
-	a.Exceeded = true
+	a.exceeded = true
 	return 0
 }
 
-// StableHash is the deterministic keyed hash behind StableID,
-// exported for diagnostics and allocation tests that must reproduce
-// candidate IDs.
-func StableHash(namespace, key string, salt uint64) uint64 {
-	return stableHash(namespace, key, salt)
+// IDFor returns the allocated ID for an identity in a space.
+func (a *Allocator) IDFor(space Space, identity string) (dialect.ID, bool) {
+	if m, ok := a.spaces[space]; ok {
+		id, ok := m[identity]
+		return id, ok
+	}
+	return 0, false
 }
 
-func stableHash(namespace, key string, salt uint64) uint64 {
-	h := sha256.New()
-	fmt.Fprintf(h, "%s\x00%s\x00%d", namespace, key, salt)
-	sum := h.Sum(nil)
-	return binary.BigEndian.Uint64(sum[:8]) & StableMaxID
+// TypeID is IDFor(SpaceType, identity).
+func (a *Allocator) TypeID(identity string) (dialect.ID, bool) {
+	return a.IDFor(SpaceType, identity)
 }
 
-// Allocate assigns IDs for idx in deterministic topo order with no
-// editor inputs. seed is the raw UIDSeed from the symbol mirror.
-func Allocate(idx Index, seed uint64) *Allocator {
-	return AllocateWithEditor(idx, seed, nil)
+// Allocate returns the ID for an identity, allocating it on first
+// use. Re-allocating the same identity is idempotent. It returns 0
+// only when the range is exhausted (see Exceeded).
+func (a *Allocator) Allocate(space Space, identity string) dialect.ID {
+	if id, ok := a.IDFor(space, identity); ok {
+		return id
+	}
+	id := a.StableID(string(space), identity)
+	if id == 0 {
+		return 0
+	}
+	m, ok := a.spaces[space]
+	if !ok {
+		m = map[string]dialect.ID{}
+		a.spaces[space] = m
+	}
+	m[identity] = id
+	return id
 }
 
-// AllocateWithEditor is Allocate with editor-derived inputs. The
-// effective seed is max(seed, floor), where floor is the editor
-// profile floor when present and allocFloor otherwise. A non-nil
-// editor also enables the derived-type and facts tables.
-func AllocateWithEditor(idx Index, seed uint64, e *Editor) *Allocator {
-	eff := seed
-	floor := uint64(allocFloor)
-	if e != nil && e.Floor != 0 {
-		floor = e.Floor
-	}
-	if eff < floor {
-		eff = floor
-	}
-	res := &Allocator{
-		SeedEff:  eff,
-		Types:    map[string]uint64{},
-		Props:    map[string]uint64{},
-		Events:   map[string]uint64{},
-		reserved: map[uint64]bool{},
-	}
-	if e != nil {
-		res.derived = map[string]DerivedType{}
-		res.facts = map[string]*Facts{}
-		for id := range e.Reserved {
-			res.reserved[id] = true
+// BulkItem is one allocation request in an unordered batch. The
+// batch is a set: AllocateSet's result depends only on the set of
+// identities, never on slice order.
+type BulkItem struct {
+	Space    Space
+	Identity string
+}
+
+// AllocateSet allocates a batch of identities as a pure function
+// of the identity set: items are deduplicated and assigned in
+// (space, identity) sorted order, so probing outcomes (the only
+// order-sensitive step) are reproducible regardless of the order
+// the caller collected them in. The returned slice aligns with
+// the input order. Repeated identities dedupe through Allocate,
+// so a second identical batch returns identical IDs. This is the
+// bulk entry point for the sema symbol phase.
+func (a *Allocator) AllocateSet(items []BulkItem) []dialect.ID {
+	sorted := slices.Clone(items)
+	slices.SortFunc(sorted, func(x, y BulkItem) int {
+		if c := strings.Compare(string(x.Space), string(y.Space)); c != 0 {
+			return c
 		}
-	}
-	eventCounts := map[string]int{}
-	for _, file := range topoOrder(idx) {
-		fi := idx.Files[file]
-		if fi == nil {
+		return strings.Compare(x.Identity, y.Identity)
+	})
+	byItem := make(map[BulkItem]dialect.ID, len(sorted))
+	for _, it := range sorted {
+		if _, ok := byItem[it]; ok {
 			continue
 		}
-		for _, d := range fi.Decls {
-			if d.Kind == "event" && d.Name != "" {
-				eventCounts[d.Name]++
-			}
-		}
+		byItem[it] = a.Allocate(it.Space, it.Identity)
 	}
-	alloc := func(space map[string]uint64, namespace, key, why string) {
-		if _, dup := space[key]; dup {
-			return
-		}
-		id := res.StableID(namespace, key)
-		if id == 0 {
-			res.Exceeded = true
-			return
-		}
-		space[key] = id
-		res.Order = append(res.Order, fmt.Sprintf("%s=%d (%s)", key, id, why))
+	out := make([]dialect.ID, len(items))
+	for i, it := range items {
+		out[i] = byItem[it]
 	}
-
-	for _, file := range topoOrder(idx) {
-		fi := idx.Files[file]
-		if fi == nil {
-			continue
-		}
-		for _, d := range fi.Decls {
-			switch d.Kind {
-			case "type":
-				if e == nil && d.Name != "" {
-					alloc(res.Types, "type", d.Name, file)
-				}
-			case "enum", "alias", "funcpoint", "component":
-				// Stock TypeByID has no graph names (registration string
-				// space) and no tuple names (tuples are structural).
-				if d.Name != "" {
-					alloc(res.Types, "type", d.Name, file)
-				}
-			case "tuple":
-				if e != nil && e.TupleAssembly && d.Name != "" {
-					alloc(res.Types, "type", d.Name, file)
-				}
-			case "event":
-				if d.Name == "" {
-					continue
-				}
-				if eventCounts[d.Name] > 1 {
-					if res.eventSites == nil {
-						res.eventSites = map[eventSite]uint64{}
-					}
-					key := d.Name + "\x00" + file
-					id := res.StableID("event", key)
-					if id == 0 {
-						res.Exceeded = true
-						continue
-					}
-					res.eventSites[eventSite{file, d.Name}] = id
-					if res.Events[d.Name] == 0 {
-						res.Events[d.Name] = id
-					}
-					res.Order = append(res.Order, fmt.Sprintf("%s=%d (%s)", key, id, file))
-					continue
-				}
-				alloc(res.Events, "event", d.Name, file)
-			}
-			for _, m := range d.Members {
-				switch m.Kind {
-				case "field", "tuple-field":
-					// Stock PropNameIndex covers component fields only
-					// (Owner.Member); graph fields are locals, not props.
-					if m.Name != "" && (d.Kind == "component" || (d.Kind == "tuple" && res.Types[d.Name] != 0)) {
-						alloc(res.Props, "prop", d.Name+"."+m.Name, file)
-					}
-				case "event":
-					// Member events (listeners inside graphs) are not
-					// allocated event IDs by stock; only header-declared
-					// top-level events are. Keep them out of Events.
-					_ = m
-				}
-			}
-		}
-	}
-	return res
-}
-
-// topoOrder returns project files in import-topological order:
-// dependencies before dependents; ties (and cycles) broken by
-// slash-path sort so the order is a pure function of the index.
-func topoOrder(idx Index) []string {
-	// edges: file -> imported files (existing keys only)
-	deps := map[string][]string{}
-	for path, fi := range idx.Files {
-		seen := map[string]bool{}
-		for _, im := range fi.Imports {
-			if tgt := resolveImportTarget(path, im.Target, idx.Files); tgt != "" && tgt != path && !seen[tgt] {
-				seen[tgt] = true
-				deps[path] = append(deps[path], tgt)
-			}
-		}
-		sort.Strings(deps[path])
-	}
-	done := map[string]bool{}
-	order := []string{}
-	paths := append([]string(nil), idx.Order...)
-	sort.Strings(paths)
-	var visit func(p string, stack map[string]bool)
-	visit = func(p string, stack map[string]bool) {
-		if done[p] || stack[p] {
-			return
-		}
-		stack[p] = true
-		for _, dep := range deps[p] {
-			visit(dep, stack)
-		}
-		delete(stack, p)
-		if !done[p] {
-			done[p] = true
-			order = append(order, p)
-		}
-	}
-	for _, p := range paths {
-		visit(p, map[string]bool{})
-	}
-	return order
-}
-
-// resolveImportTarget mirrors the compiler-side import resolution
-// (paths.go in internal/compiler): exact joined-path match first, then
-// a unique-basename fallback. The small path helpers are duplicated
-// here so this package stays free of pipeline types; the compiler copies
-// remain for declaration visibility until the loader/bind zones settle.
-func resolveImportTarget(fromFile, target string, files map[string]*syntax.FileIndex) string {
-	dir := pathDir(fromFile)
-	joined := cleanSlash(dir + "/" + target)
-	if _, ok := files[joined]; ok {
-		return joined
-	}
-	base := pathBase(joined)
-	found := ""
-	for p := range files {
-		if pathBase(p) == base {
-			if found != "" {
-				return ""
-			}
-			found = p
-		}
-	}
-	return found
-}
-
-func pathDir(p string) string {
-	i := strings.LastIndex(p, "/")
-	if i < 0 {
-		return ""
-	}
-	return p[:i]
-}
-
-func pathBase(p string) string {
-	i := strings.LastIndex(p, "/")
-	if i < 0 {
-		return p
-	}
-	return p[i+1:]
-}
-
-func cleanSlash(p string) string {
-	parts := strings.Split(p, "/")
-	var out []string
-	for _, part := range parts {
-		if part == "." || part == "" {
-			continue
-		}
-		if part == ".." {
-			if len(out) > 0 {
-				out = out[:len(out)-1]
-			}
-			continue
-		}
-		out = append(out, part)
-	}
-	return strings.Join(out, "/")
+	return out
 }

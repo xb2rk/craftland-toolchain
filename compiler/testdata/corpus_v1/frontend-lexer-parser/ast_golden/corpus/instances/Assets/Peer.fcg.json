@@ -1,0 +1,728 @@
+{
+  "Path": "corpus/instances/Assets/Peer.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "StdLibrary",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/instances/Assets/Peer.fcg",
+        "StartByte": 0,
+        "EndByte": 37,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": false,
+    "Name": "Peer",
+    "Body": [
+      {
+        "Name": "Items",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/instances/Assets/Peer.fcg",
+          "StartByte": 71,
+          "EndByte": 76,
+          "StartLine": 4,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 2,
+            "Name": "int",
+            "Family": 0,
+            "Args": null,
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/instances/Assets/Peer.fcg",
+              "StartByte": 77,
+              "EndByte": 80,
+              "StartLine": 4,
+              "StartCol": 9
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/instances/Assets/Peer.fcg",
+            "StartByte": 77,
+            "EndByte": 80,
+            "StartLine": 4,
+            "StartCol": 9
+          }
+        },
+        "Init": {
+          "Kind": 1,
+          "Text": "0",
+          "Neg": false,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/instances/Assets/Peer.fcg",
+            "StartByte": 83,
+            "EndByte": 84,
+            "StartLine": 4,
+            "StartCol": 15
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/instances/Assets/Peer.fcg",
+          "StartByte": 71,
+          "EndByte": 84,
+          "StartLine": 4,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Increase",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/instances/Assets/Peer.fcg",
+          "StartByte": 92,
+          "EndByte": 100,
+          "StartLine": 5,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "x",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 101,
+                "EndByte": 102,
+                "StartLine": 5,
+                "StartCol": 17
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 103,
+                    "EndByte": 106,
+                    "StartLine": 5,
+                    "StartCol": 19
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 103,
+                  "EndByte": 106,
+                  "StartLine": 5,
+                  "StartCol": 19
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 101,
+                "EndByte": 106,
+                "StartLine": 5,
+                "StartCol": 17
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 108,
+                "EndByte": 111,
+                "StartLine": 5,
+                "StartCol": 24
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/instances/Assets/Peer.fcg",
+              "StartByte": 108,
+              "EndByte": 111,
+              "StartLine": 5,
+              "StartCol": 24
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Op": 1,
+                "Left": {
+                  "Name": "x",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 125,
+                    "EndByte": 126,
+                    "StartLine": 6,
+                    "StartCol": 12
+                  }
+                },
+                "Right": {
+                  "Kind": 1,
+                  "Text": "1",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 129,
+                    "EndByte": 130,
+                    "StartLine": 6,
+                    "StartCol": 16
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 127,
+                  "EndByte": 128,
+                  "StartLine": 6,
+                  "StartCol": 14
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 125,
+                  "EndByte": 130,
+                  "StartLine": 6,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 118,
+                "EndByte": 130,
+                "StartLine": 6,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/instances/Assets/Peer.fcg",
+            "StartByte": 112,
+            "EndByte": 134,
+            "StartLine": 5,
+            "StartCol": 28
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/instances/Assets/Peer.fcg",
+          "StartByte": 87,
+          "EndByte": 134,
+          "StartLine": 5,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "UpdateLocal",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/instances/Assets/Peer.fcg",
+          "StartByte": 142,
+          "EndByte": 153,
+          "StartLine": 8,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "target",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 154,
+                "EndByte": 160,
+                "StartLine": 8,
+                "StartCol": 20
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 1,
+                  "Name": "entity",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 161,
+                    "EndByte": 167,
+                    "StartLine": 8,
+                    "StartCol": 27
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 161,
+                  "EndByte": 167,
+                  "StartLine": 8,
+                  "StartCol": 27
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 154,
+                "EndByte": 167,
+                "StartLine": 8,
+                "StartCol": 20
+              }
+            },
+            {
+              "Out": false,
+              "Name": "value",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 169,
+                "EndByte": 174,
+                "StartLine": 8,
+                "StartCol": 35
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 175,
+                    "EndByte": 178,
+                    "StartLine": 8,
+                    "StartCol": 41
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 175,
+                  "EndByte": 178,
+                  "StartLine": 8,
+                  "StartCol": 41
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 169,
+                "EndByte": 178,
+                "StartLine": 8,
+                "StartCol": 35
+              }
+            }
+          ],
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Op": 1,
+              "Target": {
+                "Object": {
+                  "Object": {
+                    "Name": "target",
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/instances/Assets/Peer.fcg",
+                      "StartByte": 186,
+                      "EndByte": 192,
+                      "StartLine": 9,
+                      "StartCol": 5
+                    }
+                  },
+                  "Args": [
+                    {
+                      "Qualifier": "",
+                      "Type": {
+                        "Kind": 1,
+                        "Name": "Peer",
+                        "Family": 0,
+                        "Args": null,
+                        "Func": null,
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/instances/Assets/Peer.fcg",
+                          "StartByte": 193,
+                          "EndByte": 197,
+                          "StartLine": 9,
+                          "StartCol": 12
+                        }
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/instances/Assets/Peer.fcg",
+                        "StartByte": 193,
+                        "EndByte": 197,
+                        "StartLine": 9,
+                        "StartCol": 12
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 186,
+                    "EndByte": 198,
+                    "StartLine": 9,
+                    "StartCol": 5
+                  }
+                },
+                "Name": "Items",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 199,
+                  "EndByte": 204,
+                  "StartLine": 9,
+                  "StartCol": 18
+                },
+                "DotSpan": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 198,
+                  "EndByte": 199,
+                  "StartLine": 9,
+                  "StartCol": 17
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 186,
+                  "EndByte": 204,
+                  "StartLine": 9,
+                  "StartCol": 5
+                }
+              },
+              "Value": {
+                "Op": 1,
+                "Left": {
+                  "Object": {
+                    "Object": {
+                      "Name": "target",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/instances/Assets/Peer.fcg",
+                        "StartByte": 207,
+                        "EndByte": 213,
+                        "StartLine": 9,
+                        "StartCol": 26
+                      }
+                    },
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 1,
+                          "Name": "Peer",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/instances/Assets/Peer.fcg",
+                            "StartByte": 214,
+                            "EndByte": 218,
+                            "StartLine": 9,
+                            "StartCol": 33
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/instances/Assets/Peer.fcg",
+                          "StartByte": 214,
+                          "EndByte": 218,
+                          "StartLine": 9,
+                          "StartCol": 33
+                        }
+                      }
+                    ],
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/instances/Assets/Peer.fcg",
+                      "StartByte": 207,
+                      "EndByte": 219,
+                      "StartLine": 9,
+                      "StartCol": 26
+                    }
+                  },
+                  "Name": "Items",
+                  "NameSpan": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 220,
+                    "EndByte": 225,
+                    "StartLine": 9,
+                    "StartCol": 39
+                  },
+                  "DotSpan": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 219,
+                    "EndByte": 220,
+                    "StartLine": 9,
+                    "StartCol": 38
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 207,
+                    "EndByte": 225,
+                    "StartLine": 9,
+                    "StartCol": 26
+                  }
+                },
+                "Right": {
+                  "Name": "value",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 228,
+                    "EndByte": 233,
+                    "StartLine": 9,
+                    "StartCol": 47
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 226,
+                  "EndByte": 227,
+                  "StartLine": 9,
+                  "StartCol": 45
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 207,
+                  "EndByte": 233,
+                  "StartLine": 9,
+                  "StartCol": 26
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 186,
+                "EndByte": 233,
+                "StartLine": 9,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/instances/Assets/Peer.fcg",
+            "StartByte": 180,
+            "EndByte": 237,
+            "StartLine": 8,
+            "StartCol": 46
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/instances/Assets/Peer.fcg",
+          "StartByte": 137,
+          "EndByte": 237,
+          "StartLine": 8,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": true,
+        "Name": "Pause",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/instances/Assets/Peer.fcg",
+          "StartByte": 251,
+          "EndByte": 256,
+          "StartLine": 11,
+          "StartCol": 14
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "delay",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 257,
+                "EndByte": 262,
+                "StartLine": 11,
+                "StartCol": 20
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 263,
+                    "EndByte": 266,
+                    "StartLine": 11,
+                    "StartCol": 26
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 263,
+                  "EndByte": 266,
+                  "StartLine": 11,
+                  "StartCol": 26
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 257,
+                "EndByte": 266,
+                "StartLine": 11,
+                "StartCol": 20
+              }
+            }
+          ],
+          "Result": null
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Kind": 3,
+              "Callee": {
+                "Name": "WaitForMillisecond",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/instances/Assets/Peer.fcg",
+                  "StartByte": 279,
+                  "EndByte": 297,
+                  "StartLine": 12,
+                  "StartCol": 10
+                }
+              },
+              "Args": [
+                {
+                  "Name": "delay",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/instances/Assets/Peer.fcg",
+                    "StartByte": 298,
+                    "EndByte": 303,
+                    "StartLine": 12,
+                    "StartCol": 29
+                  }
+                }
+              ],
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/instances/Assets/Peer.fcg",
+                "StartByte": 274,
+                "EndByte": 304,
+                "StartLine": 12,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/instances/Assets/Peer.fcg",
+            "StartByte": 268,
+            "EndByte": 308,
+            "StartLine": 11,
+            "StartCol": 31
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/instances/Assets/Peer.fcg",
+          "StartByte": 240,
+          "EndByte": 308,
+          "StartLine": 11,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": [
+      {
+        "Kind": 1,
+        "Name": "platform_server",
+        "Type": null,
+        "Types": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/instances/Assets/Peer.fcg",
+          "StartByte": 38,
+          "EndByte": 55,
+          "StartLine": 2,
+          "StartCol": 1
+        }
+      }
+    ],
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/instances/Assets/Peer.fcg",
+      "StartByte": 38,
+      "EndByte": 310,
+      "StartLine": 2,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/instances/Assets/Peer.fcg",
+    "StartByte": 0,
+    "EndByte": 311,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

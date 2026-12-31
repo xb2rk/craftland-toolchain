@@ -28,6 +28,14 @@ const PORTED = [
   "ui-autosave-no-compile",
   "ui-log-panel-perf",
   "ui-asset-search-perf",
+  "trial-editorgen-timing",
+  "trial-lifecycle-timing",
+  "io-fab-cache-skip",
+  "io-import-prepass",
+  "io-llf-parallel-validate",
+  "io-fab-prepare",
+  "io-gif-cache-hit",
+  "io-library-skip-extract",
 ];
 
 function captureIo(): CliIO & { out: string[]; err: string[] } {

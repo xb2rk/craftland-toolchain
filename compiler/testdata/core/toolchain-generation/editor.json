@@ -1,0 +1,22 @@
+{
+  "NameSpace": {"Name": "QUJD", "UIDSeed": 12345},
+  "FileSpaces": [
+    {
+      "Path": "Lib.fcc",
+      "Symbol": {
+        "Components": [
+          {"ID": 9001, "Name": "Health", "Props": [{"ID": 9002, "Name": "Hp"}]}
+        ],
+        "Enums": [
+          {"ID": 9100, "Name": "Mode", "Items": [{"Name": "On", "Value": 1}, {"Name": "Off", "Value": "off"}]},
+          {"ID": -5, "Name": "Local", "Items": [{"Name": "A", "Value": 3}]}
+        ],
+        "Events": [{"ID": 9200, "Name": "OnHit"}],
+        "APIs": [{"ID": 9300, "Name": "DoThing"}],
+        "Graphs": [
+          {"Name": "Main", "ID": "graph-reg-1", "Props": [{"Name": "score", "ID": "field-reg-1"}]}
+        ]
+      }
+    }
+  ]
+}

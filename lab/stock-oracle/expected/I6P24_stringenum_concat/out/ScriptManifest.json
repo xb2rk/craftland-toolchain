@@ -1,0 +1,23 @@
+{
+  "ScriptDepend": {
+    "g0": {
+      "Scripts": [
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL0k2UDI0X3N0cmluZ2VudW1fY29uY2F0L0Fzc2V0cy9UeXBlcy5mY2M=",
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL0k2UDI0X3N0cmluZ2VudW1fY29uY2F0L0Fzc2V0cy9UeXBlcy5mY2M=",
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL0k2UDI0X3N0cmluZ2VudW1fY29uY2F0L0Fzc2V0cy9UeXBlcy5mY2M="
+      ],
+      "ComponentItems": null,
+      "PartialPropItems": {},
+      "EnumItems": null,
+      "EventItems": null
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/I6P24_stringenum_concat/Assets/Graph.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

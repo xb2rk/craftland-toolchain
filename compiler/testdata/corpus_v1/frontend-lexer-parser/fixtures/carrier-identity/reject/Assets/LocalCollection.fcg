@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Std
+
+[platform_client]
+static graph LocalCollection {
+  func Run(items List<ItemID>) {
+    var wrong List<LevelObjectID> = items
+  }
+}

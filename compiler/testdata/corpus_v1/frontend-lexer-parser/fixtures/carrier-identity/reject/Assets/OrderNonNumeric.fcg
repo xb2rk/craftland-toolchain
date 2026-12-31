@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Std
+
+[platform_client]
+static graph OrderNonNumeric {
+  func Run(first AudioID, second MeshID) bool {
+    return first < second
+  }
+}

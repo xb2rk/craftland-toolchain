@@ -1,0 +1,15 @@
+{
+  "provenance": "Hand-built protobuf goldens from the V3 Schemas field layout (cross-checked against V1 compwire field constants). Cases pin: varint/string/fixed/packed/opaque shapes, nested messages, unknown-field preservation, wire-type-mismatch preservation, and canonical field order on encode (stable sort by field number, unknown fields interleaved by number).",
+  "cases": [
+    {"name": "varvalue-int300", "kind": "VarValue", "inputHex": "28ac02", "expectedHex": "28ac02"},
+    {"name": "varvalue-string", "kind": "VarValue", "inputHex": "3a03616263", "expectedHex": "3a03616263"},
+    {"name": "varvalue-bool", "kind": "VarValue", "inputHex": "2001", "expectedHex": "2001"},
+    {"name": "varvalue-float1.5", "kind": "VarValue", "inputHex": "350000c03f", "expectedHex": "350000c03f"},
+    {"name": "funccaller-packed-paramtypes", "kind": "FuncCaller", "inputHex": "3a0301ac02", "expectedHex": "3a0301ac02"},
+    {"name": "graph-unknown-field-preserved-and-sorted", "kind": "Graph", "inputHex": "9806072a0147", "expectedHex": "2a0147980607"},
+    {"name": "varvalue-wiretype-mismatch-preserved", "kind": "VarValue", "inputHex": "2a026162", "expectedHex": "2a026162"},
+    {"name": "vardef-nested-varvalue", "kind": "VarDef", "inputHex": "220328ac02", "expectedHex": "220328ac02"},
+    {"name": "varvalue-vector3-opaque", "kind": "VarValue", "inputHex": "42050d0000803f", "expectedHex": "42050d0000803f"},
+    {"name": "graph-fields-sorted-on-encode", "kind": "Graph", "inputHex": "2a01470a0178", "expectedHex": "0a01782a0147"}
+  ]
+}

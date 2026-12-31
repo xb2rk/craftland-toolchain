@@ -1,0 +1,24 @@
+{
+  "ScriptDepend": {
+    "g0": {
+      "Scripts": null,
+      "ComponentItems": [
+        215514
+      ],
+      "PartialPropItems": {},
+      "EnumItems": [
+        215514
+      ],
+      "EventItems": null
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary",
+    "EditorGenLib"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/S011a_editor_accept/Assets/Graph.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

@@ -1,0 +1,175 @@
+{
+  "Path": "corpus/multilinestring/Assets/Comp.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Modifier": "",
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "Widget",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/multilinestring/Assets/Comp.fcc",
+            "StartByte": 10,
+            "EndByte": 16,
+            "StartLine": 1,
+            "StartCol": 11
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/multilinestring/Assets/Comp.fcc",
+          "StartByte": 10,
+          "EndByte": 16,
+          "StartLine": 1,
+          "StartCol": 11
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Value",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/multilinestring/Assets/Comp.fcc",
+            "StartByte": 21,
+            "EndByte": 26,
+            "StartLine": 2,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/multilinestring/Assets/Comp.fcc",
+                "StartByte": 27,
+                "EndByte": 30,
+                "StartLine": 2,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/multilinestring/Assets/Comp.fcc",
+              "StartByte": 27,
+              "EndByte": 30,
+              "StartLine": 2,
+              "StartCol": 9
+            }
+          },
+          "Init": {
+            "Kind": 1,
+            "Text": "0",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/multilinestring/Assets/Comp.fcc",
+              "StartByte": 33,
+              "EndByte": 34,
+              "StartLine": 2,
+              "StartCol": 15
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/multilinestring/Assets/Comp.fcc",
+            "StartByte": 21,
+            "EndByte": 34,
+            "StartLine": 2,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Label",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/multilinestring/Assets/Comp.fcc",
+            "StartByte": 37,
+            "EndByte": 42,
+            "StartLine": 3,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "string",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/multilinestring/Assets/Comp.fcc",
+                "StartByte": 43,
+                "EndByte": 49,
+                "StartLine": 3,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/multilinestring/Assets/Comp.fcc",
+              "StartByte": 43,
+              "EndByte": 49,
+              "StartLine": 3,
+              "StartCol": 9
+            }
+          },
+          "Init": {
+            "Kind": 4,
+            "Text": "\"\"",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/multilinestring/Assets/Comp.fcc",
+              "StartByte": 52,
+              "EndByte": 54,
+              "StartLine": 3,
+              "StartCol": 18
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/multilinestring/Assets/Comp.fcc",
+            "StartByte": 37,
+            "EndByte": 54,
+            "StartLine": 3,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/multilinestring/Assets/Comp.fcc",
+        "StartByte": 0,
+        "EndByte": 56,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/multilinestring/Assets/Comp.fcc",
+    "StartByte": 0,
+    "EndByte": 56,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

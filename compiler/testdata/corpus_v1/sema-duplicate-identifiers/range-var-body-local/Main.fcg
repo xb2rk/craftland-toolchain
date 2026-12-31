@@ -1,0 +1,11 @@
+[platform_server]
+graph Main {
+  func F(xs List<int>) int {
+    var total int = 0
+    for k, x in xs {
+      var x int = 1
+      total += x
+    }
+    return total
+  }
+}

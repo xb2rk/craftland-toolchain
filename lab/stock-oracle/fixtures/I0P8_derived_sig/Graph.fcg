@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func MakeMap() Map<string, object> { return Map<string, object>{} }
+  func MakeFunc() func(a object, b object) bool { return nil }
+  func Run() int {
+    var m Map<string, object> = MakeMap()
+    var f func(a object, b object) bool = MakeFunc()
+    return 1
+  }
+}

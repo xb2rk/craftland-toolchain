@@ -1,0 +1,678 @@
+package sema
+
+import (
+	"sort"
+
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/frontend/ast"
+)
+
+// checkExpr checks one expression with no expected type and
+// returns its resolved type (invalid when unresolved — the
+// diagnostic is already recorded). Every visited node gets a
+// Resolved entry.
+func (c *checker) checkExpr(e ast.Expr) TypeHandle {
+	if e == nil {
+		return TypeHandle{}
+	}
+	t := c.checkExprInner(e, nil)
+	return t
+}
+
+// checkExprExpected checks with an expected type for the
+// contextual forms (V1 bindExpectedType): bare list/map/tuple
+// literals take their type from expected, int/float literals
+// promote to BigFloat under a BigFloat expectation, anon funcs
+// take their result from the expected func type.
+func (c *checker) checkExprExpected(e ast.Expr, expected TypeHandle) TypeHandle {
+	if e == nil {
+		return TypeHandle{}
+	}
+	if !expected.Valid() {
+		return c.checkExpr(e)
+	}
+	return c.checkExprInner(e, &expected)
+}
+
+func (c *checker) recordType(e ast.Expr, t TypeHandle) {
+	c.record(e, Resolved{Type: t, HasType: t.Valid()})
+}
+
+func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
+	switch v := e.(type) {
+	case *ast.LiteralExpr:
+		return c.checkLiteral(v, expected)
+	case *ast.IdentExpr:
+		return c.checkIdent(v, expected)
+	case *ast.EntityRefExpr:
+		t := GenericType(dialect.FamilyEntity, nil)
+		c.record(e, Resolved{Ref: NewEntityRef(v.Global), HasRef: true, Type: t, HasType: true})
+		return t
+	case *ast.ParenExpr:
+		t := c.checkExprInner(v.Value, expected)
+		c.recordType(v, t)
+		return t
+	case *ast.UnaryExpr:
+		ot := c.checkExpr(v.Value)
+		res, ok := c.reg.UnaryResult(v.Op, c.valueOf(v.Value))
+		_ = ot
+		if !ok {
+			c.diag(RuleSemaOperandInvalid, v.Span(), "unary operand invalid")
+			c.recordType(v, TypeHandle{})
+			return TypeHandle{}
+		}
+		c.recordType(v, res)
+		return res
+	case *ast.BinaryExpr:
+		c.checkExpr(v.Left)
+		// V1 bindOperator binds the right operand with
+		// bindAfter([left], right): out vars produced by the
+		// left operand are visible here (and only here — the
+		// left operand itself never sees its own outputs).
+		c.commitOutputs()
+		c.checkExpr(v.Right)
+		res, ok := c.reg.BinaryResult(v.Op, c.valueOf(v.Left), c.valueOf(v.Right))
+		if !ok {
+			c.diag(RuleSemaOperandInvalid, v.Span(), "binary operands invalid")
+			c.recordType(v, TypeHandle{})
+			return TypeHandle{}
+		}
+		c.recordType(v, res)
+		return res
+	case *ast.CastExpr:
+		target, ok := c.resolveType(v.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, v.Type.Span(), "unknown cast target type")
+		}
+		c.checkExpr(v.Value)
+		res := Resolved{Type: target, HasType: target.Valid()}
+		if ok {
+			val := c.valueOf(v.Value)
+			cr := c.reg.Cast(target, val)
+			if !cr.OK {
+				c.diag(RuleSemaOperandInvalid, v.Span(), "cast rejected by rule %s", cr.Rule)
+			}
+			if val.Form.Kind == FormLiteral || val.Form.Kind == FormNil {
+				res.LitCast = c.reg.litCastAction(target, val, cr)
+				res.HasLitCast = true
+			}
+		}
+		c.record(v, res)
+		return target
+	case *ast.TypeofExpr:
+		// Stock treats typeof of an unresolvable BARE type
+		// name as a dynamic value (probes 2026-12-30:
+		// typeof(NopeComp) and HasComponent(e,
+		// typeof(NopeComp)) compile, emitting -1), so
+		// resolve without the unknown-type diagnostic.
+		// A QUALIFIED unresolvable typeof (typeof(e.Nope))
+		// still rejects. c.resolveType still records the
+		// span for lower on the resolvable paths (including
+		// graph-type fallbacks reg.ResolveType alone misses).
+		if _, ok := c.resolveType(v.Type); !ok && v.Type.Qualifier != "" {
+			c.diag(RuleSemaTypeUnknown, v.Type.Span(), "unknown type %s.%s", v.Type.Qualifier, v.Type.Type.Name)
+		}
+		t := ScalarType(dialect.BuiltinTypeType)
+		c.recordType(v, t)
+		return t
+	case *ast.MemberExpr:
+		return c.checkMemberExpected(v, expected)
+	case *ast.IndexExpr:
+		objT := c.checkExpr(v.Object)
+		c.checkExpr(v.Index)
+		res, ok := c.reg.IndexReadType(objT, c.valueOf(v.Index))
+		if !ok {
+			c.diag(RuleSemaOperandInvalid, v.Span(), "index read invalid")
+			c.recordType(v, TypeHandle{})
+			return TypeHandle{}
+		}
+		c.recordType(v, res)
+		return res
+	case *ast.GenericPostfixExpr:
+		return c.checkGenericPostfix(v)
+	case *ast.CallExpr:
+		return c.checkCallNode(v, v.Callee, v.Args, CallExpression)
+	case *ast.OutVarArgExpr:
+		c.diag(RuleSemaOutArg, v.Span(), "out var argument outside a call")
+		c.record(v, Resolved{})
+		return TypeHandle{}
+	case *ast.AnonFuncExpr:
+		return c.checkAnonFunc(v, expected)
+	case *ast.VectorLitExpr:
+		return c.checkVectorLit(v)
+	case *ast.ListLitExpr:
+		return c.checkListLit(v, expected)
+	case *ast.MapLitExpr:
+		return c.checkMapLit(v, expected)
+	case *ast.TupleLitExpr:
+		return c.checkTupleLit(v, expected)
+	case *ast.LocStringLitExpr:
+		textT := c.checkExpr(v.Text)
+		if textT.Valid() {
+			if car, ok := c.reg.ScalarCarrier(textT); !ok || car != dialect.BuiltinString {
+				c.diag(RuleSemaOperandInvalid, v.Text.Span(), "LocString text must be string")
+			}
+		}
+		if v.Args != nil {
+			exp := ListType(ScalarType(dialect.BuiltinObject))
+			c.checkExprExpected(v.Args, exp)
+		}
+		t := ScalarType(dialect.BuiltinLocString)
+		c.recordType(v, t)
+		return t
+	case *ast.IdentLiteralExpr:
+		return c.checkIdentLiteral(v)
+	default:
+		c.diag(RuleSemaUnhandled, e.Span(), "unhandled expression %T", e)
+		c.record(e, Resolved{})
+		return TypeHandle{}
+	}
+}
+
+// isCompositeLitExpr reports whether an expression is a
+// composite literal (vector/list/tuple), unwrapping parens.
+func isCompositeLitExpr(e ast.Expr) bool {
+	switch v := e.(type) {
+	case *ast.ParenExpr:
+		return isCompositeLitExpr(v.Value)
+	case *ast.VectorLitExpr, *ast.ListLitExpr, *ast.TupleLitExpr:
+		return true
+	}
+	return false
+}
+
+func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) TypeHandle {
+	if v.Kind == ast.LitNil {
+		c.record(v, Resolved{})
+		return TypeHandle{}
+	}
+	// Stock cannot compile rune literals anywhere
+	// (Error_UncompilableValue, probes 2026-12-30: decl,
+	// return, object, collection element/key and even enum
+	// members). Diagnose but keep the string carrier so
+	// checking continues without cascading mismatches.
+	if v.Kind == ast.LitRune {
+		c.diag(RuleSemaOperandInvalid, v.Span(), "uncompilable rune literal")
+	}
+	carrier := literalCarrier(v.Kind)
+	t := ScalarType(carrier)
+	// V1 bindExpectedType: an int/float literal under a
+	// BigFloat expectation classifies as BigFloat.
+	if expected != nil && expected.Valid() {
+		if car, ok := c.reg.ScalarCarrier(*expected); ok && car == dialect.BuiltinBigFloat {
+			if v.Kind == ast.LitInt || v.Kind == ast.LitFloat {
+				t = ScalarType(dialect.BuiltinBigFloat)
+			}
+		}
+	}
+	c.recordType(v, t)
+	return t
+}
+
+// checkIdent resolves a bare identifier in V1 bindExpectedType
+// order: frame local, enclosing-graph field, event value,
+// import-alias graph reference, function value, type name.
+func (c *checker) checkIdent(v *ast.IdentExpr, expected *TypeHandle) TypeHandle {
+	name := v.Name
+	if lv, ok := c.lookupLocal(name); ok {
+		c.record(v, Resolved{Ref: NewLocalRef(), HasRef: true, Type: lv.typ, HasType: lv.hasType})
+		if lv.hasType {
+			return lv.typ
+		}
+		return TypeHandle{}
+	}
+	if c.fields != nil {
+		if fi, ok := c.fields[name]; ok {
+			c.record(v, Resolved{Ref: NewSelfFieldRef(c.graphID, name), HasRef: true, Type: fi.typ, HasType: fi.hasType})
+			if fi.hasType {
+				return fi.typ
+			}
+			return TypeHandle{}
+		}
+		// On-demand inference for fields not yet seeded by
+		// the sequential pre-pass (untyped siblings declared
+		// later, rev-order chains): the resolver memoizes
+		// and busy-guards cycles (stock probe 2026-12-30:
+		// A = B / B = 1 resolves in both declaration orders,
+		// own-graph and cross-graph alike).
+		if c.hasGraph && c.graphs != nil {
+			if h, ok := c.graphs.FieldType(GraphTarget{Module: c.mod, Graph: c.graphID}, name); ok {
+				c.fields[name] = fieldInfo{typ: h, hasType: true}
+				c.record(v, Resolved{Ref: NewSelfFieldRef(c.graphID, name), HasRef: true, Type: h, HasType: true})
+				return h
+			}
+		}
+	}
+	if name == "thisEntity" || name == "globalEntity" {
+		t := GenericType(dialect.FamilyEntity, nil)
+		c.record(v, Resolved{Ref: NewEntityRef(name == "globalEntity"), HasRef: true, Type: t, HasType: true})
+		return t
+	}
+	// Event names as values (EventID operands).
+	if target, ok := c.resolveEventValue("", name, v.Span()); ok {
+		t := ScalarType(dialect.BuiltinEventID)
+		c.record(v, Resolved{Ref: NewEventValueRef(target), HasRef: true, Type: t, HasType: true})
+		return t
+	}
+	// Import-alias graph reference (ScriptID operands).
+	owner := c.ownerName()
+	if tgt, typ, ok := c.reg.ResolveGraphRef(c.mod, owner, name, false); ok {
+		c.record(v, Resolved{Ref: NewGraphRef(tgt.Graph, tgt.Static), HasRef: true, Type: typ, HasType: true})
+		return typ
+	}
+	// Function value among the enclosing graph's funcs.
+	if t, ok := c.checkFuncValueIdent(v, expected); ok {
+		return t
+	}
+	// Type names as values.
+	if h, ok := c.resolveType(ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: name}}); ok {
+		if id, isNamed := namedTarget(h); isNamed && id.Kind == KindGraph {
+			t := ScalarType(dialect.BuiltinScriptID)
+			c.record(v, Resolved{Ref: NewGraphRef(id, false), HasRef: true, Type: t, HasType: true})
+			return t
+		}
+		ref, lr := c.reg.TypeNameRef(c.mod, name, v.Span(), true)
+		if lr.Status == LookupFound {
+			c.record(v, Resolved{Ref: ref, HasRef: true, Type: h, HasType: true})
+			return h
+		}
+		c.record(v, Resolved{Type: h, HasType: true})
+		return h
+	}
+	c.diag(RuleSemaUnresolvedName, v.Span(), "unresolved name %s", name)
+	c.record(v, Resolved{})
+	return TypeHandle{}
+}
+
+func (c *checker) ownerName() string {
+	if c.graph != nil {
+		return c.graph.Name
+	}
+	return ""
+}
+
+// resolveEventValue finds an event header by bare or qualified
+// name (project first, then builtin, then editor prelude).
+// span is where an ambiguity diagnostic lands.
+func (c *checker) resolveEventValue(qualifier, name string, span contract.Span) (SymbolID, bool) {
+	qualified := name
+	if qualifier != "" {
+		qualified = qualifier + "." + name
+	}
+	for _, origin := range [3]Origin{OriginProject, OriginBuiltin, OriginEditor} {
+		res := c.reg.Resolve(c.mod, origin, KindEvent, qualified, origin != OriginProject)
+		if res.Status == LookupFound {
+			return res.Symbol.ID, true
+		}
+		if res.Status == LookupAmbiguous {
+			c.diag(RuleSemaAmbiguousName, span, "ambiguous event %s", name)
+			return SymbolID{}, false
+		}
+	}
+	return SymbolID{}, false
+}
+
+// checkFuncValueIdent resolves a bare function name as a value
+// among the enclosing graph's funcs (V1 bindFunctionValue),
+// disambiguating by expected type when given.
+func (c *checker) checkFuncValueIdent(v *ast.IdentExpr, expected *TypeHandle) (TypeHandle, bool) {
+	if !c.hasGraph {
+		return TypeHandle{}, false
+	}
+	var cands []FuncValueCandidate
+	var targets []SymbolID
+	slot := 0
+	for _, m := range c.reg.MembersOf(c.graphID) {
+		if m.ID.Kind != KindFunc {
+			continue
+		}
+		if m.ID.Name == v.Name {
+			if cand, ok := c.reg.CandidateFromDecl(m.ID); ok {
+				cands = append(cands, FuncValueCandidate{Slot: slot, Sig: candToFuncPayload(cand)})
+				targets = append(targets, m.ID)
+			}
+		}
+		slot++
+	}
+	if len(cands) == 0 {
+		return TypeHandle{}, false
+	}
+	var expPayload *FuncTypePayload
+	if expected != nil && expected.Valid() && expected.Class == TypeFunc {
+		if p, ok := expected.Payload.(*FuncTypePayload); ok {
+			expPayload = p
+		}
+	}
+	idx, status := DisambiguateFuncValue(cands, expPayload)
+	if status != MatchFound || idx < 0 || idx >= len(cands) {
+		c.diag(RuleSemaAmbiguousName, v.Span(), "ambiguous function value %s", v.Name)
+		c.record(v, Resolved{})
+		return TypeHandle{}, true
+	}
+	sig := cands[idx].Sig
+	t := FuncType(sig.Async, sig.Params, sig.Result, sig.HasResult)
+	c.record(v, Resolved{Ref: NewFuncValueRef(targets[idx], cands[idx].Slot), HasRef: true, Type: t, HasType: true})
+	return t, true
+}
+
+func candToFuncPayload(cand Candidate) FuncTypePayload {
+	p := FuncTypePayload{Async: cand.Async, HasResult: cand.HasResult, Result: cand.Result}
+	for _, prm := range cand.Params {
+		p.Params = append(p.Params, ParamType{Type: prm.Type, Out: prm.Out})
+	}
+	return p
+}
+
+// resolvePostfixArg resolves one generic-postfix argument
+// (expr<Arg>): graph projections bind first — an import alias
+// or same-module graph name wins over a same-named prelude
+// type (stock probe P9: thisEntity<Bag> reads the aliased
+// graph's fields even though a builtin component Bag exists;
+// V1 typid.go entityInnerSource graphImport loop). Plain type
+// resolution is the fallback for component/tuple arguments.
+func (c *checker) resolvePostfixArg(a ast.DomainType) (TypeHandle, bool) {
+	if h, ok := c.reg.resolveGraphTypeArg(c.mod, a); ok {
+		c.recordTypeSpan(a, h)
+		return h, true
+	}
+	return c.resolveType(a)
+}
+
+func (c *checker) checkGenericPostfix(v *ast.GenericPostfixExpr) TypeHandle {
+	objT := c.checkExpr(v.Object)
+	var argTypes []TypeHandle
+	for _, a := range v.Args {
+		h, ok := c.resolvePostfixArg(a)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, a.Span(), "unknown generic argument type")
+			argTypes = append(argTypes, TypeHandle{})
+		} else {
+			argTypes = append(argTypes, h)
+		}
+	}
+	// entity<T> retarget: bare entity or entity<U> receiver
+	// with one argument denotes entity<T>.
+	if len(argTypes) == 1 && argTypes[0].Valid() {
+		if isEntityType(objT) {
+			t := GenericType(dialect.FamilyEntity, argTypes)
+			c.recordType(v, t)
+			return t
+		}
+		if !objT.Valid() {
+			// Unknown receiver: V3/V1 both still denote the
+			// entity view of the argument (expr<Arg> form).
+			t := GenericType(dialect.FamilyEntity, argTypes)
+			c.recordType(v, t)
+			return t
+		}
+	}
+	c.recordType(v, objT)
+	return objT
+}
+
+func isEntityType(h TypeHandle) bool {
+	if car, ok := scalarCarrierOf(h); ok {
+		return car == dialect.BuiltinEntity
+	}
+	if h.Class == TypeGeneric {
+		if p, ok := h.Payload.(*GenericTypePayload); ok {
+			return p.Family == dialect.FamilyEntity
+		}
+	}
+	return false
+}
+
+func (c *checker) checkVectorLit(v *ast.VectorLitExpr) TypeHandle {
+	carrier, ok := dialect.CarrierByName(v.Head)
+	var t TypeHandle
+	if ok {
+		t = ScalarType(carrier.Type)
+	} else {
+		c.diag(RuleSemaTypeUnknown, v.Span(), "unknown vector head %s", v.Head)
+	}
+	var vals []CastValue
+	for _, e := range v.Elems {
+		c.checkExpr(e)
+		vals = append(vals, c.valueOf(e))
+	}
+	if t.Valid() {
+		if !c.reg.VectorLiteralOK(t, vals) {
+			c.diag(RuleSemaOperandInvalid, v.Span(), "vector literal invalid")
+		}
+	}
+	c.recordType(v, t)
+	return t
+}
+
+func (c *checker) checkListLit(v *ast.ListLitExpr, expected *TypeHandle) TypeHandle {
+	var declared TypeHandle
+	hasDeclared := false
+	var elemExp *TypeHandle
+	if v.Type != nil {
+		h, ok := c.resolveType(*v.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, v.Type.Span(), "unknown list type")
+		} else {
+			declared, hasDeclared = h, true
+		}
+	}
+	ctx := declared
+	if !hasDeclared && expected != nil {
+		ctx = *expected
+	}
+	if ctx.Valid() {
+		if _, _, elem, ok := c.reg.Decompose(ctx); ok {
+			e := elem
+			elemExp = &e
+		}
+	}
+	var vals []CastValue
+	for _, e := range v.Elems {
+		if elemExp != nil {
+			c.checkExprExpected(e, *elemExp)
+		} else {
+			c.checkExpr(e)
+		}
+		vals = append(vals, c.valueOf(e))
+	}
+	var result TypeHandle
+	if hasDeclared {
+		result = declared
+	} else if expected != nil && expected.Valid() {
+		if r, ok := c.reg.ListLiteralResult(*expected, vals); ok {
+			result = r
+		} else {
+			c.diag(RuleSemaOperandInvalid, v.Span(), "list literal does not fit expected type")
+			result = *expected
+		}
+	} else {
+		// Bare-brace literal with no declared or expected
+		// type: stock rejects (Error_GenericMissTypeDecl,
+		// probe 2026-12-30). Keep the synthesized result so
+		// downstream checks stay quiet.
+		c.diag(RuleSemaBareCollection, v.Span(), "bare list literal needs a type constraint")
+		if len(vals) > 0 && vals[0].Type.Valid() {
+			result = ListType(vals[0].Type)
+		} else {
+			result = ListType(ScalarType(dialect.BuiltinObject))
+		}
+	}
+	c.recordType(v, result)
+	return result
+}
+
+func (c *checker) checkMapLit(v *ast.MapLitExpr, expected *TypeHandle) TypeHandle {
+	var declared TypeHandle
+	hasDeclared := false
+	if v.Type != nil {
+		h, ok := c.resolveType(*v.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, v.Type.Span(), "unknown map type")
+		} else {
+			declared, hasDeclared = h, true
+		}
+	}
+	ctx := declared
+	if !hasDeclared && expected != nil {
+		ctx = *expected
+	}
+	var keyExp, elemExp *TypeHandle
+	if ctx.Valid() {
+		if _, key, elem, ok := c.reg.Decompose(ctx); ok {
+			k, e := key, elem
+			keyExp, elemExp = &k, &e
+		}
+	}
+	var entries [][2]CastValue
+	for _, it := range v.Items {
+		if keyExp != nil {
+			c.checkExprExpected(it.Key, *keyExp)
+		} else {
+			c.checkExpr(it.Key)
+		}
+		if elemExp != nil {
+			c.checkExprExpected(it.Value, *elemExp)
+		} else {
+			c.checkExpr(it.Value)
+		}
+		entries = append(entries, [2]CastValue{c.valueOf(it.Key), c.valueOf(it.Value)})
+	}
+	var result TypeHandle
+	if hasDeclared {
+		result = declared
+	} else if expected != nil && expected.Valid() {
+		if r, ok := c.reg.MapLiteralResult(*expected, entries); ok {
+			result = r
+		} else {
+			c.diag(RuleSemaOperandInvalid, v.Span(), "map literal does not fit expected type")
+			result = *expected
+		}
+	} else {
+		c.diag(RuleSemaBareCollection, v.Span(), "bare map literal needs a type constraint")
+		if len(entries) > 0 && entries[0][0].Type.Valid() && entries[0][1].Type.Valid() {
+			result = MapType(entries[0][0].Type, entries[0][1].Type)
+		} else {
+			result = MapType(ScalarType(dialect.BuiltinObject), ScalarType(dialect.BuiltinObject))
+		}
+	}
+	c.recordType(v, result)
+	return result
+}
+
+func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeHandle {
+	var target TypeHandle
+	// An expected non-tuple type (e.g. object parameter of a
+	// builtin collection func) does not retarget the literal:
+	// the headed form keeps its declaration type.
+	if expected != nil && expected.Valid() {
+		if id, isNamed := namedTarget(*expected); isNamed && id.Kind == KindTuple {
+			target = *expected
+		}
+	}
+	if !target.Valid() && v.Name != "" {
+		h, ok := c.resolveType(ast.DomainType{
+			Qualifier: v.Qualifier,
+			Type:      ast.TypeRef{Kind: ast.TypeNamed, Name: v.Name},
+		})
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, v.Span(), "unknown tuple type %s", v.Name)
+		} else {
+			target = h
+		}
+	}
+	// Fields are always named (the parser produces no
+	// positional tuple fields); unnamed literals take their
+	// target type from expected above.
+	var overrides []NamedValue
+	for _, f := range v.Fields {
+		var ft TypeHandle
+		hasFT := false
+		if target.Valid() && f.Name != "" {
+			if h, _, ok := c.reg.TupleFieldType(target, f.Name); ok {
+				ft, hasFT = h, true
+			}
+		}
+		if hasFT {
+			c.checkExprExpected(f.Value, ft)
+		} else {
+			c.checkExpr(f.Value)
+		}
+		if f.Name == "" {
+			c.diag(RuleSemaOperandInvalid, f.Value.Span(), "tuple literal field without a name")
+			continue
+		}
+		overrides = append(overrides, NamedValue{Name: f.Name, Value: c.valueOf(f.Value)})
+	}
+	if target.Valid() {
+		if _, ok := c.reg.TupleLiteralPlan(target, overrides); !ok {
+			c.diag(RuleSemaOperandInvalid, v.Span(), "tuple literal plan rejected")
+		}
+	}
+	c.recordType(v, target)
+	return target
+}
+
+func (c *checker) checkIdentLiteral(v *ast.IdentLiteralExpr) TypeHandle {
+	c.checkDomainType(v.Type)
+	t, ok := c.resolveType(v.Type)
+	if !ok {
+		c.record(v, Resolved{})
+		return TypeHandle{}
+	}
+	if id, isNamed := namedTarget(t); isNamed && id.Kind == KindEnum {
+		if item, ok2 := c.resolveEnumItem(v.Type.Type.Name, v.Name, c.localShadowed(v.Type.Type.Name)); ok2 {
+			// Element-enum facts recorded in resolveEnumItem.
+			c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, v.Type.Qualifier != ""), HasRef: true, Type: t, HasType: true})
+			return t
+		}
+		c.diag(RuleSemaUnresolvedName, v.Span(), "enum %s has no member %s", v.Type.Type.Name, v.Name)
+	}
+	c.recordType(v, t)
+	return t
+}
+
+// checkAnonFunc checks an anonymous function in a fresh frame
+// layered over the enclosing scopes (captures stay visible).
+// Its signature is its own; expected (when the context knows
+// the func type) only supplies the return contract.
+func (c *checker) checkAnonFunc(v *ast.AnonFuncExpr, expected *TypeHandle) TypeHandle {
+	sig := c.resolveSignature(v.Sig, v.Async)
+	r := sig
+	if expected != nil && expected.Valid() && expected.Class == TypeFunc {
+		if p, ok := expected.Payload.(*FuncTypePayload); ok && p.HasResult && !r.HasResult {
+			r.Result, r.HasResult = p.Result, true
+		}
+	}
+	c.res.Sigs[v] = r
+	// Anon bodies see only their own params (stock probe
+	// 2026-12-30: enclosing locals/params are undefined
+	// inside; graph fields still resolve through the field
+	// table). Loop depth is INHERITED from the definition
+	// site — break inside an anon func defined in a loop is
+	// legal in stock; outside a loop it still rejects.
+	savedScopes := c.scopes
+	c.scopes = nil
+	c.pushScope()
+	for _, p := range sig.Params {
+		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan)
+	}
+	// V1 bindFunctionBody: anon func async follows signature.
+	c.rets = append(c.rets, retCtx{result: r.Result, hasResult: r.HasResult, async: sig.Async})
+	if v.Body != nil {
+		c.checkBlockShared(v.Body)
+	}
+	c.rets = c.rets[:len(c.rets)-1]
+	c.scopes = savedScopes
+	t := funcHandleFromSig(r)
+	c.recordType(v, t)
+	return t
+}
+
+// sortCandidates gives MatchCall a deterministic candidate
+// order regardless of map/index iteration inside gathering.
+func sortCandidates(cands []Candidate) {
+	sort.SliceStable(cands, func(i, j int) bool {
+		return cands[i].Target.String() < cands[j].Target.String()
+	})
+}

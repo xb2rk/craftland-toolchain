@@ -1,0 +1,955 @@
+{
+  "ID": "ob56-1.14.0",
+  "CompilerVersion": "1.14.0",
+  "GrammarVersion": "fc-ob56-124rules-huong2",
+  "Provenance": "Pins from reviewed compiler/internal/dialect/profiles.json (D-061 canonical Libraries); opcode/wire/ABI tables derived from V1-EMIT-WIRE-EVIDENCE.md and IDA facts on 3349e38d... (CompileFunctionReturnTypeID, GenManifestFile). Single typed descriptor; no scattered magic numbers in bind/emit.",
+  "Pins": {
+    "Compiler": "3349e38d80fb38ed15418eaa0f4301e2ccd7f912197b767beca06762e1d1108c",
+    "Libraries": "a9cb8c43da710305a161a86eb9ad2c5d8aea91da2ddbf90152a904a48c2fda74",
+    "Mirror": "655e0099ad23ad1131ec72f846e4d4797bc2848196a2f93fb40a0acd8e1898ba",
+    "MetaTypeMap": "1c053523155f87a694b3653264444dea51e28a9b3a39228f5b787fde6d4d9233"
+  },
+  "Roles": [
+    {
+      "Name": "DispatchEvent",
+      "Space": 1,
+      "Position": 0
+    },
+    {
+      "Name": "DispatchEventWithPlatform",
+      "Space": 1,
+      "Position": 0
+    },
+    {
+      "Name": "DispatchCustomEvent",
+      "Space": 1,
+      "Position": 0
+    },
+    {
+      "Name": "DispatchEventToEntity",
+      "Space": 1,
+      "Position": 0
+    },
+    {
+      "Name": "BroadcastCustomEvent",
+      "Space": 1,
+      "Position": 0
+    },
+    {
+      "Name": "GetReplicationData",
+      "Space": 2,
+      "Position": 1
+    },
+    {
+      "Name": "SetReplicationData",
+      "Space": 2,
+      "Position": 1
+    }
+  ],
+  "Opcodes": [
+    {
+      "Name": "ScalarInt",
+      "Code": 1,
+      "Carrier": 3
+    },
+    {
+      "Name": "InvokeFunctionValue",
+      "Code": 55,
+      "Carrier": 3
+    },
+    {
+      "Name": "StartFunctionValue",
+      "Code": 56,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpSetLocalVarByIndex",
+      "Code": 94,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpGetLocalVarByIndex",
+      "Code": 95,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpBitwiseCommon",
+      "Code": 117,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpBitwiseNot",
+      "Code": 118,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpProcessCtlIf",
+      "Code": 1001,
+      "Carrier": 2
+    },
+    {
+      "Name": "OpProcessCtlForIndex",
+      "Code": 1002,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpProcessCtlBreak",
+      "Code": 1004,
+      "Carrier": 1
+    },
+    {
+      "Name": "OpProcessCtlContinue",
+      "Code": 1005,
+      "Carrier": 1
+    },
+    {
+      "Name": "OpProcessCtlReturn",
+      "Code": 1006,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpProcessCtlWhile",
+      "Code": 1007,
+      "Carrier": 2
+    },
+    {
+      "Name": "OpCodeBlock",
+      "Code": 1011,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpInvokeGraphFunc",
+      "Code": 1012,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpStartGraphFunc",
+      "Code": 1013,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpInvokeLocalFunc",
+      "Code": 1014,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpInvokeLocalFuncAsync",
+      "Code": 1015,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpProcessCtlForRange",
+      "Code": 1020,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpCompare",
+      "Code": 1060,
+      "Carrier": 2
+    },
+    {
+      "Name": "OpArithmetic",
+      "Code": 1061,
+      "Carrier": 7
+    },
+    {
+      "Name": "OpNot",
+      "Code": 1065,
+      "Carrier": 2
+    },
+    {
+      "Name": "OpSetGraphField",
+      "Code": 2002,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpGetGraphField",
+      "Code": 2003,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpDefLocalVar",
+      "Code": 2004,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpSetSelfGraphProperty",
+      "Code": 2013,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpGetSelfGraphProperty",
+      "Code": 2014,
+      "Carrier": 3
+    },
+    {
+      "Name": "OpThisEntity",
+      "Code": 10000,
+      "Carrier": 1
+    },
+    {
+      "Name": "OpGlobalEntity",
+      "Code": 10002,
+      "Carrier": 1
+    }
+  ],
+  "Carriers": [
+    {
+      "ID": 1,
+      "Name": "PinObject",
+      "ZeroLiteral": "",
+      "Kind": 3
+    },
+    {
+      "ID": 2,
+      "Name": "bool",
+      "ZeroLiteral": "false",
+      "Kind": 1
+    },
+    {
+      "ID": 3,
+      "Name": "int",
+      "ZeroLiteral": "0",
+      "Kind": 1
+    },
+    {
+      "ID": 4,
+      "Name": "float",
+      "ZeroLiteral": "0",
+      "Kind": 1
+    },
+    {
+      "ID": 5,
+      "Name": "string",
+      "ZeroLiteral": "\"\"",
+      "Kind": 1
+    },
+    {
+      "ID": 6,
+      "Name": "Vector3",
+      "ZeroLiteral": "",
+      "Kind": 2
+    },
+    {
+      "ID": 7,
+      "Name": "Number",
+      "ZeroLiteral": "0",
+      "Kind": 1
+    },
+    {
+      "ID": 87,
+      "Name": "Color",
+      "ZeroLiteral": "",
+      "Kind": 1
+    },
+    {
+      "ID": 108,
+      "Name": "int64",
+      "ZeroLiteral": "0",
+      "Kind": 1
+    },
+    {
+      "ID": 159,
+      "Name": "Vector2",
+      "ZeroLiteral": "",
+      "Kind": 2
+    },
+    {
+      "ID": 164,
+      "Name": "Component",
+      "ZeroLiteral": "",
+      "Kind": 3
+    }
+  ],
+  "WireSchemas": [
+    {
+      "Kind": 1,
+      "ID": 1,
+      "Name": "Assembly",
+      "FieldCount": 5
+    },
+    {
+      "Kind": 2,
+      "ID": 7,
+      "Name": "Graph",
+      "FieldCount": 6
+    },
+    {
+      "Kind": 2,
+      "ID": 8,
+      "Name": "VarDef",
+      "FieldCount": 4
+    },
+    {
+      "Kind": 2,
+      "ID": 9,
+      "Name": "FuncCaller",
+      "FieldCount": 9
+    },
+    {
+      "Kind": 2,
+      "ID": 10,
+      "Name": "VarValue",
+      "FieldCount": 18
+    },
+    {
+      "Kind": 2,
+      "ID": 11,
+      "Name": "TypeTree",
+      "FieldCount": 3
+    },
+    {
+      "Kind": 2,
+      "ID": 12,
+      "Name": "UgcType",
+      "FieldCount": 9
+    },
+    {
+      "Kind": 2,
+      "ID": 13,
+      "Name": "TypeProp",
+      "FieldCount": 5
+    },
+    {
+      "Kind": 2,
+      "ID": 14,
+      "Name": "TypeComp",
+      "FieldCount": 4
+    },
+    {
+      "Kind": 2,
+      "ID": 15,
+      "Name": "MapValue",
+      "FieldCount": 2
+    },
+    {
+      "Kind": 2,
+      "ID": 16,
+      "Name": "BigFloatValue",
+      "FieldCount": 2
+    },
+    {
+      "Kind": 2,
+      "ID": 17,
+      "Name": "EnumType",
+      "FieldCount": 4
+    },
+    {
+      "Kind": 2,
+      "ID": 18,
+      "Name": "EnumItem",
+      "FieldCount": 2
+    },
+    {
+      "Kind": 2,
+      "ID": 19,
+      "Name": "CustomEvent",
+      "FieldCount": 5
+    },
+    {
+      "Kind": 2,
+      "ID": 20,
+      "Name": "CustomAPI",
+      "FieldCount": 5
+    },
+    {
+      "Kind": 2,
+      "ID": 21,
+      "Name": "CustomParam",
+      "FieldCount": 3
+    },
+    {
+      "Kind": 2,
+      "ID": 22,
+      "Name": "FuncDefParam",
+      "FieldCount": 3
+    },
+    {
+      "Kind": 2,
+      "ID": 23,
+      "Name": "Rule",
+      "FieldCount": 2
+    }
+  ],
+  "WireFields": [
+    {
+      "Schema": "Assembly",
+      "Name": "CustomTypeMap",
+      "No": 1,
+      "Kind": "message",
+      "Sub": "TypeTree"
+    },
+    {
+      "Schema": "Assembly",
+      "Name": "CustomEnumData",
+      "No": 2,
+      "Kind": "message",
+      "Sub": "EnumType"
+    },
+    {
+      "Schema": "Assembly",
+      "Name": "CustomEventData",
+      "No": 3,
+      "Kind": "message",
+      "Sub": "CustomEvent"
+    },
+    {
+      "Schema": "Assembly",
+      "Name": "CustomAPIData",
+      "No": 4,
+      "Kind": "message",
+      "Sub": "CustomAPI"
+    },
+    {
+      "Schema": "Assembly",
+      "Name": "OriginalScriptPath",
+      "No": 5,
+      "Kind": "string"
+    },
+    {
+      "Schema": "CustomAPI",
+      "Name": "Attribute",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomAPI",
+      "Name": "ID",
+      "No": 2,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomAPI",
+      "Name": "Name",
+      "No": 3,
+      "Kind": "string"
+    },
+    {
+      "Schema": "CustomAPI",
+      "Name": "Args",
+      "No": 4,
+      "Kind": "message",
+      "Sub": "CustomParam"
+    },
+    {
+      "Schema": "CustomAPI",
+      "Name": "ReturnType",
+      "No": 5,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "ID",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "Name",
+      "No": 2,
+      "Kind": "string"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "ArgsType",
+      "No": 3,
+      "Kind": "packed"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "Attribute",
+      "No": 4,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomEvent",
+      "Name": "ArgsName",
+      "No": 5,
+      "Kind": "string"
+    },
+    {
+      "Schema": "CustomParam",
+      "Name": "IsOut",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomParam",
+      "Name": "Type",
+      "No": 2,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "CustomParam",
+      "Name": "Name",
+      "No": 3,
+      "Kind": "string"
+    },
+    {
+      "Schema": "EnumItem",
+      "Name": "Name",
+      "No": 1,
+      "Kind": "string"
+    },
+    {
+      "Schema": "EnumItem",
+      "Name": "Value",
+      "No": 2,
+      "Kind": "message",
+      "Sub": "VarValue"
+    },
+    {
+      "Schema": "EnumType",
+      "Name": "TypeID",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "EnumType",
+      "Name": "ItemTypeID",
+      "No": 2,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "EnumType",
+      "Name": "ItemData",
+      "No": 3,
+      "Kind": "message",
+      "Sub": "EnumItem"
+    },
+    {
+      "Schema": "EnumType",
+      "Name": "Name",
+      "No": 4,
+      "Kind": "string"
+    },
+    {
+      "Schema": "FuncCaller",
+      "Name": "ID",
+      "No": 1,
+      "Kind": "string"
+    },
+    {
+      "Schema": "FuncCaller",
+      "Name": "Name",
+      "No": 2,
+      "Kind": "string"
+    },
+    {
+      "Schema": "FuncCaller",
+      "Name": "Type",
+      "No": 3,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "FuncCaller",
+      "Name": "Params",
+      "No": 4,
+      "Kind": "message",
+      "Sub": "VarValue"
+    },
+    {
+      "Schema": "FuncCaller",
+      "Name": "SubCallerData",
+      "No": 5,
+      "Kind": "message",
+      "Sub": "FuncCaller"
+    },
+    {
+      "Schema": "FuncCaller",
+      "Name": "UseUpvalue",
+      "No": 6,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "FuncCaller",
+      "Name": "ParamTypes",
+      "No": 7,
+      "Kind": "packed"
+    },
+    {
+      "Schema": "FuncCaller",
+      "Name": "DefParamInfos",
+      "No": 8,
+      "Kind": "message",
+      "Sub": "FuncDefParam"
+    },
+    {
+      "Schema": "FuncCaller",
+      "Name": "ReturnType",
+      "No": 9,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "FuncDefParam",
+      "Name": "IsUpvalue",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "FuncDefParam",
+      "Name": "Type",
+      "No": 2,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "FuncDefParam",
+      "Name": "OutType",
+      "No": 3,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "Graph",
+      "Name": "ID",
+      "No": 1,
+      "Kind": "string"
+    },
+    {
+      "Schema": "Graph",
+      "Name": "Rules",
+      "No": 2,
+      "Kind": "message",
+      "Sub": "Rule"
+    },
+    {
+      "Schema": "Graph",
+      "Name": "Variables",
+      "No": 3,
+      "Kind": "message",
+      "Sub": "VarDef"
+    },
+    {
+      "Schema": "Graph",
+      "Name": "Functions",
+      "No": 4,
+      "Kind": "message",
+      "Sub": "FuncCaller"
+    },
+    {
+      "Schema": "Graph",
+      "Name": "Name",
+      "No": 5,
+      "Kind": "string"
+    },
+    {
+      "Schema": "Graph",
+      "Name": "declare",
+      "No": 6,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "MapValue",
+      "Name": "Keys",
+      "No": 1,
+      "Kind": "message",
+      "Sub": "VarValue"
+    },
+    {
+      "Schema": "MapValue",
+      "Name": "Values",
+      "No": 2,
+      "Kind": "message",
+      "Sub": "VarValue"
+    },
+    {
+      "Schema": "Rule",
+      "Name": "EventType",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "Rule",
+      "Name": "CallerData",
+      "No": 2,
+      "Kind": "message",
+      "Sub": "FuncCaller"
+    },
+    {
+      "Schema": "TypeComp",
+      "Name": "ID",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "TypeComp",
+      "Name": "Props",
+      "No": 2,
+      "Kind": "packed"
+    },
+    {
+      "Schema": "TypeComp",
+      "Name": "Addables",
+      "No": 3,
+      "Kind": "packed"
+    },
+    {
+      "Schema": "TypeComp",
+      "Name": "MutuallyExclusives",
+      "No": 4,
+      "Kind": "packed"
+    },
+    {
+      "Schema": "TypeProp",
+      "Name": "ID",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "TypeProp",
+      "Name": "Type",
+      "No": 2,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "TypeProp",
+      "Name": "DefaultValue",
+      "No": 3,
+      "Kind": "message",
+      "Sub": "VarValue"
+    },
+    {
+      "Schema": "TypeProp",
+      "Name": "Attributes",
+      "No": 4,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "TypeProp",
+      "Name": "Name",
+      "No": 5,
+      "Kind": "string"
+    },
+    {
+      "Schema": "TypeTree",
+      "Name": "TypeMap",
+      "No": 1,
+      "Kind": "message",
+      "Sub": "UgcType"
+    },
+    {
+      "Schema": "TypeTree",
+      "Name": "CmpProps",
+      "No": 2,
+      "Kind": "message",
+      "Sub": "TypeProp"
+    },
+    {
+      "Schema": "TypeTree",
+      "Name": "Components",
+      "No": 3,
+      "Kind": "message",
+      "Sub": "TypeComp"
+    },
+    {
+      "Schema": "UgcType",
+      "Name": "Declare",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "UgcType",
+      "Name": "BaseTypeIDs",
+      "No": 2,
+      "Kind": "packed"
+    },
+    {
+      "Schema": "UgcType",
+      "Name": "AcceptTypeIDs",
+      "No": 3,
+      "Kind": "packed"
+    },
+    {
+      "Schema": "UgcType",
+      "Name": "ID",
+      "No": 4,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "UgcType",
+      "Name": "Name",
+      "No": 5,
+      "Kind": "string"
+    },
+    {
+      "Schema": "UgcType",
+      "Name": "GenericsID",
+      "No": 6,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "VarDef",
+      "Name": "ID",
+      "No": 1,
+      "Kind": "string"
+    },
+    {
+      "Schema": "VarDef",
+      "Name": "Name",
+      "No": 2,
+      "Kind": "string"
+    },
+    {
+      "Schema": "VarDef",
+      "Name": "TypeID",
+      "No": 3,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "VarDef",
+      "Name": "Value",
+      "No": 4,
+      "Kind": "message",
+      "Sub": "VarValue"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "IsList",
+      "No": 1,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "ListValue",
+      "No": 2,
+      "Kind": "message",
+      "Sub": "VarValue"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "FuncValue",
+      "No": 3,
+      "Kind": "message",
+      "Sub": "FuncCaller"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "BoolValue",
+      "No": 4,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "IntValue",
+      "No": 5,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "FloatValue",
+      "No": 6,
+      "Kind": "fixed32"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "StringValue",
+      "No": 7,
+      "Kind": "string"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "Vector3Value",
+      "No": 8,
+      "Kind": "message"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "EntityRefValue",
+      "No": 9,
+      "Kind": "message"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "QuaternionValue",
+      "No": 10,
+      "Kind": "message"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "Vector2Value",
+      "No": 11,
+      "Kind": "message"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "LocStringValue",
+      "No": 12,
+      "Kind": "string"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "IsMap",
+      "No": 13,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "MapValue",
+      "No": 14,
+      "Kind": "message",
+      "Sub": "MapValue"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "IsFuncPoint",
+      "No": 15,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "IsInt64",
+      "No": 16,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "Int64Value",
+      "No": 17,
+      "Kind": "varint"
+    },
+    {
+      "Schema": "VarValue",
+      "Name": "BigFloatValue",
+      "No": 18,
+      "Kind": "message",
+      "Sub": "BigFloatValue"
+    }
+  ],
+  "VectorABIs": [
+    {
+      "CarrierID": 6,
+      "Binary": {
+        "+": "Add",
+        "-": "Sub",
+        "*": "Mul"
+      }
+    },
+    {
+      "CarrierID": 159,
+      "Binary": {
+        "+": "Vector2Add",
+        "-": "Vector2Sub",
+        "*": "Vector2Scale"
+      }
+    }
+  ],
+  "ABI": {
+    "RetVoid": 18446744073709551615,
+    "RetSub": 18446744073709551614,
+    "ObjectSymbolID": 0,
+    "ObjectGraphID": 1,
+    "TypeNumber": 7,
+    "TypeEntity": 100760,
+    "GenericList": 1,
+    "GenericMap": 216,
+    "GraphEnvelopeNo": 2,
+    "GraphDeclareVarint": 21,
+    "FloatFieldNo": 6,
+    "FCCBSuffix": ".fccb",
+    "GraphIDPrefixHex": "BBAD73E05C3D"
+  },
+  "Features": {
+    "TupleAssembly": true,
+    "EnforcePlatform": true
+  },
+  "ImplicitEnumsSha": "db783eb9964a41b9142cf323ae929db962c94b02756c60480005d2920fcabefe"
+}

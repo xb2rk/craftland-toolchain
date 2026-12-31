@@ -1,0 +1,7 @@
+abstract component C {
+  A int
+}
+
+partial component C {
+  B int
+}

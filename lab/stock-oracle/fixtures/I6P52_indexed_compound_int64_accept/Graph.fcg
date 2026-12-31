@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+import "List.fcc" as List
+static graph P {
+  func Run(a int64) int64 {
+    var xs List<int64> = List<int64>{a}
+    xs[0] += 1
+    return xs[0]
+  }
+}

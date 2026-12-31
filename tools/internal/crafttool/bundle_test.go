@@ -9,13 +9,10 @@ import (
 )
 
 func TestGeneratorVersionFromContract(t *testing.T) {
+	// Version source is the repo VERSION file (the old
+	// compiler/contract/contract.go home was V1-era layout).
 	root := t.TempDir()
-	dir := filepath.Join(root, "compiler", "contract")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	src := "package contract\n\nconst (\n\tGeneratorName = \"craftland-emitter\"\n\tGeneratorVersion = \"9.9.9-test\"\n\tSchemaVersion = \"ob56-wire-1\"\n)\n"
-	if err := os.WriteFile(filepath.Join(dir, "contract.go"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "VERSION"), []byte("9.9.9-test\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	v, err := generatorVersion(root)
@@ -26,7 +23,14 @@ func TestGeneratorVersionFromContract(t *testing.T) {
 		t.Fatalf("generatorVersion = %q, want 9.9.9-test", v)
 	}
 	if _, err := generatorVersion(t.TempDir()); err == nil {
-		t.Fatal("missing contract.go should error")
+		t.Fatal("missing VERSION should error")
+	}
+	empty := t.TempDir()
+	if err := os.WriteFile(filepath.Join(empty, "VERSION"), []byte("  \n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := generatorVersion(empty); err == nil {
+		t.Fatal("empty VERSION should error")
 	}
 }
 
@@ -94,6 +98,63 @@ func TestInstallSwapAndUninstall(t *testing.T) {
 	}
 	if err := restoreUninstall(slot); err == nil {
 		t.Fatal("second uninstall should error (no backup)")
+	}
+	// Poison guard: reinstalling the SAME binary after the
+	// .real backups were deleted must not back up our own
+	// wrapper as if it were stock.
+	if err := os.WriteFile(cand, []byte("ours-v1"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := swapInstall(slot, cand); err != nil {
+		t.Fatal(err)
+	}
+	for _, bk := range []string{backup, filepath.Join(slot, slotBackupName("fccompile.exe"))} {
+		if err := os.Remove(bk); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := swapInstall(slot, cand); err != nil {
+		t.Fatal(err)
+	}
+	for _, bk := range []string{backup, filepath.Join(slot, slotBackupName("fccompile.exe"))} {
+		if _, err := os.Stat(bk); !os.IsNotExist(err) {
+			t.Fatalf("backup %s recreated from our own binary (poisoned), stat err = %v", bk, err)
+		}
+	}
+	if got := readMust(t, stock); got != "ours-v1" {
+		t.Fatalf("slot after same-content reinstall = %q, want ours-v1", got)
+	}
+}
+
+// TestWriteSlotConfigTemplate: install lays down the
+// machine-local slot config (consent for dangerous mode
+// lives there) exactly once; a user-edited file is never
+// overwritten.
+func TestWriteSlotConfigTemplate(t *testing.T) {
+	slot := t.TempDir()
+	created, err := writeSlotConfigTemplate(slot)
+	if err != nil || !created {
+		t.Fatalf("first write: created=%v err=%v, want true/nil", created, err)
+	}
+	got := readMust(t, filepath.Join(slot, "fcwrap.json"))
+	if !strings.Contains(got, `"dangerousEnabled": false`) {
+		t.Fatalf("template = %q, want dangerousEnabled false (consent off by default)", got)
+	}
+	if !strings.Contains(got, `"mode": "serve"`) {
+		t.Fatalf("template = %q, want mode serve default", got)
+	}
+	if !strings.Contains(got, `"allowlist": []`) {
+		t.Fatalf("template = %q, want empty allowlist field visible for the one-file dangerous setup", got)
+	}
+	if err := os.WriteFile(filepath.Join(slot, "fcwrap.json"), []byte(`{"dangerousEnabled":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	created, err = writeSlotConfigTemplate(slot)
+	if err != nil || created {
+		t.Fatalf("second write: created=%v err=%v, want false/nil", created, err)
+	}
+	if got := readMust(t, filepath.Join(slot, "fcwrap.json")); got != `{"dangerousEnabled":true}` {
+		t.Fatalf("existing slot config overwritten: %q", got)
 	}
 }
 

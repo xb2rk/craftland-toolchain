@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph CastForms {
+  func Run(a float, b float) float {
+    var x float = a + b as float
+    var y int = 5 as int
+    var z bool = 5 as bool
+    return x
+  }
+}

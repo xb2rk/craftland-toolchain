@@ -1,0 +1,16 @@
+import "StdLibrary.fcc" as StdLibrary
+[element int]
+enum E {
+  A = 0x10
+  B
+  C = 0123
+  D365 = 1_000
+  G
+}
+static graph P {
+  func Run() int {
+    var e E = E.C
+    var f E = E.B
+    return 0
+  }
+}

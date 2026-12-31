@@ -1,0 +1,5 @@
+[platform_server]
+graph Main {
+  event Tick(amount int) {}
+  event Tick(amount int) {}
+}

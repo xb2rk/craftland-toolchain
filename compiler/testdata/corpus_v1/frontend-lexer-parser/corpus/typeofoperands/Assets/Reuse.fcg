@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Core
+
+[platform_server]
+static graph Reuse {
+  func Types() List<Type> {
+    return List<Type>{typeof(List<Map<string,int>>), typeof(List<MissingItemA>)}
+  }
+}

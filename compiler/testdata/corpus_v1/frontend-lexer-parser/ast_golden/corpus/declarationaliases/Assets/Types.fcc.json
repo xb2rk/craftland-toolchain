@@ -1,0 +1,359 @@
+{
+  "Path": "corpus/declarationaliases/Assets/Types.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Name": "RegistryNumber",
+      "Type": {
+        "Op": 1,
+        "Left": {
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                "StartByte": 23,
+                "EndByte": 26,
+                "StartLine": 1,
+                "StartCol": 24
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationaliases/Assets/Types.fcc",
+              "StartByte": 23,
+              "EndByte": 26,
+              "StartLine": 1,
+              "StartCol": 24
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationaliases/Assets/Types.fcc",
+            "StartByte": 23,
+            "EndByte": 26,
+            "StartLine": 1,
+            "StartCol": 24
+          }
+        },
+        "Right": {
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "float",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                "StartByte": 29,
+                "EndByte": 34,
+                "StartLine": 1,
+                "StartCol": 30
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationaliases/Assets/Types.fcc",
+              "StartByte": 29,
+              "EndByte": 34,
+              "StartLine": 1,
+              "StartCol": 30
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationaliases/Assets/Types.fcc",
+            "StartByte": 29,
+            "EndByte": 34,
+            "StartLine": 1,
+            "StartCol": 30
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Types.fcc",
+          "StartByte": 23,
+          "EndByte": 34,
+          "StartLine": 1,
+          "StartCol": 24
+        }
+      },
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/declarationaliases/Assets/Types.fcc",
+        "StartByte": 0,
+        "EndByte": 35,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Name": "RegistryInt",
+      "Type": {
+        "Op": 2,
+        "Left": {
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "object",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                "StartByte": 55,
+                "EndByte": 61,
+                "StartLine": 2,
+                "StartCol": 21
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationaliases/Assets/Types.fcc",
+              "StartByte": 55,
+              "EndByte": 61,
+              "StartLine": 2,
+              "StartCol": 21
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationaliases/Assets/Types.fcc",
+            "StartByte": 55,
+            "EndByte": 61,
+            "StartLine": 2,
+            "StartCol": 21
+          }
+        },
+        "Right": {
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                "StartByte": 64,
+                "EndByte": 67,
+                "StartLine": 2,
+                "StartCol": 30
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationaliases/Assets/Types.fcc",
+              "StartByte": 64,
+              "EndByte": 67,
+              "StartLine": 2,
+              "StartCol": 30
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationaliases/Assets/Types.fcc",
+            "StartByte": 64,
+            "EndByte": 67,
+            "StartLine": 2,
+            "StartCol": 30
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Types.fcc",
+          "StartByte": 55,
+          "EndByte": 67,
+          "StartLine": 2,
+          "StartCol": 21
+        }
+      },
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/declarationaliases/Assets/Types.fcc",
+        "StartByte": 35,
+        "EndByte": 68,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    },
+    {
+      "Name": "RegistryGrouped",
+      "Type": {
+        "Op": 2,
+        "Left": {
+          "Inner": {
+            "Op": 1,
+            "Left": {
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                    "StartByte": 93,
+                    "EndByte": 96,
+                    "StartLine": 3,
+                    "StartCol": 26
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                  "StartByte": 93,
+                  "EndByte": 96,
+                  "StartLine": 3,
+                  "StartCol": 26
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                "StartByte": 93,
+                "EndByte": 96,
+                "StartLine": 3,
+                "StartCol": 26
+              }
+            },
+            "Right": {
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "float",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                    "StartByte": 99,
+                    "EndByte": 104,
+                    "StartLine": 3,
+                    "StartCol": 32
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                  "StartByte": 99,
+                  "EndByte": 104,
+                  "StartLine": 3,
+                  "StartCol": 32
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                "StartByte": 99,
+                "EndByte": 104,
+                "StartLine": 3,
+                "StartCol": 32
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationaliases/Assets/Types.fcc",
+              "StartByte": 93,
+              "EndByte": 104,
+              "StartLine": 3,
+              "StartCol": 26
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationaliases/Assets/Types.fcc",
+            "StartByte": 92,
+            "EndByte": 105,
+            "StartLine": 3,
+            "StartCol": 25
+          }
+        },
+        "Right": {
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "object",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Types.fcc",
+                "StartByte": 108,
+                "EndByte": 114,
+                "StartLine": 3,
+                "StartCol": 41
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationaliases/Assets/Types.fcc",
+              "StartByte": 108,
+              "EndByte": 114,
+              "StartLine": 3,
+              "StartCol": 41
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationaliases/Assets/Types.fcc",
+            "StartByte": 108,
+            "EndByte": 114,
+            "StartLine": 3,
+            "StartCol": 41
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Types.fcc",
+          "StartByte": 92,
+          "EndByte": 114,
+          "StartLine": 3,
+          "StartCol": 25
+        }
+      },
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/declarationaliases/Assets/Types.fcc",
+        "StartByte": 68,
+        "EndByte": 115,
+        "StartLine": 3,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/declarationaliases/Assets/Types.fcc",
+    "StartByte": 0,
+    "EndByte": 115,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

@@ -1,0 +1,566 @@
+[
+  {
+    "code": "Error_AliasFailedSolve",
+    "template": "Alias expression failed to solve",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_AliasInvalidCoexist",
+    "template": "The minimum alias does not allow or and and to exist at the same time",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_ArgsCountMissMatch",
+    "template": "The number of actual parameters and formal parameters does not match, expected %v, actual %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_AsTypeToComponent",
+    "template": "The component type cannot be used as the target type. It is recommended to use entity<%v> instead.",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_AsTypeToDiffEnum",
+    "template": "Enumerations of different basic types cannot be operated as: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_AsTypeUnknownExp",
+    "template": "As expression not yet supported: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_AssignmentTypeNotMatch",
+    "template": "The assignment type does not match, it's expected to be %v, but it's actually %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_AsyncCallFuncWithNotAsync",
+    "template": "A non-async function cannot be declared with an async call.",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_BranchStatementAppendToElse",
+    "template": "No other branch statement can be appended to the Else statement",
+    "severity": "error",
+    "phase": "parse"
+  },
+  {
+    "code": "Error_BranchStatementStartWithElse",
+    "template": "A branch statement cannot begin with an Else branch",
+    "severity": "error",
+    "phase": "parse"
+  },
+  {
+    "code": "Error_CallFuncByInvalidFuncExp",
+    "template": "When calling a function, the function is not a valid function pointer:%v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_CallMemberNotStatic",
+    "template": "Direct calls to member of non-static scripts are not allowed: %v:%v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_CallNonClientMetaWithClient",
+    "template": "Cannot access a server-only API, event or property from a client script: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_CallNonServerMetaWithServer",
+    "template": "Cannot access a client-only API, event or property from a server script: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_CallUndefAPI",
+    "template": "Cannot call undefined built-in API:%v, it is speculated that the package that may need to be imported: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_CallUndefEvent",
+    "template": "Cannot call undefined Event:%v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_ClientAndServerScriptRef",
+    "template": "Client scripts and server scripts cannot call each other.",
+    "severity": "error",
+    "phase": "source"
+  },
+  {
+    "code": "Error_CompileSyntaxError",
+    "template": "Compile Syntax error!",
+    "severity": "error",
+    "phase": "parse"
+  },
+  {
+    "code": "Error_DefaultParamValueNotConst",
+    "template": "Default parameter value must be a constant basic literal: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_DefaultValueOnOutParam",
+    "template": "Out parameter '%v' cannot have a default valueMapIter.",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_DomainPassedAsValue",
+    "template": "Domain cannot be passed as a value: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_DotAccessError",
+    "template": "Access error: '.' member accessor cannot access non-instance objects: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_DuplicateIdentifier",
+    "template": "There is a duplicate identifier defined: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_EnumElementTypeMismatch",
+    "template": "The element types in the enumeration(%v) are not uniform, expected to be %v, actually %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_EnumTypeNotDefine",
+    "template": "The target enum type is undefined when trying to access an enum value: (%v)",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_FilePathNotExist",
+    "template": "The file path does not exist:%v",
+    "severity": "error",
+    "phase": "source"
+  },
+  {
+    "code": "Error_ForLoopStepValueOmitted",
+    "template": "In the for loop, the step value cannot be omitted when the start-stop boundary value is not constant",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_FuncDefMissAsync",
+    "template": "A function with an asynchronous process must be declared as async: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_GenericMissTypeDecl",
+    "template": "Generics %v are missing forward type constraint declarations",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_GenericMissmatch",
+    "template": "Generic constraint mismatch, expected <%v>, actual <%v>",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_IdentifierAmbiguous",
+    "template": "Ambiguous identifier '%v' found in multiple packages:[%v], please use package alias to distinguish it, like '%v'",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_IdentifierRedefinition",
+    "template": "Identifier redefinition:%v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_IdentifierUndefined",
+    "template": "The identifier is undefined:'%v'",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_IdentifierUndefinedInDomain",
+    "template": "The identifier is undefined:'%v' in %v '%v'",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_InvalidIdentifier",
+    "template": "Invalid identifier: %v, cannot contain special characters",
+    "severity": "error",
+    "phase": "parse"
+  },
+  {
+    "code": "Error_InvalidSymbolFile",
+    "template": "The symbol file parsing failed: %v",
+    "severity": "error",
+    "phase": "source"
+  },
+  {
+    "code": "Error_MisplacedBreak",
+    "template": "Break should be used in for/while statementsUGCDebugSettingData.",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_MisplacedContinue",
+    "template": "Continue should be used in for/while statementsbytes.",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_MissingReturn",
+    "template": "Missing return statement in function: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_ModifyScriptEvent",
+    "template": "Event defined by scripts cannot be modified: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_ModifyScriptFunc",
+    "template": "Functions defined by scripts cannot be modified: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_MustReturnValue",
+    "template": "Function with a return type must return a value: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NoReturnInAsyncFunc",
+    "template": "Don't use return value in the async function: %v, please use out var instead",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NoReturnTypeDeclared",
+    "template": "Cannot return a value from a function with no return type: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NoReturnValueInEvent",
+    "template": "Event listeners cannot return a value: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NonBoolForLogic",
+    "template": "Expected boolean values but found non-boolean type in logical expression. Fix: Ensure all operands in logical expressions (&&, ||) are boolean",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NonNumericForArithmetic",
+    "template": "Arithmetic expressions do not support computations of non-numeric types",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NonNumericForComparison",
+    "template": "Comparison expressions do not support computations of non-numeric types: %v, %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NonNumericForLoop",
+    "template": "Non-numeric for loop expressions are not supported",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NotAGraph",
+    "template": "Features not yet supported by the compiler:%v, should be a script",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NotAGraphOrComponent",
+    "template": "Features not yet supported by the compiler:%v, should be a script or component",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_NotSupportFeature",
+    "template": "Features not yet supported by the compiler:%v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_OutParamMissAssignment",
+    "template": "The out parameter '%v' must be assigned a value before function returns. Fix: Add an assignment like '%v = value' somewhere in the function body",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_PackageAliasDuplicate",
+    "template": "The package import has a duplicate name, please modify the import alias: %v",
+    "severity": "error",
+    "phase": "source"
+  },
+  {
+    "code": "Error_PackageCircularRef",
+    "template": "There is a circular reference between %v and %v in the Import file",
+    "severity": "error",
+    "phase": "source"
+  },
+  {
+    "code": "Error_PackageNotExist",
+    "template": "The referenced package does not exist: %v",
+    "severity": "error",
+    "phase": "source"
+  },
+  {
+    "code": "Error_ParamIsNotOut",
+    "template": "Parameter '%v' is not an out parameter in '%v', but an out variable '%v' was provided. Provide a value instead",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_ParamIsOut",
+    "template": "Out parameter '%v' in '%v' expects a new variable declaration with 'out var', but a value was provided. Use 'out var' to declare a new variable",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_ParsingTheExpression",
+    "template": "An error occurred while parsing the expression: %v",
+    "severity": "error",
+    "phase": "parse"
+  },
+  {
+    "code": "Error_PartialDuplicate",
+    "template": "Partial definition for '%v' already exists in this file. Each type can only be partialed once per file",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_PartialTypeNotMatch",
+    "template": "Partial's target type %v does not match the current typereflect.",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_PrecompileSyntaxError",
+    "template": "Precompile Syntax error!",
+    "severity": "error",
+    "phase": "parse"
+  },
+  {
+    "code": "Error_PropInitNotConst",
+    "template": "It is not currently supported to initialize a property as a non-constant: %v %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_QuaternionLiteralsWithVariable",
+    "template": "Quaternion literals with variables are not supported, please use a constant value or use math API to calculate",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_Readonly",
+    "template": "Read-only content cannot be modified: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_RefFcgInFcc",
+    "template": "Reference to fcg files (%v) in fcc files (%v) is not allowed.json: invalid use of ,string struct tag, trying to unmarshal unquoted value into %v",
+    "severity": "error",
+    "phase": "source"
+  },
+  {
+    "code": "Error_RequiredParamAfterDefault",
+    "template": "Required parameter '%v' cannot follow a parameter with a default value",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_StartValueFuncInvoke",
+    "template": "You cannot call a function with a return value in start mode: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_SwitchDefault",
+    "template": "default must appear at most once and be the last switch label",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_SwitchValueRequired",
+    "template": "switch selector and case labels require a value",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_SymbolIdentifierDuplicate",
+    "template": "Duplicate symbol: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_SymbolIdentifierUndefined",
+    "template": "The identifier is undefined:%v, is the symbol missing?",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_TupleCastSourceInvalid",
+    "template": "Tuple cast source type invalid, target tuple %v only accepts object or List<object>, actual %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_TupleFieldDuplicate",
+    "template": "Tuple field is duplicated:'%v' in tuple '%v'",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_TupleFieldTypeMismatch",
+    "template": "Tuple field type mismatch in tuple '%v', field '%v' expected %v, actual %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_TupleFieldUndefined",
+    "template": "Tuple field is undefined:'%v' in tuple '%v'",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_TupleTypeUndefined",
+    "template": "Tuple type is undefined:%v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_TypeUndefined",
+    "template": "The type cannot be used before the type definition:%v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnableDetermineLocalVarType",
+    "template": "Cannot determine type for variable '%v'. Fix: Either specify the type (e.g., 'var x int') or provide an initial value (e.g., 'var x = 5')",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnableDeterminePropertyType",
+    "template": "Cannot determine type for variable '%v'. Fix: Either specify the type (e.g., 'x int') or provide an initial value (e.g., 'x = 5')",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UncompilableValue",
+    "template": "Uncompilable %v type, did you use a special format? Value: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnknownArithmeticType",
+    "template": "Unknown arithmetic operation type: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnknownAssignmentOpType",
+    "template": "Unknown assignment operation type: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnknownAssignmentTargetType",
+    "template": "The type of assignment target not yet supported by the assignment expression: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnknownComparisonType",
+    "template": "Unknown comparison operator type: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnknownCompileFailure",
+    "template": "Unknown compile failure",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnknownFuncCallerType",
+    "template": "Calling functions like this is not currently supported: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnknownLogicType",
+    "template": "Unknown logic operator type: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnknownVectorArithmeticType",
+    "template": "Unsupported vector operation type, please check operand types and operators: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnsupportedDynamicRef",
+    "template": "Unsupported attribute access method, did you miss the component declaration? eg: entityVarName<ComponentType>.",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UnsupportedForRangeType",
+    "template": "Unsupported ForRange target type: %v",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_UserAPIInFCC",
+    "template": "Defining user APIs in fcc is not currently supported:%v",
+    "severity": "error",
+    "phase": "source"
+  },
+  {
+    "code": "Error_ValueFuncNonValue",
+    "template": "Function '%v' is declared to return a value but doesn't have a return statement. Add a return statement with appropriate value type",
+    "severity": "error",
+    "phase": "bind"
+  },
+  {
+    "code": "Error_VectorParsingError",
+    "template": "Vector parsing error: %v",
+    "severity": "error",
+    "phase": "parse"
+  }
+]

@@ -1,0 +1,115 @@
+{
+  "Path": "corpus/links/Assets/Records.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "Record",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/links/Assets/Records.fcc",
+            "StartByte": 6,
+            "EndByte": 12,
+            "StartLine": 1,
+            "StartCol": 7
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/links/Assets/Records.fcc",
+          "StartByte": 6,
+          "EndByte": 12,
+          "StartLine": 1,
+          "StartCol": 7
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Count",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/links/Assets/Records.fcc",
+            "StartByte": 17,
+            "EndByte": 22,
+            "StartLine": 2,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/links/Assets/Records.fcc",
+                "StartByte": 23,
+                "EndByte": 26,
+                "StartLine": 2,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/links/Assets/Records.fcc",
+              "StartByte": 23,
+              "EndByte": 26,
+              "StartLine": 2,
+              "StartCol": 9
+            }
+          },
+          "Init": {
+            "Kind": 1,
+            "Text": "0",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/links/Assets/Records.fcc",
+              "StartByte": 29,
+              "EndByte": 30,
+              "StartLine": 2,
+              "StartCol": 15
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/links/Assets/Records.fcc",
+            "StartByte": 17,
+            "EndByte": 30,
+            "StartLine": 2,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/links/Assets/Records.fcc",
+        "StartByte": 0,
+        "EndByte": 32,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/links/Assets/Records.fcc",
+    "StartByte": 0,
+    "EndByte": 33,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

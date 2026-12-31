@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run(a int64) int64 {
+    var x int64 = a
+    x += 1
+    x += a
+    x %= 7
+    return x
+  }
+}

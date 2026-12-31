@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "verified": "2026-12-28",
+  "policy": "Read-only unless noted. Paths use portable tokens (${LOCALAPPDATA}=os.UserCacheDir, ${APPDATA}=os.UserConfigDir, ${USERPROFILE}=os.UserHomeDir, ${PROJECTS_ROOT}=$CRAFTLAND_PROJECTS_ROOT) expanded by crafttool doctor; never commit a machine username or per-machine project root. Verify hashes before relying on a path; never guess or substitute a missing reference.",
+  "references": [
+    {
+      "id": "studio.resources",
+      "path": "${LOCALAPPDATA}\\Programs\\Craftland Studio\\resources",
+      "purpose": "Installed Craftland Studio resources (%LOCALAPPDATA%\\Programs): patched app.asar and trusted stock backup app.real.asar.",
+      "readOnly": true,
+      "files": [
+        {
+          "name": "app.asar",
+          "note": "patched; stock-hashes.json pins app.real.asar SHA 32d0f0d4…4ab"
+        },
+        { "name": "app.real.asar", "note": "trusted stock backup" }
+      ]
+    },
+    {
+      "id": "compiler.release",
+      "path": "${LOCALAPPDATA}\\Programs\\Craftland Studio\\resources\\LocalData\\Utilities\\UGCLanguage\\release",
+      "purpose": "Installed OB56 toolchain: stock oracle + 48 library .fcc + mirror + meta type map.",
+      "readOnly": true,
+      "files": [
+        {
+          "name": "fccompile.exe",
+          "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E",
+          "version": "OB56 1.14.1",
+          "note": "current installed stock; differs from profiles.json pin"
+        },
+        {
+          "name": "fccompile.real.exe",
+          "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E"
+        },
+        {
+          "name": "BuiltinSymbol.json",
+          "sha256": "655E0099AD23AD1131EC72F846E4D4797BC2848196A2F93FB40A0ACD8E1898BA"
+        },
+        {
+          "name": "UGCMetaTypeMap.bytes",
+          "note": "110660 bytes; dependency vs unused-by-design still open"
+        }
+      ]
+    },
+    {
+      "id": "compiler.release.ob56ext",
+      "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.1\\library\\release",
+      "purpose": "OB56-line oracle via the VSCode ext library (profiles.json lineage, golden, testenv). Version scheme (user-confirmed 2026-12-28): 1.14.x = OB56, 1.13.x = OB55; x changes with hotfixes inside the OB. NOTE: ext 1.12.0 directory no longer exists; ext 1.12.1 ships fccompile 1.14.1 (hash below). V1 profiles.json pinned the exact 1.14.0 binary (old sha 3349E38D...1108C), absent on this machine — dialect pins are OB-line/capability-based (mirror IDs); the exact patch binary is reference info here. Revisit in the Phase 1 dialect increment.",
+      "readOnly": true,
+      "files": [
+        {
+          "name": "fccompile.exe",
+          "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E",
+          "version": "OB56 1.14.1 (via ext 1.12.1; 1.14.x line = OB56)"
+        },
+        {
+          "name": "BuiltinSymbol.json",
+          "sha256": "655E0099AD23AD1131EC72F846E4D4797BC2848196A2F93FB40A0ACD8E1898BA"
+        }
+      ]
+    },
+    {
+      "id": "project.pvz",
+      "path": "${PROJECTS_ROOT}\\PlantsVsZombiesFCC",
+      "purpose": "Real project for parity/benchmark: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen + tools\\fc-format.",
+      "readOnly": true
+    },
+    {
+      "id": "project.fc-format",
+      "path": "${PROJECTS_ROOT}\\PlantsVsZombiesFCC\\tools\\fc-format",
+      "purpose": "Formatter/linter and grammar/syntax evidence (124 parser rules, NLSEMI, compiler probes).",
+      "readOnly": true,
+      "keyDocs": [
+        "docs/GRAMMAR.md",
+        "docs/GRAMMAR_AND_SYNTAX.md",
+        "docs/ARCHITECTURE.md",
+        "docs/history/GRAMMAR_EVIDENCE.md",
+        "docs/history/FC_COMPILER_EXTERNAL_EVIDENCE_2026-10-26.md",
+        "baselines/plantsvszombies.json"
+      ],
+      "authority": "Vendored copy + baselines; reachable only when CRAFTLAND_PROJECTS_ROOT is set. The current primary GRAMMAR authority on this machine is reference grammar.formatter below. OB56 may extend OB55; start from the spec + V1 evidence, then probe oracle only for deltas."
+    },
+    {
+      "id": "grammar.formatter",
+      "path": "${USERPROFILE}\\Documents\\Git\\craftland-formatter",
+      "purpose": "FC formatter/linter repo; current GRAMMAR authority lives here (verified 2026-12-28).",
+      "readOnly": true,
+      "keyDocs": [
+        "docs/GRAMMAR.md",
+        "docs/GRAMMAR_AND_SYNTAX.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "authority": "docs/GRAMMAR.md (1290 lines, verified present 2026-12-28) is the current single source of truth for FC grammar: full token vocabulary, parser rules, precedence, and ambiguity resolutions."
+    },
+    {
+      "id": "ext.ffugclanguage",
+      "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.1",
+      "purpose": "Craftland Studio VSCode extension: syntax/semantic language server bundle and release library.",
+      "readOnly": true,
+      "keyDocs": [
+        "dist/server_syntax.js",
+        "dist/server_semantic.js",
+        "github/copilot-instructions.md",
+        "README.md"
+      ]
+    },
+    {
+      "id": "project.digapet",
+      "path": "${PROJECTS_ROOT}\\DigAPet",
+      "purpose": "Test/parity corpus project: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.fish-it",
+      "path": "${PROJECTS_ROOT}\\fish-it",
+      "purpose": "Test/parity corpus project: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.lethalrun",
+      "path": "${PROJECTS_ROOT}\\LethalRun",
+      "purpose": "Test/parity corpus project (smallest): Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.plantsvspet",
+      "path": "${PROJECTS_ROOT}\\plantsvspet",
+      "purpose": "Test/parity corpus project: Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.stealapet",
+      "path": "${PROJECTS_ROOT}\\StealAPet",
+      "purpose": "Test/parity corpus project (source project, not the -build copy): Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "project.steal-an-egg",
+      "path": "${PROJECTS_ROOT}\\Steal-An-Egg",
+      "purpose": "Test/parity corpus project (always-on since 2026-12-30): Assets (.fcg/.fcc) + Temp\\UGCLanguage\\editorGen.",
+      "readOnly": true
+    },
+    {
+      "id": "cache.root",
+      "path": "${LOCALAPPDATA}\\craftland-toolchain\\cache",
+      "purpose": "Machine-local cache (FC_CACHE_DIR default). Created lazily; absent is valid. Baseline 2026-12-25: 1.8 GB / 23774 files.",
+      "readOnly": false,
+      "optional": true
+    }
+  ]
+}

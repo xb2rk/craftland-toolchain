@@ -1,0 +1,12 @@
+{
+  "ScriptDepend": {},
+  "ModuleDepend": [
+    "StdLibrary",
+    "EditorGenLib"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1carrier_DifferentEnum/Assets/DifferentEnum.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

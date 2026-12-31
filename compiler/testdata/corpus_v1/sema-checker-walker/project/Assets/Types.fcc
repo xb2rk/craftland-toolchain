@@ -1,0 +1,43 @@
+[element string]
+enum Mood {
+  Calm = "calm"
+  Bright = "bright"
+}
+
+tuple Pair {
+  Low int = 0
+  High int = 0
+}
+
+enum Rank {
+  Bronze = 5
+  Silver
+  Gold = -1
+  Platinum
+}
+
+[combine Counter]
+component View {
+  Title string
+
+  [readonly]
+  Serial int = 3
+
+  Scores List<int>
+  Bag List<object>
+}
+
+define Score: int
+
+define ScoreFunc: func(step int) int
+
+alias ScoreText = string
+
+alias WideScore = int | Score
+
+event Tick(amount int)
+
+declare graph Api {
+  Version int
+  func Fetch(id int) int
+}

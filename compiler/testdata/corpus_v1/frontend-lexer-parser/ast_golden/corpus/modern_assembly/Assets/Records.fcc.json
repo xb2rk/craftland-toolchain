@@ -1,0 +1,416 @@
+{
+  "Path": "corpus/modern_assembly/Assets/Records.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "Record",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+            "StartByte": 6,
+            "EndByte": 12,
+            "StartLine": 1,
+            "StartCol": 7
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/modern_assembly/Assets/Records.fcc",
+          "StartByte": 6,
+          "EndByte": 12,
+          "StartLine": 1,
+          "StartCol": 7
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Metadata",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+            "StartByte": 17,
+            "EndByte": 25,
+            "StartLine": 2,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "object",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                "StartByte": 26,
+                "EndByte": 32,
+                "StartLine": 2,
+                "StartCol": 12
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/modern_assembly/Assets/Records.fcc",
+              "StartByte": 26,
+              "EndByte": 32,
+              "StartLine": 2,
+              "StartCol": 12
+            }
+          },
+          "Init": null,
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+            "StartByte": 17,
+            "EndByte": 32,
+            "StartLine": 2,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Codes",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+            "StartByte": 35,
+            "EndByte": 40,
+            "StartLine": 3,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 3,
+              "Name": "List",
+              "Family": 1,
+              "Args": [
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                      "StartByte": 46,
+                      "EndByte": 49,
+                      "StartLine": 3,
+                      "StartCol": 14
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                    "StartByte": 46,
+                    "EndByte": 49,
+                    "StartLine": 3,
+                    "StartCol": 14
+                  }
+                }
+              ],
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                "StartByte": 41,
+                "EndByte": 50,
+                "StartLine": 3,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/modern_assembly/Assets/Records.fcc",
+              "StartByte": 41,
+              "EndByte": 50,
+              "StartLine": 3,
+              "StartCol": 9
+            }
+          },
+          "Init": {
+            "Type": null,
+            "Elems": [
+              {
+                "Kind": 1,
+                "Text": "2",
+                "Neg": false,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                  "StartByte": 54,
+                  "EndByte": 55,
+                  "StartLine": 3,
+                  "StartCol": 22
+                }
+              },
+              {
+                "Kind": 1,
+                "Text": "4",
+                "Neg": false,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                  "StartByte": 57,
+                  "EndByte": 58,
+                  "StartLine": 3,
+                  "StartCol": 25
+                }
+              }
+            ],
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/modern_assembly/Assets/Records.fcc",
+              "StartByte": 53,
+              "EndByte": 59,
+              "StartLine": 3,
+              "StartCol": 21
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+            "StartByte": 35,
+            "EndByte": 59,
+            "StartLine": 3,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Values",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+            "StartByte": 62,
+            "EndByte": 68,
+            "StartLine": 4,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 3,
+              "Name": "Map",
+              "Family": 2,
+              "Args": [
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "string",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                      "StartByte": 73,
+                      "EndByte": 79,
+                      "StartLine": 4,
+                      "StartCol": 14
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                    "StartByte": 73,
+                    "EndByte": 79,
+                    "StartLine": 4,
+                    "StartCol": 14
+                  }
+                },
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "object",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                      "StartByte": 80,
+                      "EndByte": 86,
+                      "StartLine": 4,
+                      "StartCol": 21
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                    "StartByte": 80,
+                    "EndByte": 86,
+                    "StartLine": 4,
+                    "StartCol": 21
+                  }
+                }
+              ],
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                "StartByte": 69,
+                "EndByte": 87,
+                "StartLine": 4,
+                "StartCol": 10
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/modern_assembly/Assets/Records.fcc",
+              "StartByte": 69,
+              "EndByte": 87,
+              "StartLine": 4,
+              "StartCol": 10
+            }
+          },
+          "Init": null,
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+            "StartByte": 62,
+            "EndByte": 87,
+            "StartLine": 4,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Buckets",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+            "StartByte": 90,
+            "EndByte": 97,
+            "StartLine": 5,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 3,
+              "Name": "List",
+              "Family": 1,
+              "Args": [
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 3,
+                    "Name": "List",
+                    "Family": 1,
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 2,
+                          "Name": "object",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                            "StartByte": 108,
+                            "EndByte": 114,
+                            "StartLine": 5,
+                            "StartCol": 21
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                          "StartByte": 108,
+                          "EndByte": 114,
+                          "StartLine": 5,
+                          "StartCol": 21
+                        }
+                      }
+                    ],
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                      "StartByte": 103,
+                      "EndByte": 115,
+                      "StartLine": 5,
+                      "StartCol": 16
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                    "StartByte": 103,
+                    "EndByte": 115,
+                    "StartLine": 5,
+                    "StartCol": 16
+                  }
+                }
+              ],
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Records.fcc",
+                "StartByte": 98,
+                "EndByte": 116,
+                "StartLine": 5,
+                "StartCol": 11
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/modern_assembly/Assets/Records.fcc",
+              "StartByte": 98,
+              "EndByte": 116,
+              "StartLine": 5,
+              "StartCol": 11
+            }
+          },
+          "Init": null,
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Records.fcc",
+            "StartByte": 90,
+            "EndByte": 116,
+            "StartLine": 5,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/modern_assembly/Assets/Records.fcc",
+        "StartByte": 0,
+        "EndByte": 118,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/modern_assembly/Assets/Records.fcc",
+    "StartByte": 0,
+    "EndByte": 119,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

@@ -1,0 +1,9 @@
+import "StdLibrary.fcc" as StdLibrary
+import "List.fcc" as List
+static graph P {
+  func Run(a string) string {
+    var ss List<string> = List<string>{a}
+    ss[0] += a
+    return ss[0]
+  }
+}

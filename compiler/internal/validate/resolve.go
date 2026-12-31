@@ -1,208 +1,108 @@
 package validate
 
-// Symbol resolution, ownership and wire decoding helpers.
+// Symbol-table resolution predicates shared by the checks
+// in validate.go/graph.go (Phase 8R Inc10 split of the old
+// resolve.go; tables in tables.go, loading in load.go,
+// wire walking in wirewalk.go).
 
 import (
-	"fmt"
 	"strings"
 
-	"craftland/compiler/internal/compwire"
-	"craftland/compiler/internal/generation"
+	"craftland/compiler/internal/dialect"
 )
 
-func walkCallers(m *compwire.Msg, schema string, visit func(*compwire.Msg) error) error {
-	if m == nil {
-		return nil
+// packedIDs converts wire varints to typed IDs at the decode
+// edge (the one conversion validate performs on wire values).
+func packedIDs(raw []uint64) []dialect.ID {
+	out := make([]dialect.ID, len(raw))
+	for i, v := range raw {
+		out[i] = dialect.IDFromUint64(v)
 	}
-	if schema == "FuncCaller" {
-		if err := visit(m); err != nil {
-			return err
-		}
-	}
-	for field, values := range m.V {
-		spec := compwire.Schemas[schema][field]
-		for _, value := range values {
-			if sub, ok := value.(*compwire.Msg); ok {
-				if err := walkCallers(sub, spec.Sub, visit); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return nil
+	return out
 }
 
-func resolvesType(types, components map[uint64]string, id uint64) bool {
-	return types[id] != "" || components[id] != ""
+func (t *symbolTables) resolvesType(id dialect.ID) bool {
+	return t.types[id] != "" || t.components[id] != ""
 }
 
-func validateAliases(aliases map[uint64]*compwire.Msg, types, enums map[uint64]string, ctx *generation.Context) error {
-	visited, active := map[uint64]bool{}, map[uint64]bool{}
-	var visit func(uint64) error
-	visit = func(id uint64) error {
-		if active[id] {
-			return fmt.Errorf("validate: cyclic alias %d", id)
-		}
-		if visited[id] {
-			return nil
-		}
-		active[id] = true
-		alias := aliases[id]
-		base := compwire.MsgPacked(alias, compwire.UgcTypeFieldBaseTypeIDs)
-		accept := compwire.MsgPacked(alias, compwire.UgcTypeFieldAcceptTypeIDs)
-		if (len(base) == 0) == (len(accept) == 0) {
-			return fmt.Errorf("validate: invalid alias relation %d", id)
-		}
-		refs := base
-		if len(refs) == 0 {
-			refs = accept
-		}
-		for _, ref := range refs {
-			if aliases[ref] != nil {
-				if err := visit(ref); err != nil {
-					return err
-				}
-			} else if ref != 0 && types[ref] == "" && !ctxScalar(ctx, ref) && !resolvesEnum(enums, types, ref, ctx) {
-				return fmt.Errorf("validate: alias %d references unknown type %d", id, ref)
-			}
-		}
-		delete(active, id)
-		visited[id] = true
-		return nil
-	}
-	for id, alias := range aliases {
-		if compwire.MsgStr(alias, compwire.UgcTypeFieldName) != "" {
-			if err := visit(id); err != nil {
-				return err
-			}
-		}
-	}
-	if len(visited) != len(aliases) {
-		return fmt.Errorf("validate: unreferenced anonymous alias")
-	}
-	return nil
+func (t *symbolTables) resolvesEnum(id dialect.ID) bool {
+	return t.enums[id] != "" || t.editorEnums[id]
 }
 
-func ctxScalar(ctx *generation.Context, id uint64) bool {
-	if ctx == nil {
-		return false
-	}
-	return ctx.ScalarNames()[id] != "" || len(ctx.Registry.TypeAliases[id]) > 0
-}
-
-func resolvesEnum(enums, types map[uint64]string, id uint64, ctx *generation.Context) bool {
-	if enums[id] != "" {
+// resolvesEvent: sentinels (unset 0, return sentinels via the
+// named predicate, negative stock IDs) always resolve; otherwise
+// the event must be declared in an assembly or by the editor
+// snapshot (V1 StableOperand).
+func (t *symbolTables) resolvesEvent(id dialect.ID) bool {
+	if id == 0 || id.IsReturnSentinel() || id < 0 {
 		return true
 	}
-	if ctx != nil {
-		if _, ok := ctx.Registry.Enums[id]; ok {
-			return true
-		}
-	}
-	return false
+	return t.events[id] != "" || t.editorEvents[id]
 }
 
-func resolvesEvent(events map[uint64]string, id uint64, ctx *generation.Context) bool {
-	if id == 0 || id == ^uint64(0) || id == ^uint64(1) {
+// resolvesTypeLike admits type, enum, alias (already in types)
+// and scalar pin IDs — signature positions (V1 gm maps).
+func (t *symbolTables) resolvesTypeLike(id dialect.ID) bool {
+	return t.resolvesType(id) || t.resolvesEnum(id) || t.scalarPins[id] || t.derived[id]
+}
+
+// callerKindCodes is the pinned opcode code set stamped on
+// FuncCaller.Type for intrinsic callers (dialect opcodeTable
+// is the single owner of the codes).
+var callerKindCodes = func() map[dialect.ID]bool {
+	out := map[dialect.ID]bool{}
+	for _, op := range dialect.AllOpcodes() {
+		if code, ok := op.Code(); ok {
+			out[dialect.IDFromUint64(code)] = true
+		}
+	}
+	return out
+}()
+
+// resolvesCallerType reports whether a FuncCaller.Type value
+// is legitimate: a harvested API ID, a pinned opcode code
+// (caller-kind tags 55/56/1011-1015 et al. in V1's table), or
+// a declared type ID (named func-point types). Declared
+// funcs/functions carrying an allocated type slot are
+// covered by the declared-type arm via resolvesTypeLike.
+func (t *symbolTables) resolvesCallerType(id dialect.ID) bool {
+	if callerKindCodes[id] {
 		return true
 	}
-	if events[id] != "" {
+	if _, ok := t.apis[id]; ok {
 		return true
 	}
-	if ctx != nil {
-		return ctx.StableOperand("event", id)
+	if _, ok := t.editorEvents[id]; ok {
+		return true
 	}
-	return false
+	return t.resolvesTypeLike(id)
 }
 
-func propertyOwnedBy(owner, id uint64, types, components map[uint64]string, propNames map[uint64]string, propOwners map[uint64]uint64, partial generation.PartialFields, ctx *generation.Context) bool {
-	if pidOwner, ok := propOwners[id]; ok {
-		if pidOwner == owner {
-			return true
-		}
-		// EditorGen partial fields carry the canonical component owner.
-		if field, ok := partial[id]; ok && field.Owner == owner {
-			return true
-		}
-	}
-	if field, ok := partial[id]; ok {
-		if field.Owner != owner {
-			// Owner aliases are only accepted when both sides resolve.
-			if ctx == nil || !ctx.OwnerMatches(owner, field.Component) || !ctx.OwnerMatches(owner, componentName(types, components, field.Owner)) {
-				return false
-			}
-		}
-		return ctx == nil || field.Component == "" || componentName(types, components, owner) == field.Component || ctx.OwnerMatches(owner, field.Component)
-	}
-	if pname := propNames[id]; pname != "" {
-		dot := strings.IndexByte(pname, '.')
-		if dot > 0 && componentName(types, components, owner) == pname[:dot] {
-			return true
-		}
-	}
-	if ctx != nil {
-		for _, p := range ctx.Registry.Properties[int64(id)] {
-			dot := strings.LastIndexByte(p, '.')
-			if dot > 0 && ctx.OwnerMatches(owner, p[:dot]) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func componentName(types, components map[uint64]string, id uint64) string {
-	if name := components[id]; name != "" {
+func (t *symbolTables) componentName(id dialect.ID) string {
+	if name := t.components[id]; name != "" {
 		return name
 	}
-	return types[id]
+	return t.types[id]
 }
 
-func decodeBlob(data []byte, schema string) (*compwire.Msg, error) {
-	var wrapped bool
-	for _, f := range compwire.ParseFields(data) {
-		if f.Num == 2 && f.Wire == 2 {
-			wrapped = true
-			break
+// propertyOwnedBy: direct assembly ownership, editor partial
+// ownership (by owner ID or component name), or the dotted
+// "Component.member" prop-name convention.
+func (t *symbolTables) propertyOwnedBy(owner, id dialect.ID) bool {
+	if pidOwner, ok := t.propOwners[id]; ok && pidOwner == owner {
+		return true
+	}
+	if p, ok := t.editorProps[id]; ok {
+		if p.OwnerID == owner {
+			return true
 		}
-	}
-	if !wrapped {
-		return nil, fmt.Errorf("missing UGC blob envelope")
-	}
-	inner := compwire.UnwrapBlob(data)
-	if len(inner) == 0 {
-		return nil, fmt.Errorf("empty %s payload", schema)
-	}
-	m := compwire.DecodeMsg(inner, schema)
-	if m == nil {
-		return nil, fmt.Errorf("unreadable %s payload", schema)
-	}
-	return m, nil
-}
-
-func checkUnknown(m *compwire.Msg, schema string) error {
-	if m == nil {
-		return nil
-	}
-	if len(m.U) != 0 {
-		return fmt.Errorf("unknown %s field(s)", schema)
-	}
-	for field, values := range m.V {
-		spec := compwire.Schemas[schema][field]
-		for _, v := range values {
-			if sub, ok := v.(*compwire.Msg); ok {
-				if err := checkUnknown(sub, spec.Sub); err != nil {
-					return err
-				}
-			}
+		if p.Component != "" && t.componentName(owner) == p.Component {
+			return true
 		}
+		return false
 	}
-	return nil
-}
-
-func containsString(list []string, want string) bool {
-	for _, s := range list {
-		if s == want {
+	if pname := t.propNames[id]; pname != "" {
+		if dot := strings.IndexByte(pname, '.'); dot > 0 && t.componentName(owner) == pname[:dot] {
 			return true
 		}
 	}

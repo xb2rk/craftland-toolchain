@@ -1,0 +1,185 @@
+package sema
+
+import (
+	"fmt"
+
+	"craftland/compiler-v3/internal/contract"
+	"craftland/compiler-v3/internal/dialect"
+	"craftland/compiler-v3/internal/frontend/ast"
+)
+
+// RefKind classifies one fully resolved reference. Every value-position
+// Ident/Member/Call/EntityRef node the checker visits must carry
+// exactly one Ref (RefNone is never a valid outcome); unresolved forms
+// are diagnosed at sema and counted in CheckResult.RefMissing for the
+// coverage gate. Lower copies Ref into IR; emit switches on RefKind
+// exhaustively and never re-resolves names (DESIGN-BIGBANG §4).
+type RefKind uint8
+
+const (
+	RefNone RefKind = iota
+	RefLocalSlot
+	RefSelfField
+	RefGraphField
+	RefPropertyRead
+	RefPropertyValue
+	RefTupleField
+	RefVectorAxis
+	RefEnumValue
+	RefEventValue
+	RefGraphRef
+	RefFuncValue
+	RefCall
+	RefEntityRef
+	RefTypeName
+)
+
+func (k RefKind) String() string {
+	switch k {
+	case RefLocalSlot:
+		return "local_slot"
+	case RefSelfField:
+		return "self_field"
+	case RefGraphField:
+		return "graph_field"
+	case RefPropertyRead:
+		return "property_read"
+	case RefPropertyValue:
+		return "property_value"
+	case RefTupleField:
+		return "tuple_field"
+	case RefVectorAxis:
+		return "vector_axis"
+	case RefEnumValue:
+		return "enum_value"
+	case RefEventValue:
+		return "event_value"
+	case RefGraphRef:
+		return "graph_ref"
+	case RefFuncValue:
+		return "func_value"
+	case RefCall:
+		return "call"
+	case RefEntityRef:
+		return "entity_ref"
+	case RefTypeName:
+		return "type_name"
+	}
+	return "none"
+}
+
+// RefCallMode mirrors the wire-relevant call prefix: plain invoke,
+// start (async detached), wait (await). Expression-vs-statement is
+// carried by the IR node position, not the mode.
+type RefCallMode uint8
+
+const (
+	RefCallPlain RefCallMode = iota
+	RefCallStart
+	RefCallWait
+)
+
+// Ref is one resolved reference payload. Only the fields for Kind are
+// meaningful; constructors in this file are the only writers.
+type Ref struct {
+	Kind RefKind
+
+	// RefSelfField / RefGraphField: declaration name-token span.
+	Span contract.Span
+	// RefGraphField / RefGraphRef / RefFuncValue: owning module.
+	// RefEventValue: declaring module (identity lookup at emit).
+	Module string
+	Graph  string
+	// RefEventValue: declared event name.
+	EventName string
+	// RefFuncValue: callee name and optional receiver expression.
+	FuncName string
+	Receiver ast.Expr
+	// RefPropertyRead / RefPropertyValue / RefEventValue: baked wire
+	// ID when resolvable from mirror/editor tables.
+	Component string
+	ID        uint64
+	HasID     bool
+	// RefTupleField: declaration slot index.
+	Slot int
+	// RefVectorAxis: carrier builtin (Vector2/Vector3) and typed axis.
+	VectorHead dialect.BuiltinType
+	Axis       dialect.VectorAxis
+	// RefEnumValue: decoded literal.
+	EnumType   string
+	EnumText   string
+	EnumString bool
+	EnumBoxed  bool
+	// RefEntityRef: globalEntity when true, thisEntity otherwise.
+	Global bool
+	// RefCall:
+	Mode       RefCallMode
+	Target     SymbolID
+	HasTarget  bool
+	TargetSpan contract.Span
+	Sig        *ast.Signature
+	Result     TypeInfo
+	HasResult  bool
+}
+
+func (c *checker) recordRef(node ast.Node, r Ref) {
+	if c.refs == nil {
+		c.refs = map[ast.Node]Ref{}
+	}
+	c.refs[node] = r
+}
+
+// noteRefMissing records a value node that reached the end of its
+// check without a Ref (deduplicated by node identity).
+func (c *checker) noteRefMissing(e ast.Expr) {
+	if c.refMissingSeen == nil {
+		c.refMissingSeen = map[ast.Node]bool{}
+	}
+	if c.refMissingSeen[e] {
+		return
+	}
+	c.refMissingSeen[e] = true
+	sp := e.Span()
+	c.refMissing = append(c.refMissing, fmt.Sprintf("%s:%d:%d %T", sp.Path, sp.StartLine, sp.StartCol, e))
+}
+
+// recordEventRef records an event-name value (RefEventValue) with
+// its baked wire/editor ID when resolvable.
+func (c *checker) recordEventRef(node ast.Node, sym *Symbol) {
+	r := Ref{Kind: RefEventValue}
+	if sym != nil {
+		r.Module = sym.ID.Module
+		r.EventName = sym.ID.Name
+		if sym.HasWireID && sym.WireID != 0 {
+			r.ID, r.HasID = uint64(sym.WireID), true
+		} else if sym.EditorID != 0 {
+			r.ID, r.HasID = uint64(sym.EditorID), true
+		}
+	}
+	c.recordRef(node, r)
+}
+
+func refCallModeOf(m callMode) RefCallMode {
+	switch m {
+	case callStartMode:
+		return RefCallStart
+	case callWaitMode:
+		return RefCallWait
+	default:
+		return RefCallPlain
+	}
+}
+
+// selfFieldSpan returns the name-token span of a graph field in the
+// graph currently being checked (zero when absent/declarative).
+func selfFieldSpan(g *ast.GraphDecl, name string) contract.Span {
+	if g == nil {
+		return contract.Span{}
+	}
+	for _, elem := range g.Body {
+		if fd, ok := elem.(*ast.FieldDecl); ok && fd.Name == name {
+			return fd.NameSpan
+		}
+	}
+	return contract.Span{}
+}

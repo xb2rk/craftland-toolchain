@@ -1,0 +1,134 @@
+package source
+
+import (
+	"fmt"
+	"io/fs"
+	"path"
+	"sort"
+
+	"craftland/compiler-v2.5/internal/contract"
+)
+
+// File is one source file read exactly once.
+type File struct {
+	ID     contract.FileID
+	Path   string // normalized slash-clean path
+	Digest contract.Digest
+	Bytes  []byte
+}
+
+// Snapshot is an immutable compile input snapshot.
+type Snapshot struct {
+	files  []File
+	byPath map[string]contract.FileID
+	digest contract.Digest
+}
+
+// Files returns a copy of files in deterministic order.
+func (s *Snapshot) Files() []File {
+	if s == nil {
+		return nil
+	}
+	out := make([]File, len(s.files))
+	copy(out, s.files)
+	return out
+}
+
+func (s *Snapshot) Len() int {
+	if s == nil {
+		return 0
+	}
+	return len(s.files)
+}
+
+func (s *Snapshot) File(id contract.FileID) (File, bool) {
+	if s == nil || id == contract.NoFileID {
+		return File{}, false
+	}
+	i := int(id - 1)
+	if i < 0 || i >= len(s.files) {
+		return File{}, false
+	}
+	return s.files[i], true
+}
+
+func (s *Snapshot) ByPath(p string) (File, bool) {
+	if s == nil {
+		return File{}, false
+	}
+	id, ok := s.byPath[NormalizePath(p)]
+	if !ok {
+		return File{}, false
+	}
+	return s.File(id)
+}
+
+func (s *Snapshot) Digest() contract.Digest {
+	if s == nil {
+		return contract.Digest{}
+	}
+	return s.digest
+}
+
+// NormalizePath normalizes a source path into a stable slash-clean form.
+func NormalizePath(p string) string {
+	p = path.Clean("/" + filepathToSlash(p))
+	// Trim leading slash to keep relative-style stable keys.
+	for len(p) > 0 && p[0] == '/' {
+		p = p[1:]
+	}
+	if p == "." {
+		return ""
+	}
+	return p
+}
+
+func filepathToSlash(p string) string {
+	// Minimal normalization: accept Windows separators without importing path/filepath
+	// in core value semantics; callers may pass fs paths already.
+	b := []byte(p)
+	for i := range b {
+		if b[i] == '\\' {
+			b[i] = '/'
+		}
+	}
+	return string(b)
+}
+
+// ReadSnapshot reads each path exactly once from fsys and returns an immutable snapshot.
+// Paths are normalized and sorted deterministically; duplicate normalized paths are an error.
+func ReadSnapshot(fsys fs.FS, paths []string) (*Snapshot, error) {
+	if fsys == nil {
+		return nil, fmt.Errorf("source: nil fs")
+	}
+	normalized := make([]string, 0, len(paths))
+	seen := make(map[string]struct{}, len(paths))
+	for _, p := range paths {
+		n := NormalizePath(p)
+		if n == "" {
+			return nil, fmt.Errorf("source: empty path")
+		}
+		if _, ok := seen[n]; ok {
+			return nil, fmt.Errorf("source: duplicate path %q", n)
+		}
+		seen[n] = struct{}{}
+		normalized = append(normalized, n)
+	}
+	sort.Strings(normalized)
+
+	files := make([]File, 0, len(normalized))
+	byPath := make(map[string]contract.FileID, len(normalized))
+	parts := make([][]byte, 0, len(normalized)*2)
+	for i, p := range normalized {
+		b, err := fs.ReadFile(fsys, p)
+		if err != nil {
+			return nil, fmt.Errorf("source: read %s: %w", p, err)
+		}
+		id := contract.FileID(i + 1)
+		f := File{ID: id, Path: p, Digest: contract.SumSHA256(b), Bytes: append([]byte(nil), b...)}
+		files = append(files, f)
+		byPath[p] = id
+		parts = append(parts, []byte(p), f.Digest[:])
+	}
+	return &Snapshot{files: files, byPath: byPath, digest: contract.SumParts(parts...)}, nil
+}

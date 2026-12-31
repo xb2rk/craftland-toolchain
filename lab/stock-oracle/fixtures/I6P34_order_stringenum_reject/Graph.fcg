@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as StdLibrary
+import "./Types.fcc" as Types
+static graph P {
+  func Run(m Mood, i int) bool {
+    var x bool = m < i
+    return x
+  }
+}

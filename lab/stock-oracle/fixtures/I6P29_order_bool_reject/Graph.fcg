@@ -1,0 +1,7 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run(a bool, b bool) bool {
+    var x bool = a < b
+    return x
+  }
+}

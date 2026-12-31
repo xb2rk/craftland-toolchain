@@ -1,0 +1,4 @@
+[platform_server]
+graph Main {
+  func F() int { var g func() int = func() int { return 1 } }
+}

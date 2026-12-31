@@ -1,0 +1,1336 @@
+{
+  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"./Records.fcc\"",
+      "Alias": "Records",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+        "StartByte": 0,
+        "EndByte": 33,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"Map.fcc\"",
+      "Alias": "Map",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+        "StartByte": 34,
+        "EndByte": 57,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"List.fcc\"",
+      "Alias": "List",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+        "StartByte": 58,
+        "EndByte": 83,
+        "StartLine": 3,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Probe",
+    "Body": [
+      {
+        "Name": "Counts",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+          "StartByte": 108,
+          "EndByte": 114,
+          "StartLine": 6,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 3,
+            "Name": "Map",
+            "Family": 2,
+            "Args": [
+              {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 119,
+                    "EndByte": 122,
+                    "StartLine": 6,
+                    "StartCol": 14
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 119,
+                  "EndByte": 122,
+                  "StartLine": 6,
+                  "StartCol": 14
+                }
+              },
+              {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 123,
+                    "EndByte": 126,
+                    "StartLine": 6,
+                    "StartCol": 18
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 123,
+                  "EndByte": 126,
+                  "StartLine": 6,
+                  "StartCol": 18
+                }
+              }
+            ],
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+              "StartByte": 115,
+              "EndByte": 127,
+              "StartLine": 6,
+              "StartCol": 10
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+            "StartByte": 115,
+            "EndByte": 127,
+            "StartLine": 6,
+            "StartCol": 10
+          }
+        },
+        "Init": {
+          "Type": null,
+          "Items": [
+            {
+              "Key": {
+                "Kind": 1,
+                "Text": "1",
+                "Neg": false,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 131,
+                  "EndByte": 132,
+                  "StartLine": 6,
+                  "StartCol": 26
+                }
+              },
+              "Value": {
+                "Kind": 1,
+                "Text": "2",
+                "Neg": false,
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 134,
+                  "EndByte": 135,
+                  "StartLine": 6,
+                  "StartCol": 29
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 131,
+                "EndByte": 135,
+                "StartLine": 6,
+                "StartCol": 26
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+            "StartByte": 130,
+            "EndByte": 136,
+            "StartLine": 6,
+            "StartCol": 25
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+          "StartByte": 108,
+          "EndByte": 136,
+          "StartLine": 6,
+          "StartCol": 3
+        }
+      },
+      {
+        "Name": "Samples",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+          "StartByte": 139,
+          "EndByte": 146,
+          "StartLine": 7,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 3,
+            "Name": "List",
+            "Family": 1,
+            "Args": [
+              {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 152,
+                    "EndByte": 155,
+                    "StartLine": 7,
+                    "StartCol": 16
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 152,
+                  "EndByte": 155,
+                  "StartLine": 7,
+                  "StartCol": 16
+                }
+              }
+            ],
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+              "StartByte": 147,
+              "EndByte": 156,
+              "StartLine": 7,
+              "StartCol": 11
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+            "StartByte": 147,
+            "EndByte": 156,
+            "StartLine": 7,
+            "StartCol": 11
+          }
+        },
+        "Init": {
+          "Type": null,
+          "Elems": [
+            {
+              "Kind": 1,
+              "Text": "1",
+              "Neg": false,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 160,
+                "EndByte": 161,
+                "StartLine": 7,
+                "StartCol": 24
+              }
+            },
+            {
+              "Kind": 1,
+              "Text": "2",
+              "Neg": false,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 163,
+                "EndByte": 164,
+                "StartLine": 7,
+                "StartCol": 27
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+            "StartByte": 159,
+            "EndByte": 165,
+            "StartLine": 7,
+            "StartCol": 23
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+          "StartByte": 139,
+          "EndByte": 165,
+          "StartLine": 7,
+          "StartCol": 3
+        }
+      },
+      {
+        "Name": "Current",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+          "StartByte": 168,
+          "EndByte": 175,
+          "StartLine": 8,
+          "StartCol": 3
+        },
+        "Type": {
+          "Qualifier": "",
+          "Type": {
+            "Kind": 1,
+            "Name": "Record",
+            "Family": 0,
+            "Args": null,
+            "Func": null,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+              "StartByte": 176,
+              "EndByte": 182,
+              "StartLine": 8,
+              "StartCol": 11
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+            "StartByte": 176,
+            "EndByte": 182,
+            "StartLine": 8,
+            "StartCol": 11
+          }
+        },
+        "Init": {
+          "Kind": 7,
+          "Text": "nil",
+          "Neg": false,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+            "StartByte": 185,
+            "EndByte": 188,
+            "StartLine": 8,
+            "StartCol": 20
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+          "StartByte": 168,
+          "EndByte": 188,
+          "StartLine": 8,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Update",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+          "StartByte": 197,
+          "EndByte": 203,
+          "StartLine": 10,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "key",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 204,
+                "EndByte": 207,
+                "StartLine": 10,
+                "StartCol": 15
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 208,
+                    "EndByte": 211,
+                    "StartLine": 10,
+                    "StartCol": 19
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 208,
+                  "EndByte": 211,
+                  "StartLine": 10,
+                  "StartCol": 19
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 204,
+                "EndByte": 211,
+                "StartLine": 10,
+                "StartCol": 15
+              }
+            },
+            {
+              "Out": false,
+              "Name": "amount",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 213,
+                "EndByte": 219,
+                "StartLine": 10,
+                "StartCol": 24
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 220,
+                    "EndByte": 223,
+                    "StartLine": 10,
+                    "StartCol": 31
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 220,
+                  "EndByte": 223,
+                  "StartLine": 10,
+                  "StartCol": 31
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 213,
+                "EndByte": 223,
+                "StartLine": 10,
+                "StartCol": 24
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 225,
+                "EndByte": 228,
+                "StartLine": 10,
+                "StartCol": 36
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+              "StartByte": 225,
+              "EndByte": 228,
+              "StartLine": 10,
+              "StartCol": 36
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Op": 2,
+              "Target": {
+                "Object": {
+                  "Name": "Counts",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 235,
+                    "EndByte": 241,
+                    "StartLine": 11,
+                    "StartCol": 5
+                  }
+                },
+                "Index": {
+                  "Name": "key",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 242,
+                    "EndByte": 245,
+                    "StartLine": 11,
+                    "StartCol": 12
+                  }
+                },
+                "BracketSpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 241,
+                  "EndByte": 242,
+                  "StartLine": 11,
+                  "StartCol": 11
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 235,
+                  "EndByte": 246,
+                  "StartLine": 11,
+                  "StartCol": 5
+                }
+              },
+              "Value": {
+                "Name": "amount",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 250,
+                  "EndByte": 256,
+                  "StartLine": 11,
+                  "StartCol": 20
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 235,
+                "EndByte": 256,
+                "StartLine": 11,
+                "StartCol": 5
+              }
+            },
+            {
+              "Target": {
+                "Object": {
+                  "Name": "Counts",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 261,
+                    "EndByte": 267,
+                    "StartLine": 12,
+                    "StartCol": 5
+                  }
+                },
+                "Index": {
+                  "Name": "key",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 268,
+                    "EndByte": 271,
+                    "StartLine": 12,
+                    "StartCol": 12
+                  }
+                },
+                "BracketSpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 267,
+                  "EndByte": 268,
+                  "StartLine": 12,
+                  "StartCol": 11
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 261,
+                  "EndByte": 272,
+                  "StartLine": 12,
+                  "StartCol": 5
+                }
+              },
+              "Inc": true,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 261,
+                "EndByte": 274,
+                "StartLine": 12,
+                "StartCol": 5
+              }
+            },
+            {
+              "Op": 3,
+              "Target": {
+                "Object": {
+                  "Name": "Samples",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 279,
+                    "EndByte": 286,
+                    "StartLine": 13,
+                    "StartCol": 5
+                  }
+                },
+                "Index": {
+                  "Name": "key",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 287,
+                    "EndByte": 290,
+                    "StartLine": 13,
+                    "StartCol": 13
+                  }
+                },
+                "BracketSpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 286,
+                  "EndByte": 287,
+                  "StartLine": 13,
+                  "StartCol": 12
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 279,
+                  "EndByte": 291,
+                  "StartLine": 13,
+                  "StartCol": 5
+                }
+              },
+              "Value": {
+                "Name": "amount",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 295,
+                  "EndByte": 301,
+                  "StartLine": 13,
+                  "StartCol": 21
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 279,
+                "EndByte": 301,
+                "StartLine": 13,
+                "StartCol": 5
+              }
+            },
+            {
+              "Target": {
+                "Object": {
+                  "Name": "Samples",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 306,
+                    "EndByte": 313,
+                    "StartLine": 14,
+                    "StartCol": 5
+                  }
+                },
+                "Index": {
+                  "Name": "key",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 314,
+                    "EndByte": 317,
+                    "StartLine": 14,
+                    "StartCol": 13
+                  }
+                },
+                "BracketSpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 313,
+                  "EndByte": 314,
+                  "StartLine": 14,
+                  "StartCol": 12
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 306,
+                  "EndByte": 318,
+                  "StartLine": 14,
+                  "StartCol": 5
+                }
+              },
+              "Inc": false,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 306,
+                "EndByte": 320,
+                "StartLine": 14,
+                "StartCol": 5
+              }
+            },
+            {
+              "Op": 8,
+              "Target": {
+                "Object": {
+                  "Name": "Counts",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 325,
+                    "EndByte": 331,
+                    "StartLine": 15,
+                    "StartCol": 5
+                  }
+                },
+                "Index": {
+                  "Kind": 1,
+                  "Text": "1",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 332,
+                    "EndByte": 333,
+                    "StartLine": 15,
+                    "StartCol": 12
+                  }
+                },
+                "BracketSpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 331,
+                  "EndByte": 332,
+                  "StartLine": 15,
+                  "StartCol": 11
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 325,
+                  "EndByte": 334,
+                  "StartLine": 15,
+                  "StartCol": 5
+                }
+              },
+              "Value": {
+                "Name": "amount",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 338,
+                  "EndByte": 344,
+                  "StartLine": 15,
+                  "StartCol": 18
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 325,
+                "EndByte": 344,
+                "StartLine": 15,
+                "StartCol": 5
+              }
+            },
+            {
+              "Cond": {
+                "Op": 10,
+                "Left": {
+                  "Name": "amount",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 352,
+                    "EndByte": 358,
+                    "StartLine": 16,
+                    "StartCol": 8
+                  }
+                },
+                "Right": {
+                  "Kind": 1,
+                  "Text": "0",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 361,
+                    "EndByte": 362,
+                    "StartLine": 16,
+                    "StartCol": 17
+                  }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 359,
+                  "EndByte": 360,
+                  "StartLine": 16,
+                  "StartCol": 15
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 352,
+                  "EndByte": 362,
+                  "StartLine": 16,
+                  "StartCol": 8
+                }
+              },
+              "Then": {
+                "Stmts": [
+                  {
+                    "Op": 2,
+                    "Target": {
+                      "Object": {
+                        "Name": "Counts",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                          "StartByte": 371,
+                          "EndByte": 377,
+                          "StartLine": 17,
+                          "StartCol": 7
+                        }
+                      },
+                      "Index": {
+                        "Name": "key",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                          "StartByte": 378,
+                          "EndByte": 381,
+                          "StartLine": 17,
+                          "StartCol": 14
+                        }
+                      },
+                      "BracketSpan": {
+                        "File": 1,
+                        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                        "StartByte": 377,
+                        "EndByte": 378,
+                        "StartLine": 17,
+                        "StartCol": 13
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                        "StartByte": 371,
+                        "EndByte": 382,
+                        "StartLine": 17,
+                        "StartCol": 7
+                      }
+                    },
+                    "Value": {
+                      "Name": "amount",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                        "StartByte": 386,
+                        "EndByte": 392,
+                        "StartLine": 17,
+                        "StartCol": 22
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                      "StartByte": 371,
+                      "EndByte": 392,
+                      "StartLine": 17,
+                      "StartCol": 7
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 363,
+                  "EndByte": 398,
+                  "StartLine": 16,
+                  "StartCol": 19
+                }
+              },
+              "Else": null,
+              "ElseSpan": {
+                "File": 0,
+                "Path": "",
+                "StartByte": 0,
+                "EndByte": 0,
+                "StartLine": 0,
+                "StartCol": 0
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 349,
+                "EndByte": 398,
+                "StartLine": 16,
+                "StartCol": 5
+              }
+            },
+            {
+              "Paren": false,
+              "Range": {
+                "Key": "index",
+                "KeySpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 407,
+                  "EndByte": 412,
+                  "StartLine": 19,
+                  "StartCol": 9
+                },
+                "Value": "sample",
+                "ValSpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 414,
+                  "EndByte": 420,
+                  "StartLine": 19,
+                  "StartCol": 16
+                },
+                "Expr": {
+                  "Name": "Samples",
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 424,
+                    "EndByte": 431,
+                    "StartLine": 19,
+                    "StartCol": 26
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 407,
+                  "EndByte": 431,
+                  "StartLine": 19,
+                  "StartCol": 9
+                }
+              },
+              "Clause": null,
+              "Body": {
+                "Stmts": [
+                  {
+                    "Op": 2,
+                    "Target": {
+                      "Object": {
+                        "Name": "Counts",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                          "StartByte": 440,
+                          "EndByte": 446,
+                          "StartLine": 20,
+                          "StartCol": 7
+                        }
+                      },
+                      "Index": {
+                        "Name": "index",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                          "StartByte": 447,
+                          "EndByte": 452,
+                          "StartLine": 20,
+                          "StartCol": 14
+                        }
+                      },
+                      "BracketSpan": {
+                        "File": 1,
+                        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                        "StartByte": 446,
+                        "EndByte": 447,
+                        "StartLine": 20,
+                        "StartCol": 13
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                        "StartByte": 440,
+                        "EndByte": 453,
+                        "StartLine": 20,
+                        "StartCol": 7
+                      }
+                    },
+                    "Value": {
+                      "Name": "sample",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                        "StartByte": 457,
+                        "EndByte": 463,
+                        "StartLine": 20,
+                        "StartCol": 24
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                      "StartByte": 440,
+                      "EndByte": 463,
+                      "StartLine": 20,
+                      "StartCol": 7
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 432,
+                  "EndByte": 469,
+                  "StartLine": 19,
+                  "StartCol": 34
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 403,
+                "EndByte": 469,
+                "StartLine": 19,
+                "StartCol": 5
+              }
+            },
+            {
+              "Paren": false,
+              "Range": null,
+              "Clause": {
+                "Var": "index",
+                "VarSpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 478,
+                  "EndByte": 483,
+                  "StartLine": 22,
+                  "StartCol": 9
+                },
+                "Start": {
+                  "Kind": 1,
+                  "Text": "0",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 486,
+                    "EndByte": 487,
+                    "StartLine": 22,
+                    "StartCol": 17
+                  }
+                },
+                "End": {
+                  "Kind": 1,
+                  "Text": "1",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 489,
+                    "EndByte": 490,
+                    "StartLine": 22,
+                    "StartCol": 20
+                  }
+                },
+                "Step": {
+                  "Kind": 1,
+                  "Text": "1",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 492,
+                    "EndByte": 493,
+                    "StartLine": 22,
+                    "StartCol": 23
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 478,
+                  "EndByte": 493,
+                  "StartLine": 22,
+                  "StartCol": 9
+                }
+              },
+              "Body": {
+                "Stmts": [
+                  {
+                    "Op": 2,
+                    "Target": {
+                      "Object": {
+                        "Name": "Counts",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                          "StartByte": 502,
+                          "EndByte": 508,
+                          "StartLine": 23,
+                          "StartCol": 7
+                        }
+                      },
+                      "Index": {
+                        "Name": "index",
+                        "Span_": {
+                          "File": 1,
+                          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                          "StartByte": 509,
+                          "EndByte": 514,
+                          "StartLine": 23,
+                          "StartCol": 14
+                        }
+                      },
+                      "BracketSpan": {
+                        "File": 1,
+                        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                        "StartByte": 508,
+                        "EndByte": 509,
+                        "StartLine": 23,
+                        "StartCol": 13
+                      },
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                        "StartByte": 502,
+                        "EndByte": 515,
+                        "StartLine": 23,
+                        "StartCol": 7
+                      }
+                    },
+                    "Value": {
+                      "Name": "amount",
+                      "Span_": {
+                        "File": 1,
+                        "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                        "StartByte": 519,
+                        "EndByte": 525,
+                        "StartLine": 23,
+                        "StartCol": 24
+                      }
+                    },
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                      "StartByte": 502,
+                      "EndByte": 525,
+                      "StartLine": 23,
+                      "StartCol": 7
+                    }
+                  }
+                ],
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 494,
+                  "EndByte": 531,
+                  "StartLine": 22,
+                  "StartCol": 25
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 474,
+                "EndByte": 531,
+                "StartLine": 22,
+                "StartCol": 5
+              }
+            },
+            {
+              "Decl": {
+                "Name": "next",
+                "NameSpan": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 540,
+                  "EndByte": 544,
+                  "StartLine": 25,
+                  "StartCol": 9
+                },
+                "Type": {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                      "StartByte": 545,
+                      "EndByte": 548,
+                      "StartLine": 25,
+                      "StartCol": 14
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 545,
+                    "EndByte": 548,
+                    "StartLine": 25,
+                    "StartCol": 14
+                  }
+                },
+                "Init": {
+                  "Kind": 1,
+                  "Text": "17",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                    "StartByte": 551,
+                    "EndByte": 553,
+                    "StartLine": 25,
+                    "StartCol": 20
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 536,
+                  "EndByte": 553,
+                  "StartLine": 25,
+                  "StartCol": 5
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 536,
+                "EndByte": 553,
+                "StartLine": 25,
+                "StartCol": 5
+              }
+            },
+            {
+              "Value": {
+                "Name": "next",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                  "StartByte": 565,
+                  "EndByte": 569,
+                  "StartLine": 26,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+                "StartByte": 558,
+                "EndByte": 569,
+                "StartLine": 26,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+            "StartByte": 229,
+            "EndByte": 573,
+            "StartLine": 10,
+            "StartCol": 40
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+          "StartByte": 192,
+          "EndByte": 573,
+          "StartLine": 10,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": null,
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+      "StartByte": 85,
+      "EndByte": 575,
+      "StartLine": 5,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/modern_assembly/Assets/Probe.fcg",
+    "StartByte": 0,
+    "EndByte": 576,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

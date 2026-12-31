@@ -1,0 +1,469 @@
+{
+  "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+  "FileID": 1,
+  "Kind": 1,
+  "Imports": [
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"StdLibrary.fcc\"",
+      "Alias": "Core",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+        "StartByte": 0,
+        "EndByte": 31,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Lib": true,
+      "Name": "",
+      "Path": "\"./Types.fcc\"",
+      "Alias": "Types",
+      "HasAli": true,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+        "StartByte": 32,
+        "EndByte": 61,
+        "StartLine": 2,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Graph": {
+    "Static": true,
+    "Name": "Probe",
+    "Body": [
+      {
+        "Async": false,
+        "Name": "Number",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+          "StartByte": 109,
+          "EndByte": 115,
+          "StartLine": 6,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "value",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 116,
+                "EndByte": 121,
+                "StartLine": 6,
+                "StartCol": 15
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                    "StartByte": 122,
+                    "EndByte": 125,
+                    "StartLine": 6,
+                    "StartCol": 21
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                  "StartByte": 122,
+                  "EndByte": 125,
+                  "StartLine": 6,
+                  "StartCol": 21
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 116,
+                "EndByte": 125,
+                "StartLine": 6,
+                "StartCol": 15
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "RegistryNumber",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 127,
+                "EndByte": 141,
+                "StartLine": 6,
+                "StartCol": 26
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+              "StartByte": 127,
+              "EndByte": 141,
+              "StartLine": 6,
+              "StartCol": 26
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Name": "value",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                  "StartByte": 155,
+                  "EndByte": 160,
+                  "StartLine": 7,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 148,
+                "EndByte": 160,
+                "StartLine": 7,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+            "StartByte": 142,
+            "EndByte": 164,
+            "StartLine": 6,
+            "StartCol": 41
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+          "StartByte": 104,
+          "EndByte": 164,
+          "StartLine": 6,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Narrowed",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+          "StartByte": 173,
+          "EndByte": 181,
+          "StartLine": 10,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "value",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 182,
+                "EndByte": 187,
+                "StartLine": 10,
+                "StartCol": 17
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 2,
+                  "Name": "int",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                    "StartByte": 188,
+                    "EndByte": 191,
+                    "StartLine": 10,
+                    "StartCol": 23
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                  "StartByte": 188,
+                  "EndByte": 191,
+                  "StartLine": 10,
+                  "StartCol": 23
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 182,
+                "EndByte": 191,
+                "StartLine": 10,
+                "StartCol": 17
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "RegistryInt",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 193,
+                "EndByte": 204,
+                "StartLine": 10,
+                "StartCol": 28
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+              "StartByte": 193,
+              "EndByte": 204,
+              "StartLine": 10,
+              "StartCol": 28
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Name": "value",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                  "StartByte": 218,
+                  "EndByte": 223,
+                  "StartLine": 11,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 211,
+                "EndByte": 223,
+                "StartLine": 11,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+            "StartByte": 205,
+            "EndByte": 227,
+            "StartLine": 10,
+            "StartCol": 40
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+          "StartByte": 168,
+          "EndByte": 227,
+          "StartLine": 10,
+          "StartCol": 3
+        }
+      },
+      {
+        "Async": false,
+        "Name": "Fits",
+        "NameSpan": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+          "StartByte": 236,
+          "EndByte": 240,
+          "StartLine": 14,
+          "StartCol": 8
+        },
+        "Sig": {
+          "Params": [
+            {
+              "Out": false,
+              "Name": "value",
+              "NameSpan": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 241,
+                "EndByte": 246,
+                "StartLine": 14,
+                "StartCol": 13
+              },
+              "Type": {
+                "Qualifier": "",
+                "Type": {
+                  "Kind": 1,
+                  "Name": "RegistryGrouped",
+                  "Family": 0,
+                  "Args": null,
+                  "Func": null,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                    "StartByte": 247,
+                    "EndByte": 262,
+                    "StartLine": 14,
+                    "StartCol": 19
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                  "StartByte": 247,
+                  "EndByte": 262,
+                  "StartLine": 14,
+                  "StartCol": 19
+                }
+              },
+              "Default": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 241,
+                "EndByte": 262,
+                "StartLine": 14,
+                "StartCol": 13
+              }
+            }
+          ],
+          "Result": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "object",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 264,
+                "EndByte": 270,
+                "StartLine": 14,
+                "StartCol": 36
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+              "StartByte": 264,
+              "EndByte": 270,
+              "StartLine": 14,
+              "StartCol": 36
+            }
+          }
+        },
+        "Body": {
+          "Stmts": [
+            {
+              "Value": {
+                "Name": "value",
+                "Span_": {
+                  "File": 1,
+                  "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                  "StartByte": 284,
+                  "EndByte": 289,
+                  "StartLine": 15,
+                  "StartCol": 12
+                }
+              },
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+                "StartByte": 277,
+                "EndByte": 289,
+                "StartLine": 15,
+                "StartCol": 5
+              }
+            }
+          ],
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+            "StartByte": 271,
+            "EndByte": 293,
+            "StartLine": 14,
+            "StartCol": 43
+          }
+        },
+        "Decorators": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+          "StartByte": 231,
+          "EndByte": 293,
+          "StartLine": 14,
+          "StartCol": 3
+        }
+      }
+    ],
+    "Decorators": [
+      {
+        "Kind": 1,
+        "Name": "platform_server",
+        "Type": null,
+        "Types": null,
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+          "StartByte": 63,
+          "EndByte": 80,
+          "StartLine": 4,
+          "StartCol": 1
+        }
+      }
+    ],
+    "Span_": {
+      "File": 1,
+      "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+      "StartByte": 63,
+      "EndByte": 295,
+      "StartLine": 4,
+      "StartCol": 1
+    }
+  },
+  "HeaderDecls": null,
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/declarationaliases/Assets/Probe.fcg",
+    "StartByte": 0,
+    "EndByte": 296,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

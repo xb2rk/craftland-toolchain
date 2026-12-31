@@ -1,0 +1,13 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run(i int, f float, n Number, bf BigFloat) BigFloat {
+    var a float = i + f
+    var b Number = i * n
+    var c BigFloat = bf - i
+    var d float = n * f
+    var e int = i % 7
+    var g float = f % i
+    var h Number = n / i
+    return c
+  }
+}

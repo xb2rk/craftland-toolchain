@@ -1,0 +1,493 @@
+{
+  "Path": "valid/tuple.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "Sample",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 6,
+            "EndByte": 12,
+            "StartLine": 1,
+            "StartCol": 7
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "valid/tuple.fcc",
+          "StartByte": 6,
+          "EndByte": 12,
+          "StartLine": 1,
+          "StartCol": 7
+        }
+      },
+      "Fields": [
+        {
+          "Name": "First",
+          "NameSpan": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 17,
+            "EndByte": 22,
+            "StartLine": 2,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/tuple.fcc",
+                "StartByte": 23,
+                "EndByte": 26,
+                "StartLine": 2,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 23,
+              "EndByte": 26,
+              "StartLine": 2,
+              "StartCol": 9
+            }
+          },
+          "Init": {
+            "Kind": 1,
+            "Text": "0",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 29,
+              "EndByte": 30,
+              "StartLine": 2,
+              "StartCol": 15
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 17,
+            "EndByte": 30,
+            "StartLine": 2,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Second",
+          "NameSpan": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 33,
+            "EndByte": 39,
+            "StartLine": 3,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/tuple.fcc",
+                "StartByte": 40,
+                "EndByte": 43,
+                "StartLine": 3,
+                "StartCol": 10
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 40,
+              "EndByte": 43,
+              "StartLine": 3,
+              "StartCol": 10
+            }
+          },
+          "Init": {
+            "Kind": 1,
+            "Text": "1",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 46,
+              "EndByte": 47,
+              "StartLine": 3,
+              "StartCol": 16
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 33,
+            "EndByte": 47,
+            "StartLine": 3,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Fraction",
+          "NameSpan": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 50,
+            "EndByte": 58,
+            "StartLine": 4,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "float",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/tuple.fcc",
+                "StartByte": 59,
+                "EndByte": 64,
+                "StartLine": 4,
+                "StartCol": 12
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 59,
+              "EndByte": 64,
+              "StartLine": 4,
+              "StartCol": 12
+            }
+          },
+          "Init": {
+            "Kind": 2,
+            "Text": "0.25",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 67,
+              "EndByte": 71,
+              "StartLine": 4,
+              "StartCol": 20
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 50,
+            "EndByte": 71,
+            "StartLine": 4,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Label",
+          "NameSpan": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 74,
+            "EndByte": 79,
+            "StartLine": 5,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "string",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/tuple.fcc",
+                "StartByte": 80,
+                "EndByte": 86,
+                "StartLine": 5,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 80,
+              "EndByte": 86,
+              "StartLine": 5,
+              "StartCol": 9
+            }
+          },
+          "Init": {
+            "Kind": 4,
+            "Text": "\"sample\"",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 89,
+              "EndByte": 97,
+              "StartLine": 5,
+              "StartCol": 18
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 74,
+            "EndByte": 97,
+            "StartLine": 5,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Nested",
+          "NameSpan": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 100,
+            "EndByte": 106,
+            "StartLine": 6,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 3,
+              "Name": "Map",
+              "Family": 2,
+              "Args": [
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "string",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/tuple.fcc",
+                      "StartByte": 111,
+                      "EndByte": 117,
+                      "StartLine": 6,
+                      "StartCol": 14
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/tuple.fcc",
+                    "StartByte": 111,
+                    "EndByte": 117,
+                    "StartLine": 6,
+                    "StartCol": 14
+                  }
+                },
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 3,
+                    "Name": "List",
+                    "Family": 1,
+                    "Args": [
+                      {
+                        "Qualifier": "",
+                        "Type": {
+                          "Kind": 2,
+                          "Name": "int",
+                          "Family": 0,
+                          "Args": null,
+                          "Func": null,
+                          "Span_": {
+                            "File": 1,
+                            "Path": "valid/tuple.fcc",
+                            "StartByte": 123,
+                            "EndByte": 126,
+                            "StartLine": 6,
+                            "StartCol": 26
+                          }
+                        },
+                        "Span_": {
+                          "File": 1,
+                          "Path": "valid/tuple.fcc",
+                          "StartByte": 123,
+                          "EndByte": 126,
+                          "StartLine": 6,
+                          "StartCol": 26
+                        }
+                      }
+                    ],
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "valid/tuple.fcc",
+                      "StartByte": 118,
+                      "EndByte": 127,
+                      "StartLine": 6,
+                      "StartCol": 21
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/tuple.fcc",
+                    "StartByte": 118,
+                    "EndByte": 127,
+                    "StartLine": 6,
+                    "StartCol": 21
+                  }
+                }
+              ],
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "valid/tuple.fcc",
+                "StartByte": 107,
+                "EndByte": 128,
+                "StartLine": 6,
+                "StartCol": 10
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 107,
+              "EndByte": 128,
+              "StartLine": 6,
+              "StartCol": 10
+            }
+          },
+          "Init": {
+            "Type": null,
+            "Items": [
+              {
+                "Key": {
+                  "Kind": 4,
+                  "Text": "\"row\"",
+                  "Neg": false,
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/tuple.fcc",
+                    "StartByte": 132,
+                    "EndByte": 137,
+                    "StartLine": 6,
+                    "StartCol": 35
+                  }
+                },
+                "Value": {
+                  "Type": null,
+                  "Elems": [
+                    {
+                      "Kind": 1,
+                      "Text": "2",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/tuple.fcc",
+                        "StartByte": 140,
+                        "EndByte": 141,
+                        "StartLine": 6,
+                        "StartCol": 43
+                      }
+                    },
+                    {
+                      "Kind": 1,
+                      "Text": "4",
+                      "Neg": false,
+                      "Span_": {
+                        "File": 1,
+                        "Path": "valid/tuple.fcc",
+                        "StartByte": 143,
+                        "EndByte": 144,
+                        "StartLine": 6,
+                        "StartCol": 46
+                      }
+                    }
+                  ],
+                  "Span_": {
+                    "File": 1,
+                    "Path": "valid/tuple.fcc",
+                    "StartByte": 139,
+                    "EndByte": 145,
+                    "StartLine": 6,
+                    "StartCol": 42
+                  }
+                },
+                "Span_": {
+                  "File": 1,
+                  "Path": "valid/tuple.fcc",
+                  "StartByte": 132,
+                  "EndByte": 145,
+                  "StartLine": 6,
+                  "StartCol": 35
+                }
+              }
+            ],
+            "Span_": {
+              "File": 1,
+              "Path": "valid/tuple.fcc",
+              "StartByte": 131,
+              "EndByte": 146,
+              "StartLine": 6,
+              "StartCol": 34
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "valid/tuple.fcc",
+            "StartByte": 100,
+            "EndByte": 146,
+            "StartLine": 6,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "valid/tuple.fcc",
+        "StartByte": 0,
+        "EndByte": 148,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "valid/tuple.fcc",
+    "StartByte": 0,
+    "EndByte": 149,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

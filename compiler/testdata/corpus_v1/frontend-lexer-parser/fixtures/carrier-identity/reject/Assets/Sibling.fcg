@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Std
+
+[platform_client]
+static graph Sibling {
+  func Run(item ItemID) {
+    var wrong = List<LevelObjectID>{item}
+  }
+}

@@ -1,0 +1,11 @@
+import "StdLibrary.fcc" as Std
+
+graph Edge {
+  func Check(a int, b int) bool {
+    var small = a < b
+    var big = a > b
+    var list List<int> = List<int>{1, 2, 3}
+    var m Map<string, int> = nil
+    return small || big && list[0] == 1
+  }
+}

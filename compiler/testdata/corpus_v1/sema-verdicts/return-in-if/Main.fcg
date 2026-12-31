@@ -1,0 +1,4 @@
+[platform_server]
+graph Main {
+  func F(x int) int { if x > 0 { return 1 } }
+}

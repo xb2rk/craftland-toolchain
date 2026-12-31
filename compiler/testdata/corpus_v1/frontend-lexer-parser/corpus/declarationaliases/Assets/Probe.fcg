@@ -1,0 +1,17 @@
+import "StdLibrary.fcc" as Core
+import "./Types.fcc" as Types
+
+[platform_server]
+static graph Probe {
+  func Number(value int) RegistryNumber {
+    return value
+  }
+
+  func Narrowed(value int) RegistryInt {
+    return value
+  }
+
+  func Fits(value RegistryGrouped) object {
+    return value
+  }
+}

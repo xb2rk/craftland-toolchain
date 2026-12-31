@@ -1,0 +1,5 @@
+func BuiltinAdd(a int, b int) int
+
+component Counter {
+  Level int
+}

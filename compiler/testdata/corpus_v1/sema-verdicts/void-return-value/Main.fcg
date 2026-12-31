@@ -1,0 +1,4 @@
+[platform_server]
+graph Main {
+  func F() { return 1 }
+}

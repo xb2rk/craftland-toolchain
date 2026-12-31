@@ -1,0 +1,12 @@
+graph G {
+  func F(value int = 0) {
+    switch value {
+    case 1:
+      Foo()
+    case 2:
+      Bar()
+    default:
+      Baz()
+    }
+  }
+}

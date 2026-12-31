@@ -1,0 +1,24 @@
+import "StdLibrary.fcc" as Core
+import "Playable.fcc" as Playable
+import "EditorGenLib.fcc" as Editor
+
+[platform_server]
+static graph Probe {
+  Scales List<float> = List<float>{0, 2, 1.5}
+
+  func UseNumber(ratio float, wide int64) float {
+    return ratio
+  }
+
+  func EchoProperty(p Property) Property {
+    return p
+  }
+
+  func Exercise(target entity, steps int) float {
+    var builtinProp = EchoProperty(Transform.Position)
+    var generatedProp = EchoProperty(Collider.Arg0)
+    var curve = CreateCurve({0, 0, 1, 1})
+    CreateTween(target, Transform.Position, Vector3{0, 0, 0}, Vector3{1, 2, 3}, TweenStyle.Once, curve, 100, out var tween, false)
+    return UseNumber(steps, 1)
+  }
+}

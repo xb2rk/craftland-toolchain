@@ -1,0 +1,148 @@
+import "StdLibrary.fcc" as Core
+import "List.fcc" as List
+import "Map.fcc" as Map
+import "Playable.fcc" as Playable
+import "Player.fcc" as Player
+import "Database.fcc" as Database
+import "./Signatures.fcc" as Signatures
+
+[platform_server]
+static graph Probe {
+  Functions Map<int,func(x int) int> = {1: Twice}
+  Inferred = Map<int, List<int>>{1: List<int>{2}}
+  Total int = 0
+
+  func Twice(x int) int {
+    return x * 2
+  }
+
+  func Copy(x int, out var result int) bool {
+    result = x
+    return true
+  }
+
+  async func Pause(n int) {
+    wait WaitForMillisecond(n)
+  }
+
+  async func CopyLater(x int, out var result int) {
+    wait WaitForMillisecond(1)
+    result = x
+  }
+
+  func Size(items List<int>, index Map<int,string>) int {
+    return List.Length(items) + Map.Length(index)
+  }
+
+  func Restore(value object) func(x int) bool {
+    return value as func(x int) bool
+  }
+
+  func RestoreSame(value object) func(renamed int) bool {
+    return value as func(renamed int) bool
+  }
+
+  func RestoreNamed(value object) Signatures.Checker {
+    return value as Signatures.Checker
+  }
+
+  func RestoreOther(value object) Signatures.AnotherChecker {
+    return value as Signatures.AnotherChecker
+  }
+
+  func RestoreOut(value object) func(out var output int) bool {
+    return value as func(out var output int) bool
+  }
+
+  func RestoredSize(list object, map object, raw object, n int64) int {
+    var items = list as List<int>
+    var index = map as Map<int,string>
+    var left = Restore(raw)
+    var right = RestoreSame(raw)
+    if left(n as int) && right(List.Length(items)) {
+      return Map.Length(index)
+    }
+    return 0
+  }
+
+  func Apply(work func(x int) int, n int) int {
+    return work(n) + Inferred[1][0]
+  }
+
+  func CallInferred(n int) int {
+    var direct = Twice
+    var method = thisEntity<Probe>.Twice
+    direct = func(x int) int {
+      return x + 1
+    }
+    return direct(n) + method(n) + Apply(thisEntity<Probe>.Twice, n)
+  }
+
+  func Coercions(raw object, fallback string, x float) Vector3 {
+    var v = Vector3{x, 0.0, x}
+    v.Y += 2.0
+    v.Z = x
+    if raw == fallback {
+      Core.LogInfo(raw)
+      LogWarning(fallback)
+      LogError(raw)
+      Assert(false, fallback)
+    }
+    var uid = raw as UUID
+    return v
+  }
+
+  func PlayBoth(tween entity<Tween>, tweens List<entity<Tween>>, quality RenderQualityType) {
+    Play(tween, true)
+    Play(tweens, true)
+    if quality == RenderQualityType.Low {
+      Playable.Reset(tween)
+    }
+  }
+
+  func Widen(items List<int>, index Map<int,int>, increment int) {
+    var floats List<float> = {}
+    var strings Map<int,string> = {}
+    var counter int64 = 0
+    floats = items
+    strings = index
+    counter += increment
+  }
+
+  func SetLegacy(player entity<Player>, kind PlayerUISwitchType, status ThreeStatusSwitch) {
+    SetDefaultUIStatus(player, kind, status)
+  }
+
+  func DispatchPayload(target entity<Player>) {
+    DispatchEventToEntity(BodyPayload, target, PlatformType.Server, List<object>{true})
+    DispatchEventToEntity(BodyPayload, target, PlatformType.Server, {})
+  }
+
+  async func StartBuiltin(uid UUID) {
+    start ReadFromDataStoreSteady("test", uid, "key", out var value, "", out var status)
+  }
+
+  func Run(n int) int {
+    var anonymous = func(x int) int {
+      var increased = x + 2
+      return increased
+    }
+    var work func(value int) int = Twice
+    var later = Functions[1]
+    var copy func(value int, out var result int) bool = Copy
+    work(n)
+    if copy(n, out var result) && result > 0 {
+      return work(result) + later(result) + Functions[1](result) + anonymous(result)
+    }
+    return 0
+  }
+
+  async func Schedule(n int) {
+    var work async func(delay int) = Pause
+    start work(n)
+    wait work(n)
+    wait CopyLater(n, out var first)
+    start CopyLater(first, out var second)
+    Total = second
+  }
+}

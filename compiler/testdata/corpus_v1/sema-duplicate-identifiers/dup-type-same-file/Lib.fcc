@@ -1,0 +1,7 @@
+enum Mood {
+  Calm = 1
+}
+
+enum Mood {
+  Bright = 2
+}

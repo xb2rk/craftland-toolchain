@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as Std
+
+[platform_client]
+static graph ArithmeticNominal {
+  func Run(value ItemID) int {
+    return value + 1
+  }
+}

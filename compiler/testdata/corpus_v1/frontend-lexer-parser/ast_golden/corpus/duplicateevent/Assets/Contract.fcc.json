@@ -1,0 +1,333 @@
+{
+  "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Modifier": "",
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "FirstState",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 10,
+            "EndByte": 20,
+            "StartLine": 1,
+            "StartCol": 11
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+          "StartByte": 10,
+          "EndByte": 20,
+          "StartLine": 1,
+          "StartCol": 11
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Count",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 25,
+            "EndByte": 30,
+            "StartLine": 2,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+                "StartByte": 31,
+                "EndByte": 34,
+                "StartLine": 2,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+              "StartByte": 31,
+              "EndByte": 34,
+              "StartLine": 2,
+              "StartCol": 9
+            }
+          },
+          "Init": {
+            "Kind": 1,
+            "Text": "0",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+              "StartByte": 37,
+              "EndByte": 38,
+              "StartLine": 2,
+              "StartCol": 15
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 25,
+            "EndByte": 38,
+            "StartLine": 2,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+        "StartByte": 0,
+        "EndByte": 40,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Modifier": "",
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "SecondState",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 51,
+            "EndByte": 62,
+            "StartLine": 4,
+            "StartCol": 11
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+          "StartByte": 51,
+          "EndByte": 62,
+          "StartLine": 4,
+          "StartCol": 11
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Count",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 67,
+            "EndByte": 72,
+            "StartLine": 5,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+                "StartByte": 73,
+                "EndByte": 76,
+                "StartLine": 5,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+              "StartByte": 73,
+              "EndByte": 76,
+              "StartLine": 5,
+              "StartCol": 9
+            }
+          },
+          "Init": {
+            "Kind": 1,
+            "Text": "0",
+            "Neg": false,
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+              "StartByte": 79,
+              "EndByte": 80,
+              "StartLine": 5,
+              "StartCol": 15
+            }
+          },
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 67,
+            "EndByte": 80,
+            "StartLine": 5,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+        "StartByte": 41,
+        "EndByte": 82,
+        "StartLine": 4,
+        "StartCol": 1
+      }
+    },
+    {
+      "Name": "ProbePulse",
+      "Params": [
+        {
+          "Name": "amount",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 100,
+            "EndByte": 106,
+            "StartLine": 7,
+            "StartCol": 18
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+                "StartByte": 107,
+                "EndByte": 110,
+                "StartLine": 7,
+                "StartCol": 25
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+              "StartByte": 107,
+              "EndByte": 110,
+              "StartLine": 7,
+              "StartCol": 25
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 100,
+            "EndByte": 110,
+            "StartLine": 7,
+            "StartCol": 18
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+        "StartByte": 83,
+        "EndByte": 111,
+        "StartLine": 7,
+        "StartCol": 1
+      }
+    },
+    {
+      "Name": "ProbePulse",
+      "Params": [
+        {
+          "Name": "amount",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 129,
+            "EndByte": 135,
+            "StartLine": 8,
+            "StartCol": 18
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+                "StartByte": 136,
+                "EndByte": 139,
+                "StartLine": 8,
+                "StartCol": 25
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+              "StartByte": 136,
+              "EndByte": 139,
+              "StartLine": 8,
+              "StartCol": 25
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+            "StartByte": 129,
+            "EndByte": 139,
+            "StartLine": 8,
+            "StartCol": 18
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+        "StartByte": 112,
+        "EndByte": 140,
+        "StartLine": 8,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/duplicateevent/Assets/Contract.fcc",
+    "StartByte": 0,
+    "EndByte": 141,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

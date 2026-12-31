@@ -1,0 +1,111 @@
+name: release
+
+# Builds fccompile + fcwrap for windows/amd64 and linux/amd64 and
+# publishes them (with SHA256SUMS) as a GitHub release. Trigger by
+# pushing a v* tag or manually (workflow_dispatch defaults the tag
+# to v<VERSION> with any -dev suffix stripped).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (empty = v<VERSION> from repo VERSION file)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write # create the release and upload assets
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: windows-amd64
+            goos: windows
+            goarch: amd64
+            ext: .exe
+          - label: linux-amd64
+            goos: linux
+            goarch: amd64
+            ext: ""
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: compiler/go.mod
+          cache: true
+
+      - name: Build binaries
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist staging
+          for bin in fccompile; do
+            go build -trimpath -o "staging/$bin${{ matrix.ext }}" "./compiler/cmd/$bin"
+          done
+          cp scripts/fcwrap.example.json staging/fcwrap.json
+          (cd staging && sha256sum * > "../dist/SHA256SUMS-${{ matrix.label }}.txt")
+          if [ "${{ matrix.goos }}" = "windows" ]; then
+            (cd staging && zip -qr "../dist/fccompile-${{ matrix.label }}.zip" .)
+          else
+            (cd staging && tar -czf "../dist/fccompile-${{ matrix.label }}.tar.gz" .)
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.label }}
+          path: dist/
+
+  publish:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Resolve tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            v=$(sed 's/-dev$//' VERSION)
+            echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          ls -R dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "$TAG" --generate-notes
+          fi

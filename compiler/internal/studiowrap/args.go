@@ -1,9 +1,6 @@
 package studiowrap
 
-import (
-	"strconv"
-	"strings"
-)
+import "strings"
 
 type flagSpec struct {
 	takesValue bool
@@ -11,9 +8,10 @@ type flagSpec struct {
 	delegate   bool
 }
 
-// flagSpecs mirrors the Studio compiler CLI surface. Only canonical
-// preview flags are routed to the emitter; help/version/agent/release or
-// unknown flags delegate untouched to the stock compiler.
+// flagSpecs mirrors the Studio compiler CLI surface (V1
+// studiowrap evidence): only the canonical preview flags are
+// routed to our compiler; help/version/agent/session and every
+// unknown flag delegate untouched to stock.
 var flagSpecs = map[string]flagSpec{
 	"-i":        {takesValue: true},
 	"-o":        {takesValue: true},
@@ -42,19 +40,16 @@ type invocation struct {
 	values         map[string]string
 	has            map[string]bool
 	delegateReason string
-	devWorkers     int
-	devCache       string
 }
 
+// parseInvocation classifies a stock argv. Anything our
+// compiler does not fully understand delegates to stock with a
+// machine-readable reason (never guess at unknown surface).
 func parseInvocation(args []string) invocation {
-	cleaned, devWorkers, devCache := extractDevFlags(args)
-	args = cleaned
 	inv := invocation{
-		args:       append([]string(nil), args...),
-		values:     map[string]string{},
-		has:        map[string]bool{},
-		devWorkers: devWorkers,
-		devCache:   devCache,
+		args:   append([]string(nil), args...),
+		values: map[string]string{},
+		has:    map[string]bool{},
 	}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -92,47 +87,6 @@ func parseInvocation(args []string) invocation {
 	}
 	if strings.Contains(inv.values["-i"], ";") {
 		inv.delegateReason = "unsupported-multiple-inputs"
-		return inv
 	}
 	return inv
-}
-
-// extractDevFlags pulls the unified binary's dev-only performance
-// flags (-workers/--workers and -cache/--cache/-parseCache, either
-// "-flag value" or "-flag=value") out of a Studio invocation so a
-// human running the slot binary manually can tune them without
-// breaking argv delegation to stock. All other tokens pass through
-// untouched (including other dev-only flags, which then delegate as
-// unknown flags exactly as before).
-func extractDevFlags(args []string) (cleaned []string, workers int, cache string) {
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		key, val, hasVal := a, "", false
-		if eq := strings.IndexByte(a, '='); eq >= 0 {
-			key, val, hasVal = a[:eq], a[eq+1:], true
-		}
-		switch key {
-		case "-workers", "--workers":
-			if !hasVal && i+1 < len(args) {
-				i++
-				val = args[i]
-				hasVal = true
-			}
-			if n, err := strconv.Atoi(val); err == nil && n > 0 {
-				workers = n
-			}
-		case "-cache", "--cache", "-parseCache", "--parseCache":
-			if !hasVal && i+1 < len(args) {
-				i++
-				val = args[i]
-				hasVal = true
-			}
-			if hasVal {
-				cache = val
-			}
-		default:
-			cleaned = append(cleaned, a)
-		}
-	}
-	return cleaned, workers, cache
 }

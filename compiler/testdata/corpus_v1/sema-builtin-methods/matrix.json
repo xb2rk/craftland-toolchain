@@ -1,0 +1,726 @@
+{
+ "comment": "Stock verdicts (fccompile dac143c3, 2026-12-30) for builtin List/Map/Strings method calls and async start/wait shapes. Harness compiles each main against builtin/ stubs whose signatures are copied verbatim from release List.fcc/Map.fcc/Strings.fcc/StdLibrary.fcc. Regenerate probes with %LOCALAPPDATA%/Temp/opencode/audit-verdicts/probe.js filters m9_/a9_/a10_/a11_.",
+ "cases": [
+  {
+   "id": "a10_plain_async_in_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A() { }\n  func F() { A() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a10_plain_async_out_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  async func F() { A(out var x) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a10_plain_async_to_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A() { }\n  async func F() { A() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a10_start_async_noout_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A() { }\n  async func F() { start A() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a10_start_async_noout_in_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A() { }\n  func F() { start A() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a10_start_async_out_in_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  func F() { start A(out var x) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a10_start_builtin_in_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  func F() { start WaitForMillisecond(1) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a10_start_own_in_listener",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\nimport \"./Lib.fcc\" as Lib\n\n[platform_server]\ngraph Main {\n  async func A() { }\n  event Tick(amount int) { start A() }\n}\n",
+   "lib": "event Tick(amount int)\n",
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a10_wait_async_noout_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A() { }\n  async func F() { wait A() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a10_wait_async_out_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  async func F() { wait A(out var x) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a10_wait_builtin_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func F() { wait WaitForMillisecond(1) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a10_wait_builtin_in_listener",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\nimport \"./Lib.fcc\" as Lib\n\n[platform_server]\ngraph Main {\n  event Tick(amount int) { wait WaitForMillisecond(1) }\n}\n",
+   "lib": "event Tick(amount int)\n",
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a10_wait_builtin_in_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  func F() { wait WaitForMillisecond(1) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a10_wait_frame_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func F() { wait WaitForNextFrame() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a11_plain_builtin_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func F() { WaitForMillisecond(1) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a11_plain_builtin_in_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  func F() { WaitForMillisecond(1) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a11_start_builtin_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func F() { start WaitForMillisecond(1) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a11_start_builtin_in_listener",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\nimport \"./Lib.fcc\" as Lib\n\n[platform_server]\ngraph Main {\n  event Tick(amount int) { start WaitForMillisecond(1) }\n}\n",
+   "lib": "event Tick(amount int)\n",
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a11_start_builtin_in_static_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\nstatic graph Main {\n  func F() { start WaitForMillisecond(1) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a11_start_frame_in_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  func F() { start WaitForNextFrame() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a11_start_own_out_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  async func F() { start A(out var x) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a11_wait_frame_in_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  func F() { wait WaitForNextFrame() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a11_wait_own_noout_in_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A() { }\n  func F() { wait A() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_async_calls_sync",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  func S() int { return 1 }\n  async func F() { var y int = S() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a9_nested_start_in_anon",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\nstatic graph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  func F() int { var g func() int = func() int { start A(out var x); return 1 }; return g() }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_read_start_out_immediately",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  func F() int { start A(out var x); return x }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_start_assign_result",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  func F() { var b bool = start A(out var x) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_start_in_async",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  async func F() { start A(out var x) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_start_in_listener",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\nimport \"./Lib.fcc\" as Lib\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  event Tick(amount int) { start A(out var x) }\n}\n",
+   "lib": "event Tick(amount int)\n",
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_start_in_loop",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  func F() { for i = 0, 3 { start A(out var x) } }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_start_then_wait_same",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  async func F() { start A(out var x); wait A(out var y) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_sync_calls_sync_in_async_listener",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\nimport \"./Lib.fcc\" as Lib\n\n[platform_server]\ngraph Main {\n  func S() int { return 1 }\n  event Tick(amount int) { var y int = S() }\n}\n",
+   "lib": "event Tick(amount int)\n",
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "a9_wait_in_async_capture",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  async func F() { var t bool = true; wait A(out var x); var y int = x }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_wait_in_async_if",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  async func F() int { if wait A(out var x) { return x }; return 0 }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_wait_in_async_stmt",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  async func F() { wait A(out var x) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_wait_in_listener",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\nimport \"./Lib.fcc\" as Lib\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  event Tick(amount int) { wait A(out var x) }\n}\n",
+   "lib": "event Tick(amount int)\n",
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "a9_wait_member_static",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\nimport \"./Lib.fcg\" as Lib\n\n[platform_server]\ngraph Main {\n  async func F() { wait Lib.A(out var x) }\n}\n",
+   "lib": null,
+   "libfg": "import \"StdLibrary.fcc\" as StdLibrary\n\nstatic graph Lib {\n  async func A(out var v int) bool { v = 1; return true }\n}\n",
+   "expect": "reject"
+  },
+  {
+   "id": "a9_wait_result_in_return",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\n\n[platform_server]\ngraph Main {\n  async func A(out var v int) bool { v = 1; return true }\n  async func F() bool { return wait A(out var x) }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_append_missing",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    List.Append(xs); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_append_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    List.Append(xs, 1); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_append_strlist_int",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<string>) int {\n    List.Append(xs, 1); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_append_wrongelem",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    List.Append(xs, \"s\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_appendrange_mismatch",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>, ys List<string>) int {\n    List.AppendRange(xs, ys); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_appendrange_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>, ys List<int>) int {\n    List.AppendRange(xs, ys); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_bare_length",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var y int = Length(xs); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_clear_noarg",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    List.Clear(); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_clear_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    List.Clear(xs); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_clone_obj",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var o object = List.Clone(xs); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_clone_typed",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var ys List<int> = List.Clone(xs); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_contain_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var b bool = List.Contain(xs, 1); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_contains_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var b bool = List.Contains(xs, 1); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_contains_wrongelem",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var b bool = List.Contains(xs, \"s\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_indexof_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var y int = List.IndexOf(xs, 1); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_indexof_wrongelem",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var y int = List.IndexOf(xs, \"s\"); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_insert_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    List.Insert(xs, 0, 1); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_insert_wrongelem",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    List.Insert(xs, 0, \"s\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_isequal_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>, ys List<int>) int {\n    var b bool = List.IsEqual(xs, ys); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_length_extra",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var y int = List.Length(xs, 1); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_length_intrecv",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var y int = List.Length(5); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_length_noarg",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var y int = List.Length(); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_length_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var y int = List.Length(xs); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_length_strlist",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<string>) int {\n    var y int = List.Length(xs); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_max_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var s bool = List.Max(xs, out var ok, out var res); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_member_append",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    xs.Append(1); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_member_length",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var y int = xs.Length; return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_new_obj",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var o object = List.New(2, 4); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_new_wrongargs",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var o object = List.New(\"a\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_removeat_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    List.RemoveAt(xs, 0); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_list_removeat_stridx",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    List.RemoveAt(xs, \"a\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_list_unknown_method",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var y int = List.Nope(xs); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_map_clear_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    Map.Clear(m); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_map_containkey_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    var b bool = Map.ContainKey(m, \"k\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_map_containkey_wrongkey",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    var b bool = Map.ContainKey(m, 1); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_map_create_obj",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var o object = Map.Create(); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_map_getallkeys_obj",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    var o object = Map.GetAllKeys(m); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_map_length_listrecv",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var y int = Map.Length(xs); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_map_length_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    var y int = Map.Length(m); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_map_member_length",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    var y int = m.Length; return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_map_new_obj",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var o object = Map.New(); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_map_remove_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    Map.Remove(m, \"k\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_map_remove_wrongkey",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    Map.Remove(m, 1); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_map_unknown_method",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    var y int = Map.Nope(m); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_str_bare_length",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var y int = Length(s); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_str_connect_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var t string = Strings.Connect(\"a\", \"b\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_find_missingarg",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var y int = Strings.Find(s, \"x\"); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_str_find_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var y int = Strings.Find(s, \"x\", 0); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_format_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var t string = Strings.Format(\"%v\", List<object>{1}); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_format_wrongparams",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var t string = Strings.Format(\"%v\", 1); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_str_join_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<string>) int {\n    var t string = Strings.Join(xs, \",\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_join_wronglist",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(xs List<int>) int {\n    var t string = Strings.Join(xs, \",\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_length_intrecv",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var y int = Strings.Length(5); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_length_noarg",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var y int = Strings.Length(); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_str_length_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var y int = Strings.Length(s); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_member_length",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var y int = s.Length; return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_str_replace_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var t string = Strings.Replace(s, \"a\", \"b\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_split_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var o object = Strings.Split(s, \",\"); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_strip_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var t string = Strings.Strip(s); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_sub_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var t string = Strings.Sub(s, 0, 2); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_sub_wrongtypes",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var t string = Strings.Sub(s, \"a\", 2); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_str_tolower_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var t string = Strings.ToLower(s); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_toupper_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var t string = Strings.ToUpper(s); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  },
+  {
+   "id": "m9_str_unknown_method",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var y int = Strings.Nope(s); return y\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject"
+  },
+  {
+   "id": "m9_str_upper_ok",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(s string) int {\n    var t string = Strings.Upper(s); return 1\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "accept"
+  }
+ ]
+}

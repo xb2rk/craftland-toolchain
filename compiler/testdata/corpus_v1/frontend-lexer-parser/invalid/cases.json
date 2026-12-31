@@ -1,0 +1,13 @@
+{
+  "comment": "Pinned diagnostic counts for deliberately broken inputs. Counts/split are the recovery contract: each broken construct must stay bounded (no per-token cascade). Message text is intentionally not pinned (too brittle); rule split and totals are. Changing a count requires consciously updating this file with the reason in the commit.",
+  "cases": [
+    {"file": "bad_local_decl.fcg", "total": 2, "lex": 0, "parse": 2},
+    {"file": "bare_expr_stmt.fcg", "total": 1, "lex": 0, "parse": 1},
+    {"file": "extra_close_brace.fcg", "total": 1, "lex": 0, "parse": 1},
+    {"file": "missing_close_brace.fcg", "total": 1, "lex": 0, "parse": 1},
+    {"file": "missing_graph_name.fcg", "total": 1, "lex": 0, "parse": 1},
+    {"file": "params_trailing_comma.fcg", "total": 2, "lex": 0, "parse": 2},
+    {"file": "recovery.fcg", "total": 3, "lex": 0, "parse": 3},
+    {"file": "unterminated_string.fcg", "total": 3, "lex": 1, "parse": 2}
+  ]
+}

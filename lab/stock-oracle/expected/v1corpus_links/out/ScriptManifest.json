@@ -1,0 +1,45 @@
+{
+  "ScriptDepend": {
+    "g0": {
+      "Scripts": [
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY29ycHVzX2xpbmtzL0Fzc2V0cy9SZWNvcmRzLmZjYw==",
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY29ycHVzX2xpbmtzL0Fzc2V0cy9SZWNvcmRzLmZjYw==",
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY29ycHVzX2xpbmtzL0Fzc2V0cy9SZWNvcmRzLmZjYw=="
+      ],
+      "ComponentItems": null,
+      "PartialPropItems": {},
+      "EnumItems": null,
+      "EventItems": null
+    },
+    "g1": {
+      "Scripts": [
+        "g0",
+        "g0",
+        "g0"
+      ],
+      "ComponentItems": [
+        215514
+      ],
+      "PartialPropItems": {
+        "165": [
+          100009
+        ]
+      },
+      "EnumItems": [
+        215514
+      ],
+      "EventItems": null
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary",
+    "Hud",
+    "EditorGenLib"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1corpus_links/Assets/Peer.fcg",
+    "g1": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1corpus_links/Assets/Probe.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

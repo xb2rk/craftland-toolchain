@@ -1,0 +1,100 @@
+import "./Other.fcg" as Other
+import "./Types.fcc" as Types
+
+graph Main {
+  Score int = 1
+  Label = "main"
+
+  func Bump(step int) int {
+    Score += step
+    return Score
+  }
+
+  func WithOut(out var result int) int {
+    result = Score
+    return result
+  }
+
+  func Run(subject entity, nums List<int>, p Pair) int {
+    var total int = Bump(2)
+    var r int = WithOut(out var fresh)
+    var mood Mood = Mood.Calm
+    var low int = p.Low
+    var axis float = Vector3{1.0, 2.0, 3.0}.X
+    var title string = subject<View>.Title
+    var prop = View.Title
+    for i = 1, 3 {
+      total += i
+    }
+    for idx, item in nums {
+      total += item
+    }
+    while total > 100 {
+      break
+    }
+    var made int = Other.Ping(total)
+    var hits int = Other.Hits
+    var added int = BuiltinAdd(total, fresh)
+    var ans int = Other.Answer(total)
+    return total + made + low + hits + r + added + ans
+  }
+
+  func SumPair(p Pair) int {
+    return p.Low + p.High
+  }
+
+  func CallPositional() int {
+    var viaEntity int = globalEntity<Other>.Ping(1)
+    return SumPair({Low = 3, High = 4}) + viaEntity
+  }
+
+  func CtxOutVar() int {
+    return SumPair({Low = WithOut(out var shared), High = shared})
+  }
+
+  func EnumThreePart() string {
+    var m Mood = Types.Mood.Calm
+    return Label
+  }
+
+  func WithAnon(seed int) int {
+    var inc ScoreFunc = func(step int) int { return step * 2 }
+    return inc(1)
+  }
+
+  func EntityRefs() string {
+    var a string = thisEntity<View>.Title
+    var b string = globalEntity<View>.Title
+    return a
+  }
+
+  event Pulse(amount int) {
+    Score += amount
+  }
+
+  // Regression: a typed local in a nested block shadowing
+  // an outer collection (parameter) reads the OUTER
+  // variable in its own initializer (V1 bindLocal binds the
+  // initializer before declaring the slot). A body-top
+  // local redeclaring the parameter itself is a stock
+  // redefinition error — see sema-duplicate-identifiers.
+  func ShadowedInit(items List<int>) int {
+    var first int = items[0]
+    if first >= 0 {
+      var items int = items[first]
+      return items + first
+    }
+    return first
+  }
+
+  func ShadowedInitInRange(widgets List<string>, types List<int>) int {
+    var total int = 0
+    for key, w in widgets {
+      var types int = types[key]
+      if w == "" {
+        total += types
+      }
+    }
+    return total
+  }
+}

@@ -1,0 +1,23 @@
+define ScoreBase: int
+alias ScoreAlias = int | float
+
+[element int]
+enum ScoreRank {
+  Bronze = 0
+  Silver = 1
+}
+
+tuple ScorePair {
+  Low int = 0
+  High int = 0
+}
+
+component ScoreView {
+  Value int
+  [readonly]
+  Title string
+}
+
+define RankFunc: func(rank ScoreRank) ScoreRank
+func ClampRank(rank ScoreRank) ScoreRank
+event ScoreChanged(newRank ScoreRank)

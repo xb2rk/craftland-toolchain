@@ -1,0 +1,5 @@
+[platform_server]
+graph Main {
+  X int = 1
+  X int = 2
+}

@@ -1,0 +1,7 @@
+import "StdLibrary.fcc" as StdLibrary
+
+static graph ReadonlyReject {
+  func Run() {
+    Global.GameTimeCount = 5
+  }
+}

@@ -1,0 +1,8 @@
+[platform_server]
+graph Main {
+  func F() int {
+    var x int = 1
+    var x int = 2
+    return x
+  }
+}

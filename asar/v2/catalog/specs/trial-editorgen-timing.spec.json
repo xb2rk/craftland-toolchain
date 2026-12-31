@@ -1,0 +1,103 @@
+{
+  "id": "trial-editorgen-timing",
+  "title": "Phase 11.2 observatory: per-generator EditorGen timing to %TEMP%/fc11-observatory.jsonl (trial, never selected by default)",
+  "description": "11.2 observatory trial (not selected): times every step of EditorLib generation so the cost split (collectors, 16 header generators, 5 symbol generators per scope, ECAD, symbol file, total) can be measured in a live editor instead of guessed. Patches: Generate(e) loop with per-step timing via a local __fcObs logger; GenerateSymbolFile root + per-package sub-calls; GenerateEditorLib total + GenerateSymbolFile timing. Every record is one JSON line appended to %TEMP%/fc11-observatory.jsonl with phase/name/ms/scope/ts; failures to log are swallowed. No behavior change: generation order, outputs and error paths are preserved (timing calls are pure observers). Depends on nothing; anchors are baseline-stable substrings. Activate only in a scratch candidate build for a measurement session; do not add to the default selection.",
+  "risk": "low",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "entry",
+        "value": "editorview"
+      },
+      "patches": [
+        {
+          "id": "t0-genloop",
+          "find": "Generate(e){this.Clear(),this.CollectEditorAliases(),this.CollectEditorTuples();for(const t of[",
+          "replace": "Generate(e){const __fcObs=(n,s,x)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'genstep',name:n,ms:Math.round((performance.now()-s)*10)/10,scope:x||'',ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const __fcT=()=>performance.now();let __s=__fcT();this.Clear();__fcObs('Clear',__s,e);__s=__fcT();this.CollectEditorAliases();__fcObs('CollectEditorAliases',__s,e);__s=__fcT();this.CollectEditorTuples();__fcObs('CollectEditorTuples',__s,e);for(const t of[",
+          "count": 1
+        },
+        {
+          "id": "t1-genloop-body",
+          "find": "])t.call(this,e)}GenerateHeaderFile(e=\"\"){",
+          "replace": "]){const __st=__fcT();t.call(this,e);__fcObs(t.name||'?',__st,e)}}GenerateHeaderFile(e=\"\"){",
+          "count": 1
+        },
+        {
+          "id": "t2-symbolfile-def",
+          "find": "GenerateSymbolFile(fcStable){const fcResources=fcStable?{static:[],keys:[]}:null;const e=f.V.Get(V.B),",
+          "replace": "GenerateSymbolFile(fcStable){const __fcObs=(n,s,x)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'gensymbol',name:n,ms:Math.round((performance.now()-s)*10)/10,scope:x||'',ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const __fcT=()=>performance.now();const fcResources=fcStable?{static:[],keys:[]}:null;const e=f.V.Get(V.B),",
+          "count": 1,
+          "variants": [
+            {
+              "when": "GenerateSymbolFile(){const e=f.V.Get(V.B),",
+              "find": "GenerateSymbolFile(){const e=f.V.Get(V.B),",
+              "replace": "GenerateSymbolFile(){const __fcObs=(n,s,x)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'gensymbol',name:n,ms:Math.round((performance.now()-s)*10)/10,scope:x||'',ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const __fcT=()=>performance.now();const e=f.V.Get(V.B),"
+            }
+          ]
+        },
+        {
+          "id": "t3-symbolfile-root",
+          "find": "const r=this.GenerateComponentsSymbol(),i=this.GenerateEventsSymbol(),n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol('',fcResources),s=this.GenerateTuplesSymbol(),",
+          "replace": "let __s=__fcT();const r=this.GenerateComponentsSymbol();__fcObs('Components',__s,'');__s=__fcT();const i=this.GenerateEventsSymbol();__fcObs('Events',__s,'');__s=__fcT();const n=this.GenerateGraphsSymbol();__fcObs('Graphs',__s,'');__s=__fcT();const o=this.GenerateEnumsSymbol('',fcResources);__fcObs('Enums',__s,'');__s=__fcT();const s=this.GenerateTuplesSymbol();__fcObs('Tuples',__s,'');const ",
+          "count": 1,
+          "variants": [
+            {
+              "when": "const r=this.GenerateComponentsSymbol(),i=this.GenerateEventsSymbol(),n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol(),s=this.GenerateTuplesSymbol(),",
+              "find": "const r=this.GenerateComponentsSymbol(),i=this.GenerateEventsSymbol(),n=this.GenerateGraphsSymbol(),o=this.GenerateEnumsSymbol(),s=this.GenerateTuplesSymbol(),",
+              "replace": "let __s=__fcT();const r=this.GenerateComponentsSymbol();__fcObs('Components',__s,'');__s=__fcT();const i=this.GenerateEventsSymbol();__fcObs('Events',__s,'');__s=__fcT();const n=this.GenerateGraphsSymbol();__fcObs('Graphs',__s,'');__s=__fcT();const o=this.GenerateEnumsSymbol();__fcObs('Enums',__s,'');__s=__fcT();const s=this.GenerateTuplesSymbol();__fcObs('Tuples',__s,'');const "
+            }
+          ]
+        },
+        {
+          "id": "t4-symbolfile-pkg",
+          "find": "let a={Components:this.GenerateComponentsSymbol(e),Events:this.GenerateEventsSymbol(e),Graphs:this.GenerateGraphsSymbol(e),Enums:this.GenerateEnumsSymbol(e),Tuples:this.GenerateTuplesSymbol(e)};",
+          "replace": "__s=__fcT();const __c=this.GenerateComponentsSymbol(e);__fcObs('Components',__s,e);__s=__fcT();const __e=this.GenerateEventsSymbol(e);__fcObs('Events',__s,e);__s=__fcT();const __g=this.GenerateGraphsSymbol(e);__fcObs('Graphs',__s,e);__s=__fcT();const __n=this.GenerateEnumsSymbol(e);__fcObs('Enums',__s,e);__s=__fcT();const __t=this.GenerateTuplesSymbol(e);__fcObs('Tuples',__s,e);let a={Components:__c,Events:__e,Graphs:__g,Enums:__n,Tuples:__t};",
+          "count": 1
+        },
+        {
+          "id": "t5-editorgen-start",
+          "find": "async GenerateEditorLib(){const e=f.V.Get(V.B),t=f.V.Get(Ai.Ol),a=this.editorLibGenerator.GenerateHeaderFile(),r=t.JoinPath(this.editorGenPath,",
+          "replace": "async GenerateEditorLib(){const __fcT0=performance.now(),__fcObsT=(n,s)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'editorgen',name:n,ms:Math.round((performance.now()-s)*10)/10,ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const e=f.V.Get(V.B),t=f.V.Get(Ai.Ol),a=this.editorLibGenerator.GenerateHeaderFile();__fcObsT('header-root',__fcT0);const r=t.JoinPath(this.editorGenPath,",
+          "variants": [
+            {
+              "when": "async GenerateEditorLib(){const e=f.V.Get(V.B),t=f.V.Get(Oi.Ol),a=this.editorLibGenerator.GenerateHeaderFile(),r=t.JoinPath(this.editorGenPath,",
+              "find": "async GenerateEditorLib(){const e=f.V.Get(V.B),t=f.V.Get(Oi.Ol),a=this.editorLibGenerator.GenerateHeaderFile(),r=t.JoinPath(this.editorGenPath,",
+              "replace": "async GenerateEditorLib(){const __fcT0=performance.now(),__fcObsT=(n,s)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'editorgen',name:n,ms:Math.round((performance.now()-s)*10)/10,ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const e=f.V.Get(V.B),t=f.V.Get(Oi.Ol),a=this.editorLibGenerator.GenerateHeaderFile();__fcObsT('header-root',__fcT0);const r=t.JoinPath(this.editorGenPath,"
+            },
+            {
+              "when": "async GenerateEditorLib(fcMode){const e=f.V.Get(V.B),t=f.V.Get(Ai.Ol),a=this.editorLibGenerator.GenerateHeaderFile(),r=t.JoinPath(this.editorGenPath,",
+              "find": "async GenerateEditorLib(fcMode){const e=f.V.Get(V.B),t=f.V.Get(Ai.Ol),a=this.editorLibGenerator.GenerateHeaderFile(),r=t.JoinPath(this.editorGenPath,",
+              "replace": "async GenerateEditorLib(fcMode){const __fcT0=performance.now(),__fcObsT=(n,s)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'editorgen',name:n,ms:Math.round((performance.now()-s)*10)/10,ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const e=f.V.Get(V.B),t=f.V.Get(Ai.Ol),a=this.editorLibGenerator.GenerateHeaderFile();__fcObsT('header-root',__fcT0);const r=t.JoinPath(this.editorGenPath,"
+            },
+            {
+              "when": "async GenerateEditorLib(fcMode){const e=f.V.Get(V.B),t=f.V.Get(Oi.Ol),a=this.editorLibGenerator.GenerateHeaderFile(),r=t.JoinPath(this.editorGenPath,",
+              "find": "async GenerateEditorLib(fcMode){const e=f.V.Get(V.B),t=f.V.Get(Oi.Ol),a=this.editorLibGenerator.GenerateHeaderFile(),r=t.JoinPath(this.editorGenPath,",
+              "replace": "async GenerateEditorLib(fcMode){const __fcT0=performance.now(),__fcObsT=(n,s)=>{try{require('fs').appendFileSync(require('path').join(require('os').tmpdir(),'fc11-observatory.jsonl'),JSON.stringify({phase:'editorgen',name:n,ms:Math.round((performance.now()-s)*10)/10,ts:new Date().toISOString()})+String.fromCharCode(10))}catch{}};const e=f.V.Get(V.B),t=f.V.Get(Oi.Ol),a=this.editorLibGenerator.GenerateHeaderFile();__fcObsT('header-root',__fcT0);const r=t.JoinPath(this.editorGenPath,"
+            }
+          ],
+          "count": 1
+        },
+        {
+          "id": "t6-editorgen-symbolfile",
+          "find": "const n=this.editorLibGenerator.GenerateSymbolFile(fcStable),o=t.JoinPath(this.editorGenPath,",
+          "replace": "const __fcS=performance.now();const n=this.editorLibGenerator.GenerateSymbolFile(fcStable);__fcObsT('symbolfile',__fcS);const o=t.JoinPath(this.editorGenPath,",
+          "count": 1,
+          "variants": [
+            {
+              "when": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,",
+              "find": "const n=this.editorLibGenerator.GenerateSymbolFile(),o=t.JoinPath(this.editorGenPath,",
+              "replace": "const __fcS=performance.now();const n=this.editorLibGenerator.GenerateSymbolFile();__fcObsT('symbolfile',__fcS);const o=t.JoinPath(this.editorGenPath,"
+            }
+          ]
+        },
+        {
+          "id": "t7-editorgen-total",
+          "find": "i.push(t.WriteFile(o,n,\"utf-8\"));try{return await Promise.all(i),Ha.rW}catch(s){throw s}",
+          "replace": "i.push(t.WriteFile(o,n,\"utf-8\"));try{const __fcRes=await Promise.all(i);__fcObsT('total',__fcT0);return __fcRes,Ha.rW}catch(s){throw s}",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

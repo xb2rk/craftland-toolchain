@@ -1,0 +1,14 @@
+import "StdLibrary.fcc" as StdLibrary
+import "List.fcc" as List
+import "Map.fcc" as Map
+
+static graph CollectionForms {
+  func Run() int {
+    var xs List<int> = List<int>{1, 2, 3}
+    var m Map<string, int> = Map<string, int>{"a": 1}
+    var first int = xs[0]
+    var atA int = m["a"]
+    xs[0] += 1
+    return first + atA
+  }
+}

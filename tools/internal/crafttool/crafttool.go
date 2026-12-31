@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 const versionLine = "crafttool dev"
@@ -65,6 +66,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return cmdInstall(root, args[1:], stdout, stderr)
 	case "uninstall":
 		return cmdUninstall(root, args[1:], stdout, stderr)
+	case "patchmods":
+		return cmdPatchmods(root, args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "crafttool: unknown command %q\n\n", args[0])
 		printUsage(stderr)
@@ -89,11 +92,13 @@ Commands:
   verify [--skip-format]
                      Run gofmt, go vet, go test and prettier check
   bundle [--out dist] [--os windows] [--arch amd64]
-                     Build fccompiler+fccache, stamp version, zip bundle with checksums
+                     Build fcwrap (slot) + fccompile, stamp version, zip bundle with checksums
   install --from <zip|dir|binary> [--slot dir]
-                     Install fccompiler into the Studio compiler slot (stock backed up once)
+                     Install the wrapper (fcwrap) into the Studio compiler slot (stock backed up once)
   uninstall [--slot dir]
                      Restore the backed-up stock compiler
+  patchmods sync --source <runtime-dir> --dest <dir> [--apply] [--allow-live]
+                     Sync the _patchmods runtime layout into a Studio install (dry-run default)
   version            Print the repository version from VERSION
 
 The CLI only orchestrates units. Domain logic belongs in compiler/,
@@ -167,10 +172,12 @@ func cmdDoctor(root string, stdout, stderr io.Writer) int {
 
 	requiredFiles := []string{
 		"go.work",
+		"AGENTS.md",
 		"package.json",
 		"package-lock.json",
 		"VERSION",
-		filepath.Join(".agents", "plan", "MASTER-PLAN.md"),
+		filepath.Join("docs", "REFERENCE-INDEX.json"),
+		filepath.Join(".agents", "REFERENCES.md"),
 	}
 	for _, rel := range requiredFiles {
 		if _, err := os.Stat(filepath.Join(root, rel)); err != nil {
@@ -179,6 +186,11 @@ func cmdDoctor(root string, stdout, stderr io.Writer) int {
 		} else {
 			fmt.Fprintf(stdout, "[ok]      %s\n", rel)
 		}
+	}
+
+	if err := checkReferences(root, stdout, stderr); err != nil {
+		fmt.Fprintf(stdout, "[drift]   %v\n", err)
+		failed = true
 	}
 
 	if !prettierInstalled(root) {
@@ -360,6 +372,11 @@ func findAsarStock(root string) string {
 	if local := os.Getenv("LOCALAPPDATA"); local != "" {
 		candidates = append(candidates, filepath.Join(local, "Programs", "Craftland Studio", "resources", "app.real.asar"))
 	}
+	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if root := os.Getenv(env); root != "" {
+			candidates = append(candidates, filepath.Join(root, "Craftland Studio", "resources", "app.real.asar"))
+		}
+	}
 	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
 		candidates = append(candidates, filepath.Join(studio, "resources", "app.real.asar"))
 	}
@@ -453,10 +470,12 @@ func cmdParity(root string, args []string, stdout, stderr io.Writer) int {
 
 func cmdCache(root string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprint(stdout, `usage: crafttool cache <stats|clean|prune> [--root DIR] [--max-bytes N]
+		fmt.Fprint(stdout, `usage: crafttool cache <stats|clean|prune|maintain> [--root DIR] [--max-bytes N]
 
-The command delegates to compiler/cmd/fccache so cache layout and safety
-checks stay in the compiler cache package.
+The command delegates to fccompile cache so cache layout and safety
+checks stay in the compiler cache package. clean/prune/maintain all map
+to purge (the log-rotation flags have no fccompile-cache equivalent and
+are rejected when set explicitly).
 `)
 		if len(args) == 0 {
 			return 2
@@ -465,7 +484,7 @@ checks stay in the compiler cache package.
 	}
 	command := args[0]
 	switch command {
-	case "stats", "clean", "prune":
+	case "stats", "clean", "prune", "maintain":
 	default:
 		fmt.Fprintf(stderr, "cache: unknown command %q\n", command)
 		return 2
@@ -474,6 +493,10 @@ checks stay in the compiler cache package.
 	fs.SetOutput(stderr)
 	cacheRoot := fs.String("root", "", "cache root (default FC_CACHE_DIR or user cache)")
 	maxBytes := fs.Int64("max-bytes", -1, "maximum retained bytes (prune)")
+	maxAge := fs.Duration("max-age", 14*24*time.Hour, "evict entries older than this duration (maintain)")
+	logMaxBytes := fs.Int64("log-max-bytes", 8<<20, "rotate active JSONL logs above this size (maintain)")
+	logMaxFiles := fs.Int("log-max-files", 3, "maximum retained files per log (maintain)")
+	removeLegacy := fs.Bool("remove-legacy", true, "delete pre-v2 l1/ and bundles/ layouts (maintain)")
 	if err := fs.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -488,12 +511,37 @@ checks stay in the compiler cache package.
 		fmt.Fprintln(stderr, "cache: prune requires --max-bytes")
 		return 2
 	}
-	cacheArgs := []string{"run", "./compiler/cmd/fccache", command}
+	// Log-rotation flags belonged to the never-landed fccache
+	// binary; reject them loudly instead of silently ignoring.
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	for _, name := range []string{"log-max-bytes", "log-max-files", "remove-legacy"} {
+		if set[name] {
+			fmt.Fprintf(stderr, "cache: --%s is unsupported by the fccompile cache delegation\n", name)
+			return 2
+		}
+	}
+	_ = logMaxBytes
+	_ = logMaxFiles
+	_ = removeLegacy
+	sub := "purge"
+	if command == "stats" {
+		sub = "stats"
+	}
+	cacheArgs := []string{"run", "./compiler/cmd/fccompile", "cache", sub}
 	if *cacheRoot != "" {
 		cacheArgs = append(cacheArgs, "-root", *cacheRoot)
 	}
-	if command == "prune" {
-		cacheArgs = append(cacheArgs, "-max-bytes", fmt.Sprintf("%d", *maxBytes))
+	if command != "stats" {
+		budget := *maxBytes
+		if budget < 0 {
+			budget = 1 << 30
+		}
+		days := int((*maxAge).Round(24*time.Hour) / (24 * time.Hour))
+		cacheArgs = append(cacheArgs,
+			"-max-bytes", fmt.Sprintf("%d", budget),
+			"-max-age-days", fmt.Sprintf("%d", days),
+		)
 	}
 	if err := run("go", root, stdout, stderr, cacheArgs...); err != nil {
 		fmt.Fprintf(stderr, "cache: %v\n", err)

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -39,21 +40,22 @@ function makeHost(delayMs = 30) {
 
 async function install(
   Host: new () => { CallCompiler: (...a: unknown[]) => Promise<unknown> },
-  keyFn: () => string,
+  keyFn: (() => string) | null,
+  extra?: { logs?: string[]; fs?: Record<string, unknown> },
 ): Promise<void> {
   const marked = new Set<string>();
   compileDedupe({
     ctx: "renderer",
-    fs: { appendFileSync: () => undefined, readFileSync: () => "", statSync: () => null },
+    fs: extra?.fs ?? { appendFileSync: () => undefined, readFileSync: () => "", statSync: () => null },
     path: require("node:path") as typeof import("node:path"),
     has: (id: string) => marked.has(id),
     mark: (id: string) => marked.add(id),
-    log: () => undefined,
+    log: (_mod: string, msg: string) => extra?.logs?.push(msg),
     manifest: {
       modules: [
         {
           id: "compile-dedupe",
-          options: { hostModuleId: 87188, keyFn, heartbeatMs: 0, whenTimeoutMs: 5 },
+          options: { hostModuleId: 87188, keyFn: keyFn ?? undefined, heartbeatMs: 0, whenTimeoutMs: 5 },
         },
       ],
     },
@@ -142,6 +144,114 @@ test("spawn env carries derived FCC_COMPILE_PURPOSE and preserves caller env", a
   });
   env = (state.lastArgs![2] as { env: Record<string, string> }).env;
   assert.equal(env.FCC_COMPILE_PURPOSE, "run");
+});
+
+test("spawn env carries minted/preserved FCC_TRACE_ID and FCC_EDITORGEN_DIGEST (11.5 pairing)", async () => {
+  const savedTrace = process.env.FCC_TRACE_ID;
+  const savedDigest = process.env.FCC_EDITORGEN_DIGEST;
+  delete process.env.FCC_TRACE_ID;
+  delete process.env.FCC_EDITORGEN_DIGEST;
+  try {
+    const { Host, state } = makeHost(1);
+    await install(Host, () => "pairing-key");
+    const h = new Host();
+
+    await h.CallCompiler("exe", ["-g"], {
+      cwd: "/proj",
+      env: { FCC_BUILD_KIND: "preview" },
+    });
+    let env = (state.lastArgs![2] as { env: Record<string, string> }).env;
+    assert.match(env.FCC_TRACE_ID ?? "", /^fc-[a-z0-9][a-z0-9-]*$/, "trace must be minted when caller provides none");
+    // Harness fs returns "" for every read, so the normalized symbol
+    // digest is the SHA-256 of the empty string.
+    assert.equal(
+      env.FCC_EDITORGEN_DIGEST,
+      createHash("sha256").update("").digest("hex"),
+      "editor digest must be the normalized-symbol SHA-256 from the key part",
+    );
+
+    // Caller-provided pairing values win over derivation.
+    await h.CallCompiler("exe", ["-g"], {
+      cwd: "/proj",
+      env: { FCC_BUILD_KIND: "preview", FCC_TRACE_ID: "given-1", FCC_EDITORGEN_DIGEST: "given-digest" },
+    });
+    env = (state.lastArgs![2] as { env: Record<string, string> }).env;
+    assert.equal(env.FCC_TRACE_ID, "given-1");
+    assert.equal(env.FCC_EDITORGEN_DIGEST, "given-digest");
+
+    // -c invocations keep the publish-route convention: no minted trace.
+    await h.CallCompiler("exe", ["-c"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } });
+    env = (state.lastArgs![2] as { env: Record<string, string> }).env;
+    assert.equal(env.FCC_TRACE_ID, undefined);
+  } finally {
+    if (savedTrace !== undefined) process.env.FCC_TRACE_ID = savedTrace;
+    if (savedDigest !== undefined) process.env.FCC_EDITORGEN_DIGEST = savedDigest;
+  }
+});
+
+test("spawn log carries per-part key summary (11.5 pairing)", async () => {
+  const logs: string[] = [];
+  const symJson = '{"NameSpace":{"Name":"QUJD"},"FileSpaces":[]}';
+  const { Host } = makeHost(1);
+  await install(Host, null, {
+    logs,
+    fs: {
+      appendFileSync: () => undefined,
+      readFileSync: (p: string) => {
+        if (String(p).endsWith("EditorGenSymbol.json")) return symJson;
+        throw new Error("missing");
+      },
+      statSync: () => null,
+      readdirSync: () => [],
+    },
+  });
+  const h = new Host();
+  await h.CallCompiler("", ["-g"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } });
+  const spawn = logs.find((l) => l.startsWith("spawn "));
+  assert.ok(spawn, `expected a spawn log line, got: ${logs.join(" | ")}`);
+  const expectedEditor = createHash("sha256").update(symJson).digest("hex").slice(0, 12);
+  assert.ok(spawn!.includes(`editor=${expectedEditor}`), `spawn log must carry editor digest prefix: ${spawn}`);
+  assert.ok(spawn!.includes("trace=fc-"), `spawn log must carry the trace id: ${spawn}`);
+  assert.ok(spawn!.includes("genSymbolNorm="), `spawn log must carry per-part summary: ${spawn}`);
+  assert.ok(spawn!.includes("fcconfig=missing"), `spawn log must carry fcconfig part: ${spawn}`);
+});
+
+test("queued spawn refreshes editor digest after symbol change (11.5 audit)", async () => {
+  const { mkdtempSync, writeFileSync, readFileSync } = require("node:fs") as typeof import("node:fs");
+  const { tmpdir } = require("node:os") as typeof import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "fc11-digest-"));
+  const symPath = join(dir, "EditorGenSymbol.json");
+  const v1 = '{"NameSpace":{"Name":"QUJD"},"FileSpaces":[],"v":1}';
+  const v2 = '{"NameSpace":{"Name":"QUJD"},"FileSpaces":[],"v":2}';
+  writeFileSync(symPath, v1);
+  const logs: string[] = [];
+  const { Host, state } = makeHost(60);
+  await install(Host, null, {
+    logs,
+    fs: {
+      appendFileSync: () => undefined,
+      readFileSync: (p: string, enc?: string) => readFileSync(p, enc as BufferEncoding),
+      statSync: () => null,
+      readdirSync: () => [],
+    },
+  });
+  const h = new Host() as InstanceType<typeof Host> & { editorGenPath: string };
+  h.editorGenPath = dir;
+
+  const first = h.CallCompiler("exe", ["-g"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } });
+  const second = h.CallCompiler("exe", ["-g"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } });
+  await delay(15);
+  // Simulate a regen completing while the second call is queued: the
+  // symbol on disk changes before its spawn.
+  writeFileSync(symPath, v2);
+  await Promise.all([first, second]);
+
+  const env = (state.lastArgs![2] as { env: Record<string, string> }).env;
+  const want = createHash("sha256").update(v2).digest("hex");
+  assert.equal(env.FCC_EDITORGEN_DIGEST, want, "spawn env digest must reflect the symbol at spawn time, not enqueue time");
+  const spawnLines = logs.filter((l) => l.startsWith("spawn "));
+  const last = spawnLines[spawnLines.length - 1];
+  assert.ok(last!.includes(`editor=${want.slice(0, 12)}`), `spawn log editor= must match env digest: ${last}`);
 });
 
 test("concurrent identical compiles still coalesce to one spawn", async () => {

@@ -1,0 +1,5 @@
+{
+  "provenance": "IDFloor and MaxStableID predate OB56 (present since the OB55-era compiler, carried unchanged into OB56). They are ID-space constants of the toolchain, not OB56 features; never name or document them as OB56-introduced.",
+  "idFloor": 100000,
+  "maxStableID": 9007199254740991
+}

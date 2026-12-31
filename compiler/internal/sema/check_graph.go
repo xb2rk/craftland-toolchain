@@ -1,0 +1,399 @@
+package sema
+
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/frontend/ast"
+)
+
+func (c *checker) checkFile(f *ast.File) {
+	c.file = f
+	c.mod = c.reg.SourceModule(f.Path)
+	c.graph = nil
+	c.hasGraph = false
+	c.fields = nil
+	for _, im := range c.reg.ImportsOf(c.mod) {
+		if im.Module.Path == "" && im.Import != nil {
+			c.diag(RuleSemaImport, im.Import.Span(), "unresolved import %s", im.Import.Path)
+		}
+	}
+	if f.Graph != nil {
+		c.checkGraph(f.Graph)
+	}
+	for _, d := range f.HeaderDecls {
+		c.checkHeaderDecl(d)
+	}
+}
+
+// graphSymbol finds the registry identity of a graph decl in
+// the current module (index order is deterministic).
+func (c *checker) graphSymbol(name string) (SymbolID, bool) {
+	res := c.reg.Resolve(c.mod, c.mod.Origin, KindGraph, name, false)
+	if res.Status == LookupFound {
+		return res.Symbol.ID, true
+	}
+	return SymbolID{}, false
+}
+
+func (c *checker) checkGraph(g *ast.GraphDecl) {
+	// [element] decorates enums only in stock's grammar
+	// (probe 2026-12-30: on a graph it is a parse error).
+	if dec, bad := hasElementDecorator(g.Decorators); bad {
+		c.diag(RuleSemaUnhandled, dec.Span(), "[element] is only valid on enum declarations")
+	}
+	c.graph = g
+	c.fields = map[string]fieldInfo{}
+	// Platform context is the enclosing graph's decorator
+	// platform (V1 bindGraph platform): call/property points
+	// inside check against it. Restored on exit (graphs nest
+	// only via on-demand field inference, which mirrors this).
+	savedGate := c.gate
+	c.gate.Context = GraphPlatform(g.Decorators)
+	defer func() { c.gate = savedGate }()
+	if id, ok := c.graphSymbol(g.Name); ok {
+		c.graphID = id
+		c.hasGraph = true
+	}
+	c.checkGraphMemberDuplicates(g)
+	c.pushScope()
+	// Field pre-pass in source order: later fields may infer
+	// from earlier ones, funcs see the complete field set.
+	for _, d := range g.Body {
+		if fd, ok := d.(*ast.FieldDecl); ok {
+			c.checkFieldDecl(fd, true)
+		}
+	}
+	c.popScope()
+	for _, d := range g.Body {
+		switch m := d.(type) {
+		case *ast.FuncDecl:
+			c.checkFuncDecl(m)
+		case *ast.EventListenerDecl:
+			c.checkEventListener(m)
+		case *ast.FieldDecl:
+			// done in pre-pass
+		default:
+			c.diag(RuleSemaUnhandled, d.Span(), "unhandled graph member %T", d)
+		}
+	}
+}
+
+// graphFieldType resolves a cross-graph field read through
+// the GraphResolver (declared types first, then memoized
+// on-demand inference; the main pass re-checks in source
+// order, and Bag dedupe makes any repeated initializer
+// diagnostic identical).
+func (c *checker) graphFieldType(tgt GraphTarget, name string) (TypeHandle, bool) {
+	return c.graphs.FieldType(tgt, name)
+}
+
+// inferGraphField is the GraphResolver's inference hook: it
+// checks the owning graph's untyped field declaration in that
+// graph's context and returns the inferred type. Memoization
+// and cycle guards live in the resolver, not here.
+func (c *checker) inferGraphField(tgt GraphTarget, name string) (TypeHandle, bool) {
+	d, ok := c.reg.declOf(tgt.Graph).(*ast.GraphDecl)
+	if !ok {
+		return TypeHandle{}, false
+	}
+	var fd *ast.FieldDecl
+	for i := range d.Body {
+		if f, ok := d.Body[i].(*ast.FieldDecl); ok && f.Name == name {
+			fd = f
+			break
+		}
+	}
+	if fd == nil {
+		return TypeHandle{}, false
+	}
+	saveMod, saveGraph, saveID, saveHas, saveFields := c.mod, c.graph, c.graphID, c.hasGraph, c.fields
+	saveGate := c.gate
+	c.gate.Context = GraphPlatform(d.Decorators)
+	c.mod, c.graph, c.graphID, c.hasGraph = tgt.Module, d, tgt.Graph, true
+	c.fields = map[string]fieldInfo{}
+	for i := range d.Body {
+		f, ok := d.Body[i].(*ast.FieldDecl)
+		if !ok || f == fd || f.Type == nil {
+			continue
+		}
+		if h, ok := c.reg.ResolveTypeFull(tgt.Module, *f.Type); ok {
+			c.fields[f.Name] = fieldInfo{typ: h, hasType: true}
+		}
+	}
+	c.pushScope()
+	c.checkFieldDecl(fd, false)
+	c.popScope()
+	c.mod, c.graph, c.graphID, c.hasGraph, c.fields = saveMod, saveGraph, saveID, saveHas, saveFields
+	c.gate = saveGate
+	res := c.res.Fields[fd]
+	return res.Type, res.HasType
+}
+
+// checkFieldDecl resolves one field's type (declared or
+// inferred from its initializer) and records it in Fields and,
+// for graph fields, the enclosing graph's field table.
+func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
+	var declared TypeHandle
+	hasDeclared := false
+	if fd.Type != nil {
+		h, ok := c.resolveType(*fd.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, fd.Type.Span(), "unknown field type %s", fd.Type.Type.Name)
+		} else {
+			declared, hasDeclared = h, true
+		}
+	}
+	var initT TypeHandle
+	if fd.Init != nil {
+		// A field cannot initialize from itself (stock
+		// Error_PropInitNotConst, probe 2026-12-30);
+		// references to OTHER fields are legal.
+		if id, isIdent := fd.Init.(*ast.IdentExpr); isIdent && id.Name == fd.Name {
+			c.diag(RuleSemaOperandInvalid, fd.Init.Span(), "field %s cannot initialize from itself", fd.Name)
+		}
+		if hasDeclared {
+			initT = c.checkExprExpected(fd.Init, declared)
+		} else {
+			initT = c.checkExpr(fd.Init)
+		}
+	}
+	if hasDeclared && fd.Init != nil {
+		if vv := c.valueOf(fd.Init); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+			!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
+			c.diag(RuleSemaAssignMismatch, fd.Init.Span(), "field %s initializer type mismatch", fd.Name)
+		}
+	}
+	final := declared
+	if !hasDeclared {
+		final = initT
+	}
+	c.res.Fields[fd] = ResolvedField{Type: final, HasType: final.Valid()}
+	if graphField && c.fields != nil {
+		c.fields[fd.Name] = fieldInfo{typ: final, hasType: final.Valid()}
+	}
+}
+
+// checkGraphMemberDuplicates rejects a second graph member
+// under a name already used in the same graph: fields, funcs
+// and event listeners share one member namespace in stock
+// (Error_IdentifierRedefinition / Error_DuplicateIdentifier,
+// probes 2026-12-30 — func/func, field/field, field/func and
+// listener/listener duplicates all reject). Checking
+// continues with the later declaration winning lookups.
+func (c *checker) checkGraphMemberDuplicates(g *ast.GraphDecl) {
+	seen := map[string]bool{}
+	mark := func(name string, span contract.Span) {
+		if name == "" {
+			return
+		}
+		if seen[name] {
+			c.diag(RuleSemaDuplicate, span, "duplicate graph member %s", name)
+			return
+		}
+		seen[name] = true
+	}
+	for _, d := range g.Body {
+		switch m := d.(type) {
+		case *ast.FieldDecl:
+			mark(m.Name, m.NameSpan)
+		case *ast.FuncDecl:
+			mark(m.Name, m.NameSpan)
+		case *ast.EventListenerDecl:
+			if len(m.Segments) > 0 {
+				mark(m.Segments[len(m.Segments)-1], m.NameSpan)
+			}
+		}
+	}
+}
+
+func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
+	sig := c.resolveSignature(fn.Sig, fn.Async)
+	c.res.Sigs[fn] = sig
+	c.pushScope()
+	for _, p := range sig.Params {
+		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan)
+	}
+	// V1 bindFunctionBody: async context follows function signature.
+	c.rets = append(c.rets, retCtx{result: sig.Result, hasResult: sig.HasResult, async: sig.Async})
+	savedLoops := c.loops
+	c.loops = &LoopState{}
+	if fn.Body != nil {
+		c.checkBlockShared(fn.Body)
+		// Stock Error_MissingReturn (probe 2026-12-30): a
+		// result-declared named func needs at least one
+		// syntactic valued return in its body (nested anon
+		// returns count; see bodyHasValuedReturn).
+		if sig.HasResult && !bodyHasValuedReturn(fn.Body) {
+			c.diag(RuleSemaReturnMismatch, fn.Span(), "missing return statement in function %s", fn.Name)
+		}
+	}
+	c.loops = savedLoops
+	c.rets = c.rets[:len(c.rets)-1]
+	c.popScope()
+}
+
+func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
+	// Params come from the listener's own declaration; the
+	// matching event header (when present) supplies platform.
+	platform := PlatformAny
+	if c.graph != nil {
+		platform = PlatformFromDecorators(c.graph.Decorators)
+	}
+	if hdr, ok := c.findEventHeader(ev); ok {
+		platform = hdr.platform
+		// Stock binds the listener against its header:
+		// parameter count must match (Error_ArgsCountMissMatch)
+		// and each parameter type must agree
+		// (Error_AssignmentTypeNotMatch); parameter NAMES are
+		// free (probes 2026-12-30).
+		if hdr.hasDecl {
+			if len(ev.Params) != len(hdr.params) {
+				c.diag(RuleSemaCallMode, ev.NameSpan, "event listener parameter count does not match its header")
+			} else {
+				for i := range ev.Params {
+					lh, lok := c.resolveType(ev.Params[i].Type)
+					hh, hok := c.resolveType(hdr.params[i].Type)
+					if lok && hok && !SameType(lh, hh) {
+						c.diag(RuleSemaAssignMismatch, ev.Params[i].Type.Span(), "event listener parameter type does not match its header")
+					}
+				}
+			}
+		}
+		if hdr.hasTarget {
+			// Listener→header binding verdict for lower
+			// (V1 listenerID): lower copies the target and
+			// joins its allocated/mirror ID, never resolving
+			// the header itself.
+			c.record(ev, Resolved{Ref: NewEventValueRef(hdr.target), HasRef: true})
+		}
+	}
+	listenerName := ""
+	if len(ev.Segments) > 0 {
+		listenerName = ev.Segments[len(ev.Segments)-1]
+	}
+	if v := c.gate.Check(platform, PointListener, listenerName); v != nil {
+		c.diag(RuleSemaPlatform, ev.NameSpan, "platform violation %s at listener", v.Code)
+	}
+	c.pushScope()
+	for _, p := range ev.Params {
+		h, ok := c.resolveType(p.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown event param type %s", p.Type.Type.Name)
+		}
+		c.defineLocalChecked(p.Name, h, ok, p.NameSpan)
+	}
+	// V1 bindFunctionBody(listener): event handler body is async context.
+	c.rets = append(c.rets, retCtx{async: true})
+	savedLoops := c.loops
+	c.loops = &LoopState{}
+	if ev.Body != nil {
+		c.checkBlockShared(ev.Body)
+	}
+	c.loops = savedLoops
+	c.rets = c.rets[:len(c.rets)-1]
+	c.popScope()
+}
+
+type eventHeaderInfo struct {
+	platform  Platform
+	params    []ast.Param
+	target    SymbolID
+	hasTarget bool
+	hasDecl   bool // an AST EventHeaderDecl was found (params authoritative)
+}
+
+// findEventHeader looks up the header declaring this listener's
+// event (own module first, then builtin) for platform facts.
+func (c *checker) findEventHeader(ev *ast.EventListenerDecl) (eventHeaderInfo, bool) {
+	name := ""
+	if len(ev.Segments) > 0 {
+		name = ev.Segments[len(ev.Segments)-1]
+	}
+	qualifier := ""
+	if len(ev.Segments) > 1 {
+		qualifier = ev.Segments[0]
+	}
+	qualified := name
+	if qualifier != "" {
+		qualified = qualifier + "." + name
+	}
+	for _, origin := range [3]Origin{OriginProject, OriginBuiltin, OriginEditor} {
+		res := c.reg.Resolve(c.mod, origin, KindEvent, qualified, origin != OriginProject)
+		if res.Status != LookupFound {
+			continue
+		}
+		if hd, ok := res.Symbol.Decl.(*ast.EventHeaderDecl); ok {
+			return eventHeaderInfo{
+				platform: PlatformFromDecorators(hd.Decorators), params: hd.Params,
+				target: res.Symbol.ID, hasTarget: true, hasDecl: true,
+			}, true
+		}
+		return eventHeaderInfo{target: res.Symbol.ID, hasTarget: true}, true
+	}
+	return eventHeaderInfo{}, false
+}
+
+// resolveSignature resolves every type position of a signature
+// and checks default values. Defaults are checked with no
+// frame (they are basic literals by grammar).
+func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
+	out := ResolvedSig{Async: async}
+	// GRAMMAR §4.7 + stock Error_NoReturnInAsyncFunc (lab
+	// S017): an async func must not declare a result type;
+	// results travel via out params instead.
+	if async && sig.Result != nil {
+		c.diag(RuleSemaReturnMismatch, sig.Result.Span(), "async func must not declare a result type")
+	}
+	for _, p := range sig.Params {
+		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, Out: p.Out}
+		h, ok := c.resolveType(p.Type)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown parameter type")
+		} else {
+			rp.Type, rp.HasType = h, true
+		}
+		if p.Default != nil {
+			rp.HasDefault = true
+			// Stock: out params cannot carry defaults
+			// (Error_DefaultValueOnOutParam, probe
+			// 2026-12-30), and a literal default must fit
+			// the parameter type under the plain assign
+			// context (Error_AssignmentTypeNotMatch:
+			// float-lit/nil for int reject; int for float
+			// and string for object accept).
+			if p.Out {
+				c.diag(RuleSemaCallMode, p.Default.Span(), "out parameter %s cannot have a default value", p.Name)
+			}
+			c.checkExpr(p.Default)
+			if rp.HasType {
+				if vv := c.valueOf(p.Default); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+					!c.reg.CompatibleValue(rp.Type, vv, AssignCompat(false)) {
+					c.diag(RuleSemaAssignMismatch, p.Default.Span(), "default value does not fit parameter type")
+				}
+			}
+			if r, ok2 := c.res.ByNode[p.Default]; ok2 {
+				rr := r
+				rp.Default = &rr
+			}
+		}
+		out.Params = append(out.Params, rp)
+	}
+	if sig.Result != nil {
+		h, ok := c.resolveType(*sig.Result)
+		if !ok {
+			c.diag(RuleSemaTypeUnknown, sig.Result.Span(), "unknown result type")
+		} else {
+			out.Result, out.HasResult = h, true
+		}
+	}
+	return out
+}
+
+func funcHandleFromSig(sig ResolvedSig) TypeHandle {
+	return FuncType(sig.Async, func() []ParamType {
+		var ps []ParamType
+		for _, prm := range sig.Params {
+			ps = append(ps, ParamType{Type: prm.Type, Out: prm.Out})
+		}
+		return ps
+	}(), sig.Result, sig.HasResult)
+}

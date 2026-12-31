@@ -1,0 +1,392 @@
+{
+  "Path": "corpus/generation/Assets/Contract.fcc",
+  "FileID": 1,
+  "Kind": 2,
+  "Imports": null,
+  "Graph": null,
+  "HeaderDecls": [
+    {
+      "Name": {
+        "Qualifier": "",
+        "Type": {
+          "Kind": 1,
+          "Name": "Record",
+          "Family": 0,
+          "Args": null,
+          "Func": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 6,
+            "EndByte": 12,
+            "StartLine": 1,
+            "StartCol": 7
+          }
+        },
+        "Span_": {
+          "File": 1,
+          "Path": "corpus/generation/Assets/Contract.fcc",
+          "StartByte": 6,
+          "EndByte": 12,
+          "StartLine": 1,
+          "StartCol": 7
+        }
+      },
+      "Fields": [
+        {
+          "Name": "Member",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 17,
+            "EndByte": 23,
+            "StartLine": 2,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "int",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/Contract.fcc",
+                "StartByte": 24,
+                "EndByte": 27,
+                "StartLine": 2,
+                "StartCol": 10
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/generation/Assets/Contract.fcc",
+              "StartByte": 24,
+              "EndByte": 27,
+              "StartLine": 2,
+              "StartCol": 10
+            }
+          },
+          "Init": null,
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 17,
+            "EndByte": 27,
+            "StartLine": 2,
+            "StartCol": 3
+          }
+        },
+        {
+          "Name": "Label",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 30,
+            "EndByte": 35,
+            "StartLine": 3,
+            "StartCol": 3
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 2,
+              "Name": "string",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/Contract.fcc",
+                "StartByte": 36,
+                "EndByte": 42,
+                "StartLine": 3,
+                "StartCol": 9
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/generation/Assets/Contract.fcc",
+              "StartByte": 36,
+              "EndByte": 42,
+              "StartLine": 3,
+              "StartCol": 9
+            }
+          },
+          "Init": null,
+          "Decorators": null,
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 30,
+            "EndByte": 42,
+            "StartLine": 3,
+            "StartCol": 3
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/generation/Assets/Contract.fcc",
+        "StartByte": 0,
+        "EndByte": 44,
+        "StartLine": 1,
+        "StartCol": 1
+      }
+    },
+    {
+      "Name": "BundleEvent",
+      "Params": [
+        {
+          "Name": "values",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 63,
+            "EndByte": 69,
+            "StartLine": 5,
+            "StartCol": 19
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 3,
+              "Name": "List",
+              "Family": 1,
+              "Args": [
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/generation/Assets/Contract.fcc",
+                      "StartByte": 75,
+                      "EndByte": 78,
+                      "StartLine": 5,
+                      "StartCol": 31
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/Contract.fcc",
+                    "StartByte": 75,
+                    "EndByte": 78,
+                    "StartLine": 5,
+                    "StartCol": 31
+                  }
+                }
+              ],
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/Contract.fcc",
+                "StartByte": 70,
+                "EndByte": 79,
+                "StartLine": 5,
+                "StartCol": 26
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/generation/Assets/Contract.fcc",
+              "StartByte": 70,
+              "EndByte": 79,
+              "StartLine": 5,
+              "StartCol": 26
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 63,
+            "EndByte": 79,
+            "StartLine": 5,
+            "StartCol": 19
+          }
+        },
+        {
+          "Name": "keyed",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 81,
+            "EndByte": 86,
+            "StartLine": 5,
+            "StartCol": 37
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 3,
+              "Name": "Map",
+              "Family": 2,
+              "Args": [
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "int",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/generation/Assets/Contract.fcc",
+                      "StartByte": 91,
+                      "EndByte": 94,
+                      "StartLine": 5,
+                      "StartCol": 47
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/Contract.fcc",
+                    "StartByte": 91,
+                    "EndByte": 94,
+                    "StartLine": 5,
+                    "StartCol": 47
+                  }
+                },
+                {
+                  "Qualifier": "",
+                  "Type": {
+                    "Kind": 2,
+                    "Name": "string",
+                    "Family": 0,
+                    "Args": null,
+                    "Func": null,
+                    "Span_": {
+                      "File": 1,
+                      "Path": "corpus/generation/Assets/Contract.fcc",
+                      "StartByte": 95,
+                      "EndByte": 101,
+                      "StartLine": 5,
+                      "StartCol": 51
+                    }
+                  },
+                  "Span_": {
+                    "File": 1,
+                    "Path": "corpus/generation/Assets/Contract.fcc",
+                    "StartByte": 95,
+                    "EndByte": 101,
+                    "StartLine": 5,
+                    "StartCol": 51
+                  }
+                }
+              ],
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/Contract.fcc",
+                "StartByte": 87,
+                "EndByte": 102,
+                "StartLine": 5,
+                "StartCol": 43
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/generation/Assets/Contract.fcc",
+              "StartByte": 87,
+              "EndByte": 102,
+              "StartLine": 5,
+              "StartCol": 43
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 81,
+            "EndByte": 102,
+            "StartLine": 5,
+            "StartCol": 37
+          }
+        },
+        {
+          "Name": "row",
+          "NameSpan": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 104,
+            "EndByte": 107,
+            "StartLine": 5,
+            "StartCol": 60
+          },
+          "Type": {
+            "Qualifier": "",
+            "Type": {
+              "Kind": 1,
+              "Name": "Record",
+              "Family": 0,
+              "Args": null,
+              "Func": null,
+              "Span_": {
+                "File": 1,
+                "Path": "corpus/generation/Assets/Contract.fcc",
+                "StartByte": 108,
+                "EndByte": 114,
+                "StartLine": 5,
+                "StartCol": 64
+              }
+            },
+            "Span_": {
+              "File": 1,
+              "Path": "corpus/generation/Assets/Contract.fcc",
+              "StartByte": 108,
+              "EndByte": 114,
+              "StartLine": 5,
+              "StartCol": 64
+            }
+          },
+          "Span_": {
+            "File": 1,
+            "Path": "corpus/generation/Assets/Contract.fcc",
+            "StartByte": 104,
+            "EndByte": 114,
+            "StartLine": 5,
+            "StartCol": 60
+          }
+        }
+      ],
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/generation/Assets/Contract.fcc",
+        "StartByte": 45,
+        "EndByte": 115,
+        "StartLine": 5,
+        "StartCol": 1
+      }
+    },
+    {
+      "Name": "BundlePing",
+      "Params": null,
+      "Decorators": null,
+      "Span_": {
+        "File": 1,
+        "Path": "corpus/generation/Assets/Contract.fcc",
+        "StartByte": 116,
+        "EndByte": 134,
+        "StartLine": 6,
+        "StartCol": 1
+      }
+    }
+  ],
+  "Span_": {
+    "File": 1,
+    "Path": "corpus/generation/Assets/Contract.fcc",
+    "StartByte": 0,
+    "EndByte": 135,
+    "StartLine": 1,
+    "StartCol": 1
+  }
+}

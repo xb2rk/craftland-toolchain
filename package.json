@@ -10,13 +10,13 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "install:studio": "powershell -ExecutionPolicy Bypass -File ./tools/install.ps1",
-    "uninstall:studio": "powershell -ExecutionPolicy Bypass -File ./tools/uninstall.ps1",
-    "install:compiler": "powershell -ExecutionPolicy Bypass -File ./tools/install.ps1 -SkipAsar",
-    "install:asar": "powershell -ExecutionPolicy Bypass -File ./tools/install.ps1 -SkipCompiler",
-    "build:asar": "powershell -ExecutionPolicy Bypass -File ./tools/install.ps1 -SkipCompiler -NoApplyAsar",
-    "uninstall:compiler": "powershell -ExecutionPolicy Bypass -File ./tools/uninstall.ps1 -SkipAsar",
-    "uninstall:asar": "powershell -ExecutionPolicy Bypass -File ./tools/uninstall.ps1 -SkipCompiler"
+    "install:studio": "powershell -ExecutionPolicy Bypass -File ./scripts/install.ps1",
+    "uninstall:studio": "powershell -ExecutionPolicy Bypass -File ./scripts/uninstall.ps1",
+    "install:compiler": "powershell -ExecutionPolicy Bypass -File ./scripts/install.ps1 -SkipAsar",
+    "install:asar": "powershell -ExecutionPolicy Bypass -File ./scripts/install.ps1 -SkipCompiler",
+    "build:asar": "powershell -ExecutionPolicy Bypass -File ./scripts/install.ps1 -SkipCompiler -NoApplyAsar",
+    "uninstall:compiler": "powershell -ExecutionPolicy Bypass -File ./scripts/uninstall.ps1 -SkipAsar",
+    "uninstall:asar": "powershell -ExecutionPolicy Bypass -File ./scripts/uninstall.ps1 -SkipCompiler"
   },
   "devDependencies": {
     "prettier": "3.10.3"

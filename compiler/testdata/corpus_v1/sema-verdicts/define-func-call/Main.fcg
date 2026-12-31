@@ -1,0 +1,6 @@
+import "./Lib.fcc" as Lib
+
+[platform_server]
+static graph Main {
+  func F() int { var g F2 = func(a int) int { return a }; return g(1) }
+}

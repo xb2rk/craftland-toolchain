@@ -1,0 +1,8 @@
+static graph Helper {
+  Count int = 0
+  Label string = "helper"
+
+  func Bump() int {
+    return Count + 1
+  }
+}

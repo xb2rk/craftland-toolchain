@@ -1,0 +1,6 @@
+[platform_server]
+graph Main {
+  [readonly]
+  Score int = 0
+  func F() { Score = 2 }
+}

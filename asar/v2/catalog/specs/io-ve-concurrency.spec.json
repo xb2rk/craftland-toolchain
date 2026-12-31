@@ -1,0 +1,23 @@
+{
+  "id": "io-ve-concurrency",
+  "title": "Trial: ve() fingerprint-prepare concurrency 4 -> 12",
+  "description": "Trial (Phase 12.1 candidate): ve() prepares imported-file fingerprints/results with Math.min(ye=4) workers. DigAPet warm open measured llf-prepared at 32.9s (PVZ 0.6-2.6s) - if prepare is IO-bound cache checking, more workers cut it roughly proportionally; if CPU/conversion-bound, little changes. Site-scoped patch (only the Promise.all worker count inside ve, not the exported ye const). Gate: DigAPet warm llf-prepared duration + load correctness (decide fp-hit counts unchanged, EditorGen outputs unchanged).",
+  "risk": "medium",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0",
+          "find": "Promise.all(Array.from({length:Math.min(ye,c.length)},f))",
+          "replace": "Promise.all(Array.from({length:Math.min(12,c.length)},f))",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

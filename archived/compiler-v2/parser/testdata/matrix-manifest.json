@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "created": "2026-12-26",
+  "oracle": {
+    "tool": "V1 ANTLR 4.9.3 recognizer via compiler/internal/parser/antlroracle (build tag oracle, test-only)",
+    "command": "bash lab/grammar-oracle/run.sh",
+    "note": "Expected accept/reject + canonical rule inventory hash. Full per-file JSONL is regenerable outside Git; only this manifest is committed."
+  },
+  "summary": { "files": 382, "accept": 382, "reject": 0, "ruleCoverage": "124/124" },
+  "roots": [
+    {
+      "id": "stock.1140",
+      "path": "C:\\Users\\N0BODY\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.0\\library\\release",
+      "files": 48,
+      "accept": 48,
+      "oracle_jsonl_sha256": "c7e1c8eb7dd0d3d25e73d8407213522b3d578b1aa2dddf439ce4748641f7d6f8"
+    },
+    {
+      "id": "project.pvz",
+      "path": "C:\\Users\\N0BODY\\Documents\\Craftland Studio\\Projects\\PlantsVsZombiesFCC\\Assets",
+      "files": 324,
+      "accept": 324,
+      "oracle_jsonl_sha256": "830ad6cbf7fc81e60669b349568cf800a10f9ce7c2f0509d18b5a7271e2f4e9f"
+    },
+    {
+      "id": "compiler-v2.authored",
+      "path": "compiler-v2/parser/testdata/matrix",
+      "files": 10,
+      "accept": 10,
+      "oracle_jsonl_sha256": "2d23f0ab1c881e050375a54c145518507cfeb5e42f4ac7d27d28c29edf11204f"
+    }
+  ],
+  "authored_decisions": {
+    "amb_nlsemi.fcg": "G-001, G-002, G-075: continuation after '+' merged; next statement split",
+    "amb_generic.fcg": "G-076: List<List<int>> nested generic vs a < b || a >= b relational",
+    "amb_brace.fcg": "G-077: Vector3{...} composite vs if/else block",
+    "amb_composite.fcg": "G-078: Map{'a': 1} vs positional List{1,2,3}",
+    "decl_all.fcc": "G-012..G-023, G-049, G-051: decorators, component, enum, alias union, define func-point, declare graph",
+    "stmt_all.fcg": "G-024..G-038: out var, local decl, self-modify, assign, if/else-if, for bounds/step/range, while, start/wait",
+    "expr_all.fcg": "G-039..G-045, G-082: precedence incl. shift/bitwise, as cast, typeof, unary, thisEntity/globalEntity, out var arg",
+    "amb_anonfunc.fcg": "G-031, G-034: anonFuncDecl as var initializer (completes 124/124 rule coverage)",
+    "decl_bridging.fcc": "G-013, G-020: [bridging] decoratorForBridgingDecl on component (completes 124/124 rule coverage)",
+    "stmt_funcpoint.fcg": "G-034: funcPointModify assigns anonFuncDecl to expression (completes 124/124 rule coverage)"
+  }
+}

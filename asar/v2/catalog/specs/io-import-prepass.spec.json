@@ -1,0 +1,23 @@
+{
+  "id": "io-import-prepass",
+  "title": "Trial P0: parallel onPrepareImport prepass for importFolder (cold convert outside the mutex)",
+  "description": "Phase 12 P0: cold opens (Temp/Cache cleared) have empty projectFiles, so loadLastExistingFiles returns early and ve() never runs; importFolder then converts every FBX/PNG/audio file sequentially inside _importSingle via each handler's onImport fallback (measured cold Steal-An-Egg: FBX 797 files/725s, PNG 640/225s, all under _importSingleMutex). Add __fcPrepass: at the top-level importFolder call only (flag on the options object, recursion shares it), walk the subtree synchronously (same joins importFolder uses) and run desc.onPrepareImport for files that have one with an 8-worker pool, mirroring ve() exactly (meta Create, missing fileId assign+Save like _importSingle, fp0 stability recheck, fingerprint+result stored in preparedImports). _importSingle is untouched: it still consumes the prepared result only when fe.v(full,meta) matches, and each handler's onImport still builds the GFiles under the mutex. Read-only projects skip (mirrors llf skipping ve). Gate: cold Steal-An-Egg importFolder time drops several-fold, files/classes identical, scene visuals correct; warm opens unaffected (prepare cache-hits are cheap).",
+  "risk": "medium",
+  "status": "trial",
+  "targets": [
+    {
+      "selector": {
+        "kind": "leafPrefix",
+        "value": "common~ED"
+      },
+      "patches": [
+        {
+          "id": "t0p0-prepass",
+          "count": 1,
+          "find": "async importFolder(e,t){try{const i=t?.progressCallback;",
+          "replace": "async __fcPrepass(e){if(this.readOnly)return;const fs2=n.V.Get(o.Ol);this.preparedImports||(this.preparedImports=new Map);const files=[],stack=[e];while(stack.length){const cur=stack.pop();let ents;try{ents=fs2.ReaddirSync(cur)}catch(_){continue}if(!ents)continue;for(const name of ents){const full=s().join(cur,name);let st;try{st=fs2.StatSync(full)}catch(_){continue}st&&(st.isDirectory()?stack.push(full):st.isFile()&&files.push(full))}}let u=0;const seen=new Set;await Promise.all(Array.from({length:Math.min(8,files.length)},async()=>{while(u<files.length){const full=files[u++];if(seen.has(full)||this.preparedImports.has(full))continue;seen.add(full);try{const rel=this.ConverToAssetPath(full);if(!rel)continue;const type=h.A.GetGFileTypeFromExt(s().extname(full).slice(1),!1),desc=h.A.GetDesc(type);if(!desc||!desc.onPrepareImport)continue;const meta=_.X.Create(full);if(!meta)continue;meta.fileId||(meta.fileId=(0,g.g)(),meta.Save(full));const fp0=(0,fe.v)(full),fp0m=(0,fe.v)(full,meta);if(!fp0)continue;const res=await desc.onPrepareImport(rel,meta);if(fp0===(0,fe.v)(full)){const fp1=res&&res.success?(0,fe.v)(full,meta):fp0m;fp1&&this.preparedImports.set(full,{fingerprint:fp1,result:res})}}catch(_){}}}))}async importFolder(e,t){try{if(t&&!t._fcPrepassDone){t._fcPrepassDone=1;try{await this.__fcPrepass(e)}catch(_){}}const i=t?.progressCallback;"
+        }
+      ]
+    }
+  ]
+}

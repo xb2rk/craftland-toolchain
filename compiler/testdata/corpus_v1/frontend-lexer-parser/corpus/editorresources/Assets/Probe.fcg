@@ -1,0 +1,47 @@
+import "StdLibrary.fcc" as Standard
+import "Math.fcc" as Math
+import "EditorGenLib.fcc" as Generated
+import Res as AssetGraph from "EditorGenLib.fcc"
+
+static graph Probe {
+  func Prefab() PrefabID {
+    return AssetGraph.Prefab[EResKeyPrefab.ConsumableEffect]
+  }
+
+  func FromName(name string) PrefabID {
+    return AssetGraph.Prefab[name as EResKeyPrefab]
+  }
+
+  func ReturnKey(name string) EResKeyPrefab {
+    return name as EResKeyPrefab
+  }
+
+  func Relay(key EventID, target entity, payload List<object>) {
+    DispatchEventToEntity(key, target, PlatformType.Server, payload)
+  }
+
+  func Send(player entity<Player>, target entity<Entity>) {
+    Relay(OnTappedButton, player, {player, target})
+    DispatchEventToEntity(OnTappedButton, player, PlatformType.Server, {player, target})
+  }
+
+  func Literals(key string, value int) int {
+    var delta = -5
+    var paint = #FF0000
+    var label = LocString{key, {value, "x"}}
+    return delta + 0xF
+  }
+
+  func Compute(n int, x float) float {
+    var sum = n + x
+    var i = Math.Max(n, n) as int
+    var f = Math.Min(n, x) as float
+    if n < x {
+      return sum
+    }
+    return i as float + f
+  }
+
+  event OnAwake() {}
+  event OnTappedButton(player entity<Player>, button entity<Entity>) {}
+}

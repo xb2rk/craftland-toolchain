@@ -1,0 +1,47 @@
+import "./Lib.fcc" as Lib
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph Main {
+  Count int = 0
+
+  func AddOne(value int) int {
+    return value + 1
+  }
+
+  event OnTick(amount int) {
+    if amount > 0 && Count < 10 {
+      Count += amount
+    } else if !true {
+      return
+    } else {
+      Count = 0
+    }
+  }
+
+  async func Run(subject entity, nums List<int>) {
+    var c int = Lib.Add(1, 2)
+    var label string = "line1\nline2"
+    var tint Color = #AABBCCDD
+    var typed int = c as int
+    var t = typeof(int)
+    var first = nums[0]
+    while c > 0 {
+      c--
+      if c == 1 {
+        continue
+      }
+      break
+    }
+    for i = 1, 10 {
+      Count += i
+    }
+    for index, item in nums {
+      Count += item
+    }
+    start AddOne(c)
+    wait AddOne(c)
+    DispatchEvent(OnTick, subject, List<object>{first})
+    subject<Main>.Count = typed
+  }
+}

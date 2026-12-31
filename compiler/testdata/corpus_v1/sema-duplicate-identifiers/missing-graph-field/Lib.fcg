@@ -1,0 +1,3 @@
+static graph Lib {
+  HP int = 3
+}

@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run() int {
+    var s int = 0
+    for (i = 0x0, 0x10) {
+      s = s + i
+    }
+    return s
+  }
+}

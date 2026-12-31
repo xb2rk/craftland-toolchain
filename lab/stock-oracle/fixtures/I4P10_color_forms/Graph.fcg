@@ -1,0 +1,10 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func Run() Color {
+    var a Color = #F00
+    var b Color = #F008
+    var c Color = #FF0000
+    var d Color = #FF000080
+    return a
+  }
+}

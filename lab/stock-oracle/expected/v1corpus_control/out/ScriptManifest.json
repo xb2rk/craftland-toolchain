@@ -1,0 +1,41 @@
+{
+  "ScriptDepend": {
+    "g0": {
+      "Scripts": [
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY29ycHVzX2NvbnRyb2wvQXNzZXRzL0NvbnRyYWN0LmZjYw==",
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY29ycHVzX2NvbnRyb2wvQXNzZXRzL0NvbnRyYWN0LmZjYw==",
+        "u61z4Fw9QzovVXNlcnMvSE9BTkdUfjEuTkdPL0FwcERhdGEvTG9jYWwvVGVtcC9waGFzZTgtc3RvY2stb3JhY2xlL2Nhc2VzL3YxY29ycHVzX2NvbnRyb2wvQXNzZXRzL0NvbnRyYWN0LmZjYw=="
+      ],
+      "ComponentItems": [
+        100530,
+        100532
+      ],
+      "PartialPropItems": {
+        "100530": [
+          100531
+        ],
+        "100532": [
+          100533
+        ]
+      },
+      "EnumItems": null,
+      "EventItems": [
+        100534
+      ]
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary",
+    "List",
+    "Map"
+  ],
+  "ForceExportScripts": {
+    "g0": [
+      "g0"
+    ]
+  },
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1corpus_control/Assets/Probe.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

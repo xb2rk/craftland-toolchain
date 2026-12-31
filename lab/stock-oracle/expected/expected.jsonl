@@ -1,0 +1,18 @@
+{"case": "S001_scope", "exit": 0, "stderr": "", "files": 2}
+{"case": "S002_for", "exit": 0, "stderr": "", "files": 2}
+{"case": "S003_out", "exit": 0, "stderr": "", "files": 2}
+{"case": "S004_callmode", "exit": 0, "stderr": "", "files": 2}
+{"case": "S005_unary", "exit": 0, "stderr": "", "files": 2}
+{"case": "S006_alias", "exit": 0, "stderr": "", "files": 1}
+{"case": "S007_vector", "exit": 0, "stderr": "", "files": 2}
+{"case": "S008_bitwise", "exit": 0, "stderr": "", "files": 2}
+{"case": "S009_cast", "exit": 0, "stderr": "", "files": 2}
+{"case": "S010_collection", "exit": 0, "stderr": "", "files": 2}
+{"case": "S011_editorgen", "exit": 1, "stderr": "[Error_AssignmentTypeNotMatch] The assignment type does not match, it's expected to be int, but it's actually Property\n\tC:/msys64/tmp/phase7-stock-oracle/Assets/Graph.fcg:6:8\n", "files": 2}
+{"case": "S011a_editor_accept", "exit": 0, "stderr": "", "files": 2}
+{"case": "S012_numeric", "exit": 0, "stderr": "", "files": 2}
+{"case": "S013_localstring", "exit": 0, "stderr": "", "files": 2}
+{"case": "S014_platform_reject", "exit": 1, "stderr": "[Error_CallNonServerMetaWithServer] Cannot access a client-only API, event or property from a server script: SetMaterialProperty\n\tC:/msys64/tmp/phase7-stock-oracle/Assets/Graph.fcg:6:4\n", "files": 2}
+{"case": "S015_readonly_reject", "exit": 1, "stderr": "[Error_AssignmentTypeNotMatch] The assignment type does not match, it's expected to be Property, but it's actually int\n\tC:/msys64/tmp/phase7-stock-oracle/Assets/Graph.fcg:5:4\n", "files": 2}
+{"case": "S016_ambiguous_import", "exit": 0, "stderr": "", "files": 2}
+{"case": "S017_async_result_reject", "exit": 1, "stderr": "[Error_NoReturnInAsyncFunc] Don't use return value in the async function: Bad, please use out var instead\n\tC:/msys64/tmp/phase7-stock-oracle/Assets/Graph.fcg:4:19\n[Error_NoReturnInAsyncFunc] Don't use return value in the async function: Bad, please use out var instead\n\tC:/msys64/tmp/phase7-stock-oracle/Assets/Graph.fcg:4:19\n", "files": 2}

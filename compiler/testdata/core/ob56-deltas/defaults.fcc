@@ -1,0 +1,2 @@
+func ClampValue(v int = 0, hi int = 100) int
+func Greet(name string = "world") string

@@ -14,6 +14,8 @@ cover.out
 *.prof
 
 # --- Tool caches and dependencies ---
+asar/dist/
+.cgcignore
 node_modules/
 npm-debug.log*
 __pycache__/
@@ -29,6 +31,7 @@ graphify-out/
 /evidence/
 /corpus/
 /cache/
+lab/grammar-oracle/out/
 .phase310-cache/
 
 # --- Editor and OS noise ---
@@ -39,3 +42,6 @@ graphify-out/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# --- Derived search indexes (rebuildable, never committed) ---
+/.zvec-grep/

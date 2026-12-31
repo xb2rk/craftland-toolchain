@@ -1,0 +1,4 @@
+graph G {
+  func F(a int,) {
+  }
+}

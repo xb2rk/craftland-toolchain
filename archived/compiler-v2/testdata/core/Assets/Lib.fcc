@@ -1,0 +1,12 @@
+import "StdLibrary.fcc" as stdlibrary
+
+[deprecated]
+enum ColorKind {
+  Red = 1
+  Blue = "#AABBCC"
+}
+
+define MyInt : int
+
+func Add(a int, b int) int
+event OnPing(value int)

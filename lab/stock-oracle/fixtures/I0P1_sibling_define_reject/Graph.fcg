@@ -1,0 +1,6 @@
+import "StdLibrary.fcc" as StdLibrary
+import "./Defs.fcc" as Defs
+static graph P {
+  func Take(id LeftID) int { return 1 }
+  func Run(r RightID) int { return Take(r) }
+}

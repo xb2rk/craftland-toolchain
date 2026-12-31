@@ -1,0 +1,8 @@
+[platform_server]
+graph Main {
+  func G(out var v int, out var w int) bool { v = 1; w = 2; return true }
+  func F() int {
+    if G(out var x, out var x) { return x }
+    return 0
+  }
+}

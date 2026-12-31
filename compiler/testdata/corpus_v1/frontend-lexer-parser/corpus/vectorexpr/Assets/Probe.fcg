@@ -1,0 +1,27 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph Probe {
+  func Vec2(x float, other Vector2) float {
+    var v = Vector2{x, 2}
+    var p = v + other
+    var q = p - other
+    var s = q * 2
+    return s.X + s.Y
+  }
+  func Vec3(x int, other Vector3) float {
+    var v = Vector3{x, 0, other.Z}
+    var p = v + other
+    var q = p - other
+    var s = q * 2
+    return s.X + s.Y + s.Z
+  }
+  func Neg(a int, b float) float {
+    var x = -a
+    var y = -b
+    return x + y
+  }
+  func Rotation() Quaternion {
+    return Quaternion{0, 0, 0, 1}
+  }
+}

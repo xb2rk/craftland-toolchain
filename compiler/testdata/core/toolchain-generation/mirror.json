@@ -1,0 +1,37 @@
+{
+  "FileSpaces": [
+    {
+      "Path": "StdLibrary.fcc",
+      "Symbol": {
+        "Components": [
+          {"ID": 0, "Name": "object", "Props": []},
+          {"ID": 2, "Name": "bool", "Props": []},
+          {"ID": 3, "Name": "int", "Props": []},
+          {"ID": 108, "Name": "int64", "Props": []},
+          {"ID": 4, "Name": "float", "Props": []},
+          {"ID": 5, "Name": "string", "Props": []},
+          {"ID": 6, "Name": "Vector3", "Props": []}
+        ],
+        "Enums": [
+          {"ID": 10, "Name": "Mode", "Items": [{"Name": "On", "Value": 0}, {"Name": "Off", "Value": 1}]},
+          {"ID": 11, "Name": "OnlyStd", "Items": [{"Name": "A", "Value": 7}]}
+        ],
+        "APIs": [{"ID": 5, "Name": "Log"}],
+        "Events": [{"ID": 1, "Name": "OnStart"}]
+      }
+    },
+    {
+      "Path": "Game.fcc",
+      "Symbol": {
+        "Components": [
+          {"ID": 500, "Name": "Player", "Props": [{"ID": 501, "Name": "Hp"}, {"ID": 502, "Name": "Score"}]}
+        ],
+        "Enums": [
+          {"ID": 20, "Name": "Mode", "Items": [{"Name": "On", "Value": 3}]}
+        ],
+        "APIs": [{"ID": 5, "Name": "Log"}, {"ID": 6, "Name": "Heal"}],
+        "Events": [{"ID": 2, "Name": "OnHit"}]
+      }
+    }
+  ]
+}

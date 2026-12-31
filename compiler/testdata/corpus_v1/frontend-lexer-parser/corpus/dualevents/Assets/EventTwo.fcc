@@ -1,0 +1,3 @@
+import "StdLibrary.fcc" as StdLibrary
+
+event OnPing(value int)

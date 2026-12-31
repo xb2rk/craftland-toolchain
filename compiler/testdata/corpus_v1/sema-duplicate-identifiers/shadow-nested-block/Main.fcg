@@ -1,0 +1,11 @@
+[platform_server]
+graph Main {
+  func F() int {
+    var x int = 1
+    if x > 0 {
+      var x int = 2
+      x = x + 1
+    }
+    return x
+  }
+}

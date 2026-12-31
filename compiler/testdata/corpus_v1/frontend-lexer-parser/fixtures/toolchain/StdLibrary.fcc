@@ -1,0 +1,12 @@
+define EventID : object
+define EffectID : string
+
+[element EffectID]
+[accept EffectID]
+enum VFXType {
+  FrozenGrenade
+  Thunder
+  Sphere
+}
+
+func DispatchEvent(evt EventID)

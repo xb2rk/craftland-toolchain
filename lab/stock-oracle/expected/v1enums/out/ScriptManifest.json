@@ -1,0 +1,16 @@
+{
+  "ScriptDepend": {},
+  "ModuleDepend": [
+    "StdLibrary"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/HOANGT~1.NGO/AppData/Local/Temp/phase8-stock-oracle/cases/v1enums/Assets/Enums.fcg"
+  },
+  "ElementEnumValueIDs": {
+    "29": [
+      "UGC_T_37_WZY_WS_VFX4",
+      "WS_VFX_THUNDER"
+    ]
+  }
+}

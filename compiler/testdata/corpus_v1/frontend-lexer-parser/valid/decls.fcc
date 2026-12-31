@@ -1,0 +1,30 @@
+define MyType: int
+define Callback: func(player entity<Player>)
+alias NumberLike = int | float
+alias E = entity<Player> & Transform
+
+[element int]
+enum ScoreType {
+  SUCCESS = 0
+  UnknownError = -1
+}
+
+tuple BigNumber {
+  blocks List<int> = List<int>{0}
+  decimalPos int = 0
+  isNegative bool = false
+}
+
+[bridging]
+component Bridge {
+  x int
+}
+
+component Monster {
+  HP int
+  [readonly]
+  HostTeam entity<Team>
+}
+
+func ClampScore(score int) int
+event NiceReady(count int)

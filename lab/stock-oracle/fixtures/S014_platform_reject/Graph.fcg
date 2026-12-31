@@ -1,0 +1,8 @@
+import "StdLibrary.fcc" as StdLibrary
+
+[platform_server]
+static graph PlatformReject {
+  func Run(m entity<LevelObject>, c Color) {
+    SetMaterialProperty(m, "_Color", c, out var applied)
+  }
+}

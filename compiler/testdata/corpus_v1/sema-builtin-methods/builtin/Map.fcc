@@ -1,0 +1,7 @@
+func New() Map<object, object>
+func Create() Map<object, object>
+func Remove(target Map<object, object>, key object)
+func Clear(target Map<object, object>)
+func Length(target Map<object, object>) int
+func ContainKey(target Map<object, object>, key object) bool
+func GetAllKeys(target Map<object, object>) List<object>

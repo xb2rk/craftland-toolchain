@@ -1,0 +1,15 @@
+import "StdLibrary.fcc" as Core
+import "Shared.fcc" as Shared
+import "./Types.fcc" as Types
+import "./AmbA.fcc" as A
+import "./AmbB.fcc" as B
+import Helper from "./Helper.fcg"
+
+static graph Main {
+  HelperCount int = 0
+  Score ScoreKind = ScoreKind.SUCCESS
+
+  func Run() int {
+    return HelperCount
+  }
+}

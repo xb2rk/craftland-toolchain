@@ -47,6 +47,30 @@
       "patchId": "t2p2",
       "leaf": "js/gameview.a35efc85.js",
       "reason": "Unity-print filter intentionally scoped to the editor (chunk:8349) copy; gameview copy left stock (repetition handling lives in loader log-method-filters)"
+    },
+    {
+      "baselineId": "8080e9cbea688b64",
+      "kind": "dupscan",
+      "specId": "ui-layout-reset-per-type",
+      "patchId": "t0p1",
+      "leaf": "js/debugView.c54f7d2b.js",
+      "reason": "exact find duplicated in this leaf; copy intentionally unpatched (accepted candidate, cf. v1 dupscan allowlist)"
+    },
+    {
+      "baselineId": "8080e9cbea688b64",
+      "kind": "dupscan",
+      "specId": "ui-layout-reset-per-type",
+      "patchId": "t0p1",
+      "leaf": "js/dynamicProfilerView.827cd159.js",
+      "reason": "exact find duplicated in this leaf; copy intentionally unpatched (accepted candidate, cf. v1 dupscan allowlist)"
+    },
+    {
+      "baselineId": "9683f6dd99744961",
+      "kind": "dupscan",
+      "specId": "trial-lifecycle-timing",
+      "patchId": "t6-rungame",
+      "leaf": "js/debugView.736d5621.js",
+      "reason": "RunGame copy in old-baseline debugView intentionally unpatched by lifecycle probe (probe observes the common~ copy; debugView rungame path not in 12.0 chain)"
     }
   ]
 }

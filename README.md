@@ -55,10 +55,10 @@ go build -o out/crafttool.exe ./tools/cmd/crafttool
 | `crafttool verify --skip-format`                     | Bỏ prettier khi chỉ cần test Go                                                                                                    |
 | `crafttool bench [--project DIR] [--bench NAME]`     | Chạy benchmark Go trong `compiler` (`BenchmarkCompileProject` khi có `--project`)                                                  |
 | `crafttool parity [--project DIR] [--editorgen DIR]` | Chạy corpus/project parity tests với stock                                                                                         |
-| `crafttool cache <stats\|clean\|prune> [--root DIR]` | Quản lý L3 bundle cache qua `compiler/cmd/fccache`                                                                                 |
+| `crafttool cache <stats\|clean\|prune> [--root DIR]` | Quản lý L3 bundle cache qua `fccompile cache` (delegate)                                                                                 |
 | `crafttool version`                                  | In version repo (`VERSION`)                                                                                                        |
 
-`compiler/cmd/fccompiler` là binary hợp nhất: slot Studio (argv `-i/-o/-e/-s/-g/-bnd`) + dev CLI (flag > `FC_BACKEND_*` > default). `<cache>/l1` là L1/L2; cache đĩa L3 dùng `fccache`/`crafttool cache`. Slot adapter Studio nằm trong `compiler/internal/studiowrap`.
+`compiler/cmd/fccompile` là binary hợp nhất: dev CLI (compile + `cache` admin) và slot binary cho Studio (tự nhận diện argv stock `-i/-o/-e/-s/-g/-bnd`, routing theo kind/mode trong `compiler/internal/studiowrap`; gọi tay bằng subcommand `wrap`). Cache đĩa L3 dùng `fccompile cache`/`crafttool cache`.
 
 ## Cấu trúc và boundary
 

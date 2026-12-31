@@ -8,9 +8,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"io"
 	"io/fs"
 	"os"
@@ -18,45 +15,23 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
-	"strconv"
 	"strings"
 )
 
-// generatorVersion reads contract.GeneratorVersion from
-// compiler/contract/contract.go without importing the compiler
-// module (crafttool stays stdlib-only).
+// generatorVersion reads the repo VERSION file (crafttool
+// stays stdlib-only and must not import the compiler module).
+// compiler/contract/contract.go was the V1-era location and no
+// longer exists; VERSION is the single version source.
 func generatorVersion(root string) (string, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, filepath.Join(root, "compiler", "contract", "contract.go"), nil, 0)
+	data, err := os.ReadFile(filepath.Join(root, "VERSION"))
 	if err != nil {
 		return "", err
 	}
-	for _, decl := range f.Decls {
-		gd, ok := decl.(*ast.GenDecl)
-		if !ok || gd.Tok != token.CONST {
-			continue
-		}
-		for _, spec := range gd.Specs {
-			vs, ok := spec.(*ast.ValueSpec)
-			if !ok {
-				continue
-			}
-			for i, name := range vs.Names {
-				if name.Name != "GeneratorVersion" || i >= len(vs.Values) {
-					continue
-				}
-				lit, ok := vs.Values[i].(*ast.BasicLit)
-				if !ok {
-					continue
-				}
-				v, err := strconv.Unquote(lit.Value)
-				if err == nil && v != "" {
-					return v, nil
-				}
-			}
-		}
+	v := strings.TrimSpace(string(data))
+	if v == "" {
+		return "", errors.New("VERSION file is empty")
 	}
-	return "", errors.New("GeneratorVersion not found in compiler/contract/contract.go")
+	return v, nil
 }
 
 type bundleBinary struct {
@@ -101,8 +76,12 @@ func cmdBundle(root string, args []string, stdout, stderr io.Writer) int {
 		suffix = ".exe"
 	}
 	binaries := []bundleBinary{
-		{"fccompile_external", "./compiler/cmd/fccompiler", "-X craftland/compiler/internal/studiowrap.Version=" + version},
-		{"fccache", "./compiler/cmd/fccache", "-X main.version=" + version},
+		// The slot binary is the unified fccompile (dev CLI +
+		// Studio slot wrapper in one binary, as in V1): the
+		// fccompile_external entry carries the version stamp,
+		// the plain fccompile entry is the same build unstamped.
+		{"fccompile_external", "./compiler/cmd/fccompile", "-X craftland/compiler/internal/studiowrap.Version=" + version},
+		{"fccompile", "./compiler/cmd/fccompile", ""},
 	}
 	var sumLines []string
 	for _, b := range binaries {
@@ -234,12 +213,35 @@ func verifyChecksumsInDir(dir string) error {
 	return nil
 }
 
+// defaultSlotDir resolves the Studio compiler slot without
+// assuming one install root: $CRAFTLAND_STUDIO_DIR first, then
+// the candidate roots that actually exist on this machine
+// (per-user LocalAppData, Program Files, Program Files (x86) —
+// mirroring scripts/studio-common.ps1 Resolve-StudioDir), and
+// finally the per-user default path.
 func defaultSlotDir() string {
-	local := os.Getenv("LOCALAPPDATA")
-	if local == "" {
-		return ""
+	rel := filepath.Join("resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
+		return filepath.Join(studio, rel)
 	}
-	return filepath.Join(local, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+	candidates := []string{}
+	if local := os.Getenv("LOCALAPPDATA"); local != "" {
+		candidates = append(candidates, filepath.Join(local, "Programs", "Craftland Studio", rel))
+	}
+	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if root := os.Getenv(env); root != "" {
+			candidates = append(candidates, filepath.Join(root, "Craftland Studio", rel))
+		}
+	}
+	for _, c := range candidates {
+		if st, err := os.Stat(c); err == nil && st.IsDir() {
+			return c
+		}
+	}
+	if len(candidates) > 0 {
+		return candidates[0]
+	}
+	return ""
 }
 
 // publishLabelSpec is the asar spec that threads Studio's build mode
@@ -306,9 +308,52 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "install: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "[install] fccompiler installed into %s\n", filepath.Join(*slot, "fccompile_external.exe"))
+	if created, werr := writeSlotConfigTemplate(*slot); werr != nil {
+		fmt.Fprintf(stderr, "[install] slot config template: %v\n", werr)
+	} else if created {
+		fmt.Fprintf(stdout, "[install] wrote slot config template %s (mode serve; to experiment with publish via dangerous, edit this one file: mode dangerous + allowlist + dangerousEnabled true)\n", filepath.Join(*slot, "fcwrap.json"))
+	}
+	fmt.Fprintf(stdout, "[install] wrapper installed into %s\n", filepath.Join(*slot, "fccompile_external.exe"))
 	fmt.Fprintln(stdout, "[install] rollback: crafttool uninstall (restores fccompile_external.real.exe)")
 	return 0
+}
+
+const slotConfigTemplate = `{
+  "mode": "serve",
+  "stockExe": "",
+  "workers": 0,
+  "cacheEnabled": true,
+  "cacheMaxAgeDays": 14,
+  "lockTimeoutSeconds": 600,
+  "allowlist": [],
+  "dangerousEnabled": false
+}
+`
+
+// writeSlotConfigTemplate lays down the machine-local slot
+// config beside the wrapper binary exactly once. The file
+// carries the dangerous-mode consent switch
+// ("dangerousEnabled"): the installer never overwrites an
+// existing file, so a user's consent survives reinstalls,
+// and a fresh install defaults consent off. Reports whether
+// the file was created.
+func writeSlotConfigTemplate(slotDir string) (bool, error) {
+	path := filepath.Join(slotDir, "fcwrap.json")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		if os.IsExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if _, err := f.WriteString(slotConfigTemplate); err != nil {
+		_ = f.Close()
+		return false, err
+	}
+	if err := f.Close(); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // resolveCandidate locates the fccompiler binary inside a bundle zip,
@@ -362,13 +407,13 @@ func candidateInDir(dir string) (string, error) {
 	if err := verifyChecksumsInDir(dir); err != nil {
 		return "", err
 	}
-	for _, name := range []string{"fccompile_external.exe", "fccompile_external", "fccompiler.exe", "fccompiler"} {
+	for _, name := range []string{"fccompile_external.exe", "fccompile_external", "fcwrap.exe", "fcwrap", "fccompile.exe", "fccompile", "fccompiler.exe", "fccompiler"} {
 		p := filepath.Join(dir, name)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p, nil
 		}
 	}
-	return "", fmt.Errorf("no fccompiler binary found in %s", dir)
+	return "", fmt.Errorf("no slot binary (fcwrap/fccompile_external) found in %s", dir)
 }
 
 func extractZipEntry(f *zip.File, dst string) error {
@@ -403,30 +448,52 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-func hasAnyStockBackup(slotDir string) bool {
-	for _, name := range slotNames {
-		if fileExists(filepath.Join(slotDir, slotBackupName(name))) {
-			return true
-		}
+// sameFileContent reports whether two files have identical
+// bytes (size first, then SHA-256 via the bundle checksum path).
+func sameFileContent(a, b string) (bool, error) {
+	sa, err := os.Stat(a)
+	if err != nil {
+		return false, err
 	}
-	return false
+	sb, err := os.Stat(b)
+	if err != nil {
+		return false, err
+	}
+	if sa.Size() != sb.Size() {
+		return false, nil
+	}
+	ha, err := fileSHA256(a)
+	if err != nil {
+		return false, err
+	}
+	hb, err := fileSHA256(b)
+	if err != nil {
+		return false, err
+	}
+	return ha == hb, nil
 }
 
 // swapInstall backs up each stock slot binary once (to its .real.exe
-// sibling) and copies candidate into every slot name. If any stock
-// backup already exists, we treat the slot as already installed and
-// never back up a slot file again (it may be our own wrapper).
+// sibling, per name) and copies candidate into every slot name. A
+// backup is taken only when that name has none yet AND the current
+// slot content differs from the candidate — so reinstalling our own
+// binary (e.g. after a user deleted the .real backup) can never
+// poison the backup with our wrapper, and an existing .real is
+// never overwritten (it is the trusted stock copy by definition).
 func swapInstall(slotDir, candidate string) error {
 	if st, err := os.Stat(slotDir); err != nil || !st.IsDir() {
 		return fmt.Errorf("slot dir %s not found (pass --slot)", slotDir)
 	}
-	alreadyInstalled := hasAnyStockBackup(slotDir)
 	for _, name := range slotNames {
 		slot := filepath.Join(slotDir, name)
 		backup := filepath.Join(slotDir, slotBackupName(name))
-		if !alreadyInstalled {
-			if _, err := os.Stat(backup); errors.Is(err, fs.ErrNotExist) {
-				if _, err := os.Stat(slot); err == nil {
+		if !fileExists(backup) {
+			if st, err := os.Stat(slot); err == nil && !st.IsDir() {
+				same, herr := sameFileContent(slot, candidate)
+				if herr != nil {
+					return fmt.Errorf("backup %s: %w", name, herr)
+				}
+				if !same {
 					if err := os.Rename(slot, backup); err != nil {
 						return fmt.Errorf("backup %s: %w", name, err)
 					}
@@ -525,9 +592,19 @@ const installSlotPS1 = `# Installs the bundled fccompiler into the Craftland Stu
 # Verifies SHA-256 checksums, backs up the stock binary once, then swaps.
 param(
   [string]$BundleDir = $PSScriptRoot,
-  [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
+  [string]$SlotDir = ""
 )
 $ErrorActionPreference = "Stop"
+if (-not $SlotDir) {
+  $rel = "resources\LocalData\Utilities\UGCLanguage\release"
+  $roots = @()
+  if ($env:CRAFTLAND_STUDIO_DIR) { $roots += $env:CRAFTLAND_STUDIO_DIR }
+  if ($env:LOCALAPPDATA) { $roots += Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio" }
+  if ($env:ProgramFiles) { $roots += Join-Path $env:ProgramFiles "Craftland Studio" }
+  if (${env:ProgramFiles(x86)}) { $roots += Join-Path ${env:ProgramFiles(x86)} "Craftland Studio" }
+  foreach ($r in $roots) { $c = Join-Path $r $rel; if (Test-Path $c) { $SlotDir = $c; break } }
+  if (-not $SlotDir) { throw "cannot determine Studio slot dir; pass -SlotDir" }
+}
 $names = @("fccompile_external.exe", "fccompile.exe")
 $sumFile = Join-Path $BundleDir "checksums.sha256"
 if (Test-Path $sumFile) {
@@ -557,9 +634,19 @@ Write-Host "rollback: run uninstall-slot.ps1"
 
 const uninstallSlotPS1 = `# Restores the backed-up stock compiler into the Studio slot.
 param(
-  [string]$SlotDir = (Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio\resources\LocalData\Utilities\UGCLanguage\release")
+  [string]$SlotDir = ""
 )
 $ErrorActionPreference = "Stop"
+if (-not $SlotDir) {
+  $rel = "resources\LocalData\Utilities\UGCLanguage\release"
+  $roots = @()
+  if ($env:CRAFTLAND_STUDIO_DIR) { $roots += $env:CRAFTLAND_STUDIO_DIR }
+  if ($env:LOCALAPPDATA) { $roots += Join-Path $env:LOCALAPPDATA "Programs\Craftland Studio" }
+  if ($env:ProgramFiles) { $roots += Join-Path $env:ProgramFiles "Craftland Studio" }
+  if (${env:ProgramFiles(x86)}) { $roots += Join-Path ${env:ProgramFiles(x86)} "Craftland Studio" }
+  foreach ($r in $roots) { $c = Join-Path $r $rel; if (Test-Path $c) { $SlotDir = $c; break } }
+  if (-not $SlotDir) { throw "cannot determine Studio slot dir; pass -SlotDir" }
+}
 $names = @("fccompile_external.exe", "fccompile.exe")
 $restored = 0
 foreach ($n in $names) {
