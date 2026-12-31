@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Combinatorial context-matrix generator (Phase 13 audit).
 
-Probes the stock compiler over the decl-init assignability
-axes (source forms x target types) and emits ops-matrix
+Probes the stock compiler over assignability axes
+(source forms x target types) in three write contexts
+(decl-init, assign-stmt, call-arg) and emits ops-matrix
 cases with stock verdicts baked in as expectations
 (accept/reject, diag count, first span). Candidate
 divergences then surface as ordinary hermetic test failures
 to triage.
 
 Usage:
-  python gen_context_matrix.py [--out cases.json] [--limit N]
+  python gen_context_matrix.py [--context decl|assign|call]
+      [--out cases.json] [--limit N]
 Stock discovery mirrors run.sh (FC_1140_EXE, then standard
 install paths). The editor pin defaults to the vendored
 lab/stock-oracle/editor-pin snapshot.
@@ -90,16 +92,37 @@ def find_pin() -> pathlib.Path:
     raise SystemExit("editor pin not found (set FC_EDITOR_ROOT or vendor pin)")
 
 
-def main_text(src_expr: str, tgt: str) -> str:
-    return (
+def main_text(ctx: str, src_expr: str, tgt: str) -> str:
+    head = (
         'import "StdLibrary.fcc" as StdLibrary\n'
         'import "./Lib.fcc" as Lib\n'
         "static graph P {\n"
-        f"  func Run({PARAMS}) int {{\n"
-        f"    var v {tgt} = {src_expr}\n"
-        "    return 0\n"
-        "  }\n"
-        "}\n"
+    )
+    if ctx == "assign":
+        return (
+            head
+            + f"  func Run({PARAMS}, v {tgt}) int {{\n"
+            + f"    v = {src_expr}\n"
+            + "    return 0\n"
+            + "  }\n"
+            + "}\n"
+        )
+    if ctx == "call":
+        return (
+            head
+            + f"  func Sink(x {tgt}) int {{ return 0 }}\n"
+            + f"  func Run({PARAMS}) int {{\n"
+            + f"    return Sink({src_expr})\n"
+            + "  }\n"
+            + "}\n"
+        )
+    return (
+        head
+        + f"  func Run({PARAMS}) int {{\n"
+        + f"    var v {tgt} = {src_expr}\n"
+        + "    return 0\n"
+        + "  }\n"
+        + "}\n"
     )
 
 
@@ -137,6 +160,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=None, help="write cases JSON here (default stdout summary only)")
     ap.add_argument("--limit", type=int, default=0, help="probe at most N combos")
+    ap.add_argument("--context", choices=["decl", "assign", "call"], default="decl",
+                    help="write context axis (decl-init / assign-stmt / call-arg)")
     args = ap.parse_args()
     stock = find_stock()
     pin = find_pin()
@@ -149,10 +174,10 @@ def main() -> int:
     for idx, (sname, tname) in enumerate(combos):
         src = SOURCES[sname]
         tgt = TARGETS[tname]
-        text = main_text(src, tgt)
+        text = main_text(args.context, src, tgt)
         res = probe(stock, pin, tmp / f"c{idx}", text)
         case = {
-            "id": f"gx-decl-{sname}-to-{tname}",
+            "id": f"gx-{args.context}-{sname}-to-{tname}",
             "expect": "accept" if res["exit"] == 0 else "reject",
             "main": text,
             "lib": LIB,

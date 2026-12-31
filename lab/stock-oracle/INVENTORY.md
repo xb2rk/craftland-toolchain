@@ -28,8 +28,11 @@ against the extension build.
   design (stockdiag fallback), and render generically in the
   dev CLI. Unmapped real codes by theme (probe-to-map queue):
   alias solve/coexist, UnableDetermine
-  local/property type, Unknown arithmetic/comparison/logic/
-  assignment-op/func-caller types, PartialDuplicate,
+  local/property type (no live trigger found across nil/var/
+  field variants — likely editor-snapshot paths), Unknown
+  arithmetic/comparison/logic/func-caller types (probed:
+  they collapse into the mapped NonNumeric*/CallUndefAPI
+  families), PartialDuplicate,
   SymbolIdentifierDuplicate, DomainPassedAsValue (parse-level
   parity already; no mapping needed), DotAccessError,
   UserAPIInFCC (project .fcc callable decls —
