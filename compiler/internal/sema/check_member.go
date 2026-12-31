@@ -20,10 +20,6 @@ import (
 // bindPropertyValue, bindGraphField/bindProperty (type head),
 // bindProperty/bindVectorAxis/bindTupleField (typed object).
 
-func (c *checker) checkMemberExpected(v *ast.MemberExpr, expected *TypeHandle) TypeHandle {
-	return c.resolveMemberValue(v, expected).Type
-}
-
 // memberHead is the one-time classification of a member
 // expression's object. Probes are pure (ResolveTypeFull
 // without span recording); owning steps re-resolve through
