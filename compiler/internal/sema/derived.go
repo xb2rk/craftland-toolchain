@@ -97,7 +97,10 @@ func (r *Registry) signatureIdentity(p *FuncTypePayload) string {
 // not part of a single type's identity (they distinguish
 // signatures at the FuncTypePayload level, where sameParams
 // already compares them) — matching, whose per-parameter
-// identity strings also omit the out flag.
+// identity strings also omit the out flag. Checker call
+// binding deliberately validates out arguments against each
+// declared type's own flags instead of the interned shape
+// (FEATURE-MATRIX row func-out-interning).
 func (r *Registry) typeIdentity(h TypeHandle) string {
 	f := r.FactsOf(h)
 	if f.ExactOK {
