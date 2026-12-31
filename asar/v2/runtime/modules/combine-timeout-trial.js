@@ -41,21 +41,6 @@ function combineTimeoutTrial(api) {
     const os = require("os");
     if (!fs || typeof fs.existsSync !== "function" || !pathMod)
         return;
-    let enabled = false;
-    try {
-        const dir = (api.modulesDir || "") + "";
-        if (!dir)
-            return;
-        enabled =
-            fs.existsSync(pathMod.join(dir, "combine-timeout-trial.enabled")) ||
-            fs.existsSync(pathMod.join(dir, "modules", "combine-timeout-trial.enabled")) ||
-            fs.existsSync(pathMod.join(dir, "..", "combine-timeout-trial.enabled"));
-    }
-    catch (_) {
-        return;
-    }
-    if (!enabled)
-        return;
     let opts = {};
     try {
         const ms = (api.manifest && api.manifest.modules) || [];
@@ -67,6 +52,24 @@ function combineTimeoutTrial(api) {
         }
     }
     catch (_) { }
+    // Promotion switch: sentinel file OR manifest option enabled:true.
+    let enabled = opts.enabled === true;
+    if (!enabled) {
+        try {
+            const dir = (api.modulesDir || "") + "";
+            if (!dir)
+                return;
+            enabled =
+                fs.existsSync(pathMod.join(dir, "combine-timeout-trial.enabled")) ||
+                fs.existsSync(pathMod.join(dir, "modules", "combine-timeout-trial.enabled")) ||
+                fs.existsSync(pathMod.join(dir, "..", "combine-timeout-trial.enabled"));
+        }
+        catch (_) {
+            return;
+        }
+    }
+    if (!enabled)
+        return;
     const timeoutMs = typeof opts.timeoutMs === "number" && opts.timeoutMs > 0 ? opts.timeoutMs : 15000;
     const diModuleId = typeof opts.diModuleId === "number" ? opts.diModuleId : 32492;
     const tokenModuleId = typeof opts.tokenModuleId === "number" ? opts.tokenModuleId : 79392;

@@ -23,7 +23,12 @@ type FakeEntity = {
   children?: FakeEntity[];
 };
 
-function makeCase(spec: { sentinel?: boolean; hang?: boolean; diOnly?: boolean }) {
+function makeCase(spec: {
+  sentinel?: boolean;
+  hang?: boolean;
+  diOnly?: boolean;
+  enabledViaOpts?: boolean;
+}) {
   const root = mkdtempSync(join(tmpdir(), "fc-combine-trial-"));
   const modsDir = join(root, "mods");
   mkdirSync(modsDir, { recursive: true });
@@ -62,7 +67,11 @@ function makeCase(spec: { sentinel?: boolean; hang?: boolean; diOnly?: boolean }
       modules: [
         {
           id: "combine-timeout-trial",
-          options: { timeoutMs: 40, logPath },
+          options: {
+            timeoutMs: 40,
+            logPath,
+            ...(spec.enabledViaOpts ? { enabled: true } : {}),
+          },
         },
       ],
     },
@@ -114,6 +123,13 @@ test("combine trial binds via DI when wr cache has no class", async () => {
   assert.ok(readLog().includes('"via":"di"'));
   const r = await new Scene().CombineMeshes([obj], { _entityId: "p1" });
   assert.equal(r.objects.length, 1);
+});
+
+test("combine trial activates via manifest opts.enabled without sentinel", async () => {
+  const { Scene } = makeCase({ sentinel: false, enabledViaOpts: true });
+  const branded = (Scene.prototype.CombineMeshes as { __patchmodCombineTrial?: boolean })
+    .__patchmodCombineTrial;
+  assert.equal(branded, true);
 });
 
 test("combine trial falls back to blacklist entities on timeout", async () => {

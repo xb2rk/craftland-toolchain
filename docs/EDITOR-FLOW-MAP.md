@@ -1048,3 +1048,39 @@ phải dùng một project copy tí hon chuyên dụng.
     d. llf stateless-parallel (stat/fingerprint/prepare): chi phí mở còn lại
     lớn nhất (loop 11–28 s tùy lượt), cần thiết kế riêng theo nguyên tắc
     mục 13.
+12. Audit toàn tập plugin/patch đang có (2026-12-31): bề mặt đang deploy gồm
+    24 static spec production trong app.asar ứng viên (`loader`,
+    `loader-protocol-hook`, `publish-route`, `editorgen-stable-ids`, nhóm
+    `ui-*` gồm save-compile-guard/saveproject-chunking/build-phase-yields/
+    busy-guard...) cộng runtime `_patchmods`. Chồng lấn đã rà soát:
+    - `import-observer` bọc `_importSingle`/`CheckCacheUpToDate` chồng với
+      capture của `gif-prepare-trial` và fast-path của `cache-uptodate` —
+      mọi wrap đều qua `_proto-scan.wrapOnce` với brand riêng nên xếp lớp
+      an toàn theo thứ tự manifest; observer chỉ đo, không đổi thứ tự gọi.
+    - `read-probe` (sentinel) bọc `fs.readFileSync`/`existsSync` toàn cục:
+      nếu bật đồng thời với observer sẽ làm sai số đo — kỷ luật vận hành là
+      không bật read-probe trong các phiên đo.
+    - `warn-off` (console) và `log-method-filters` (HandleLogMsg) lọc hai
+      lớp khác nhau, không chồng; phần static của `log-noise` vẫn ở trạng
+      thái trial và không được chọn nên không double-filter.
+    - `compile-dedupe` đã retire; `ui-autosave-no-compile` (trial, chưa
+      chọn) xử lý cùng gốc rễ spawn thừa lúc save theo hướng cắt tại nguồn —
+      nếu promote spec này thì dedupe càng không cần quay lại.
+    - `freeze-guard`/`startup-cache` dormant: nếu bật lại, freeze-guard
+      bọc `fs.*` mutator còn read-probe giữ brand của nó khi bọc tiếp;
+      startup-cache đi qua `loader-protocol-hook` nên không tự đăng ký
+      trùng protocol.
+    - Perf/cache wiring còn mở: `pvr-parallel` (trial, semaphore PVR —
+      phần atlas đã được `tt()` song song theo platform ở upstream, giá trị
+      còn lại nằm ở `pacTexture` ensure), `mesh2collider-parallel` (trial,
+      shape gameview đã khác ở stock mới), `atlas-parallel` và
+      `gif-png-material` nằm trong denyList và không có file spec. `io-*`
+      heap đã retire ở mục 12 giữ nguyên.
+      Test trial trên DigAPet (cùng ngày): bật `gif-prepare-trial` +
+      `combine-timeout-trial` + observer — GIF hit 2/2, gif inner 155 ms
+      (OFF 570 ms), `Meta.Save` 0; Run ready và gameview render bình thường
+      (combine không cần fallback vì `exportMainScene` chỉ 127 ms). Tổng
+      `LoadProject` lượt này chậm (40,4 s) do nhiễu tải máy từ cửa sổ
+      PlantsVsZombies đang mở cùng lúc, không quy cho trial. Hai trial nay có
+      công tắc promote bằng manifest (`options.enabled: true` thay cho
+      sentinel); mặc định trong repo vẫn dormant. `[obs]`

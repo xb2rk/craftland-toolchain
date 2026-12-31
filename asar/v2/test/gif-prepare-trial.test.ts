@@ -18,6 +18,7 @@ function makeCase(spec: {
   writeSource?: boolean;
   sourceContent?: string;
   gifNewer?: boolean;
+  enabledViaOpts?: boolean;
 }) {
   const root = mkdtempSync(join(tmpdir(), "fc-gif-trial-"));
   const modsDir = join(root, "mods");
@@ -77,7 +78,12 @@ function makeCase(spec: {
       modules: [
         {
           id: "gif-prepare-trial",
-          options: { registryModuleId: 5729, projectModuleId: 80115, logPath },
+          options: {
+            registryModuleId: 5729,
+            projectModuleId: 80115,
+            logPath,
+            ...(spec.enabledViaOpts ? { enabled: true } : {}),
+          },
         },
       ],
     },
@@ -101,6 +107,16 @@ test("gif trial stays dormant without sentinel", async () => {
   const r = await desc.onImport("Assets\\a.gif", meta, null, false, undefined);
   assert.equal(r, "imported");
   assert.equal(calls[0]![3], false);
+});
+
+test("gif trial activates via manifest opts.enabled without sentinel", async () => {
+  const { desc, calls, meta, projInst } = makeCase({
+    sentinel: false,
+    enabledViaOpts: true,
+  });
+  await projInst._importSingle();
+  await desc.onImport("Assets\\a.gif", meta, null, false, undefined);
+  assert.equal(calls[0]![3], true);
 });
 
 test("gif trial forces prepare branch when source.gif is fresh", async () => {

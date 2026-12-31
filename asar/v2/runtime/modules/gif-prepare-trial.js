@@ -46,21 +46,6 @@ function gifPrepareTrial(api) {
     const os = require("os");
     if (!fs || typeof fs.existsSync !== "function" || !pathMod)
         return;
-    let enabled = false;
-    try {
-        const dir = (api.modulesDir || "") + "";
-        if (!dir)
-            return;
-        enabled =
-            fs.existsSync(pathMod.join(dir, "gif-prepare-trial.enabled")) ||
-            fs.existsSync(pathMod.join(dir, "modules", "gif-prepare-trial.enabled")) ||
-            fs.existsSync(pathMod.join(dir, "..", "gif-prepare-trial.enabled"));
-    }
-    catch (_) {
-        return;
-    }
-    if (!enabled)
-        return;
     let opts = {};
     try {
         const ms = (api.manifest && api.manifest.modules) || [];
@@ -72,6 +57,26 @@ function gifPrepareTrial(api) {
         }
     }
     catch (_) { }
+    // Promotion switch: sentinel file OR manifest option enabled:true.
+    // Flipping the option is the promotion act; deleting it (or reverting
+    // the manifest) returns to sentinel-gated dormant.
+    let enabled = opts.enabled === true;
+    if (!enabled) {
+        try {
+            const dir = (api.modulesDir || "") + "";
+            if (!dir)
+                return;
+            enabled =
+                fs.existsSync(pathMod.join(dir, "gif-prepare-trial.enabled")) ||
+                fs.existsSync(pathMod.join(dir, "modules", "gif-prepare-trial.enabled")) ||
+                fs.existsSync(pathMod.join(dir, "..", "gif-prepare-trial.enabled"));
+        }
+        catch (_) {
+            return;
+        }
+    }
+    if (!enabled)
+        return;
     const registryModuleId = typeof opts.registryModuleId === "number" ? opts.registryModuleId : 5729;
     const projectModuleId = typeof opts.projectModuleId === "number" ? opts.projectModuleId : 80115;
     const ext = typeof opts.ext === "string" && opts.ext ? opts.ext : "gif";
