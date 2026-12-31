@@ -1,9 +1,0 @@
-import "StdLibrary.fcc" as Std
-import "Map.fcc" as Map
-
-static graph Composite {
-  func Run() {
-    var m Map<string, int> = {"a": 1, "b": 2}
-    var data List<int> = {1, 2, 3}
-  }
-}

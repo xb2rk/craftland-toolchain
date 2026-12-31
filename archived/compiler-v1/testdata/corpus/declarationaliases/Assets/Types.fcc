@@ -1,3 +1,0 @@
-alias RegistryNumber = int | float
-alias RegistryInt = object & int
-alias RegistryGrouped = (int | float) & object

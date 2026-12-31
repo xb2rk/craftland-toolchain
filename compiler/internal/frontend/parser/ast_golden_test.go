@@ -15,7 +15,7 @@ import (
 
 // TestASTGolden compares this parser's full AST (indented JSON,
 // spans included) against goldens produced by the FROZEN V3
-// parser (archived/compiler-v3) under ast_golden/. Acceptance
+// parser (V3 — snapshot archived/ at tag v1.0.0) under ast_golden/. Acceptance
 // (zero diagnostics, TestCorpusDifferential) proves the same
 // files are accepted; this proves the same tree is built — the
 // V3 parser is itself the port of V1's hand parser, which V1
@@ -23,7 +23,7 @@ import (
 // chain ours == V1-hand == ANTLR on this corpus.
 //
 // Regeneration: re-run the scratch generator (a verbatim copy of
-// archived/compiler-v3 internal/{contract,source,frontend} in a
+// the V3 snapshot (archived/ at tag v1.0.0) internal/{contract,source,frontend} in a
 // temp module retaining the craftland/compiler-v3 module name,
 // main parses each fixture file with FileID 1 / Path=relkey and
 // writes MarshalIndent goldens). A mismatch is a parser bug to

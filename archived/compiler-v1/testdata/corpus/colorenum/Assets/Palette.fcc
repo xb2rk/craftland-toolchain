@@ -1,5 +1,0 @@
-enum Palette {
-  Red = #FF0000FF
-  Green = #00FF0080
-  Blue = #0000FF
-}

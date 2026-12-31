@@ -9,10 +9,10 @@ refactor. Mọi tài liệu cũ đều là evidence, không còn là authority.
 - Branch: `refactor/v1` — big-bang `compiler/` trống từ đầu, port best-of (ngữ nghĩa V1 + kiến trúc V3).
   Tag trước khi bắt đầu: `pre-bigbang-2026-12-28`. Lộ trình đầy đủ: `docs/ROADMAP.md`.
 - `compiler/` = module mới duy nhất đang phát triển (`craftland/compiler`). **Chỉ code trong này.**
-- `archived/compiler-v1/` = V1 gốc, đóng băng, oracle ngữ nghĩa (đọc để trích facts, không sửa).
-- `archived/compiler-v2/`, `archived/compiler-v2.5/`, `archived/compiler-v3/` = các đời trước, đóng băng làm reference.
-- `archived/ci/verify.yml` = CI đã tắt ở Phase 0 (trước đây đỏ triền miên; khôi phục ở Phase 8 khi cổng local xanh).
-- `archived/agents/`, `archived/docs/`, `archived/agents-v2.5/` = evidence/audit cũ, hạ quyền non-authoritative.
+- `archived/` (compiler v1/v2/v2.5/v3, agents/docs cũ, CI cũ) đã xoá khỏi `main` ngay sau tag
+  `v1.0.0` (2026-12-31) — snapshot pre-cleanup nằm ở tag đó; cần tra oracle V1 thì checkout tag
+  `v1.0.0`. Lý do: FEATURE-MATRIX đã complete (38 ported / 2 intentional-delta / 3 deferred-seam,
+  0 pending) nên 837 file đóng băng không còn là nguồn làm việc hằng ngày, chỉ gây nhiễu.
 - `lab/oracle/`, `lab/stock-oracle/`, `lab/grammar-oracle/` = tài sản bằng chứng giữ nguyên (tracked). `corpus/` ở root chỉ là thư mục local (gitignored), không phải nguồn tracked.
 - `tools/`, `asar/` = tooling hạ tầng, không thuộc đợt big-bang này.
 
@@ -21,7 +21,7 @@ refactor. Mọi tài liệu cũ đều là evidence, không còn là authority.
 1. `project.fc-format/docs/GRAMMAR.md` (ngữ pháp/ngữ nghĩa số 1, xem References).
 2. Stock pins + oracle: `compiler.release` OB56, `lab/stock-oracle/expected`, corpus V1.
 3. Facts V1 đã neo trong drift audit (`docs/V3_V1_DRIFT_AUDIT_2026-04-28.md` §12, §15).
-4. Docs/plan cũ trong `archived/` và `.agents/` — chỉ để tra cứu, không tự làm authority.
+4. Docs/plan cũ trong snapshot `archived/` ở tag `v1.0.0` và `.agents/` — chỉ để tra cứu, không tự làm authority.
 
 V1 sai với OB56 ở đâu thì GRAMMAR thắng; mỗi delta như vậy là một row `intentional-delta`
 trong FEATURE-MATRIX kèm nguồn, không sửa lặng lẽ.
@@ -31,7 +31,7 @@ trong FEATURE-MATRIX kèm nguồn, không sửa lặng lẽ.
 1. `AGENTS.md` (file này) và các row FEATURE-MATRIX của package hôm nay.
 2. `docs/ROADMAP.md` — phase hiện tại, cổng nghiệm thu.
 3. `docs/REFERENCE-INDEX.json` và `.agents/REFERENCES.md` — đường dẫn/hash máy thật; **không mò/đoán path**.
-4. Evidence trong `archived/agents/memory/` và drift audit khi chạm khu vực có lịch sử.
+4. Evidence lịch sử trong snapshot `archived/agents/memory/` ở tag `v1.0.0` và drift audit khi chạm khu vực có lịch sử.
 5. Engram: search theo topic của package hôm nay (xem mục Memory).
 
 ## References máy thật (read-only trừ cache.root)
@@ -116,7 +116,7 @@ Session chỉ orchestrate. Các package ngoài lõi (đều qua seam có chủ s
 - **Engram** lưu "tại sao": quyết định + lý do + gotcha, `topic_key` gắn row/package
   (vd `refactor-v1/sema-cast`). Mở đầu session: search topic hôm nay; kết thúc: `mem_save`/`mem_update`.
   Kiểm tra sức khỏe bằng `mem_current_project`/`mem_doctor` trước khi dựa vào (đã từng degraded).
-- **Codegraph** (khi đã index) cho câu hỏi cấu trúc/quote-hệ trong code *đóng băng* (`archived/*`) —
+- **Codegraph** (khi đã index) cho câu hỏi cấu trúc/quote-hệ trong code *đóng băng* (snapshot `archived/*` ở tag `v1.0.0`) —
   nơi index không stale. **Zvec-grep** cho câu hỏi ngữ nghĩa cắt ngang workspace đang sống;
   exact lookup dùng grep/rg. Cả hai là chỉ mục dẫn đường, không thay code/fixture làm bằng chứng.
 - Thứ tự thắng khi mâu thuẫn: code + fixture > FEATURE-MATRIX > engram/index.
@@ -128,7 +128,7 @@ Session mới không cần lịch sử chat cũ. Chỉ cần gửi prompt mẫu 
 ```text
 Đang ở branch refactor/v1 (craftland-toolchain). Đọc AGENTS.md, docs/ROADMAP.md,
 các row FEATURE-MATRIX liên quan và engram topic refactor-v1/<package>, rồi làm
-Phase <N> increment <tên package>: audit nguồn (GRAMMAR/V1 archived/stock) ->
+Phase <N> increment <tên package>: audit nguồn (GRAMMAR/V1 ở tag v1.0.0/stock) ->
 fixture đỏ -> implement -> xóa đường cũ -> chạy cổng go test + vet + parity liên quan ->
 cập nhật row matrix cùng commit -> lưu quyết định vào engram.
 Chỉ code trong compiler/. Báo cáo bằng số liệu lệnh thật, không báo xanh bằng đọc code.
@@ -147,7 +147,7 @@ FEATURE-MATRIX + engram topic là đủ dựng lại trạng thái — chat cũ 
 go test ./compiler/... -count=1
 go vet ./compiler/...
 go run ./tools/cmd/crafttool doctor
-GOWORK=off go build ./...   # trong archived/compiler-v1|v2.5|v3 khi cần build bản đóng băng
+GOWORK=off go build ./...   # trong snapshot tag v1.0.0 (archived/compiler-v1|v2.5|v3) khi cần build bản đóng băng
 ```
 
 ## Kỷ luật thực thi

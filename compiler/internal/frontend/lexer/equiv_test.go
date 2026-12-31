@@ -7,7 +7,7 @@ import (
 )
 
 // Golden token streams generated from V1's hand lexer
-// (archived/compiler-v1/internal/parser/lexer_hand.go LexHand) with
+// (V1 internal/parser/lexer_hand.go LexHand — snapshot at tag v1.0.0) with
 // test-only scaffolding, canonicalized to a shared vocabulary:
 // literal classes collapse to INT/FLOAT/STRING/..., keywords and
 // operators canonicalize to their spelling, EOS text is ignored

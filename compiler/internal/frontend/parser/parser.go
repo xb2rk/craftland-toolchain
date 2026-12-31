@@ -1,6 +1,6 @@
 // Package parser builds a typed ast.File from FC tokens. It is a
 // rule-per-function recursive-descent port of the V1 hand parser
-// (archived/compiler-v1/internal/parser) driven by GRAMMAR.md: file
+// (V1 internal/parser — snapshot archived/ at tag v1.0.0) driven by GRAMMAR.md: file
 // forms are chosen by token lookahead, expressions use precedence
 // climbing with the V1 ambiguity procedure (generic-first retry,
 // tuple-prefix head retry, speculative brace literals), and every

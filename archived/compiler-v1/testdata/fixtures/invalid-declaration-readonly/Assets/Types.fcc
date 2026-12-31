@@ -1,4 +1,0 @@
-component RegistryOwner {
-  [readonly]
-  Value int
-}

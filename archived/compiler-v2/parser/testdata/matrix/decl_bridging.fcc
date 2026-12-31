@@ -1,4 +1,0 @@
-[bridging]
-component C {
-  X int
-}

@@ -1,8 +1,0 @@
-import "StdLibrary.fcc" as Std
-
-[platform_client]
-static graph ReturnMissing {
-  func Run() CustomUIWidgetID {
-    return
-  }
-}

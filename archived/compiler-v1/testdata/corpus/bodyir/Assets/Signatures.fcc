@@ -1,3 +1,0 @@
-define Checker : func(x int) bool
-define AnotherChecker : func(x int) bool
-event BodyPayload(value int)

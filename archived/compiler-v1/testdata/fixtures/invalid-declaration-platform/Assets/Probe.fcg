@@ -1,8 +1,0 @@
-import "./Events.fcc" as Local
-
-[platform_server]
-static graph Probe {
-  event Local.RegistryClientOnly() {
-    return
-  }
-}

@@ -37,8 +37,8 @@ func (v ImplicitEnumValue) LiteralValue() LiteralValue {
 
 // implicitenums.json is the reviewed implicit element-enum
 // value table, extracted verbatim from the V1 dialect
-// profile ob56-1.14.0 (archived/compiler-v1/internal/
-// dialect/profiles.json, ImplicitEnumValues), which V1
+// profile ob56-1.14.0 (V1 internal/dialect/profiles.json —
+// snapshot archived/ at tag v1.0.0, ImplicitEnumValues), which V1
 // captured offline from stock. The localType field of the
 // source entries is dropped: candidate resolution keys only
 // on Type.Member and needs only the value. Verified against
