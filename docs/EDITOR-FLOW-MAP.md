@@ -638,8 +638,9 @@ Observer read-only `import-observer` (sentinel-gated, đã tắt sentinel sau c�
 stock trần — manifest deploy == bản trong repo sau chuẩn hoá CRLF. Audit sâu ngày
 2026-12-31 (mục 15.5) cho thấy `compile-dedupe` đóng góp 0 memo-hit/0 coalesce nên
 nền đo này thực chất là stock ở đường compile; module đã được retire khỏi manifest
-ngay sau đó. `cache-uptodate` vẫn active (đã vá cứng). Còn thiếu một lát đo lặp với
-`_patchmods` tắt hẳn qua sentinel `DISABLE` để tách phần cache-uptodate. `[obs]`
+ngay sau đó. `cache-uptodate` vẫn active (đã vá cứng; lát A/B một-module ở
+cuối mục 14 đã tách phần ảnh hưởng của nó — không cần `DISABLE` toàn bộ vì
+nút đó cũng tắt observer). `[obs]`
 Lưu ý mốc `ve` trong hai lần đo này: bản observer lúc đó chốt mốc ở progress llf
 `0.299`, tức khoảng nửa đầu của `ve()` theo số ứng viên; phần còn lại của `ve()`
 nằm trong con số "loop". Bản observer hiện tại đã sửa mốc thành `0.599`
@@ -843,6 +844,27 @@ Build ra package (Prebuild, ngay sau đó):
   22,49 s so với 4,13 s ở publish — phần đóng `package.zip` + hash của prebuild
   (mục 8.2) nằm trong span này theo code, nhưng chưa tách riêng được.
 
+Đo A/B `cache-uptodate` (2026-12-31, toggle đúng một entry ở manifest deploy,
+mỗi lượt một cửa sổ editorview mới; repo manifest không đổi):
+
+|                         | ON#1                 | OFF (stock)           | ON#2                 |
+| ----------------------- | -------------------- | --------------------- | -------------------- |
+| `LoadProject`           | 9,14 s               | 19,43 s               | 14,63 s              |
+| `llf` (`ve()` + loop)   | 4,41 s (0,93 + 3,48) | 12,30 s (6,07 + 6,23) | 6,87 s (1,11 + 5,76) |
+| `checkCache` 17 lần     | 2,8 ms               | 18,4 ms (hash thật)   | 3,2 ms               |
+| `saveCacheInfo`         | 0                    | 17 (50,7 ms)          | 0                    |
+| `ImportAudio.exe` spawn | 0                    | ×17 (20,7 s cộng dồn) | 0                    |
+| `Meta.Save`             | 2                    | 19                    | 2                    |
+
+Cơ chế: stock `CheckCacheUpToDate` khớp-hash lệch trên cả 17 snapshot audio nên
+xoá cache, ghi lại `.info` và spawn reconvert mỗi lần mở warm; fast-path (mtime +
+outputs tồn tại size > 0 + `snap.path` khớp) trả true sau ~3 ms. Tradeoff đã ghi
+ở đầu module: sửa nội dung mà giữ nguyên mtime sẽ không bị phát hiện (chấp nhận
+như static patch tiền thân; các check cứng mới chặn snapshot rỗng, output cụt,
+path lệch). Thời gian tường ON dao động 9,1–14,6 s giữa hai lượt (PVR
+fire-and-forget + tải máy), nhưng `ve()`/`saveCacheInfo`/spawn nhất quán ở cả hai
+lượt ON. Kết luận: **giữ module active**. `[obs]`
+
 Chưa đo ở các lát này: không `.meta`.
 Ô không-meta **cố ý không** đo trên project thật: xoá `.meta` làm orphan `fileId`
 theo cache (khớp theo path sẽ gán id mới + warn duplicate guid), mất luôn
@@ -886,15 +908,16 @@ phải dùng một project copy tí hon chuyên dụng.
    - `cache-uptodate`: **giữ active, đã vá cứng** — snapshot `files` rỗng không còn
      qua được vacuous-hit, mọi output phải tồn tại với size > 0, và `snap.path`
      (khi có) phải khớp source hiện tại; kèm 7 test mới. Mọi nghi ngờ vẫn rơi về
-     stock verbatim. `[code]`
+     stock verbatim. Lát A/B (mục 14): tắt module này thì stock tự purge +
+     reconvert 17 file audio mỗi lần mở warm (+~8 s ở `ve()`); giữ active. `[obs]`
    - `warn-off`: giữ (lọc đúng một chuỗi warn exact-match, không đổi hành vi khác).
    - `log-method-filters`: giữ — `HandleLogMsg` stock ở cả common~E lẫn gameview
      chỉ là switch `userLog*` thuần, field `seenMissingScriptLogs` được khai báo
      mà không dùng nên stock chưa tự khử missing-script spam.
    - `read-probe` / `import-observer`: probe sentinel-gated, giữ dormant mặc định.
    - `freeze-guard` / `startup-cache`: dormant như cũ (bằng chứng 0-hit từ trước).
-     Còn mở: lát đo lặp với `_patchmods` tắt hẳn (`DISABLE`) để tách `cache-uptodate`
-     khỏi nền đo mục 14.
+     Lát tách ảnh hưởng `cache-uptodate` đã đóng bằng toggle một-module ở
+     manifest deploy (mục 14), thay cho `DISABLE` toàn bộ.
 6. Vai trò `fccompile_external.exe` trên bản cài hiện tại so với `fccompile.exe` trong slot.
    (Đã xác nhận qua observer: đường load-compile dùng `fccompile_external.exe`, 3,72 s.)
 7. Đo lại đoạn tiền-`tx:build` của Build local (SaveProject đồng bộ?) khi máy rảnh:
@@ -902,3 +925,17 @@ phải dùng một project copy tí hon chuyên dụng.
 8. Tách ba khoảng không-span trong `tx:publishCenter` (~44,5 s, mục 14) và nguyên
    nhân `visit` 45,25 s không spawn PVR ở Prebuild; Publish center thật và
    Prebuild `package.zip` đã đo ở mục 14.
+9. Săn điểm tối ưu hoá luồng theo số đo trên (đào sâu app.asar JS trước, wasm sau):
+   a. Open/import: llf chạy tuần tự qua một mutex với chi phí cố định theo file
+   (stat + `Meta.Create` + fingerprint serialize meta) — ứng viên song song hoá
+   phần stateless (stat/fingerprint/prepare-hit) trong khi giữ đường
+   construction stock; GIF convert lại mỗi lần mở (không `onPrepareImport`,
+   `__infoMd5` không persist vì serializer bỏ key `__*`); FAB đọc toàn bộ zip
+   trước cả cache-check.
+   b. Build/Publish: release luôn full-collect `-c` 37–59 s (đường incremental
+   chỉ có ở tầng compiler của mình khi slot được dùng); prebuild `visit`
+   45,25 s không spawn (đào `visitResources`/`strategy` trong common~ chunk);
+   publishCenter còn ~44,5 s không-span + JSZip DEFLATE level 9 (22 s).
+   c. Run/GameApp: kẹt 0% nằm ở đoạn join sau khi tải xong (mục 14) — đào mốc
+   join-ready trong wasm GameApp (symbols/strings trong `.data`) đối chiếu
+   log GS/client của debug session; phần này nằm ngoài tầm JS editor thuần.
