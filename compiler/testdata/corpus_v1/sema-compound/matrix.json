@@ -1,0 +1,661 @@
+{
+  "comment": "Compound-assignment verdicts probed against stock fccompile (OB56 1.14.1) 2026-12-31 (batch 4 probe, 230 cases stock-vs-candidate SAME after fixes): local/graph-field/component-field/indexed targets x ops x value types. Rules pinned here: value-not-fit and result-not-fit fold into AssignmentTypeNotMatch (scalar/enum targets), operator-invalid stays NonNumericForArithmetic (non-scalar targets, bool/object arith, string non-+), bitwise/shift folds into the assignment check, vector arithmetic targets are NonNumeric, int-carrier enum values flow into int/same-enum targets, % on a BigFloat target folds into the assignment check, float/int64 pairing rejects even in compound mode, wrong index keys are AssignmentTypeNotMatch anchored at the bracket in every context. expect=accept/reject at parse+check; errors pins the exact error count when set; span pins the first error location (line:col0).",
+  "cases": [
+    {
+      "id": "local-int-add-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-sub-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x -= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-mul-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x *= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-div-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x /= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-mod-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x %= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-and-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x &= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-or-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x |= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-xor-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x ^= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-shl-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x <<= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-shr-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x >>= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-add-int64lit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-add-floatlit",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += 1.5 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-int-add-stringlit",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += \"s\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-int-add-boollit",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += true } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-int-add-nil",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += nil } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-int-add-floatparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += rf } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-int-sub-stringparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x -= rs } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-int-add-enumparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += rmi } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int-add-objectparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += ro } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-int-add-numberparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x += rn } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-int-and-floatparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x &= rf } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-float-add-intparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x float = 1.5\n    x += ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-float-add-int64param",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x float = 1.5\n    x += r64 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-float-mul-int64param",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x float = 1.5\n    x *= r64 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-float-and-intparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x float = 1.5\n    x &= ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-float-shl-intparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x float = 1.5\n    x <<= ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-float-mod-floatparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x float = 1.5\n    x %= rf } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int64-add-int64param",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int64 = r64\n    x += r64 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int64-add-intparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int64 = r64\n    x += ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-int64-and-intparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int64 = r64\n    x &= ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-string-add-stringparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x string = \"a\"\n    x += rs } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-string-add-intparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x string = \"a\"\n    x += ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-string-add-objectparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x string = \"a\"\n    x += ro } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-string-sub-stringparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x string = \"a\"\n    x -= rs } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-string-and-stringparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x string = \"a\"\n    x &= rs } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-bool-add-boolparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x bool = true\n    x += rb } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-bool-and-boolparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x bool = true\n    x &= rb } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-enum-add-enumparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x MoodInt = rmi\n    x += rmi } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-enum-add-intparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x MoodInt = rmi\n    x += ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-enum-add-intlit",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x MoodInt = rmi\n    x += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-vector-add-vectorparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x Vector3 = rv\n    x += rv } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-vector-mul-scalar",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x Vector3 = rv\n    x *= rf } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-vector-and-vectorparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x Vector3 = rv\n    x &= rv } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-object-add-objectparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x object = ro\n    x += ro } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-bigfloat-add-intparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x BigFloat = 1.5\n    x += ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-bigfloat-mod-intparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x BigFloat = 1.5\n    x %= ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-bigfloat-mod-bigfloatparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x BigFloat = 1.5\n    x %= bf } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-number-add-int64param",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x Number = rn\n    x += r64 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-number-add-floatparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x Number = rn\n    x += rf } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-number-mod-intparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x Number = rn\n    x %= ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "local-number-and-intparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x Number = rn\n    x &= ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-list-add-intparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x List<int> = rl\n    x += ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-list-add-listparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x List<int> = rl\n    x += rl } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "local-tuple-add-intparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x Pair = nil as Pair\n    x += ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:4:223"
+    },
+    {
+      "id": "plain-local-int-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x = \"s\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "plain-local-int-int",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var x int = 1\n    x = 2 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "graphfield-int-add-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { X int = 0\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { X += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "graphfield-int-add-stringlit",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { X int = 0\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { X += \"s\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:188"
+    },
+    {
+      "id": "graphfield-int-plain-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { X int = 0\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { X = \"s\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:188"
+    },
+    {
+      "id": "graphfield-string-add-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { S string = \"a\"\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { S += \"b\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "graphfield-string-sub-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { S string = \"a\"\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { S -= \"b\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:188"
+    },
+    {
+      "id": "graphfield-float-add-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { F float = 1.5\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { F += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "graphfield-float-add-int64param",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { F float = 1.5\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { F += r64 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:188"
+    },
+    {
+      "id": "graphfield-int64-add-intparam",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { X int64 = 0\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { X += ri } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "graphfield-int-add-int64param",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { X int = 0\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { X += r64 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:188"
+    },
+    {
+      "id": "graphfield-bool-add-boolparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { B bool = true\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { B += rb } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:188"
+    },
+    {
+      "id": "graphfield-bool-and-boolparam",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { B bool = true\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { B &= rb } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:188"
+    },
+    {
+      "id": "graphfield-readonly-add",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { [readonly]\n  X int = 0\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { X += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:6:188"
+    },
+    {
+      "id": "graphfield-readonly-plain",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\ngraph G { [readonly]\n  X int = 0\n  func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { X = 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:6:188"
+    },
+    {
+      "id": "compfield-hp-add-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { e<Comp>.HP += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "compfield-hp-and-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { e<Comp>.HP &= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "compfield-hp-add-stringlit",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { e<Comp>.HP += \"s\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:203"
+    },
+    {
+      "id": "compfield-name-add-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { e<Comp>.Name += \"b\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "compfield-name-sub-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { e<Comp>.Name -= \"b\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:203"
+    },
+    {
+      "id": "compfield-hp-plain-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { e<Comp>.HP = \"s\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:203"
+    },
+    {
+      "id": "compfield-readonly-add",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { er<RComp>.HP += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:203"
+    },
+    {
+      "id": "compfield-readonly-plain",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { er<RComp>.HP = 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:203"
+    },
+    {
+      "id": "listindex-add-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[0] += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "listindex-sub-intlit",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[0] -= 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "listindex-add-stringlit",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[0] += \"s\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "listindex-add-floatlit",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[0] += 1.5 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "listindex-computed-add-int",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[ri] += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "listindex-add-nil",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[0] += nil } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "listindex-stringkey-add-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[\"k\"] += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:6"
+    },
+    {
+      "id": "listindex-boolkey-add-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[true] += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:6"
+    },
+    {
+      "id": "listindex-nilkey-add-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[nil] += 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:6"
+    },
+    {
+      "id": "listindex-stringkey-plain",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[\"k\"] = 1 } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:6"
+    },
+    {
+      "id": "listindex-plain-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<int> = rl\n    xs[0] = \"s\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "listindex-string-add-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<string> = rls\n    xs[0] += \"b\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n"
+    },
+    {
+      "id": "listindex-string-sub-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) { var xs List<string> = rls\n    xs[0] -= \"b\" } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "indexread-stringkey-varinit",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rl List<int>, rls List<string>, e entity<Comp>, er entity<RComp>, bf BigFloat) int { var y int = rl[\"k\"]\n    return y } }",
+      "lib": "enum MoodInt {\n  Happy\n  Sad\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n  Name string\n}\ncomponent RComp {\n  [readonly]\n  HP int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:221"
+    }
+  ]
+}
