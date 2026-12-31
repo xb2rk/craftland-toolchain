@@ -1,6 +1,6 @@
 {
   "id": "trial-editorgen-timing",
-  "title": "Phase 11.2 observatory: per-generator EditorGen timing to %TEMP%/fc11-observatory.jsonl (trial, never selected by default)",
+  "title": "Observatory: per-generator EditorGen timing to %TEMP%/fc11-observatory.jsonl (trial, never selected by default)",
   "description": "11.2 observatory trial (not selected): times every step of EditorLib generation so the cost split (collectors, 16 header generators, 5 symbol generators per scope, ECAD, symbol file, total) can be measured in a live editor instead of guessed. Patches: Generate(e) loop with per-step timing via a local __fcObs logger; GenerateSymbolFile root + per-package sub-calls; GenerateEditorLib total + GenerateSymbolFile timing. Every record is one JSON line appended to %TEMP%/fc11-observatory.jsonl with phase/name/ms/scope/ts; failures to log are swallowed. No behavior change: generation order, outputs and error paths are preserved (timing calls are pure observers). Depends on nothing; anchors are baseline-stable substrings. Activate only in a scratch candidate build for a measurement session; do not add to the default selection.",
   "risk": "low",
   "status": "trial",
