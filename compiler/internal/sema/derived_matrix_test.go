@@ -61,7 +61,7 @@ func entityMatrixRegistry(t *testing.T, withEditor bool) (*Registry, ast.Node) {
 func targetHandle(t *testing.T, reg *Registry, name string, origin Origin) TypeHandle {
 	t.Helper()
 	for _, s := range reg.Symbols() {
-		if s.ID.Name == name && s.ID.Origin == origin {
+		if s.ID.Name == name && s.ID.Module.Origin == origin {
 			return TypeHandle{Class: TypeNamed, Payload: &NamedTypePayload{Target: s.ID}}
 		}
 	}

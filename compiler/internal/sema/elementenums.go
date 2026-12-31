@@ -223,17 +223,17 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 	// itself carries the value (declared-value editor enums).
 	// Bare editor members take their values solely from the
 	// snapshot join (ResolveEditorEnumItem).
-	if id.Origin == OriginEditor && memberDecl.Value == nil {
+	if id.Module.Origin == OriginEditor && memberDecl.Value == nil {
 		return ResolvedEnumItem{}, false
 	}
-	base, ok := r.enumBaseHandle(d, moduleOf(id))
+	base, ok := r.enumBaseHandle(d, id.Module)
 	if !ok {
 		return ResolvedEnumItem{}, false
 	}
 	out := ResolvedEnumItem{Enum: id, Name: member, Base: base, Value: enumMemberValue(d, member)}
-	if enumElementDecorator(d) != nil && id.Origin == OriginBuiltin {
+	if enumElementDecorator(d) != nil && id.Module.Origin == OriginBuiltin {
 		out.ElementBacked = true
-		out.ElementLibrary = id.Module
+		out.ElementLibrary = id.Module.Path
 		// bindEnum witness substitution: the operand value
 		// of an element-backed builtin item is the reviewed
 		// implicit value, not the sequential index the bare
@@ -298,7 +298,7 @@ func (r *Registry) elementTypeIsDefine(enum SymbolID) bool {
 	if et == nil {
 		return false
 	}
-	h, ok := r.ResolveType(r.SourceModule(enum.Module), *et)
+	h, ok := r.ResolveType(r.SourceModule(enum.Module.Path), *et)
 	if !ok {
 		return false
 	}

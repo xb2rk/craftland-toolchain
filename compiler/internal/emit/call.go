@@ -58,7 +58,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 	var params []*wire.Msg
 	isBuiltinOrIndirect := false
 	switch {
-	case hasCallRef && cp.HasTarget && cp.Target.Origin == sema.OriginBuiltin:
+	case hasCallRef && cp.HasTarget && cp.Target.Module.Origin == sema.OriginBuiltin:
 		id, ok := p.APIID.Uint64(), p.HasAPIID
 		if !ok {
 			b.diag(RuleEmitMissingID, span, "builtin call %s API ID unresolved", name)
@@ -69,13 +69,13 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 		if !isMember {
 			callPos = callee.Span
 		}
-	case hasCallRef && cp.HasTarget && cp.Target.Origin == sema.OriginProject:
-		fi, ok := b.graphFuncs[cp.Target.Module][cp.Target.Name]
+	case hasCallRef && cp.HasTarget && cp.Target.Module.Origin == sema.OriginProject:
+		fi, ok := b.graphFuncs[cp.Target.Module.Path][cp.Target.Name]
 		if !ok || fi.pos == "" {
 			b.diag(RuleEmitMissingID, span, "project call %s decl pos unresolved", name)
 			return nil
 		}
-		if cp.Target.Module == fc.module {
+		if cp.Target.Module.Path == fc.module {
 			op = b.opcode(dialect.OpInvokeLocalFunc, span)
 			if cp.Mode == sema.CallStart {
 				op = b.opcode(dialect.OpInvokeLocalFuncAsync, span)
@@ -88,7 +88,7 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 				op = b.opcode(dialect.OpStartGraphFunc, span)
 			}
 			recv := b.graphCallReceiver(fc, callee)
-			params = []*wire.Msg{recv, wire.VarValueString(b.graphID(cp.Target.Module)), wire.VarValueString(fi.pos), listVal(args)}
+			params = []*wire.Msg{recv, wire.VarValueString(b.graphID(cp.Target.Module.Path)), wire.VarValueString(fi.pos), listVal(args)}
 			callPos = calleeSpan(callee)
 		}
 	default:
@@ -217,7 +217,7 @@ func (b *builder) isStrippedLogAPI(cp *sema.CallRefPayload) bool {
 	if b.deps.Debug || !b.deps.HasEditor || !cp.HasTarget {
 		return false
 	}
-	if cp.Target.Origin != sema.OriginBuiltin || path.Base(cp.Target.Module) != "StdLibrary.fcc" {
+	if cp.Target.Module.Origin != sema.OriginBuiltin || path.Base(cp.Target.Module.Path) != "StdLibrary.fcc" {
 		return false
 	}
 	switch cp.Target.Name {

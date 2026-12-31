@@ -62,7 +62,7 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 		var target SymbolID
 		found := false
 		for _, idx := range r.entries[declKey{KindGraph, graphName}] {
-			if moduleOf(r.symbols[idx].ID) == mod {
+			if r.symbols[idx].ID.Module == mod {
 				target = r.symbols[idx].ID
 				found = true
 				break
@@ -87,7 +87,7 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 		var id SymbolID
 		found := false
 		for _, idx := range r.entries[declKey{KindEnum, enumName}] {
-			if moduleOf(r.symbols[idx].ID) == mod {
+			if r.symbols[idx].ID.Module == mod {
 				id = r.symbols[idx].ID
 				found = true
 				break
@@ -100,7 +100,7 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 		if !ok {
 			continue
 		}
-		base, ok := r.editorEnumJoinBase(d, moduleOf(id), members)
+		base, ok := r.editorEnumJoinBase(d, id.Module, members)
 		if !ok {
 			continue
 		}

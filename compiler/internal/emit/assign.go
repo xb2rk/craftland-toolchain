@@ -213,7 +213,7 @@ func (b *builder) emitGraphFieldAssign(fc *fnCtx, span contract.Span, target *ir
 	// every receiver shape (type head, thisEntity<G> postfix,
 	// e<G> postfix) — the discriminator is the target module,
 	// not the receiver shape (stock probe 2026-12-30).
-	if !pl.Editor && pl.Target.Module == fc.module {
+	if !pl.Editor && pl.Target.Module.Path == fc.module {
 		rhs := b.emitValueExpr(fc, value)
 		if compound && compoundIsStringAdd(target.Type, op) {
 			concat := b.stringConcatValue(span, b.emitValueExpr(fc, target), rhs)
@@ -306,9 +306,9 @@ func (b *builder) graphFieldOperand(fc *fnCtx, p *ir.MemberPayload, pl *sema.Gra
 		gid, fpos := b.editorGraphFieldIDs(fc, p, pl)
 		return gid, fpos, gid != ""
 	}
-	gid := b.graphID(pl.Target.Module)
+	gid := b.graphID(pl.Target.Module.Path)
 	fpos := ""
-	if fm, ok := b.graphFields[pl.Target.Module]; ok {
+	if fm, ok := b.graphFields[pl.Target.Module.Path]; ok {
 		fpos = fm[pl.Field].pos
 	}
 	if fpos == "" {

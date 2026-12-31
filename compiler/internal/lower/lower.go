@@ -71,7 +71,7 @@ func LowerProject(files []*ast.File, res *sema.CheckResult, reg *sema.Registry, 
 	byIdent := map[identityKey]sema.SymbolID{}
 	for _, sym := range reg.Symbols() {
 		bySymbol[sym.ID] = sym.Decl
-		mod := moduleOfID(sym.ID)
+		mod := sym.ID.Module
 		key := identityKey{kind: sym.ID.Kind, module: mod.Path, origin: mod.Origin, owner: sym.ID.Owner, name: sym.ID.Name}
 		if _, exists := byIdent[key]; !exists {
 			byIdent[key] = sym.ID
@@ -101,10 +101,6 @@ func LowerProject(files []*ast.File, res *sema.CheckResult, reg *sema.Registry, 
 	return out, bag
 }
 
-func moduleOfID(id sema.SymbolID) sema.Module {
-	return sema.Module{Origin: id.Origin, Path: id.Module}
-}
-
 func (l *lowerer) diag(rule contract.RuleID, span contract.Span, format string, args ...any) {
 	l.bag.Errorf(rule, contract.PhaseLower, span, format, args...)
 }
@@ -119,7 +115,7 @@ func (l *lowerer) findSymbol(kind sema.Kind, owner, name string) (sema.SymbolID,
 	// registry index order — never map iteration.
 	for _, sym := range l.reg.Symbols() {
 		id := sym.ID
-		if id.Kind == kind && id.Module == l.mod.Path && id.Owner == owner && id.Name == name {
+		if id.Kind == kind && id.Module.Path == l.mod.Path && id.Owner == owner && id.Name == name {
 			return id, true
 		}
 	}

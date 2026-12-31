@@ -117,7 +117,7 @@ func init() {
 				}
 				c.seen[p.Target] = true
 				defer delete(c.seen, p.Target)
-				return c.r.aliasAcceptsTypes(d, moduleOf(p.Target), d.Type, c.actual, c.inContainer, true, c.seen), true
+				return c.r.aliasAcceptsTypes(d, p.Target.Module, d.Type, c.actual, c.inContainer, true, c.seen), true
 			},
 		},
 		{
@@ -136,7 +136,7 @@ func init() {
 				}
 				c.seen[p.Target] = true
 				defer delete(c.seen, p.Target)
-				target, ok := c.r.aliasLeafHandle(d, moduleOf(p.Target))
+				target, ok := c.r.aliasLeafHandle(d, p.Target.Module)
 				if !ok {
 					return false, true
 				}
@@ -279,7 +279,7 @@ func (r *Registry) funcSignatureOf(h TypeHandle) (*FuncTypePayload, bool) {
 	if !ok {
 		return nil, false
 	}
-	resolved, ok := r.ResolveType(moduleOf(p.Target), ast.DomainType{Type: ast.TypeRef{
+	resolved, ok := r.ResolveType(p.Target.Module, ast.DomainType{Type: ast.TypeRef{
 		Kind: ast.TypeFunc,
 		Func: &ast.FuncTypeRef{Async: d.Async, Sig: d.Sig},
 	}})

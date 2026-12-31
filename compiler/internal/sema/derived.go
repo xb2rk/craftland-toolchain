@@ -71,7 +71,7 @@ func (r *Registry) FuncClassKey(h TypeHandle) (string, bool) {
 	switch p := h.Payload.(type) {
 	case *NamedTypePayload:
 		if h.Class == TypeNamed && p.Target.Kind == KindFuncPoint {
-			return "runtime:func-declaration:" + p.Target.Module + ":" + p.Target.Name, true
+			return "runtime:func-declaration:" + p.Target.Module.Path + ":" + p.Target.Name, true
 		}
 	case *FuncTypePayload:
 		if h.Class == TypeFunc {
@@ -112,7 +112,7 @@ func (r *Registry) typeIdentity(h TypeHandle) string {
 	case *ScalarTypePayload:
 		return p.Carrier.Name()
 	case *NamedTypePayload:
-		return namedKindSpelling(p.Target.Kind) + ":" + p.Target.Module + ":" + p.Target.Name
+		return namedKindSpelling(p.Target.Kind) + ":" + p.Target.Module.Path + ":" + p.Target.Name
 	case *ListTypePayload:
 		return "List<int," + r.typeIdentity(p.Elem) + ">"
 	case *MapTypePayload:
@@ -234,7 +234,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle) (dialect.ID, bool) {
 			return 0, false
 		}
 		if arg, ok := p.Args[0].Payload.(*NamedTypePayload); ok && arg.Target.Kind == KindGraph {
-			id := r.alloc.InternType(entityDerivedKey(arg.Target.Module, arg.Target.Name), alloc.DerivedEntity, nil)
+			id := r.alloc.InternType(entityDerivedKey(arg.Target.Module.Path, arg.Target.Name), alloc.DerivedEntity, nil)
 			return id, id != 0
 		}
 		// falls back to the inner type's own ID.

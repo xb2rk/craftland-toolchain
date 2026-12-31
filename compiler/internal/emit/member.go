@@ -56,11 +56,11 @@ func (b *builder) emitMemberValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			if gp, isGP := p.Object.Payload.(*ir.GenericPostfixPayload); isGP {
 				recv = b.emitValueExpr(fc, gp.Object)
 			}
-			return b.funcPointValueMsg(recv, pl.Target.Module, b.funcSlotOf(pl.Target, pl.Slot))
+			return b.funcPointValueMsg(recv, pl.Target.Module.Path, b.funcSlotOf(pl.Target, pl.Slot))
 		}
 	case sema.RefGraphRef:
 		if pl, ok := e.Ref.Payload.(*sema.GraphRefPayload); ok {
-			return wire.VarValueString(b.graphID(pl.Target.Module))
+			return wire.VarValueString(b.graphID(pl.Target.Module.Path))
 		}
 	case sema.RefTypeName:
 		return wire.BoxedInt64Value(b.typeLiteralID(e.Type))

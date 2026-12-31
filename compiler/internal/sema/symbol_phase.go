@@ -108,7 +108,7 @@ func (r *Registry) AllocateNamedSymbols(al *alloc.Allocator) {
 	for _, mod := range r.TopoOrder() {
 		for i := range r.symbols {
 			s := &r.symbols[i]
-			if s.ID.Owner != "" || moduleOf(s.ID) != mod {
+			if s.ID.Owner != "" || s.ID.Module != mod {
 				continue
 			}
 			add(s)
@@ -131,7 +131,7 @@ func (r *Registry) AllocateNamedSymbols(al *alloc.Allocator) {
 		mod := Module{Origin: OriginEditor, Path: p}
 		for i := range r.symbols {
 			s := &r.symbols[i]
-			if s.ID.Owner != "" || moduleOf(s.ID) != mod {
+			if s.ID.Owner != "" || s.ID.Module != mod {
 				continue
 			}
 			add(s)

@@ -359,7 +359,7 @@ func (p *pipeline) assemble() *Result {
 func (p *pipeline) validateMode() *Result {
 	allocatedEnums := map[dialect.ID]string{}
 	for id, sym := range p.tables.ByNumber {
-		if sym.Origin == sema.OriginEditor && sym.Kind == sema.KindEnum {
+		if sym.Module.Origin == sema.OriginEditor && sym.Kind == sema.KindEnum {
 			allocatedEnums[id] = sym.Name
 		}
 	}

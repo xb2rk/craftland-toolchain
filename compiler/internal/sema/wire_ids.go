@@ -29,7 +29,7 @@ func (r *Registry) AttachMirror(m *toolchain.Mirror) {
 	}
 	for i := range r.symbols {
 		id := r.symbols[i].ID
-		if id.Origin != OriginBuiltin {
+		if id.Module.Origin != OriginBuiltin {
 			continue
 		}
 		if _, joined := r.wireIDs[id]; joined {
@@ -122,7 +122,7 @@ func mirrorWireID(m *toolchain.Mirror, id SymbolID) (dialect.ID, bool) {
 		if id.Kind != KindField {
 			return 0, false
 		}
-		comp, ok := m.ComponentsByFile[path.Base(id.Module)][id.Owner]
+		comp, ok := m.ComponentsByFile[path.Base(id.Module.Path)][id.Owner]
 		if !ok {
 			return 0, false
 		}
@@ -143,11 +143,11 @@ func mirrorWireID(m *toolchain.Mirror, id SymbolID) (dialect.ID, bool) {
 			return v, true
 		}
 	case KindComponent:
-		if comp, ok := m.ComponentsByFile[path.Base(id.Module)][id.Name]; ok && comp.ID != 0 {
+		if comp, ok := m.ComponentsByFile[path.Base(id.Module.Path)][id.Name]; ok && comp.ID != 0 {
 			return comp.ID, true
 		}
 	case KindEvent:
-		if v, ok := m.EventsByFile[path.Base(id.Module)][id.Name]; ok && v != 0 {
+		if v, ok := m.EventsByFile[path.Base(id.Module.Path)][id.Name]; ok && v != 0 {
 			return v, true
 		}
 	}
@@ -166,7 +166,7 @@ func (r *Registry) joinEditorWireIDs(ed *toolchain.EditorSnapshot) {
 	}
 	for i := range r.symbols {
 		id := r.symbols[i].ID
-		if id.Origin != OriginEditor {
+		if id.Module.Origin != OriginEditor {
 			continue
 		}
 		if id.Owner != "" {

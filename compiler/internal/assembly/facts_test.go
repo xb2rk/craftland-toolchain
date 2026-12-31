@@ -268,18 +268,18 @@ func TestDeriveFactsWalksAllShapes(t *testing.T) {
 // path: a property ref without registry/allocator cannot invent
 // numbers, so derivation reports instead of guessing.
 func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
-	owner := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindComponent, Name: "View"}
+	owner := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindComponent, Name: "View"}
 	e := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewPropertyRef(owner, "Title", false), Payload: &ir.MemberPayload{Name: "Title"}}
 	f := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: e}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("property without allocated IDs must diag")
 	}
-	ev := &ir.Expr{Kind: ir.ExprIdent, Ref: sema.NewEventValueRef(sema.SymbolID{Origin: sema.OriginProject, Module: "h.fcc", Kind: sema.KindEvent, Name: "Tick"}), Payload: &ir.IdentPayload{Name: "Tick"}}
+	ev := &ir.Expr{Kind: ir.ExprIdent, Ref: sema.NewEventValueRef(sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "h.fcc"}, Kind: sema.KindEvent, Name: "Tick"}), Payload: &ir.IdentPayload{Name: "Tick"}}
 	f2 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: ev}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f2}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("event without allocated ID must diag")
 	}
-	en := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewEnumValueRef(sema.SymbolID{Origin: sema.OriginProject, Module: "h.fcc", Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, dialect.LiteralValue{}, false), Payload: &ir.MemberPayload{Name: "Calm"}}
+	en := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewEnumValueRef(sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "h.fcc"}, Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, dialect.LiteralValue{}, false), Payload: &ir.MemberPayload{Name: "Calm"}}
 	f3 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: en}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f3}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("enum without allocated ID must diag")
@@ -337,11 +337,11 @@ func TestSymbolNumbersWireJoin(t *testing.T) {
 		},
 	})
 	nums := assembly.BuildSymbolTables(reg, alloc.New(dialect.IDFloor, nil)).ByNumber
-	compID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "Lib.fcc", Kind: sema.KindComponent, Name: "Entity"}
+	compID := sema.SymbolID{Module: sema.Module{Origin: sema.OriginBuiltin, Path: "Lib.fcc"}, Kind: sema.KindComponent, Name: "Entity"}
 	if got, ok := nums[10]; !ok || got != compID {
 		t.Errorf("SymbolNumbers[10] = %+v/%v, want Entity component", got, ok)
 	}
-	propID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "Lib.fcc", Kind: sema.KindField, Owner: "Entity", Name: "Title"}
+	propID := sema.SymbolID{Module: sema.Module{Origin: sema.OriginBuiltin, Path: "Lib.fcc"}, Kind: sema.KindField, Owner: "Entity", Name: "Title"}
 	if got, ok := nums[5555]; !ok || got != propID {
 		t.Errorf("SymbolNumbers[5555] = %+v/%v, want Entity.Title prop", got, ok)
 	}
@@ -356,8 +356,8 @@ func TestSymbolNumbersWireJoin(t *testing.T) {
 // nothing; generic List/Map type arguments register
 // nothing; entity views register their component.
 func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
-	rankSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindEnum, Name: "Rank"}
-	compSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindComponent, Name: "Thing"}
+	rankSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindEnum, Name: "Rank"}
+	compSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindComponent, Name: "Thing"}
 	const rankID = dialect.ID(424242)
 	const compID = dialect.ID(424243)
 	tables := assembly.SymbolTables{Joined: map[sema.SymbolID]dialect.ID{

@@ -50,7 +50,7 @@ func (r *Registry) sameMirrorNamed(want, actual TypeHandle) bool {
 		return false
 	}
 	wt, at := wp.Target, ap.Target
-	if wt.Origin != at.Origin || wt.Owner != "" || at.Owner != "" {
+	if wt.Module.Origin != at.Module.Origin || wt.Owner != "" || at.Owner != "" {
 		return false
 	}
 	if (wt.Kind == KindEnum) != (at.Kind == KindEnum) {

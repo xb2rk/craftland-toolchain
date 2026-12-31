@@ -101,7 +101,7 @@ func (c *checker) recordUnwalkedSignatures() {
 	saveMod := c.mod
 	for i := range c.reg.symbols {
 		s := &c.reg.symbols[i]
-		if s.ID.Owner != "" || s.ID.Origin == OriginProject {
+		if s.ID.Owner != "" || s.ID.Module.Origin == OriginProject {
 			continue
 		}
 		var sig ast.Signature
@@ -115,7 +115,7 @@ func (c *checker) recordUnwalkedSignatures() {
 		default:
 			continue
 		}
-		c.mod = moduleOf(s.ID)
+		c.mod = s.ID.Module
 		for _, prm := range sig.Params {
 			h, ok := c.resolveType(prm.Type)
 			if prm.Default != nil && ok {

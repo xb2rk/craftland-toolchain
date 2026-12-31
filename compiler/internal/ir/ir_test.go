@@ -282,8 +282,8 @@ func TestExprRefSlotCarriesSemaRef(t *testing.T) {
 		t.Fatalf("zero Expr.Ref must not Validate")
 	}
 	target := sema.SymbolID{
-		Origin: sema.OriginProject, Module: "project/Types.fcc",
-		Kind: sema.KindEnum, Name: "ScoreRank",
+		Module: sema.Module{Origin: sema.OriginProject, Path: "project/Types.fcc"},
+		Kind:   sema.KindEnum, Name: "ScoreRank",
 	}
 	e := ir.Expr{
 		Kind: ir.ExprIdent,

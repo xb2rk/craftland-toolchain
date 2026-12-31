@@ -79,7 +79,7 @@ func (c *checker) valueOf(e ast.Expr) CastValue {
 				// scalarCarrierOf cannot see.
 				base, hasBase = dialect.BuiltinEntity, true
 			}
-			return EnumItemValue(r.Type, base, hasBase, hasBase && base == dialect.BuiltinString, p.Enum.Origin == OriginEditor)
+			return EnumItemValue(r.Type, base, hasBase, hasBase && base == dialect.BuiltinString, p.Enum.Module.Origin == OriginEditor)
 		}
 	}
 	if lit, isLit := e.(*ast.LiteralExpr); isLit {

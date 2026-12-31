@@ -118,7 +118,7 @@ func (r *Registry) defineChainCycles(id SymbolID) bool {
 		if dom.Qualifier != "" || dom.Type.Kind != ast.TypeNamed {
 			return false
 		}
-		next, ok := r.resolveNamedByAttempts(moduleOf(id), dom.Type.Name, namedTypeAttempts)
+		next, ok := r.resolveNamedByAttempts(id.Module, dom.Type.Name, namedTypeAttempts)
 		if !ok {
 			return false
 		}
@@ -230,7 +230,7 @@ func (r *Registry) buildDeclIndex() {
 		if !ok {
 			continue
 		}
-		key := graphFirstKey{mod: moduleOf(s.ID), instance: !d.Static}
+		key := graphFirstKey{mod: s.ID.Module, instance: !d.Static}
 		if _, exists := r.graphFirst[key]; !exists {
 			r.graphFirst[key] = s.ID
 		}
@@ -275,7 +275,7 @@ func (r *Registry) ScalarCarrier(h TypeHandle) (dialect.BuiltinType, bool) {
 			seen[p.Target] = true
 			switch d := r.declOf(p.Target).(type) {
 			case *ast.EnumDecl:
-				base, ok := r.enumBaseHandle(d, moduleOf(p.Target))
+				base, ok := r.enumBaseHandle(d, p.Target.Module)
 				if !ok {
 					return 0, false
 				}
@@ -284,13 +284,13 @@ func (r *Registry) ScalarCarrier(h TypeHandle) (dialect.BuiltinType, bool) {
 				if d.Domain == nil {
 					return 0, false
 				}
-				parent, ok := r.ResolveType(moduleOf(p.Target), *d.Domain)
+				parent, ok := r.ResolveType(p.Target.Module, *d.Domain)
 				if !ok {
 					return 0, false
 				}
 				h = parent
 			case *ast.AliasDecl:
-				target, ok := r.aliasLeafHandle(d, moduleOf(p.Target))
+				target, ok := r.aliasLeafHandle(d, p.Target.Module)
 				if !ok {
 					return 0, false
 				}
@@ -378,5 +378,5 @@ func (r *Registry) nominalParentHandle(h TypeHandle) (TypeHandle, bool) {
 	if !ok || d.Domain == nil {
 		return TypeHandle{}, false
 	}
-	return r.ResolveType(moduleOf(p.Target), *d.Domain)
+	return r.ResolveType(p.Target.Module, *d.Domain)
 }

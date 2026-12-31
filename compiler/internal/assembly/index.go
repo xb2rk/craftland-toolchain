@@ -72,7 +72,7 @@ func BuildSymbolTables(reg *sema.Registry, al *alloc.Allocator) SymbolTables {
 	}
 	for _, sym := range reg.Symbols() {
 		if sym.ID.Kind == sema.KindComponent {
-			k := compOriginKey{origin: sym.ID.Origin, name: sym.ID.Name}
+			k := compOriginKey{origin: sym.ID.Module.Origin, name: sym.ID.Name}
 			if _, dup := t.CompByNameOrigin[k]; !dup {
 				t.CompByNameOrigin[k] = sym.ID
 			}
@@ -199,7 +199,7 @@ func BuildIndex(asms []emit.EmittedAssembly, ed *toolchain.EditorSnapshot, table
 		// the canonical component symbol (first part in the
 		// origin) carries the joined ID, not the member's
 		// own module.
-		ownerSym, ok := tables.CompByNameOrigin[compOriginKey{origin: sym.Origin, name: sym.Owner}]
+		ownerSym, ok := tables.CompByNameOrigin[compOriginKey{origin: sym.Module.Origin, name: sym.Owner}]
 		if !ok {
 			continue
 		}

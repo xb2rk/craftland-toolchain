@@ -63,7 +63,7 @@ func TestResolveTypeHandles(t *testing.T) {
 	}
 	// Builtin enum resolves through the prelude fallback.
 	h = resolveOK(t, reg, from, namedType("BuiltinEnum"))
-	if p, ok := h.Payload.(*NamedTypePayload); !ok || p.Target.Origin != OriginBuiltin {
+	if p, ok := h.Payload.(*NamedTypePayload); !ok || p.Target.Module.Origin != OriginBuiltin {
 		t.Fatalf("BuiltinEnum handle = %+v", h.Payload)
 	}
 	// Unknown names are invalid handles, never guesses.
@@ -379,8 +379,8 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 		t.Errorf("string must accept string|int alias actual (string rule before alias expansion)")
 	}
 	ed := resolveOK(t, reg2, from2, namedType("EdEnum"))
-	if p := ed.Payload.(*NamedTypePayload); p.Target.Origin != OriginEditor {
-		t.Errorf("EdEnum origin = %v, want editor prelude", p.Target.Origin)
+	if p := ed.Payload.(*NamedTypePayload); p.Target.Module.Origin != OriginEditor {
+		t.Errorf("EdEnum origin = %v, want editor prelude", p.Target.Module.Origin)
 	}
 }
 

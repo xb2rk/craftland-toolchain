@@ -77,7 +77,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	floatT := scalar(dialect.BuiltinFloat)
 	vec3T := scalar(dialect.BuiltinVector3)
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(withMirror(propRegistry(), stmtMirror()).APIID)}
-	mainGraphID := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Main.fcg", Kind: sema.KindGraph, Name: "Main"}
+	mainGraphID := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Main.fcg"}, Kind: sema.KindGraph, Name: "Main"}
 
 	mk := func(target *ir.Expr, op ir.AssignOp, value *ir.Expr) ir.Func {
 		return ir.Func{
@@ -300,7 +300,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	// Tuple field compound -> $modify temp + write. The base
 	// operand carries the tuple type; the tuple header file in
 	// the file set registers its layout.
-	pairSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "Pair"}
+	pairSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindTuple, Name: "Pair"}
 	tfTarget.Payload.(*ir.MemberPayload).Object = localIdent("p", 1,
 		ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: pairSym, Name: "Pair"}, IDs: ir.TypeIDs{Declared: 888, HasDeclared: true}}, sp(3, 3))
 	tupleFile := &ir.File{
@@ -344,7 +344,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 // declaration order with zero-fill for unwritten fields.
 func TestEmitTupleValueDeclOrder(t *testing.T) {
 	intT := intType()
-	pairSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "Pair"}
+	pairSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindTuple, Name: "Pair"}
 	pairType := ir.TypeRef{
 		Class:   ir.TypeNamed,
 		Payload: &ir.NamedTypePayload{Symbol: pairSym, Name: "Pair"},

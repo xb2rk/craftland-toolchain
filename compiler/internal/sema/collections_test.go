@@ -92,7 +92,7 @@ func TestIndexVerdicts(t *testing.T) {
 func TestConstructorFits(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	i := sc(dialect.BuiltinInt)
-	newList := SymbolID{Origin: OriginBuiltin, Module: "List.fcc", Kind: KindFunc, Name: "New"}
+	newList := SymbolID{Module: Module{Origin: OriginBuiltin, Path: "List.fcc"}, Kind: KindFunc, Name: "New"}
 	if !reg.ConstructorFits(listTypeOf(i), newList) {
 		t.Errorf("List.New must fit List<int>")
 	}
@@ -105,7 +105,7 @@ func TestConstructorFits(t *testing.T) {
 		t.Errorf("List.Clone must not fit constructor rule")
 	}
 	src := newList
-	src.Origin = OriginProject
+	src.Module.Origin = OriginProject
 	if reg.ConstructorFits(listTypeOf(i), src) {
 		t.Errorf("source candidate must not fit")
 	}

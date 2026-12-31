@@ -328,8 +328,8 @@ func (l *lowerer) callExpr(node ast.Node, callee ast.Expr, args []ast.Expr) *ir.
 		if cp, ok := rv.Ref.Payload.(*sema.CallRefPayload); ok && cp.HasTarget {
 			// D3 stamp: builtin call targets carry their joined
 			// stock API ID on the payload; emit never re-resolves.
-			if cp.Target.Origin == sema.OriginBuiltin {
-				if id, ok3 := l.reg.APIID(cp.Target.Module, cp.Target.Name); ok3 {
+			if cp.Target.Module.Origin == sema.OriginBuiltin {
+				if id, ok3 := l.reg.APIID(cp.Target.Module.Path, cp.Target.Name); ok3 {
 					p.APIID, p.HasAPIID = id, true
 				}
 			}

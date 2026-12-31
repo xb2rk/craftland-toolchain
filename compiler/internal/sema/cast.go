@@ -302,7 +302,7 @@ func (r *Registry) enumElementHandle(h TypeHandle) (TypeHandle, bool) {
 	if !ok {
 		return TypeHandle{}, false
 	}
-	return r.enumBaseHandle(d, moduleOf(p.Target))
+	return r.enumBaseHandle(d, p.Target.Module)
 }
 
 // enumStorageCarrier is enumScalar: only int/string storage.
@@ -435,7 +435,7 @@ func ruleCastEnumAccepts(r *Registry, target TypeHandle, value CastValue) (CastR
 // call args, and graph-field writes reject the same value.
 func (r *Registry) acceptsValue(target TypeHandle, arg CastValue) bool {
 	p, ok := target.Payload.(*NamedTypePayload)
-	if !ok || p.Target.Origin != OriginBuiltin {
+	if !ok || p.Target.Module.Origin != OriginBuiltin {
 		return false
 	}
 	var decs []ast.Decorator
@@ -447,7 +447,7 @@ func (r *Registry) acceptsValue(target TypeHandle, arg CastValue) bool {
 	default:
 		return false
 	}
-	from := moduleOf(p.Target)
+	from := p.Target.Module
 	for _, dec := range decs {
 		if dec.Kind != ast.DecoratorAccept {
 			continue
@@ -486,7 +486,7 @@ func runtimeCastTarget(h TypeHandle) bool {
 		case KindAlias, KindEnum, KindFuncPoint:
 			return true
 		case KindType:
-			return p.Target.Origin == OriginBuiltin
+			return p.Target.Module.Origin == OriginBuiltin
 		}
 	}
 	return false

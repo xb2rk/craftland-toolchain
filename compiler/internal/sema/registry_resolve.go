@@ -67,7 +67,7 @@ func (r *Registry) Entries(kind Kind, name string) []Entry {
 	var out []Entry
 	for _, idx := range r.entries[declKey{kind, name}] {
 		s := r.symbols[idx]
-		out = append(out, Entry{Module: moduleOf(s.ID), Symbol: s})
+		out = append(out, Entry{Module: s.ID.Module, Symbol: s})
 	}
 	return out
 }
@@ -200,11 +200,11 @@ func (r *Registry) Resolve(from Module, origin Origin, kind Kind, qualified stri
 	var imported, fallback []Symbol
 	for _, idx := range r.entries[declKey{kind, name}] {
 		s := r.symbols[idx]
-		if s.ID.Origin != origin {
+		if s.ID.Module.Origin != origin {
 			continue
 		}
 		switch {
-		case r.Visible(from, moduleOf(s.ID), qualifier, name):
+		case r.Visible(from, s.ID.Module, qualifier, name):
 			imported = append(imported, s)
 		case prelude && qualifier == "" && r.PreludeEligible(from.Origin, origin, kind):
 			fallback = append(fallback, s)

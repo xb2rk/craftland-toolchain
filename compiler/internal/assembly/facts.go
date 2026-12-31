@@ -372,7 +372,7 @@ func namedEnum(t ir.TypeRef) (sema.SymbolID, bool) {
 // project enums use the joined table, falling back to an
 // allocated declared stamp.
 func (d *factDeriver) enumWireID(sym sema.SymbolID, t ir.TypeRef) (dialect.ID, bool) {
-	if sym.Origin == sema.OriginEditor {
+	if sym.Module.Origin == sema.OriginEditor {
 		wid, ok := d.wire[sym]
 		return wid, ok && wid.IsAllocated()
 	}
@@ -517,7 +517,7 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 		// allocated-range wire ID: EResKeyEffect (741421)
 		// is in stock manifests, EResCSV (negative snapshot
 		// ID) is not.
-		if p.Enum.Origin == sema.OriginEditor {
+		if p.Enum.Module.Origin == sema.OriginEditor {
 			wid, ok := d.wire[p.Enum]
 			if !ok || !wid.IsAllocated() {
 				return

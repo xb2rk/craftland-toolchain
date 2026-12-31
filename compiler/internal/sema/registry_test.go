@@ -155,8 +155,8 @@ func TestRegistryResolveAmbiguity(t *testing.T) {
 	if res.Status != LookupFound {
 		t.Fatalf("qualified A.Widget = %+v, want Found", res.Status)
 	}
-	if res.Symbol.ID.Module != "project/AmbA.fcc" || res.Symbol.ID.Name != "Widget" ||
-		res.Symbol.ID.Kind != KindComponent || res.Symbol.ID.Origin != OriginProject {
+	if res.Symbol.ID.Module.Path != "project/AmbA.fcc" || res.Symbol.ID.Name != "Widget" ||
+		res.Symbol.ID.Kind != KindComponent || res.Symbol.ID.Module.Origin != OriginProject {
 		t.Fatalf("qualified symbol identity = %+v", res.Symbol.ID)
 	}
 }
@@ -287,7 +287,7 @@ func TestRegistryStringForms(t *testing.T) {
 			t.Errorf("LookupStatus(%d).String() = %q, want %q", s, s.String(), want)
 		}
 	}
-	id := SymbolID{Origin: OriginProject, Module: "project/Types.fcc", Kind: KindComponent, Name: "ScoreView"}
+	id := SymbolID{Module: Module{Origin: OriginProject, Path: "project/Types.fcc"}, Kind: KindComponent, Name: "ScoreView"}
 	if id.String() != "project/project/Types.fcc/component/ScoreView" {
 		t.Errorf("SymbolID.String() = %q", id.String())
 	}
@@ -792,10 +792,10 @@ partial component Player {
 	editorOwner := entries[0].Symbol.ID
 	builtinOwner := entries[0].Symbol.ID
 	for _, e := range entries {
-		if e.Symbol.ID.Origin == OriginEditor {
+		if e.Symbol.ID.Module.Origin == OriginEditor {
 			editorOwner = e.Symbol.ID
 		}
-		if e.Symbol.ID.Origin == OriginBuiltin {
+		if e.Symbol.ID.Module.Origin == OriginBuiltin {
 			builtinOwner = e.Symbol.ID
 		}
 	}
@@ -803,8 +803,8 @@ partial component Player {
 	if !ok || fd == nil {
 		t.Fatalf("FieldDecl must find builtin HP from editor owner")
 	}
-	if declOwner.Origin != OriginBuiltin {
-		t.Fatalf("HP declaring owner origin = %v, want builtin", declOwner.Origin)
+	if declOwner.Module.Origin != OriginBuiltin {
+		t.Fatalf("HP declaring owner origin = %v, want builtin", declOwner.Module.Origin)
 	}
 	if p := reg.FieldPlatform(editorOwner, "HP"); p != PlatformServer {
 		t.Fatalf("FieldPlatform(HP) = %v, want server", p)

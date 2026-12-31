@@ -134,8 +134,8 @@ func TestTupleLiteralPlan(t *testing.T) {
 
 func TestDefaultGuard(t *testing.T) {
 	g := newDefaultGuard()
-	a := SymbolID{Origin: OriginProject, Module: "m.fcc", Kind: KindTuple, Name: "A"}
-	b := SymbolID{Origin: OriginProject, Module: "m.fcc", Kind: KindTuple, Name: "B"}
+	a := SymbolID{Module: Module{Origin: OriginProject, Path: "m.fcc"}, Kind: KindTuple, Name: "A"}
+	b := SymbolID{Module: Module{Origin: OriginProject, Path: "m.fcc"}, Kind: KindTuple, Name: "B"}
 	if !g.Enter(a) {
 		t.Fatal("first enter must succeed")
 	}

@@ -34,7 +34,7 @@ func (r *Registry) graphInModule(mod Module, instance bool) (SymbolID, bool) {
 	}
 	for i := range r.symbols {
 		s := &r.symbols[i]
-		if s.ID.Kind != KindGraph || s.ID.Owner != "" || moduleOf(s.ID) != mod {
+		if s.ID.Kind != KindGraph || s.ID.Owner != "" || s.ID.Module != mod {
 			continue
 		}
 		d, ok := r.declOf(s.ID).(*ast.GraphDecl)
@@ -130,7 +130,7 @@ func (r *Registry) ResolvePartImportGraph(from Module, qualifier string) (GraphT
 	}
 	for _, idx := range r.entries[declKey{KindGraph, name}] {
 		s := r.symbols[idx]
-		if moduleOf(s.ID) != target {
+		if s.ID.Module != target {
 			continue
 		}
 		if d, ok := r.declOf(s.ID).(*ast.DeclareGraphDecl); ok {
@@ -146,7 +146,7 @@ func (r *Registry) graphNamed(mod Module, name string, instance bool) (SymbolID,
 	// per graph reference were a top checker cost).
 	for _, idx := range r.entries[declKey{KindGraph, name}] {
 		s := &r.symbols[idx]
-		if s.ID.Owner != "" || moduleOf(s.ID) != mod {
+		if s.ID.Owner != "" || s.ID.Module != mod {
 			continue
 		}
 		d, ok := r.declOf(s.ID).(*ast.GraphDecl)
@@ -159,7 +159,7 @@ func (r *Registry) graphNamed(mod Module, name string, instance bool) (SymbolID,
 	}
 	for i := range r.symbols {
 		s := &r.symbols[i]
-		if s.ID.Kind != KindGraph || s.ID.Name != name || moduleOf(s.ID) != mod {
+		if s.ID.Kind != KindGraph || s.ID.Name != name || s.ID.Module != mod {
 			continue
 		}
 		d, ok := r.declOf(s.ID).(*ast.GraphDecl)

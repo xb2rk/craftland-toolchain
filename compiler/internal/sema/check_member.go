@@ -322,7 +322,7 @@ func (c *checker) fieldOf(owner SymbolID, name string) (TypeHandle, bool) {
 	if !ok {
 		return TypeHandle{}, false
 	}
-	return c.reg.ResolveTypeFull(moduleOf(declOwner), *fd.Type)
+	return c.reg.ResolveTypeFull(declOwner.Module, *fd.Type)
 }
 
 func (c *checker) ruleMemberTypeHead(v *ast.MemberExpr, expected *TypeHandle) (TypeHandle, bool) {
@@ -345,7 +345,7 @@ func (c *checker) ruleMemberTypeHead(v *ast.MemberExpr, expected *TypeHandle) (T
 	}
 	switch target.Kind {
 	case KindGraph:
-		tgt := GraphTarget{Module: moduleOf(target), Graph: target}
+		tgt := GraphTarget{Module: target.Module, Graph: target}
 		if d, ok2 := c.reg.declOf(target).(*ast.GraphDecl); ok2 {
 			tgt.Static = d.Static
 		}
@@ -448,7 +448,7 @@ func (c *checker) memberOfNamed(v *ast.MemberExpr, target SymbolID, receiver ast
 			return ft, true
 		}
 	case KindGraph:
-		tgt := GraphTarget{Module: moduleOf(target), Graph: target}
+		tgt := GraphTarget{Module: target.Module, Graph: target}
 		if d, ok := c.reg.declOf(target).(*ast.GraphDecl); ok {
 			tgt.Static = d.Static
 		}

@@ -109,11 +109,11 @@ func (r *Registry) IndexVerdictOf(base TypeHandle, key CastValue) IndexVerdict {
 // family.
 func (r *Registry) ConstructorFits(typ TypeHandle, target SymbolID) bool {
 	fam, _, _, ok := r.Decompose(typ)
-	if !ok || target.Origin != OriginBuiltin || target.Kind != KindFunc || target.Name != "New" {
+	if !ok || target.Module.Origin != OriginBuiltin || target.Kind != KindFunc || target.Name != "New" {
 		return false
 	}
 	spec, ok := CollectionABISpec(fam)
-	return ok && target.Module == spec.Library
+	return ok && target.Module.Path == spec.Library
 }
 
 // valueConstructorFits reports whether arg is a fresh

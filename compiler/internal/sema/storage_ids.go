@@ -159,7 +159,7 @@ func (r *Registry) returnID(h TypeHandle, set dialect.TypeIDs) (dialect.ID, bool
 		}
 	case *NamedTypePayload:
 		if p.Target.Kind == KindEnum {
-			if p.Target.Origin == OriginProject {
+			if p.Target.Module.Origin == OriginProject {
 				if set.HasDeclared {
 					return set.Declared, true
 				}
@@ -246,10 +246,10 @@ func (r *Registry) entityReturnKey(p *GenericTypePayload) (string, bool) {
 	}
 	t := np.Target
 	if t.Kind == KindGraph {
-		return entityDerivedKey(t.Module, t.Name), true
+		return entityDerivedKey(t.Module.Path, t.Name), true
 	}
-	if t.Origin == OriginProject {
-		return entityDerivedKey(t.Module, t.Name), true
+	if t.Module.Origin == OriginProject {
+		return entityDerivedKey(t.Module.Path, t.Name), true
 	}
 	wid, ok := r.WireID(t)
 	if !ok || wid == 0 {
@@ -299,14 +299,14 @@ type ReturnClassOracle interface {
 func (r *Registry) BuiltinReturnClasses() map[uint64]string {
 	out := map[uint64]string{}
 	for _, s := range r.Symbols() {
-		if s.ID.Origin != OriginBuiltin || s.ID.Kind != KindFunc {
+		if s.ID.Module.Origin != OriginBuiltin || s.ID.Kind != KindFunc {
 			continue
 		}
 		fd, ok := s.Decl.(*ast.FuncDecl)
 		if !ok || fd.Sig.Result == nil {
 			continue
 		}
-		h, ok := r.ResolveType(r.SourceModule(s.ID.Module), *fd.Sig.Result)
+		h, ok := r.ResolveType(r.SourceModule(s.ID.Module.Path), *fd.Sig.Result)
 		if !ok {
 			continue
 		}
@@ -314,7 +314,7 @@ func (r *Registry) BuiltinReturnClasses() map[uint64]string {
 		if !ok {
 			continue
 		}
-		if op, ok := r.APIID(string(s.ID.Module), s.ID.Name); ok && op != 0 {
+		if op, ok := r.APIID(s.ID.Module.Path, s.ID.Name); ok && op != 0 {
 			out[op.Uint64()] = key
 		}
 	}
@@ -328,14 +328,14 @@ func (r *Registry) BuiltinReturnClasses() map[uint64]string {
 func (r *Registry) DeclaredReturnClasses() map[string]string {
 	out := map[string]string{}
 	for _, s := range r.Symbols() {
-		if s.ID.Origin != OriginProject || s.ID.Kind != KindFunc {
+		if s.ID.Module.Origin != OriginProject || s.ID.Kind != KindFunc {
 			continue
 		}
 		fd, ok := s.Decl.(*ast.FuncDecl)
 		if !ok || fd.Sig.Result == nil {
 			continue
 		}
-		h, ok := r.ResolveType(r.SourceModule(s.ID.Module), *fd.Sig.Result)
+		h, ok := r.ResolveType(r.SourceModule(s.ID.Module.Path), *fd.Sig.Result)
 		if !ok {
 			continue
 		}

@@ -173,7 +173,7 @@ func (l *lowerer) numericID(h sema.TypeHandle, target sema.SymbolID) (dialect.ID
 	if ok {
 		return id, true, false
 	}
-	return 0, false, target.Origin == sema.OriginProject
+	return 0, false, target.Module.Origin == sema.OriginProject
 }
 
 // convertAlias renders an alias declaration's type expression

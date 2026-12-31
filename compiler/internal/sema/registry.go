@@ -61,14 +61,14 @@ const (
 )
 
 // SymbolID is the structural identity of one declaration:
-// (origin, module, kind, owner, name). Owner qualifies members
-// nested in a graph/tuple/component/declare-graph; it is the
-// owner's bare name (module+origin in the same ID disambiguate
-// same-named owners). Type identity never derives from reparsed
+// (module, kind, owner, name), where Module carries origin
+// + path. Owner qualifies members nested in a
+// graph/tuple/component/declare-graph; it is the owner's
+// bare name (the embedded module disambiguates same-named
+// owners). Type identity never derives from reparsed
 // spelling beyond this key.
 type SymbolID struct {
-	Origin Origin
-	Module string
+	Module Module
 	Kind   Kind
 	Owner  string
 	Name   string
@@ -79,7 +79,7 @@ type SymbolID struct {
 // named symbols are built from this form,
 // so the format is part of the ID contract, not display text.
 func (id SymbolID) String() string {
-	s := id.Origin.String() + "/" + id.Module + "/" + id.Kind.String() + "/"
+	s := id.Module.Origin.String() + "/" + id.Module.Path + "/" + id.Kind.String() + "/"
 	if id.Owner != "" {
 		s += id.Owner + "."
 	}
@@ -222,7 +222,7 @@ func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *
 				if !ok || name == "" {
 					continue
 				}
-				id := SymbolID{Origin: origin, Module: f.Path, Kind: kind, Name: name}
+				id := SymbolID{Module: mod, Kind: kind, Name: name}
 				if kind == KindComponent || kind == KindEnum {
 					if canon, merged := si.continuation(kind, name, d); merged {
 						id = canon
@@ -231,7 +231,7 @@ func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *
 							if !mok || mname == "" {
 								continue
 							}
-							mid := SymbolID{Origin: origin, Module: f.Path, Kind: mkind, Owner: name, Name: mname}
+							mid := SymbolID{Module: mod, Kind: mkind, Owner: name, Name: mname}
 							r.symbols = append(r.symbols, Symbol{ID: mid, Decl: m})
 							r.members[id] = append(r.members[id], len(r.symbols)-1)
 						}
@@ -250,7 +250,7 @@ func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *
 					if !mok || mname == "" {
 						continue
 					}
-					mid := SymbolID{Origin: origin, Module: f.Path, Kind: mkind, Owner: name, Name: mname}
+					mid := SymbolID{Module: mod, Kind: mkind, Owner: name, Name: mname}
 					r.symbols = append(r.symbols, Symbol{ID: mid, Decl: m})
 					r.members[id] = append(r.members[id], len(r.symbols)-1)
 				}
@@ -363,5 +363,3 @@ func memberDecls(d ast.Decl) []ast.Node {
 	}
 	return nil
 }
-
-func moduleOf(id SymbolID) Module { return Module{Origin: id.Origin, Path: id.Module} }

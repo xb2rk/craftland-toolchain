@@ -33,7 +33,7 @@ func SameComponent(a, b SymbolID) bool {
 func (r *Registry) FieldDecl(owner SymbolID, name string) (SymbolID, *ast.FieldDecl, bool) {
 	if owner.Kind == KindComponent {
 		for _, e := range r.ComponentEntries(owner.Name) {
-			if moduleOf(e.ID).Origin != owner.Origin {
+			if e.ID.Module.Origin != owner.Module.Origin {
 				continue
 			}
 			if fd, ok := r.fieldDeclIn(e.ID, name); ok {
@@ -41,7 +41,7 @@ func (r *Registry) FieldDecl(owner SymbolID, name string) (SymbolID, *ast.FieldD
 			}
 		}
 		for _, e := range r.ComponentEntries(owner.Name) {
-			if moduleOf(e.ID).Origin == owner.Origin {
+			if e.ID.Module.Origin == owner.Module.Origin {
 				continue
 			}
 			if fd, ok := r.fieldDeclIn(e.ID, name); ok {
@@ -122,7 +122,7 @@ func (r *Registry) computeComponentBases(name string) []TypeHandle {
 				continue
 			}
 			for _, bt := range dec.Types {
-				if h, ok := r.ResolveType(moduleOf(e.ID), bt); ok {
+				if h, ok := r.ResolveType(e.ID.Module, bt); ok {
 					out = append(out, h)
 				}
 			}

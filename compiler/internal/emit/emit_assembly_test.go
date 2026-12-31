@@ -394,7 +394,7 @@ func TestEmitAssemblyPresence(t *testing.T) {
 // ElemCarrier, with items encoded in the carrier shape.
 func TestEmitAssemblyEnumCarrierPins(t *testing.T) {
 	sym := func(name string) sema.SymbolID {
-		return sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindEnum, Name: name}
+		return sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindEnum, Name: name}
 	}
 	header := func(name string, id dialect.ID, carrier dialect.BuiltinType, members []ir.EnumMemberIR) ir.HeaderDecl {
 		return ir.HeaderDecl{
@@ -491,7 +491,7 @@ func TestEmitAssemblyGenericPostOrder(t *testing.T) {
 	outerMap := genRefForTest(ir.FamilyMap, 8002, strT, innerMap)
 	listInt := genRefForTest(ir.FamilyList, 8003, intT)
 	outer2 := genRefForTest(ir.FamilyMap, 8004, strT, listInt)
-	tupleSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "T"}
+	tupleSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindTuple, Name: "T"}
 	fld := func(name string, typRef ir.TypeRef, pid dialect.ID) ir.Field {
 		typ := typRef
 		return ir.Field{Name: name, NameSpan: sp(2, 3), Type: &typ, Span: sp(2, 3), PropID: pid, HasPropID: true}
@@ -538,8 +538,8 @@ func TestEmitAssemblyGenericComponentFirstGrouping(t *testing.T) {
 	boolT := scalar(dialect.BuiltinBool)
 	mapSI := genRefForTest(ir.FamilyMap, 8001, strT, intT)
 	listB := genRefForTest(ir.FamilyList, 8002, boolT)
-	compSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindComponent, Name: "C"}
-	tupleSym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "T"}
+	compSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindComponent, Name: "C"}
+	tupleSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindTuple, Name: "T"}
 	fld := func(name string, typRef ir.TypeRef, pid dialect.ID) ir.Field {
 		typ := typRef
 		return ir.Field{Name: name, NameSpan: sp(2, 3), Type: &typ, Span: sp(2, 3), PropID: pid, HasPropID: true}
@@ -591,7 +591,7 @@ func TestEmitAssemblyAliasLeafProjections(t *testing.T) {
 	named := func(origin sema.Origin, kind sema.Kind, name string, storage, declared dialect.ID) ir.TypeRef {
 		return ir.TypeRef{
 			Class:   ir.TypeNamed,
-			Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Origin: origin, Module: "Assets/Types.fcc", Kind: kind, Name: name}, Name: name},
+			Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Module: sema.Module{Origin: origin, Path: "Assets/Types.fcc"}, Kind: kind, Name: name}, Name: name},
 			IDs:     ir.TypeIDs{Storage: storage, HasStorage: true, Declared: declared, HasDeclared: true},
 		}
 	}
@@ -604,7 +604,7 @@ func TestEmitAssemblyAliasLeafProjections(t *testing.T) {
 	alias := func(name string, id dialect.ID, leaf ir.TypeRef) ir.HeaderDecl {
 		return ir.HeaderDecl{
 			Kind: ir.HeaderAlias, Name: name, SymbolID: id, HasSymbol: true,
-			Symbol:  sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindAlias, Name: name},
+			Symbol:  sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindAlias, Name: name},
 			Module:  "Assets/Types.fcc",
 			Payload: &ir.AliasHeaderPayload{Type: leaf},
 		}

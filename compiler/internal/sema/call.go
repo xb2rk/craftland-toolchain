@@ -195,7 +195,7 @@ func acceptCallMode(c Candidate, mode CallMode, ctx MatchContext) bool {
 		// sync context rejects (Error_FuncDefMissAsync);
 		// user async funcs spawn from sync contexts
 		// (probes 2026-12-30 a10/a11).
-		return c.Async && (ctx.AsyncContext || c.Target.Origin != OriginBuiltin)
+		return c.Async && (ctx.AsyncContext || c.Target.Module.Origin != OriginBuiltin)
 	case CallWait:
 		return c.Async && ctx.AsyncContext
 	case CallExpression:
@@ -246,7 +246,7 @@ func (r *Registry) VisibleBuiltinCandidates(from Module, name string, cands []Ca
 // defaults (GRAMMAR §6.3), so non-literal defaults fail to
 // fill during matching, as in.
 func (r *Registry) CandidateFromDecl(target SymbolID) (Candidate, bool) {
-	from := moduleOf(target)
+	from := target.Module
 	var sig ast.Signature
 	var async bool
 	var platform Platform
@@ -264,7 +264,7 @@ func (r *Registry) CandidateFromDecl(target SymbolID) (Candidate, bool) {
 	default:
 		return Candidate{}, false
 	}
-	cand := Candidate{Target: target, HasTarget: true, Module: target.Module, Async: async, Platform: platform}
+	cand := Candidate{Target: target, HasTarget: true, Module: target.Module.Path, Async: async, Platform: platform}
 	for _, p := range sig.Params {
 		h, ok := r.ResolveType(from, p.Type)
 		if !ok {

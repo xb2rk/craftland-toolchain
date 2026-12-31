@@ -21,11 +21,11 @@ func spP(path string, line, col int) contract.Span {
 }
 
 var (
-	otherGraphID = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Other.fcg", Kind: sema.KindGraph, Name: "Other"}
-	pingID       = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Other.fcg", Kind: sema.KindFunc, Owner: "Other", Name: "Ping"}
-	bumpID       = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Main.fcg", Kind: sema.KindFunc, Owner: "Main", Name: "Bump"}
-	viewCompID   = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindComponent, Name: "View"}
-	moodEnumID   = sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindEnum, Name: "Mood"}
+	otherGraphID = sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Other.fcg"}, Kind: sema.KindGraph, Name: "Other"}
+	pingID       = sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Other.fcg"}, Kind: sema.KindFunc, Owner: "Other", Name: "Ping"}
+	bumpID       = sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Main.fcg"}, Kind: sema.KindFunc, Owner: "Main", Name: "Bump"}
+	viewCompID   = sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindComponent, Name: "View"}
+	moodEnumID   = sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindEnum, Name: "Mood"}
 )
 
 // mirrorReg builds a bare registry carrying m as its mirror
@@ -224,7 +224,7 @@ func TestEmitCallShapes(t *testing.T) {
 		t.Errorf("graph declpos = %q", dp)
 	}
 	// Builtin call -> mirror API id directly.
-	builtinID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "Lib.fcc", Kind: sema.KindFunc, Name: "BuiltinAdd"}
+	builtinID := sema.SymbolID{Module: sema.Module{Origin: sema.OriginBuiltin, Path: "Lib.fcc"}, Kind: sema.KindFunc, Name: "BuiltinAdd"}
 	calleeBuiltin := identE("BuiltinAdd", -1, sema.NewFuncValueRef(builtinID, -1), ft, sp(4, 3))
 	builtinCall := mkCall(calleeBuiltin, builtinID, true, sema.CallPlain)
 	builtinCall.Payload.(*ir.CallPayload).APIID, builtinCall.Payload.(*ir.CallPayload).HasAPIID = 9001, true
@@ -498,7 +498,7 @@ func TestEmitValueKinds(t *testing.T) {
 	defineStr := ir.TypeRef{
 		Class: ir.TypeNamed, Scalar: dialect.ScalarString, ScalarCarrier: dialect.BuiltinString,
 		Payload: &ir.NamedTypePayload{
-			Symbol: sema.SymbolID{Origin: sema.OriginBuiltin, Module: "StdLibrary.fcc", Kind: sema.KindType, Name: "MaterialID"},
+			Symbol: sema.SymbolID{Module: sema.Module{Origin: sema.OriginBuiltin, Path: "StdLibrary.fcc"}, Kind: sema.KindType, Name: "MaterialID"},
 			Name:   "MaterialID",
 		},
 	}
@@ -522,7 +522,7 @@ func TestEmitValueKinds(t *testing.T) {
 		t.Errorf("cast float->float = %v, want float32 1.5 kept", fb)
 	}
 	// Typeof -> boxed type id.
-	named := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Score.fcc", Kind: sema.KindType, Name: "Score"}, Name: "Score"}, IDs: ir.TypeIDs{Declared: 777, HasDeclared: true}}
+	named := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Score.fcc"}, Kind: sema.KindType, Name: "Score"}, Name: "Score"}, IDs: ir.TypeIDs{Declared: 777, HasDeclared: true}}
 	typeofE := &ir.Expr{
 		Kind: ir.ExprTypeof, Span: sp(4, 3), Type: scalar(dialect.BuiltinTypeType), HasType: true,
 		Payload: &ir.TypeofPayload{Target: named},
@@ -606,7 +606,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	}
 	// Event value via allocated space.
 	al := alloc.New(dialect.IDFloor, nil)
-	eventID := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Main.fcg", Kind: sema.KindEvent, Name: "Pulse"}
+	eventID := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Main.fcg"}, Kind: sema.KindEvent, Name: "Pulse"}
 	allocID := al.Allocate(alloc.SpaceEvent, eventID.String())
 	al.FreezeTypes()
 	evReg := mirrorReg(testMirror())
@@ -841,7 +841,7 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 // compile (-d) keeps them verbatim.
 func TestEmitStrippedLogAPIDebugGate(t *testing.T) {
 	intT := intType()
-	logID := sema.SymbolID{Origin: sema.OriginBuiltin, Module: "StdLibrary.fcc", Kind: sema.KindFunc, Name: "LogWarning"}
+	logID := sema.SymbolID{Module: sema.Module{Origin: sema.OriginBuiltin, Path: "StdLibrary.fcc"}, Kind: sema.KindFunc, Name: "LogWarning"}
 	mkCall := func() *ir.Expr {
 		callee := identE("LogWarning", -1, sema.Ref{}, intT, sp(4, 3))
 		return &ir.Expr{

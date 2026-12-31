@@ -409,7 +409,7 @@ func TestCandidateFromDecl(t *testing.T) {
 	}
 	// Unknown targets fail closed.
 	if _, ok := reg2.CandidateFromDecl(SymbolID{
-		Origin: OriginProject, Module: "project/H.fcc", Kind: KindFunc, Name: "Nope",
+		Module: Module{Origin: OriginProject, Path: "project/H.fcc"}, Kind: KindFunc, Name: "Nope",
 	}); ok {
 		t.Errorf("unknown decl must not build a candidate")
 	}
@@ -417,7 +417,7 @@ func TestCandidateFromDecl(t *testing.T) {
 
 func TestRefCallPayload(t *testing.T) {
 	intH := ScalarType(dialect.BuiltinInt)
-	target := SymbolID{Origin: OriginProject, Module: "project/Types.fcc", Kind: KindFunc, Owner: "G", Name: "Run"}
+	target := SymbolID{Module: Module{Origin: OriginProject, Path: "project/Types.fcc"}, Kind: KindFunc, Owner: "G", Name: "Run"}
 	ref := NewCallRef(target, true, CallStart, intH, true)
 	if ref.Kind != RefCall || !ref.Validate() {
 		t.Fatalf("call ref = %+v kind=%v", ref, ref.Kind)

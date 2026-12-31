@@ -150,11 +150,11 @@ func (b *builder) emitIdentValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			return wire.VarValueInt64(0)
 		case sema.RefGraphRef:
 			if pl, ok := e.Ref.Payload.(*sema.GraphRefPayload); ok {
-				return wire.VarValueString(b.graphID(pl.Target.Module))
+				return wire.VarValueString(b.graphID(pl.Target.Module.Path))
 			}
 		case sema.RefFuncValue:
 			if pl, ok := e.Ref.Payload.(*sema.FuncValueRefPayload); ok {
-				return b.funcPointValueMsg(nil, pl.Target.Module, b.funcSlotOf(pl.Target, pl.Slot))
+				return b.funcPointValueMsg(nil, pl.Target.Module.Path, b.funcSlotOf(pl.Target, pl.Slot))
 			}
 		case sema.RefTypeName:
 			return wire.BoxedInt64Value(b.typeLiteralID(e.Type))
@@ -170,7 +170,7 @@ func (b *builder) emitIdentValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 // funcSlotOf prefers the recorded slot; the graph-func index
 // is authoritative when present.
 func (b *builder) funcSlotOf(target sema.SymbolID, recorded int) int {
-	if fi, ok := b.graphFuncs[target.Module][target.Name]; ok {
+	if fi, ok := b.graphFuncs[target.Module.Path][target.Name]; ok {
 		return fi.slot
 	}
 	return recorded

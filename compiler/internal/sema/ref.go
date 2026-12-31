@@ -233,7 +233,7 @@ var _ RefPayload = (*GraphFieldRefPayload)(nil)
 // the recording call site believed.
 func NewGraphFieldRef(target SymbolID, field string, editor bool) Ref {
 	return Ref{Kind: RefGraphField, Payload: &GraphFieldRefPayload{
-		Target: target, Field: field, Editor: editor || target.Origin == OriginEditor,
+		Target: target, Field: field, Editor: editor || target.Module.Origin == OriginEditor,
 	}}
 }
 

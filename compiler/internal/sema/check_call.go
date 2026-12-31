@@ -497,7 +497,7 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 	// inside VisibleBuiltinCandidates, per).
 	var builtin []Candidate
 	for _, e := range c.reg.Entries(KindFunc, id.Name) {
-		if moduleOf(e.Symbol.ID).Origin != OriginBuiltin {
+		if e.Symbol.ID.Module.Origin != OriginBuiltin {
 			continue
 		}
 		if cand, ok := c.reg.CandidateFromDecl(e.Symbol.ID); ok {
@@ -560,7 +560,7 @@ func (c *checker) candFromValueType(t TypeHandle) []Candidate {
 		if !ok || dd.Domain == nil {
 			return nil
 		}
-		h2, ok := c.reg.ResolveTypeFull(moduleOf(id), *dd.Domain)
+		h2, ok := c.reg.ResolveTypeFull(id.Module, *dd.Domain)
 		if !ok || SameType(h2, t) {
 			return nil
 		}
@@ -617,7 +617,7 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 		if qmod := c.reg.QualifiedImport(c.mod, id.Name, m.Name); qmod.Origin == OriginBuiltin {
 			var cands []Candidate
 			for _, e := range c.reg.Entries(KindFunc, m.Name) {
-				if moduleOf(e.Symbol.ID) != qmod {
+				if e.Symbol.ID.Module != qmod {
 					continue
 				}
 				if cand, ok2 := c.reg.CandidateFromDecl(e.Symbol.ID); ok2 {
@@ -644,7 +644,7 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 					return nil, false
 				}
 				c.recordRefType(id, h)
-				tgt := GraphTarget{Module: moduleOf(target), Graph: target}
+				tgt := GraphTarget{Module: target.Module, Graph: target}
 				cands := c.reg.ProjectCandidates(tgt, m.Name)
 				c.recordCalleeMember(m, cands)
 				return cands, false

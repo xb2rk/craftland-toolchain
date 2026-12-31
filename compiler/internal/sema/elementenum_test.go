@@ -314,8 +314,8 @@ static graph G {
 	if !ok {
 		t.Fatalf("EResUI.DialogBox did not resolve to an enum ref (refs=%v)", found)
 	}
-	if ui.Enum.Origin != OriginEditor {
-		t.Errorf("EResUI origin = %v, want editor", ui.Enum.Origin)
+	if ui.Enum.Module.Origin != OriginEditor {
+		t.Errorf("EResUI origin = %v, want editor", ui.Enum.Module.Origin)
 	}
 	if ui.Value.Kind != dialect.LitString || ui.Value.StrVal() != "" {
 		t.Errorf("EResUI.DialogBox value = %+v, want snapshot string %q", ui.Value, "")

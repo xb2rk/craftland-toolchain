@@ -13,8 +13,8 @@ import (
 
 func TestRefTypeNameEnvelope(t *testing.T) {
 	target := SymbolID{
-		Origin: OriginProject, Module: "project/Types.fcc",
-		Kind: KindEnum, Name: "ScoreRank",
+		Module: Module{Origin: OriginProject, Path: "project/Types.fcc"},
+		Kind:   KindEnum, Name: "ScoreRank",
 	}
 	span := contract.Span{File: 3, StartLine: 7, StartCol: 12}
 	ref := NewTypeNameRef(target, span)
@@ -79,7 +79,7 @@ func TestRegistryTypeNameRef(t *testing.T) {
 	}
 	p, ok := ref.Payload.(*TypeNameRefPayload)
 	if !ok || p.Target.Kind != KindEnum || p.Target.Name != "ScoreRank" ||
-		p.Target.Module != "project/Types.fcc" || p.Span != span {
+		p.Target.Module.Path != "project/Types.fcc" || p.Span != span {
 		t.Fatalf("ScoreRank payload = %+v", ref.Payload)
 	}
 	if !ref.Validate() {

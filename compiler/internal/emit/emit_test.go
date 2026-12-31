@@ -342,7 +342,7 @@ func TestEmitDefineZeroValues(t *testing.T) {
 			Scalar:        scalar,
 			ScalarCarrier: carrier,
 			Payload: &ir.NamedTypePayload{
-				Symbol: sema.SymbolID{Origin: sema.OriginBuiltin, Module: "StdLibrary.fcc", Kind: kind, Name: name},
+				Symbol: sema.SymbolID{Module: sema.Module{Origin: sema.OriginBuiltin, Path: "StdLibrary.fcc"}, Kind: kind, Name: name},
 				Name:   name,
 			},
 			IDs: ir.TypeIDs{Storage: id, HasStorage: true},
@@ -477,7 +477,7 @@ func TestEmitTupleDeclaredDefaults(t *testing.T) {
 	intT := intType()
 	floatT := scalar(dialect.BuiltinFloat)
 	strT := scalar(dialect.BuiltinString)
-	sym := sema.SymbolID{Origin: sema.OriginProject, Module: "Assets/Types.fcc", Kind: sema.KindTuple, Name: "Meta"}
+	sym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindTuple, Name: "Meta"}
 	hdr := &ir.File{
 		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
 		Headers: []ir.HeaderDecl{{

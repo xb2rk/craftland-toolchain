@@ -38,7 +38,7 @@ func (r *Registry) TupleFieldType(base TypeHandle, name string) (TypeHandle, int
 	if !ok {
 		return TypeHandle{}, 0, false
 	}
-	from := moduleOf(target)
+	from := target.Module
 	var found TypeHandle
 	foundSlot := -1
 	for i := range d.Fields {
@@ -91,7 +91,7 @@ func (r *Registry) TupleLiteralPlan(target TypeHandle, overrides []NamedValue) (
 	if !ok {
 		return nil, false
 	}
-	from := moduleOf(id)
+	from := id.Module
 	byName := make(map[string]CastValue, len(overrides))
 	for _, ov := range overrides {
 		if ov.Name == "" {
@@ -179,7 +179,7 @@ type tupleDefaultEdge struct {
 func (c *checker) checkTupleRecursiveDefaults() {
 	edges := map[SymbolID][]tupleDefaultEdge{}
 	for _, sym := range c.reg.Symbols() {
-		if sym.ID.Kind != KindTuple || sym.ID.Origin != OriginProject {
+		if sym.ID.Kind != KindTuple || sym.ID.Module.Origin != OriginProject {
 			continue
 		}
 		d, ok := c.reg.declOf(sym.ID).(*ast.TupleDecl)
