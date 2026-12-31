@@ -4317,6 +4317,28 @@
       "lib": "event Pulse(amount int)\nevent Pulse(amount int, extra bool)\n",
       "errors": 1,
       "span": "Assets/Main.fcg:4:8"
+    },
+    {
+      "id": "ro-write-wrong-type",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(e entity) {\n    e<Lib.Comp>.RO = \"s\"\n  }\n}\n",
+      "lib": "component Comp {\n  [readonly]\n  RO int = 0\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "ro-write-fitting",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(e entity) {\n    e<Lib.Comp>.RO = 1\n  }\n}\n",
+      "lib": "component Comp {\n  [readonly]\n  RO int = 0\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "enum-cast-define-element",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int {\n    var x Lib.F = Lib.E.A as Lib.F\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n}\ndefine Def : int\n[element Def]\nenum F {\n  B\n}\n"
     }
   ]
 }

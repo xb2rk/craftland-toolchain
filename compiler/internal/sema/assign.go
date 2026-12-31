@@ -142,7 +142,7 @@ func (r *Registry) compatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 				return true
 			}
 			if af, ok := r.funcSignatureOf(arg.Type); ok {
-				return sameFuncSignature(wf, af)
+				return r.sameFuncSignatureForFit(wf, af)
 			}
 			return false
 		}

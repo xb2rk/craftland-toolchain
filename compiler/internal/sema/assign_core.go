@@ -154,7 +154,7 @@ func init() {
 					return false, false
 				}
 				af, aok := c.r.funcSignatureOf(c.actual)
-				return wok && aok && sameFuncSignature(wf, af), true
+				return wok && aok && c.r.sameFuncSignatureForFit(wf, af), true
 			},
 		},
 		{
@@ -298,4 +298,27 @@ func (r *Registry) funcSignatureOf(h TypeHandle) (*FuncTypePayload, bool) {
 func sameFuncSignature(a, b *FuncTypePayload) bool {
 	return a.Async == b.Async && sameParams(a.Params, b.Params) &&
 		a.HasResult == b.HasResult && (!a.HasResult || SameType(a.Result, b.Result))
+}
+
+// sameFuncSignatureForFit is sameFuncSignature with
+// mirror-alias equivalence on parameter/result types:
+// deprecated mirror aliases (CustomHudWidgetID ≡
+// CustomUIWidgetID, one wire ID) are distinct named types
+// but interchangeable in signatures at assignment fit
+// (probe v1carrier_accept line 40). DisambiguateFuncValue
+// keeps the strict free form for overload filtering.
+func (r *Registry) sameFuncSignatureForFit(a, b *FuncTypePayload) bool {
+	if a.Async != b.Async || len(a.Params) != len(b.Params) || a.HasResult != b.HasResult {
+		return false
+	}
+	for i := range a.Params {
+		if a.Params[i].Out != b.Params[i].Out || !r.sameParamType(a.Params[i].Type, b.Params[i].Type) {
+			return false
+		}
+	}
+	return !a.HasResult || r.sameParamType(a.Result, b.Result)
+}
+
+func (r *Registry) sameParamType(a, b TypeHandle) bool {
+	return SameType(a, b) || r.sameMirrorNamed(a, b)
 }

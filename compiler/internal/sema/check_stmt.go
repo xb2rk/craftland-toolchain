@@ -600,10 +600,11 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		vv = c.checkExprFull(st.Value)
 	}
 	place := c.assignPlace(st.Target, tb)
-	if place.Readonly {
-		c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target, tb.Value))
-		return
-	}
+	// Readonly is diagnosed only after the value fits the
+	// target (stock order, probes 2026-12-31: a mistyped
+	// value reports AssignmentTypeNotMatch, a fitting value
+	// reports Readonly). Each branch below emits its fit
+	// diagnostic first, then the readonly one when fit.
 	// Graph-field writes go through the write-mode core.
 	if tb.HasRef && (tb.Ref.Kind == RefGraphField || tb.Ref.Kind == RefSelfField) {
 		editor := place.External
@@ -622,6 +623,8 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		if !compound {
 			if !c.reg.compatibleValue(targetT, vv, GraphFieldCompat(editor)) {
 				c.diagk(RuleSemaAssignMismatch, DiagKindGraphWrite, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
+			} else if place.Readonly {
+				c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target, tb.Value))
 			}
 			return
 		}
@@ -632,10 +635,15 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		// second assignment diagnostic.
 		keyMismatch := place.Index != nil &&
 			c.reg.indexVerdictOf(place.Index.Base, place.Index.Key).Fail == IndexKeyNotFit
+		fitted := true
 		if targetT.Valid() && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 			!keyMismatch &&
 			!c.reg.compatibleValue(targetT, vv, AssignCompat(false)) {
 			c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, st.Target.Span(), "cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
+			fitted = false
+		}
+		if fitted && place.Readonly {
+			c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target, tb.Value))
 		}
 		return
 	}
@@ -655,7 +663,20 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 			place.Read = RuntimeValue(elem)
 		}
 	}
-	c.renderCompoundVerdict(st, op, place, vv, c.reg.typeCompound(place, op, vv))
+	// Readonly ordering (stock probes 2026-12-31): a value
+	// that does not fit the target reports the assignment
+	// mismatch; a fitting compound write to a readonly
+	// target reports Readonly after the operator verdict.
+	if place.Readonly && place.Type.Valid() &&
+		!c.reg.compatibleValue(place.Type, vv, AssignCompat(false)) {
+		c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, st.Target.Span(), "cannot assign %s to %s", c.typeNameOf(vv), c.typeName(place.Type))
+	} else {
+		v := c.reg.typeCompound(place, op, vv)
+		c.renderCompoundVerdict(st, op, place, vv, v)
+		if v.OK && place.Readonly {
+			c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target, tb.Value))
+		}
+	}
 	c.stampTempCapture(st, st.Target, tb)
 }
 

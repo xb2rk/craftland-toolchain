@@ -86,7 +86,10 @@ func Validate(opts Options) *contract.Bag {
 		fail(RuleInvalid, "validate: manifest: %v", err)
 		return bag
 	}
-	if len(manifest.GraphID2Path) == 0 {
+	// A header-only project bundles just the manifest (no
+	// graphs at all) and stock accepts it (probe S006_alias);
+	// an empty inventory beside other files is still an error.
+	if len(manifest.GraphID2Path) == 0 && len(files) > 1 {
 		fail(RuleInventory, "validate: manifest has no graph inventory")
 	}
 	if manifest.ScriptDepend == nil {

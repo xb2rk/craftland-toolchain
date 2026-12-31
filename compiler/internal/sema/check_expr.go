@@ -230,7 +230,7 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 				// failures at the target type token, except
 				// literal sources which anchor at the literal.
 				span := v.Span()
-				if (reject == CastRejectComponent || reject == CastRejectTupleSource) && val.Form.Kind != FormLiteral && v.Type.Span().StartLine > 0 {
+				if (reject == CastRejectComponent || reject == CastRejectTupleSource || reject == CastRejectEnumDiff) && val.Form.Kind != FormLiteral && v.Type.Span().StartLine > 0 {
 					span = v.Type.Span()
 				}
 				switch reject {
@@ -251,7 +251,7 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 				case CastRejectTupleSource:
 					c.diagk(RuleSemaOperandInvalid, DiagKindCastTupleSource, span, "Tuple cast source type invalid, target tuple %s only accepts object or List<object>, actual %s", c.reg.typeIdentity(target), c.reg.typeIdentity(val.Type))
 				case CastRejectEnumDiff:
-					c.diagk(RuleSemaOperandInvalid, DiagKindCastEnumDiff, v.Span(), "cast rejected: enum-diff")
+					c.diagk(RuleSemaOperandInvalid, DiagKindCastEnumDiff, span, "cast rejected: enum-diff")
 				default:
 					c.diagk(RuleSemaOperandInvalid, DiagKindCastGeneric, v.Span(), "cast rejected: cannot cast %s to %s", c.typeNameOf(val), c.typeName(target))
 				}

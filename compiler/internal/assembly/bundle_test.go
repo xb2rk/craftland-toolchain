@@ -41,10 +41,15 @@ func TestMaterializeGuards(t *testing.T) {
 		t.Errorf("unresolved diags must fail closed, got %v files", len(bundle.Files))
 	}
 
-	// Empty graph inventory fails closed.
+	// Manifest-only inventory (header-only project) is legal;
+	// a wholly empty inventory still fails closed.
 	bundle, bag = assembly.Materialize(assembly.BundleInput{Manifest: manifest, Editor: ed}, nil)
+	if bag.HasErrors() || len(bundle.Files) != 1 {
+		t.Errorf("manifest-only bundle must materialize, got %v files, bag=%v", bundle.Names(), bag.Items())
+	}
+	bundle, bag = assembly.Materialize(assembly.BundleInput{Editor: ed}, nil)
 	if !bag.HasErrors() || len(bundle.Files) != 0 {
-		t.Errorf("empty inventory must fail closed")
+		t.Errorf("wholly empty inventory must fail closed")
 	}
 
 	// Nil editor cannot name blobs: fail closed, never guess.

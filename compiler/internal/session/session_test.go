@@ -172,6 +172,27 @@ func TestCompileGraphFileWithoutImports(t *testing.T) {
 	}
 }
 
+// TestCompileHeaderOnly pins stock's header-only project
+// outcome (probe S006_alias): a project whose only file is
+// an import-less header .fcc compiles to a manifest-only
+// bundle with no graphs and no assemblies.
+func TestCompileHeaderOnly(t *testing.T) {
+	req := session.Request{
+		Generation: fakeGeneration(),
+		Files: []source.File{{Path: "Assets/Header.fcc", Bytes: []byte(
+			"define ItemID : int\n")}},
+		Mode:     session.ModeFull,
+		Manifest: true,
+	}
+	res := session.Compile(req)
+	if res.Diags.HasErrors() {
+		t.Fatalf("header-only project must compile, diags=%v", res.Diags.Items())
+	}
+	if len(res.Bundle.Files) != 1 {
+		t.Fatalf("header-only bundle must hold only the manifest, got %v", res.Bundle.Names())
+	}
+}
+
 func TestCompileFailClosed(t *testing.T) {
 	bad := SessionRequestBad()
 	res := session.Compile(bad)

@@ -340,7 +340,12 @@ func (p *pipeline) emit() *Result {
 	p.graphRes = emit.EmitGraphs(p.irFiles, deps, p.req.Workers)
 	p.bag.Merge(p.graphRes.Diags)
 	var asmBag *contract.Bag
-	p.asms, asmBag = emit.EmitAssemblies(p.irFiles, deps, p.req.Workers)
+	if len(p.graphRes.Graphs) > 0 {
+		p.asms, asmBag = emit.EmitAssemblies(p.irFiles, deps, p.req.Workers)
+	}
+	// Header-only projects (no graphs) emit no assemblies:
+	// stock's bill for an unimported header file is an empty
+	// manifest (probe S006_alias).
 	p.bag.Merge(asmBag)
 	if p.bag.HasErrors() {
 		return p.abort("emit")

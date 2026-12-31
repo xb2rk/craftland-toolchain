@@ -312,17 +312,22 @@ func (r *Registry) enumElementHandle(h TypeHandle) (TypeHandle, bool) {
 }
 
 // enumStorageCarrier is enumScalar: only int/string storage.
+// The element handle resolves through defines/aliases to
+// its scalar carrier: an enum declared
+// [element CustomHudWidgetID] (a define for int) stores as
+// int even though the element handle itself is named
+// (probe ce12, editor enum→enum cast).
 func (r *Registry) enumStorageCarrier(h TypeHandle) (dialect.BuiltinType, bool) {
 	elem, ok := r.enumElementHandle(h)
 	if !ok {
 		return 0, false
 	}
-	p, ok := elem.Payload.(*ScalarTypePayload)
-	if !ok || elem.Class != TypeScalar {
+	c, ok := r.ScalarCarrier(elem)
+	if !ok {
 		return 0, false
 	}
-	if p.Carrier == dialect.BuiltinInt || p.Carrier == dialect.BuiltinString {
-		return p.Carrier, true
+	if c == dialect.BuiltinInt || c == dialect.BuiltinString {
+		return c, true
 	}
 	return 0, false
 }
@@ -360,6 +365,14 @@ func ruleCastEnumScalar(r *Registry, target TypeHandle, value CastValue) (CastRe
 		}
 	}
 	if value.Form.Kind == FormEnumValue {
+		// Enum-to-enum casts accept when both sides share
+		// the storage carrier (stock probe ce4: project
+		// enums E->F accept; editor enums likewise).
+		if vc, vok := r.enumStorageCarrier(value.Type); vok {
+			if tc, tok := r.enumStorageCarrier(target); tok && tc == vc {
+				return accept(CastResult{})
+			}
+		}
 		if tc, ok := scalarCarrierOf(target); ok {
 			// Stock enum-literal matrix (probes
 			// 2026-12-30): float/BigFloat/object/Type

@@ -47,10 +47,12 @@ type BundleInput struct {
 
 // Materialize encodes graphs/assemblies/manifest into the
 // in-memory output tree: fail-closed before naming anything when
-// diags carries errors, on an empty graph inventory, on a nil
-// editor, or on any duplicate output name. Encoding uses the
-// typed wire codec (EncodeMsg); a nil Msg encodes empty rather
-// than panicking (producers diagnose upstream).
+// diags carries errors, on a wholly empty inventory (no graphs,
+// no assemblies, no manifest — a manifest-only bundle is a
+// legal header-only project output), on a nil editor, or on
+// any duplicate output name. Encoding uses the typed wire
+// codec (EncodeMsg); a nil Msg encodes empty rather than
+// panicking (producers diagnose upstream).
 func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 	bag := &contract.Bag{}
 	fail := func(rule contract.RuleID, format string, args ...any) (Bundle, *contract.Bag) {
@@ -60,7 +62,7 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 	if diags != nil && diags.HasErrors() {
 		return fail(RuleAssemblyInvalid, "refusing to materialize bundle with unresolved diagnostics")
 	}
-	if len(in.Graphs) == 0 {
+	if len(in.Graphs) == 0 && len(in.Assemblies) == 0 && in.Manifest == nil {
 		return fail(RuleAssemblyInvalid, "empty graph inventory")
 	}
 	if in.Editor == nil {
