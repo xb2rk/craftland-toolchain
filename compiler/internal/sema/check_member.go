@@ -3,51 +3,194 @@ package sema
 import (
 	"path/filepath"
 
-	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// memberCtx is the per-question input of member resolution:
-// the checker plus the member expression being resolved.
-// expected carries the write-site type when the member is
-// checked against one (return/decl-init/call-arg): func-value
-// members disambiguate against it (stock probe 2026-12-30).
-type memberCtx struct {
-	c        *checker
-	v        *ast.MemberExpr
-	expected *TypeHandle
-}
+// Member resolution: one checker-owned precedence algorithm
+// in bindExpectedType/bindProperty order. The head is
+// classified once (pure registry probes, no recording); the
+// steps below then run in stock order, recording exactly as
+// the former per-rule implementations did — a step that owns
+// the member records and returns, a step that does not owns
+// nothing and the next runs. expected carries the write-site
+// type for func-value disambiguation (stock probe
+// 2026-12-30). Sources per step: graphImport/
+// bindEditorGraphField (alias steps), bindEvent, bindEnum,
+// bindPropertyValue, bindGraphField/bindProperty (type head),
+// bindProperty/bindVectorAxis/bindTupleField (typed object).
 
-// memberRulesList is the ordered table of member resolution on
-// the shared contract runner, in
-// bindExpectedType/bindProperty order. A row reports handled
-// when it owns the member (even when it diagnoses); the first
-// handling row wins. The table is built per call: a package
-// var would form an initialization cycle through checkExpr.
-func memberRulesList() []contract.Row[memberCtx, TypeHandle] {
-	return []contract.Row[memberCtx, TypeHandle]{
-		{Rule: contract.Rule{ID: "member-import-alias", Why: "alias-qualified project/editor graph member", Source: "graphImport/bindEditorGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberImportAlias(x.v, x.expected) }},
-		{Rule: contract.Rule{ID: "member-editor-part-import", Why: "part-import alias to an editor declare graph", Source: "bindEditorGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberEditorPartImport(x.v, x.expected) }},
-		{Rule: contract.Rule{ID: "member-qualified-event", Why: "qualified event value", Source: "bindEvent"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberQualifiedEvent(x.v) }},
-		{Rule: contract.Rule{ID: "member-enum-head", Why: "Enum.Member on a type-name head", Source: "bindEnum"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberEnumHead(x.v) }},
-		{Rule: contract.Rule{ID: "member-three-part", Why: "Qual.Enum.Member / Qual.Component.Member", Source: "bindEnum/bindPropertyValue"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberThreePart(x.v) }},
-		{Rule: contract.Rule{ID: "member-type-head", Why: "Graph.Field / Component.Field on a type-name head", Source: "bindGraphField/bindPropertyValue static"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberTypeHead(x.v, x.expected) }},
-		{Rule: contract.Rule{ID: "member-typed-object", Why: "field/property/axis on a typed receiver", Source: "bindProperty/bindVectorAxis/bindTupleField/bindGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberTypedObject(x.v, x.expected) }},
-	}
-}
-
-// checkMemberExpected resolves a member expression through
-// the ordered rule table, with the write-site expected type
-// threaded to the func-value rules. Unresolved members are
-// diagnostics, never a silent unknown type.
 func (c *checker) checkMemberExpected(v *ast.MemberExpr, expected *TypeHandle) TypeHandle {
-	if t, _, handled := contract.RunOrdered(memberCtx{c: c, v: v, expected: expected}, memberRulesList()); handled {
-		return t
+	return c.resolveMemberValue(v, expected).Type
+}
+
+// memberHead is the one-time classification of a member
+// expression's object. Probes are pure (ResolveTypeFull
+// without span recording); owning steps re-resolve through
+// c.resolveType at the same points the former rules did, so
+// TypesBySpan/TypeOrder recording is unchanged.
+type memberHead struct {
+	id       *ast.IdentExpr // object ident, when the object is one
+	shadowed bool
+	isField  bool
+
+	namedType   TypeHandle
+	namedTarget SymbolID
+	namedOK     bool // named-type probe resolved to a named target
+
+	threeInner  *ast.MemberExpr
+	threeHead   *ast.IdentExpr
+	threeType   TypeHandle
+	threeTarget SymbolID
+	threeOK     bool
+}
+
+func (c *checker) classifyMemberHead(v *ast.MemberExpr) memberHead {
+	var h memberHead
+	if id, ok := v.Object.(*ast.IdentExpr); ok {
+		h.id = id
+		h.shadowed = c.localShadowed(id.Name)
+		if c.fields != nil {
+			_, h.isField = c.fields[id.Name]
+		}
+		if !h.shadowed && !h.isField {
+			if th, ok := c.reg.ResolveTypeFull(c.mod, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: id.Name}}); ok {
+				if target, isNamed := namedTarget(th); isNamed {
+					h.namedType, h.namedTarget, h.namedOK = th, target, true
+				}
+			}
+		}
 	}
+	if inner, ok := v.Object.(*ast.MemberExpr); ok {
+		if head, ok2 := inner.Object.(*ast.IdentExpr); ok2 {
+			h.threeInner, h.threeHead = inner, head
+			if th, ok3 := c.reg.ResolveTypeFull(c.mod, ast.DomainType{
+				Qualifier: head.Name,
+				Type:      ast.TypeRef{Kind: ast.TypeNamed, Name: inner.Name},
+			}); ok3 {
+				if target, isNamed := namedTarget(th); isNamed {
+					h.threeType, h.threeTarget, h.threeOK = th, target, true
+				}
+			}
+		}
+	}
+	return h
+}
+
+func (c *checker) resolveMemberValue(v *ast.MemberExpr, expected *TypeHandle) binding {
+	head := c.classifyMemberHead(v)
+
+	// Step 1: import-alias graph member (lib .fcg imports).
+	// Instance projection preferred, static second; a found
+	// graph missing the member diagnoses here.
+	if head.id != nil && !head.shadowed {
+		if im, isAlias := c.importAliasOf(head.id.Name); isAlias &&
+			im.Module.Origin == OriginProject && filepath.Ext(im.Module.Path) == ".fcg" {
+			gh := c.reg.GraphHead(c.mod, c.ownerName(), head.id.Name, false)
+			var tgt GraphTarget
+			var found bool
+			switch {
+			case gh.HasInstance:
+				tgt, found = gh.Instance, true
+			case gh.HasStatic:
+				tgt, found = gh.Static, true
+			}
+			if found {
+				c.recordGraphHead(head.id, tgt)
+				return c.graphMemberTail(v, head.id.Name, tgt, false, false, false, expected)
+			}
+		}
+	}
+
+	// Step 2: editor part-import alias to a declare graph.
+	// Part imports carry a Name, so step 1 skipped them.
+	if head.id != nil && !head.shadowed && !head.isField {
+		if tgt, ok := c.reg.ResolvePartImportGraph(c.mod, head.id.Name); ok {
+			c.recordGraphHead(head.id, tgt)
+			return c.graphMemberTail(v, head.id.Name, tgt, true, true, false, expected)
+		}
+	}
+
+	// Step 3: qualified event value.
+	if head.id != nil && !head.shadowed {
+		if target, ok := c.resolveEventValue(head.id.Name, v.Name, v.NameSpan); ok {
+			c.record(head.id, Resolved{})
+			t := ScalarType(dialect.BuiltinEventID)
+			b := valueBinding(NewEventValueRef(target), true, t)
+			c.record(v, b.resolved())
+			return b
+		}
+	}
+
+	// Step 4: enum type head (Enum.Member). The recording
+	// resolveType runs here even when the head turns out not
+	// to be an enum, exactly as the former enum rule did;
+	// step 6 records again on its own path.
+	if head.id != nil && head.namedOK {
+		if h, ok := c.resolveType(ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: head.id.Name}}); ok && head.namedTarget.Kind == KindEnum {
+			c.recordRefType(head.id, h)
+			return c.enumMemberBinding(v, head.id.Name, h, false)
+		}
+	}
+
+	// Step 5: three-part Qual.Enum.Member / Qual.Component.Member.
+	if head.threeInner != nil && head.threeOK {
+		if h, ok := c.resolveType(ast.DomainType{
+			Qualifier: head.threeHead.Name,
+			Type:      ast.TypeRef{Kind: ast.TypeNamed, Name: head.threeInner.Name},
+		}); ok {
+			switch head.threeTarget.Kind {
+			case KindEnum:
+				c.record(head.threeInner, Resolved{Ref: NewTypeNameRef(head.threeTarget, head.threeInner.NameSpan), HasRef: true, Type: h, HasType: true})
+				c.record(head.threeHead, Resolved{Type: h, HasType: true})
+				return c.enumMemberBinding(v, head.threeInner.Name, h, true)
+			case KindComponent:
+				if _, ok2 := c.fieldOf(head.threeTarget, v.Name); ok2 {
+					c.record(head.threeInner, Resolved{Ref: NewTypeNameRef(head.threeTarget, head.threeInner.NameSpan), HasRef: true, Type: h, HasType: true})
+					c.record(head.threeHead, Resolved{Type: h, HasType: true})
+					c.platformDiag(c.fieldPlatform(head.threeTarget, v.Name), PointPropertyRead, v.Name, v.NameSpan)
+					t := ScalarType(dialect.BuiltinProperty)
+					b := valueBinding(NewPropertyRef(head.threeTarget, v.Name, true), true, t)
+					c.record(v, b.resolved())
+					return b
+				}
+			}
+		}
+	}
+
+	// Step 6: type head — Graph.Field / Component.Field on a
+	// type-name head (static property reads).
+	if head.id != nil && head.namedOK {
+		if h, ok := c.resolveType(ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: head.id.Name}}); ok {
+			switch head.namedTarget.Kind {
+			case KindGraph:
+				tgt := GraphTarget{Module: head.namedTarget.Module, Graph: head.namedTarget}
+				if d, ok2 := c.reg.declOf(head.namedTarget).(*ast.GraphDecl); ok2 {
+					tgt.Static = d.Static
+				}
+				c.recordRefType(head.id, h)
+				return c.graphMemberTail(v, head.id.Name, tgt, false, false, true, expected)
+			case KindComponent:
+				if _, ok2 := c.fieldOf(head.namedTarget, v.Name); ok2 {
+					c.recordRefType(head.id, h)
+					c.platformDiag(c.fieldPlatform(head.namedTarget, v.Name), PointPropertyRead, v.Name, v.NameSpan)
+					t := ScalarType(dialect.BuiltinProperty)
+					b := valueBinding(NewPropertyRef(head.namedTarget, v.Name, true), true, t)
+					c.record(v, b.resolved())
+					return b
+				}
+			}
+		}
+	}
+
+	// Step 7: typed receiver (tuple/vector/entity/named).
+	if b, ok := c.memberOfTypedObject(v, expected); ok {
+		return b
+	}
+
 	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "unresolved member %s", v.Name)
 	c.record(v, Resolved{})
-	return TypeHandle{}
+	return binding{Fail: bindUnresolved, Value: RuntimeValue(TypeHandle{})}
 }
 
 func (c *checker) recordRefType(e ast.Expr, t TypeHandle) {
@@ -75,82 +218,37 @@ func (c *checker) importAliasOf(alias string) (ResolvedImport, bool) {
 	return *found, true
 }
 
-func (c *checker) ruleMemberImportAlias(v *ast.MemberExpr, expected *TypeHandle) (TypeHandle, bool) {
-	id, ok := v.Object.(*ast.IdentExpr)
-	if !ok || c.localShadowed(id.Name) {
-		return TypeHandle{}, false
+// graphMemberTail is the shared graph-member ending: field
+// read, then (editor part-imports only) the snapshot field
+// fallback, then func-as-value, else the missing-member
+// diagnostic. keepSlot distinguishes alias paths (slot -1:
+// member callees dispatch through the ref target) from
+// type-head/typed-receiver paths (real graph func slot).
+// The caller records the head node before calling.
+func (c *checker) graphMemberTail(v *ast.MemberExpr, headName string, tgt GraphTarget, editor, editorFallback, keepSlot bool, expected *TypeHandle) binding {
+	if ft, ok := c.graphFieldType(tgt, v.Name); ok {
+		b := valueBinding(NewGraphFieldRef(tgt.Graph, v.Name, editor), true, ft)
+		c.record(v, b.resolved())
+		return b
 	}
-	im, isAlias := c.importAliasOf(id.Name)
-	if !isAlias {
-		return TypeHandle{}, false
-	}
-	// Editor part-imports are handled by ruleMemberEditorPartImport
-	// below (part imports carry a Name, so importAliasOf skipped
-	// them); lib imports here.
-	if im.Module.Origin != OriginProject || filepath.Ext(im.Module.Path) != ".fcg" {
-		return TypeHandle{}, false
-	}
-	owner := c.ownerName()
-	for _, instance := range []bool{true, false} {
-		tgt, ok := c.reg.ResolveGraphImport(c.mod, owner, id.Name, instance, false)
-		if !ok {
-			continue
-		}
-		c.recordGraphHead(id, tgt)
-		if ft, ok2 := c.graphFieldType(tgt, v.Name); ok2 {
-			c.record(v, Resolved{Ref: NewGraphFieldRef(tgt.Graph, v.Name, false), HasRef: true, Type: ft, HasType: true})
-			return ft, true
-		}
-		if t, _, ok2 := c.memberFuncValue(tgt.Graph, v.Name, expected); ok2 {
-			c.record(v, Resolved{Ref: NewFuncValueRef(tgt.Graph, -1), HasRef: true, Type: t, HasType: true})
-			return t, true
-		}
-		c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
-		c.record(v, Resolved{})
-		return TypeHandle{}, true
-	}
-	return TypeHandle{}, false
-}
-
-// ruleMemberEditorPartImport owns `Alias.Field` where Alias is
-// a part-import alias to an editor declare graph (stock
-// EditorGenLib graphs such as AnimRes): the head resolves
-// through the registry's part-import binding, the field type
-// through the GraphResolver (declare-prop source), falling
-// back to the Build-time snapshot join (Pattern C). A missing
-// member diagnoses here ("graph %s has no member") rather than
-// falling through to later rules that would misread the alias
-// as a type head. bindEditorGraphField.
-func (c *checker) ruleMemberEditorPartImport(v *ast.MemberExpr, expected *TypeHandle) (TypeHandle, bool) {
-	id, ok := v.Object.(*ast.IdentExpr)
-	if !ok || c.localShadowed(id.Name) {
-		return TypeHandle{}, false
-	}
-	if c.fields != nil {
-		if _, isField := c.fields[id.Name]; isField {
-			return TypeHandle{}, false
+	if editorFallback {
+		if _, ft, ok := c.reg.EditorGraphFieldByTarget(tgt.Graph, v.Name); ok && ft.Valid() {
+			b := valueBinding(NewGraphFieldRef(tgt.Graph, v.Name, true), true, ft)
+			c.record(v, b.resolved())
+			return b
 		}
 	}
-	tgt, ok := c.reg.ResolvePartImportGraph(c.mod, id.Name)
-	if !ok {
-		return TypeHandle{}, false
+	if t, slot, ok := c.memberFuncValue(tgt.Graph, v.Name, expected); ok {
+		if !keepSlot {
+			slot = -1
+		}
+		b := valueBinding(NewFuncValueRef(tgt.Graph, slot), true, t)
+		c.record(v, b.resolved())
+		return b
 	}
-	c.recordGraphHead(id, tgt)
-	if ft, ok2 := c.graphFieldType(tgt, v.Name); ok2 {
-		c.record(v, Resolved{Ref: NewGraphFieldRef(tgt.Graph, v.Name, true), HasRef: true, Type: ft, HasType: true})
-		return ft, true
-	}
-	if _, ft, ok2 := c.reg.EditorGraphFieldByTarget(tgt.Graph, v.Name); ok2 && ft.Valid() {
-		c.record(v, Resolved{Ref: NewGraphFieldRef(tgt.Graph, v.Name, true), HasRef: true, Type: ft, HasType: true})
-		return ft, true
-	}
-	if t, _, ok2 := c.memberFuncValue(tgt.Graph, v.Name, expected); ok2 {
-		c.record(v, Resolved{Ref: NewFuncValueRef(tgt.Graph, -1), HasRef: true, Type: t, HasType: true})
-		return t, true
-	}
-	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
+	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "graph %s has no member %s", headName, v.Name)
 	c.record(v, Resolved{})
-	return TypeHandle{}, true
+	return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}
 }
 
 func (c *checker) recordGraphHead(id *ast.IdentExpr, tgt GraphTarget) {
@@ -191,96 +289,25 @@ func (c *checker) memberFuncValue(owner SymbolID, name string, expected *TypeHan
 	return FuncType(sig.Async, sig.Params, sig.Result, sig.HasResult), cands[idx].Slot, true
 }
 
-func (c *checker) ruleMemberQualifiedEvent(v *ast.MemberExpr) (TypeHandle, bool) {
-	id, ok := v.Object.(*ast.IdentExpr)
-	if !ok || c.localShadowed(id.Name) {
-		return TypeHandle{}, false
-	}
-	target, ok := c.resolveEventValue(id.Name, v.Name, v.NameSpan)
-	if !ok {
-		return TypeHandle{}, false
-	}
-	c.record(id, Resolved{})
-	t := ScalarType(dialect.BuiltinEventID)
-	c.record(v, Resolved{Ref: NewEventValueRef(target), HasRef: true, Type: t, HasType: true})
-	return t, true
-}
-
-// enumMember resolves Type.Member against an enum type handle
-// and records the RefEnumValue + element-enum fact. qualified
-// marks three-part (Alias.Enum.Member) references: stock
-// registers Enums only for those (probe 2026-12-30).
-func (c *checker) enumMember(v *ast.MemberExpr, typeName string, enumType TypeHandle, qualified bool) (TypeHandle, bool) {
+// enumMemberBinding resolves Type.Member against an enum
+// type handle and records the RefEnumValue + element-enum
+// fact. qualified marks three-part (Alias.Enum.Member)
+// references: stock registers Enums only for those (probe
+// 2026-12-30). The binding value carries the enum-item
+// operand form.
+func (c *checker) enumMemberBinding(v *ast.MemberExpr, typeName string, enumType TypeHandle, qualified bool) binding {
 	item, ok := c.resolveEnumItem(typeName, v.Name, c.localShadowed(typeName))
 	if !ok {
 		c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.NameSpan, "enum %s has no member %s", typeName, v.Name)
 		c.record(v, Resolved{})
-		return TypeHandle{}, true
+		return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}
 	}
 	// Element-enum facts are recorded centrally in
 	// resolveEnumItem; no local record here.
-	c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, qualified), HasRef: true, Type: enumType, HasType: true})
-	return enumType, true
-}
-
-func (c *checker) ruleMemberEnumHead(v *ast.MemberExpr) (TypeHandle, bool) {
-	id, ok := v.Object.(*ast.IdentExpr)
-	if !ok || c.localShadowed(id.Name) {
-		return TypeHandle{}, false
-	}
-	if c.fields != nil {
-		if _, isField := c.fields[id.Name]; isField {
-			return TypeHandle{}, false
-		}
-	}
-	h, ok := c.resolveType(ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: id.Name}})
-	if !ok {
-		return TypeHandle{}, false
-	}
-	target, isNamed := namedTarget(h)
-	if !isNamed || target.Kind != KindEnum {
-		return TypeHandle{}, false
-	}
-	c.recordRefType(id, h)
-	return c.enumMember(v, id.Name, h, false)
-}
-
-func (c *checker) ruleMemberThreePart(v *ast.MemberExpr) (TypeHandle, bool) {
-	inner, ok := v.Object.(*ast.MemberExpr)
-	if !ok {
-		return TypeHandle{}, false
-	}
-	head, ok := inner.Object.(*ast.IdentExpr)
-	if !ok {
-		return TypeHandle{}, false
-	}
-	h, ok := c.resolveType(ast.DomainType{
-		Qualifier: head.Name,
-		Type:      ast.TypeRef{Kind: ast.TypeNamed, Name: inner.Name},
-	})
-	if !ok {
-		return TypeHandle{}, false
-	}
-	target, isNamed := namedTarget(h)
-	if !isNamed {
-		return TypeHandle{}, false
-	}
-	if target.Kind == KindEnum {
-		c.record(inner, Resolved{Ref: NewTypeNameRef(target, inner.NameSpan), HasRef: true, Type: h, HasType: true})
-		c.record(head, Resolved{Type: h, HasType: true})
-		return c.enumMember(v, inner.Name, h, true)
-	}
-	if target.Kind == KindComponent {
-		if _, ok2 := c.fieldOf(target, v.Name); ok2 {
-			c.record(inner, Resolved{Ref: NewTypeNameRef(target, inner.NameSpan), HasRef: true, Type: h, HasType: true})
-			c.record(head, Resolved{Type: h, HasType: true})
-			c.platformDiag(c.fieldPlatform(target, v.Name), PointPropertyRead, v.Name, v.NameSpan)
-			t := ScalarType(dialect.BuiltinProperty)
-			c.record(v, Resolved{Ref: NewPropertyRef(target, v.Name, true), HasRef: true, Type: t, HasType: true})
-			return t, true
-		}
-	}
-	return TypeHandle{}, false
+	b := valueBinding(NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, qualified), true, enumType)
+	b.Value = enumItemCastValue(item, enumType)
+	c.record(v, b.resolved())
+	return b
 }
 
 // fieldPlatform derives a property's platform from the
@@ -314,74 +341,30 @@ func (c *checker) fieldOf(owner SymbolID, name string) (TypeHandle, bool) {
 	return fact.Type, true
 }
 
-func (c *checker) ruleMemberTypeHead(v *ast.MemberExpr, expected *TypeHandle) (TypeHandle, bool) {
-	id, ok := v.Object.(*ast.IdentExpr)
-	if !ok || c.localShadowed(id.Name) {
-		return TypeHandle{}, false
-	}
-	if c.fields != nil {
-		if _, isField := c.fields[id.Name]; isField {
-			return TypeHandle{}, false
-		}
-	}
-	h, ok := c.resolveType(ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: id.Name}})
-	if !ok {
-		return TypeHandle{}, false
-	}
-	target, isNamed := namedTarget(h)
-	if !isNamed {
-		return TypeHandle{}, false
-	}
-	switch target.Kind {
-	case KindGraph:
-		tgt := GraphTarget{Module: target.Module, Graph: target}
-		if d, ok2 := c.reg.declOf(target).(*ast.GraphDecl); ok2 {
-			tgt.Static = d.Static
-		}
-		c.recordRefType(id, h)
-		if ft, ok2 := c.graphFieldType(tgt, v.Name); ok2 {
-			c.record(v, Resolved{Ref: NewGraphFieldRef(target, v.Name, false), HasRef: true, Type: ft, HasType: true})
-			return ft, true
-		}
-		if t, slot, ok2 := c.memberFuncValue(target, v.Name, expected); ok2 {
-			c.record(v, Resolved{Ref: NewFuncValueRef(target, slot), HasRef: true, Type: t, HasType: true})
-			return t, true
-		}
-		c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
-		c.record(v, Resolved{})
-		return TypeHandle{}, true
-	case KindComponent:
-		if _, ok2 := c.fieldOf(target, v.Name); ok2 {
-			c.recordRefType(id, h)
-			c.platformDiag(c.fieldPlatform(target, v.Name), PointPropertyRead, v.Name, v.NameSpan)
-			t := ScalarType(dialect.BuiltinProperty)
-			c.record(v, Resolved{Ref: NewPropertyRef(target, v.Name, true), HasRef: true, Type: t, HasType: true})
-			return t, true
-		}
-	}
-	return TypeHandle{}, false
-}
-
-func (c *checker) ruleMemberTypedObject(v *ast.MemberExpr, expected *TypeHandle) (TypeHandle, bool) {
+// memberOfTypedObject is the typed-receiver step: tuple
+// field, vector axis, entity-view accessor rules, then the
+// named component/graph instance member.
+func (c *checker) memberOfTypedObject(v *ast.MemberExpr, expected *TypeHandle) (binding, bool) {
 	objT := c.checkExpr(v.Object)
 	if !objT.Valid() {
-		return TypeHandle{}, false
+		return binding{}, false
 	}
 	// Tuple field by declaration slot.
 	if _, isNamed := namedTarget(objT); isNamed {
 		if ft, slot, ok := c.reg.TupleFieldType(objT, v.Name); ok {
 			target, _ := namedTarget(objT)
-			c.record(v, Resolved{Ref: NewTupleFieldRef(target, v.Name, slot), HasRef: true, Type: ft, HasType: true})
-			return ft, true
+			b := valueBinding(NewTupleFieldRef(target, v.Name, slot), true, ft)
+			c.record(v, b.resolved())
+			return b, true
 		}
 	}
 	// Vector axis read.
 	if car, ok := scalarCarrierOf(objT); ok {
 		if axis, ok2 := dialect.ParseVectorAxis(v.Name); ok2 {
 			if ft, ok3 := c.reg.VectorAxisType(objT, axis); ok3 {
-				_ = car
-				c.record(v, Resolved{Ref: NewVectorAxisRef(car, axis), HasRef: true, Type: ft, HasType: true})
-				return ft, true
+				b := valueBinding(NewVectorAxisRef(car, axis), true, ft)
+				c.record(v, b.resolved())
+				return b, true
 			}
 		}
 	}
@@ -399,17 +382,17 @@ func (c *checker) ruleMemberTypedObject(v *ast.MemberExpr, expected *TypeHandle)
 				if argTarget.Kind == KindComponent && !isAccessorObject(v.Object) {
 					c.diagk(RuleSemaOperandInvalid, DiagKindComponentAccess, v.NameSpan, "component field %s requires the <Comp> accessor", v.Name)
 					c.record(v, Resolved{})
-					return TypeHandle{}, true
+					return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}, true
 				}
-				return c.memberOfNamed(v, argTarget, v.Object, expected)
+				return c.memberOfNamedBinding(v, argTarget, expected)
 			}
 		}
 	}
 	// Named component/graph instance member.
 	if target, isNamed := namedTarget(objT); isNamed {
-		return c.memberOfNamed(v, target, v.Object, expected)
+		return c.memberOfNamedBinding(v, target, expected)
 	}
-	return TypeHandle{}, false
+	return binding{}, false
 }
 
 // isAccessorObject reports whether a member object is in
@@ -426,15 +409,17 @@ func isAccessorObject(e ast.Expr) bool {
 	}
 }
 
-// memberOfNamed resolves a member on a named component/graph
-// target reached through a typed receiver.
-func (c *checker) memberOfNamed(v *ast.MemberExpr, target SymbolID, receiver ast.Expr, expected *TypeHandle) (TypeHandle, bool) {
+// memberOfNamedBinding resolves a member on a named
+// component/graph target reached through a typed receiver.
+// Unmatched members stay unhandled (the caller diagnoses).
+func (c *checker) memberOfNamedBinding(v *ast.MemberExpr, target SymbolID, expected *TypeHandle) (binding, bool) {
 	switch target.Kind {
 	case KindComponent:
 		if ft, ok := c.fieldOf(target, v.Name); ok {
 			c.platformDiag(c.fieldPlatform(target, v.Name), PointPropertyRead, v.Name, v.NameSpan)
-			c.record(v, Resolved{Ref: NewPropertyRef(target, v.Name, false), HasRef: true, Type: ft, HasType: true})
-			return ft, true
+			b := valueBinding(NewPropertyRef(target, v.Name, false), true, ft)
+			c.record(v, b.resolved())
+			return b, true
 		}
 	case KindGraph:
 		tgt := GraphTarget{Module: target.Module, Graph: target}
@@ -442,17 +427,15 @@ func (c *checker) memberOfNamed(v *ast.MemberExpr, target SymbolID, receiver ast
 			tgt.Static = d.Static
 		}
 		if ft, ok := c.graphFieldType(tgt, v.Name); ok {
-			c.record(v, Resolved{Ref: NewGraphFieldRef(target, v.Name, false), HasRef: true, Type: ft, HasType: true})
-			return ft, true
+			b := valueBinding(NewGraphFieldRef(target, v.Name, false), true, ft)
+			c.record(v, b.resolved())
+			return b, true
 		}
 		if t, slot, ok := c.memberFuncValue(target, v.Name, expected); ok {
-			c.record(v, Resolved{Ref: NewFuncValueRef(target, slot), HasRef: true, Type: t, HasType: true})
-			return t, true
+			b := valueBinding(NewFuncValueRef(target, slot), true, t)
+			c.record(v, b.resolved())
+			return b, true
 		}
-	case KindTuple:
-		// Tuple receivers are handled by TupleFieldType in
-		// the caller (needs the receiver handle, not just id).
-		_ = receiver
 	}
-	return TypeHandle{}, false
+	return binding{}, false
 }

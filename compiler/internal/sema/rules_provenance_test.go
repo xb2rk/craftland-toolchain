@@ -20,12 +20,6 @@ func TestRuleTablesProvenance(t *testing.T) {
 	}
 	checkRules(t, "castRules", castIDs, rulesOf(castRules))
 
-	memberIDs := make([]string, 0)
-	for _, r := range memberRulesList() {
-		memberIDs = append(memberIDs, r.Rule.ID)
-	}
-	checkRules(t, "memberRulesList", memberIDs, rulesOf(memberRulesList()))
-
 	attemptIDs := make([]string, 0, len(attemptMatrix))
 	attemptRules := make([]contract.Rule, 0, len(attemptMatrix))
 	for _, at := range attemptMatrix {

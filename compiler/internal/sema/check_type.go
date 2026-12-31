@@ -58,6 +58,17 @@ func (c *checker) checkAliasExpr(e ast.AliasExpr) {
 	}
 }
 
+// enumItemCastValue builds the enum-item operand form for
+// an enum handle: carrier facts come from the item's base
+// (entity-family bases read as the entity carrier).
+func enumItemCastValue(item ResolvedEnumItem, t TypeHandle) CastValue {
+	base, hasBase := scalarCarrierOf(item.Base)
+	if !hasBase && isEntityType(item.Base) {
+		base, hasBase = dialect.BuiltinEntity, true
+	}
+	return EnumItemValue(t, base, hasBase, hasBase && base == dialect.BuiltinString, item.Enum.Module.Origin == OriginEditor)
+}
+
 // valueOf classifies a checked node as a cast operand: literal
 // text for basic literals, enum form for resolved enum items,
 // nil for the nil literal, runtime otherwise. This is the one
@@ -75,14 +86,7 @@ func (c *checker) valueOf(e ast.Expr) CastValue {
 	}
 	if r.HasRef && r.Ref.Kind == RefEnumValue {
 		if p, ok2 := r.Ref.Payload.(*EnumValueRefPayload); ok2 {
-			base, hasBase := scalarCarrierOf(p.Base)
-			if !hasBase && isEntityType(p.Base) {
-				// [element entity] enums: the base is the
-				// entity family (generic handle), which
-				// scalarCarrierOf cannot see.
-				base, hasBase = dialect.BuiltinEntity, true
-			}
-			return EnumItemValue(r.Type, base, hasBase, hasBase && base == dialect.BuiltinString, p.Enum.Module.Origin == OriginEditor)
+			return enumItemCastValue(ResolvedEnumItem{Enum: p.Enum, Base: p.Base}, r.Type)
 		}
 	}
 	if lit, isLit := e.(*ast.LiteralExpr); isLit {
