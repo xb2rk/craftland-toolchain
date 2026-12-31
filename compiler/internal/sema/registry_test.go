@@ -544,7 +544,7 @@ graph G {
 		}
 	}
 	if !fitsType(reg, entityOf("Entity"), resolveOK(t, reg, from, namedType("entity")), false) {
-		t.Errorf("bare entity must assign to entity<Entity> (V1 rootEntityType both sides)")
+		t.Errorf("bare entity must assign to entity<Entity> (rootEntityType both sides)")
 	}
 }
 

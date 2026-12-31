@@ -24,8 +24,8 @@ func TestConditionOK(t *testing.T) {
 		ok   bool
 	}{
 		{"bool condition", rv(sc(dialect.BuiltinBool)), true},
-		{"int condition (V1 permissive)", rv(sc(dialect.BuiltinInt)), true},
-		{"string condition (V1 permissive)", rv(sc(dialect.BuiltinString)), true},
+		{"int condition (permissive)", rv(sc(dialect.BuiltinInt)), true},
+		{"string condition (permissive)", rv(sc(dialect.BuiltinString)), true},
 		{"nil condition", NilCastValue(), true},
 		{"invalid operand", rv(TypeHandle{}), false},
 	}

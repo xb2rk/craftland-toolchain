@@ -341,7 +341,7 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	// container elements, so int elements fit a string element
 	// type; the reverse direction is rejected.
 	if !fitsType(reg, mapOf("int", "string"), mapOf("int", "int"), false) {
-		t.Errorf("V1 string-element rule must accept int elements")
+		t.Errorf("string-element rule must accept int elements")
 	}
 	if fitsType(reg, mapOf("int", "int"), mapOf("int", "string"), false) {
 		t.Errorf("map element mismatch must reject")
@@ -396,7 +396,7 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	strH := resolveOK(t, reg2, from2, namedType("string"))
 	aliasH := resolveOK(t, reg2, from2, namedType("StrOrInt"))
 	if !fitsType(reg2, strH, aliasH, false) {
-		t.Errorf("string must accept string|int alias actual (V1 string rule before alias expansion)")
+		t.Errorf("string must accept string|int alias actual (string rule before alias expansion)")
 	}
 	ed := resolveOK(t, reg2, from2, namedType("EdEnum"))
 	if p := ed.Payload.(*NamedTypePayload); p.Target.Origin != OriginEditor {
@@ -436,7 +436,7 @@ func TestBareEntityResolution(t *testing.T) {
 	entView := resolveOK(t, reg, from, ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeGeneric,
 		Name: "entity", Family: ast.FamilyEntity, Args: []ast.DomainType{namedType("View")}}})
 	if !fitsType(reg, bare, entView, false) {
-		t.Errorf("entity<View> must assign to bare entity (stock probe accepted, V1 canAssign)")
+		t.Errorf("entity<View> must assign to bare entity (stock probe accepted)")
 	}
 	if fitsType(reg, entView, bare, false) {
 		t.Errorf("bare entity must NOT assign to entity<View> (stock probe rejected)")

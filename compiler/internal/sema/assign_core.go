@@ -78,7 +78,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.bare-entity", Why: "bare entity accepts any entity-view actual, never the reverse", Source: "V1 canAssign rootEntityType rule; Phase 7 stock probe rejected bare -> entity<Comp>"},
+			Rule: contract.Rule{ID: "assign.bare-entity", Why: "bare entity accepts any entity-view actual, never the reverse", Source: "canAssign rootEntityType rule; stock probe rejected bare -> entity<Comp>"},
 			Try: func(c assignCtx) (bool, bool) {
 				if isBareEntity(c.want) && isEntityGeneric(c.actual) {
 					return true, true
@@ -121,7 +121,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.alias-actual", Why: "alias on the actual side expands single-leaf aliases to their target and recurses; binary aliases have no single target; cyclic pairs fail closed", Source: "V1 aliasAccepts operandAssignable; Phase 7 audit seen guard"},
+			Rule: contract.Rule{ID: "assign.alias-actual", Why: "alias on the actual side expands single-leaf aliases to their target and recurses; binary aliases have no single target; cyclic pairs fail closed", Source: "aliasAccepts operandAssignable; seen guard"},
 			Try: func(c assignCtx) (bool, bool) {
 				p, ok := c.actual.Payload.(*NamedTypePayload)
 				if !ok || p.Target.Kind != KindAlias {

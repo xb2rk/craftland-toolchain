@@ -184,7 +184,7 @@ func TestEditorSnapshotParse(t *testing.T) {
 		t.Fatal("property/event/api IDs must be reserved")
 	}
 	if !e.Reserved[9001] || !e.Reserved[9100] {
-		t.Fatal("component/enum type IDs must be reserved (V1 addType invariant)")
+		t.Fatal("component/enum type IDs must be reserved (reserved-range invariant)")
 	}
 	if e.Reserved[-5] {
 		t.Fatal("local (negative-ID) enum must not be reserved")

@@ -41,8 +41,8 @@ func TestUnaryResult(t *testing.T) {
 		ok   bool
 	}{
 		{"not bool", ast.OpNot, sc(dialect.BuiltinBool), dialect.BuiltinBool, true},
-		{"not int unrestricted (V1)", ast.OpNot, sc(dialect.BuiltinInt), dialect.BuiltinBool, true},
-		{"not string unrestricted (V1)", ast.OpNot, sc(dialect.BuiltinString), dialect.BuiltinBool, true},
+		{"not int unrestricted", ast.OpNot, sc(dialect.BuiltinInt), dialect.BuiltinBool, true},
+		{"not string unrestricted", ast.OpNot, sc(dialect.BuiltinString), dialect.BuiltinBool, true},
 		{"neg int", ast.OpNeg, sc(dialect.BuiltinInt), dialect.BuiltinInt, true},
 		{"neg float", ast.OpNeg, sc(dialect.BuiltinFloat), dialect.BuiltinFloat, true},
 		{"neg Number", ast.OpNeg, sc(dialect.BuiltinNumber), dialect.BuiltinNumber, true},

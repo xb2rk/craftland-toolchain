@@ -370,7 +370,7 @@ func (m *Mirror) ValidatePins() error {
 // expectedSHA256Hex (case-insensitive; empty means no pin check),
 // and parses it. A pinned load is a real-toolchain load: scalar
 // pins are validated fail-closed here so no caller can forget
-// the step (the V2 Parse/Validate split was easy to skip).
+// the step (a separate Validate call was easy to skip).
 // Unpinned loads serve hermetic fixtures with minimal mirrors.
 func LoadMirror(fsys fs.FS, p, expectedSHA256Hex string) (*Mirror, contract.Digest, error) {
 	data, digest, err := readPinnedFile(fsys, "mirror", p, expectedSHA256Hex)

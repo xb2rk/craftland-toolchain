@@ -70,7 +70,7 @@ var litCastRows = []contract.Row[litCastCtx, CastResult]{
 		Rule: contract.Rule{
 			ID:     "cast-lit-carrier-zero",
 			Why:    "any other literal reads the target carrier's zero slot, but only for the stock basic-literal target set (int/float/string/bool/color/Type/entity carriers, named enums, entity generics); BigFloat/object/Number/Int64/LocString/Vector3/define/list/map/tuple targets reject",
-			Source: "bind/binding_types.go bindLiteralCast (V1 E-021); stock probes I5P3/I5P6/I5P9/I5P12-I5P14 + matrix sweep 2026-12-30 (c9/s8)",
+			Source: "bindLiteralCast; stock probes I5P3/I5P6/I5P9/I5P12-I5P14 + matrix sweep (c9/s8)",
 		},
 		Try: func(c litCastCtx) (CastResult, bool) {
 			if !basicLitTargetOK(c.reg, c.target) {

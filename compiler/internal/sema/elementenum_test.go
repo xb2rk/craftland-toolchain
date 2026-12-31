@@ -122,7 +122,7 @@ func TestResolveEnumItem(t *testing.T) {
 	}
 	got, ok = reg.ResolveEnumItem(from, "BareProto", "DataUpdate", false)
 	if !ok {
-		t.Fatalf("bare-member enum must resolve (V1 EnumCarrierKind default int)")
+		t.Fatalf("bare-member enum must resolve (default int carrier)")
 	}
 	if c, isSc := scalarCarrierOfT(got.Base); !isSc || c != dialect.BuiltinInt {
 		t.Errorf("bare-member base = %v, want default int", c)

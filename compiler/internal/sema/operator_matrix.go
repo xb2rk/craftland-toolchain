@@ -202,7 +202,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-vector-abi",
 			Why:    "vector operands try the Math.fcc ABI first (+/- same carrier, * scalar scale either side); failure falls through to the scalar rows",
-			Source: "V1 bindVectorOperator (audit 15.25); stock probes I6P11/I6P38-I6P44, S007_vector",
+			Source: "bindVectorOperator; stock probes I6P11/I6P38-I6P44, S007_vector",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
 			if !c.lc.isVector() && !c.rc.isVector() {
@@ -215,7 +215,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-string-concat",
 			Why:    "either-side exact string scalar makes + a string concat, before the arithmetic family",
-			Source: "V1 bind/operators.go (audit 15.2, spelling check before the op switch); stock probes I6P22/I6P24/I6P44",
+			Source: "bind/operators.go (spelling check before the op switch); stock probes I6P22/I6P24/I6P44",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
 			if c.op == ast.OpAdd &&
@@ -230,7 +230,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-equality-any",
 			Why:    "== and != accept any usable operand pair, including nil and unrelated types",
-			Source: "V1 bind/operators.go (audit 15.2); stock probes I6P27/I6P30/I6P31",
+			Source: "bind/operators.go; stock probes I6P27/I6P30/I6P31",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
 			if c.fam == famEquality {
@@ -243,7 +243,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-bitwise-exact-int",
 			Why:    "bitwise ops and shifts require exact int on both sides (int64, float and enum operands reject)",
-			Source: "V1 bind/operators.go (audit 15.2); stock probes I6P25/I6P26, S008_bitwise",
+			Source: "bind/operators.go; stock probes I6P25/I6P26, S008_bitwise",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
 			if c.fam == famBitwise && c.lc.exactOK && c.rc.exactOK &&
@@ -257,7 +257,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-arith-promote",
 			Why:    "arithmetic promotes exact numeric scalars BigFloat>float>Number>int64(compound only)>int; % rejects BigFloat; int64 rejects in expression mode",
-			Source: "V1 bind/operators.go (audit 15.2); stock probes I6P15-I6P21/I6P23, spec GRAMMAR §8.1",
+			Source: "bind/operators.go; stock probes I6P15-I6P21/I6P23, spec GRAMMAR §8.1",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
 			if c.fam != famArith || !c.lc.numeric(c.allowInt64) || !c.rc.numeric(c.allowInt64) {
@@ -282,7 +282,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-logical-exact-bool",
 			Why:    "&& and || require exact bool on both sides",
-			Source: "V1 bind/operators.go (audit 15.2); stock probes I6P35/I6P36",
+			Source: "bind/operators.go; stock probes I6P35/I6P36",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
 			if c.fam == famLogical && c.lc.exactOK && c.rc.exactOK &&
@@ -296,7 +296,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-order-carrier",
 			Why:    "ordering compares require both sides orderable: nil, exact numeric carriers, or a scalar-carrier chain reaching one (int enums order, string/bool/vector reject)",
-			Source: "V1 canOrder (audit 15.2); stock probes I6P28-I6P34/I6P37",
+			Source: "canOrder; stock probes I6P28-I6P34/I6P37",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
 			if c.fam == famOrder && c.lc.orderOK && c.rc.orderOK {
@@ -319,7 +319,7 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-unary-not",
 			Why:    "! imposes no operand restriction beyond usability (nil or valid handle); result is bool",
-			Source: "V1 bind/operators.go (audit 15.2); stock probes I6P09-I6P12",
+			Source: "bind/operators.go; stock probes I6P09-I6P12",
 		},
 		Try: func(c unOpCtx) (TypeHandle, bool) {
 			if c.op == ast.OpNot && (c.oc.nilForm || c.oc.valid) {
@@ -332,7 +332,7 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-unary-pos-identity",
 			Why:    "unary + is the identity on any usable operand (int/float/bool/string/enum/list all accept, result keeps the operand type); only - is restricted",
-			Source: "stock probes 2026-12-30 (s6_up_*; V1 bind/operators.go audit 15.2 wrongly restricted + like -)",
+			Source: "stock probes s6_up_* (+ behaves like -; do not restrict)",
 		},
 		Try: func(c unOpCtx) (TypeHandle, bool) {
 			// Int64-carrier operands stay rejected (audit
@@ -348,7 +348,7 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 		Rule: contract.Rule{
 			ID:     "op-unary-negpos-exact",
 			Why:    "- requires an exact int/float/Number/BigFloat scalar (int64, string, enum and vector reject) and keeps the operand type",
-			Source: "V1 bind/operators.go (audit 15.2); stock probes I6P01-I6P05/I6P13/I6P14",
+			Source: "bind/operators.go; stock probes I6P01-I6P05/I6P13/I6P14",
 		},
 		Try: func(c unOpCtx) (TypeHandle, bool) {
 			if c.op == ast.OpNeg && c.oc.exactOK &&

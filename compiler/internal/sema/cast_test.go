@@ -238,6 +238,6 @@ func TestEnumAcceptsReturnCompat(t *testing.T) {
 		t.Errorf("builtin Map<object,object> <- Map<string,int> must accept (erased)")
 	}
 	if reg.CompatibleValue(MapType(obj, i), rv(MapType(s, sc(dialect.BuiltinFloat))), CallCompat(true)) {
-		t.Errorf("builtin Map<object,int> <- Map<string,float> must reject (V1 element rule)")
+		t.Errorf("builtin Map<object,int> <- Map<string,float> must reject (element rule)")
 	}
 }

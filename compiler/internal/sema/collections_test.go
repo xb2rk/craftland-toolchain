@@ -89,7 +89,7 @@ func TestIndexReadWrite(t *testing.T) {
 	// string-rule quirk: a string key type accepts any typed
 	// key operand (assignmentCompatibleAt string branch).
 	if !reg.indexWriteOK(MapType(s, i), rv(i), rv(i)) {
-		t.Errorf("Map<string,int>[int] key accepted by V1 string rule, want accept")
+		t.Errorf("Map<string,int>[int] key accepted by string rule, want accept")
 	}
 	// Nil keys bind per key assignability (stock probe
 	// 2026-12-30): string keys accept nil, int keys reject.
@@ -303,7 +303,7 @@ static graph B {
 		}
 	}
 	if !foundBind {
-		t.Fatalf("bare List.New without import must not bind (V1 parity); diags=%v", resBare.Diags.Items())
+		t.Fatalf("bare List.New without import must not bind; diags=%v", resBare.Diags.Items())
 	}
 
 	// Project-tier impostor: a project List.fcc New must not
@@ -358,10 +358,10 @@ func TestAssignableObjectAndNumberRules(t *testing.T) {
 	i, f, n, o := sc(dialect.BuiltinInt), sc(dialect.BuiltinFloat),
 		sc(dialect.BuiltinNumber), sc(dialect.BuiltinObject)
 	if !fitsType(reg, o, i, false) {
-		t.Errorf("object must accept any valid type (V1 canAssign)")
+		t.Errorf("object must accept any valid type")
 	}
 	if !fitsType(reg, n, i, false) || !fitsType(reg, n, f, false) || !fitsType(reg, n, n, false) {
-		t.Errorf("Number must accept int/float/Number (V1 canAssign)")
+		t.Errorf("Number must accept int/float/Number")
 	}
 	if fitsType(reg, n, sc(dialect.BuiltinString), false) {
 		t.Errorf("Number must reject string")
