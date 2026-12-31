@@ -102,12 +102,19 @@ func TestDerivedKeyShapes(t *testing.T) {
 		t.Errorf("named enum must have no derived key")
 	}
 	// Every named kind spells kind:module:name inside identities.
+	// Animal lives at builtin tier (Lib.fcc): plain project
+	// defines are unregistered shadows in stock semantics.
+	modules := map[string]string{"Animal": "Lib.fcc"}
 	for name, kind := range map[string]string{
 		"Animal": "type", "Mood": "enum", "Pair": "tuple",
 		"ScoreText": "alias", "View": "component", "ScoreFunc": "funcpoint",
 	} {
+		mod := modules[name]
+		if mod == "" {
+			mod = "project/Types.fcc"
+		}
 		key, ok := reg.derivedKey(listTypeOf(byName(name)))
-		want := "List[\"" + kind + ":project/Types.fcc:" + name + "\"]"
+		want := "List[\"" + kind + ":" + mod + ":" + name + "\"]"
 		if !ok || key != want {
 			t.Errorf("List<%s> key = %q/%v, want %q", name, key, ok, want)
 		}

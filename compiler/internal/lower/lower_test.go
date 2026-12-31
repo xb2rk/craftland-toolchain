@@ -493,11 +493,14 @@ func TestLowerHeaderKinds(t *testing.T) {
 	for _, h := range typesFile.Headers {
 		byKind[h.Kind] = h
 	}
+	// No HeaderDefine row: plain project defines are
+	// unregistered shadows (stock semantics) and the
+	// checker aborts before lowering; the HeaderDefine
+	// payload shape stays pinned in ir tests.
 	for _, tc := range []struct {
 		kind ir.HeaderKind
 		name string
 	}{
-		{ir.HeaderDefine, "Score"},
 		{ir.HeaderFuncPoint, "ScoreFunc"},
 		{ir.HeaderEvent, "Tick"},
 		{ir.HeaderDeclareGraph, "Api"},

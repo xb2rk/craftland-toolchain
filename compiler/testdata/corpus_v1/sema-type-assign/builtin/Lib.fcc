@@ -18,3 +18,9 @@ enum NewSwitchType {
   Alpha = 1
   Beta = 2
 }
+
+define Animal: object
+define Dog: Animal
+
+[notnull]
+define StrictScore: int

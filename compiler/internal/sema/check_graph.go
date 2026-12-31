@@ -550,7 +550,14 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool, allowDefaults 
 		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, DeclSpan: paramDeclSpan(p), Out: p.Out}
 		h, ok := c.resolveType(p.Type)
 		if !ok {
-			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown parameter type %s", p.Type.Type.Name)
+			// Stock anchors unknown parameter types at
+			// the parameter name, not the type token
+			// (probes 2026-12-31: I0P1 Graph 4:12).
+			span := p.NameSpan
+			if span.StartLine == 0 {
+				span = p.Type.Span()
+			}
+			c.diag(RuleSemaTypeUnknown, span, "unknown parameter type %s", p.Type.Type.Name)
 		} else {
 			rp.Type, rp.HasType = h, true
 		}

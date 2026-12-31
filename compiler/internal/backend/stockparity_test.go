@@ -54,7 +54,6 @@ import (
 // evidence, not compared.
 const (
 	divAccepts       = "candidate accepts where stock rejects (checker gap)"
-	divEditorEnum    = "editor-enum resolution cascade differs from stock"
 	divExit2         = "stock exits 2 with no recorded codes or spans"
 	divSiblingDefine = "sibling define resolution cascade differs"
 	divCascadeCode   = "stock cascades assignment-mismatch beside a differently classified operator error; candidate reports its own operator error only"
@@ -63,14 +62,9 @@ const (
 )
 
 var stockParityDivergences = map[string]string{
-	"I0P1_sibling_define_reject":            divSiblingDefine,
-	"I5P2_int_as_bigfloat":                  divExit2,
-	"I5P4_float_as_bigfloat":                divExit2,
-	"I6P43_quaternion_add_reject":           divCascadeCode,
-	"S011_editorgen":                        divEditorEnum,
-	"v1invalid_invalid-declaration-nominal": divAccepts,
-	"v1invalid_invalid-enum-assembly":       divExit2,
-	"v1carrier_AliasSibling":                divCodeOnly,
+	"I5P2_int_as_bigfloat":            divExit2,
+	"I5P4_float_as_bigfloat":          divExit2,
+	"v1invalid_invalid-enum-assembly": divExit2,
 }
 
 type oracleSeed struct {

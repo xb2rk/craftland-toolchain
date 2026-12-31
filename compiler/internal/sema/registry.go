@@ -140,6 +140,17 @@ type Registry struct {
 	graphFirst    map[graphFirstKey]SymbolID
 	imports       map[Module][]resolvedImport
 	modules       map[Module]bool
+	// shadowDefines holds plain type defines declared in
+	// project files (module -> define name). Stock parses
+	// them but never registers them as types (probes
+	// 2026-12-31: every project define reports
+	// IdentifierUndefined at its own declaration, used or
+	// not; only builtin metadata defines resolve). The
+	// checker diagnoses each shadow define at its decl;
+	// qualified uses resolve to a permissive broken handle
+	// (shadowDefineHandle) with no use-site diagnostic,
+	// while bare uses fail like any unknown type.
+	shadowDefines map[Module]map[string]bool
 	// declInfos holds the normalized per-symbol fact rows
 	// parallel to symbols, computed at Build after imports
 	// resolve (decl_info.go). Nil for hand-assembled
@@ -184,11 +195,12 @@ type Registry struct {
 // Origins are indexed Project, then Builtin, then Editor.
 func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *Registry {
 	r := &Registry{
-		entries:   map[declKey][]int{},
-		members:   map[SymbolID][]int{},
-		imports:   map[Module][]resolvedImport{},
-		modules:   map[Module]bool{},
-		hasEditor: ed != nil,
+		entries:       map[declKey][]int{},
+		members:       map[SymbolID][]int{},
+		imports:       map[Module][]resolvedImport{},
+		modules:       map[Module]bool{},
+		shadowDefines: map[Module]map[string]bool{},
+		hasEditor:     ed != nil,
 	}
 	type pending struct {
 		from Module
@@ -225,6 +237,17 @@ func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *
 			for _, d := range tops {
 				kind, name, ok := declKindName(d)
 				if !ok || name == "" {
+					continue
+				}
+				// Plain project defines never register
+				// (shadowDefines, registry.go): record the
+				// shadow and skip indexing. FuncPoint
+				// defines (KindFuncPoint) register normally.
+				if origin == OriginProject && kind == KindType {
+					if r.shadowDefines[mod] == nil {
+						r.shadowDefines[mod] = map[string]bool{}
+					}
+					r.shadowDefines[mod][name] = true
 					continue
 				}
 				id := SymbolID{Module: mod, Kind: kind, Name: name}

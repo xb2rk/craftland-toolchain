@@ -1,9 +1,31 @@
 package sema
 
 import (
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
+
+// defineKeywordSpan derives the `define` keyword span
+// from the define name token span (the decl span starts
+// at a leading decorator when present; stock anchors
+// the shadow-define diagnostic at the keyword).
+func defineKeywordSpan(h *ast.DefineTypeDecl) contract.Span {
+	ns := h.Name.Span()
+	col := ns.StartCol - len("define ")
+	if col < 0 {
+		col = 0
+	}
+	startByte := ns.StartByte - len("define ")
+	if startByte < 0 {
+		startByte = 0
+	}
+	return contract.Span{
+		File: ns.File, Path: ns.Path,
+		StartByte: startByte, EndByte: ns.StartByte,
+		StartLine: ns.StartLine, StartCol: col,
+	}
+}
 
 // Header-file declaration checking: a direct switch on the
 // concrete decl type. Each case is the former keyed-table
@@ -105,6 +127,16 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 		if carrier, valid := decodeEnumMembers(h); !valid {
 			c.diag(RuleSemaEnumDeclInvalid, h.Name.Span(), "enum %s members do not decode to one carrier", h.Name.Type.Name)
 		} else if dec := enumElementDecorator(h); dec != nil {
+			if _, ok := c.resolveType(*dec); !ok {
+				// An unresolvable [element] type breaks
+				// member registration in stock: every
+				// member reports SymbolIdentifierUndefined
+				// (probe 2026-12-31: [element <shadow
+				// define>] enum member B).
+				for _, m := range h.Members {
+					c.diagk(RuleSemaUnresolvedName, DiagKindSymbolIdentifierUndefined, m.Span_, "The identifier is undefined:%s, is the symbol missing?", m.Name)
+				}
+			}
 			if eh, ok := c.resolveType(*dec); ok {
 				// [element entity] carries the entity
 				// family handle, invisible to
@@ -126,9 +158,31 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 				c.checkExpr(m.Value)
 			}
 		}
+		// Integer members must fit int32 storage
+		// (dialect.EnumStorageInt32Range): stock crashes
+		// in assembly on overflow (probe x2, exit 2);
+		// candidate rejects at the declaration instead of
+		// emitting a wrapped wire value.
+		for i, fact := range decodeEnumMemberValues(h) {
+			if n, ok := fact.Value.Int64(); ok && (n < -2147483648 || n > 2147483647) {
+				c.diag(RuleSemaEnumDeclInvalid, h.Members[i].Span_, "enum %s member %s value %d outside int32 range", h.Name.Type.Name, fact.Name, n)
+			}
+		}
 	case *ast.AliasDecl:
 		c.checkAliasExpr(h.Type)
 	case *ast.DefineTypeDecl:
+		// Stock never registers plain project defines:
+		// each reports IdentifierUndefined naming itself
+		// at its declaration (probes 2026-12-31, used or
+		// not); builtin defines arrive via metadata and
+		// never reach this project-header check. Name and
+		// target domains stay unchecked for project
+		// defines (targets naming sibling defines are
+		// silent, probe I0P1 spans).
+		if c.mod.Origin == OriginProject {
+			c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, defineKeywordSpan(h), "unresolved name %s", h.Name.Name)
+			break
+		}
 		if !c.dupDeclNames[h.Name.Name] {
 			c.checkDomainType(ast.DomainType{Type: h.Name})
 		}

@@ -13,3 +13,6 @@ enum BaseEnum {
 
 [accept Vector3]
 define DirectedPoint : object
+
+define Animal: object
+define Dog: Animal

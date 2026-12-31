@@ -43,7 +43,7 @@ var fieldRatchet = map[string]int{
 	"sema.Module":        2,
 	"sema.SymbolID":      5,
 	"sema.Symbol":        2,
-	"sema.Registry":      17, // +compBases (cross-origin union) +editorGraphs/editorEnums +wireIDs (mirror/editor wire-ID join) +mirror (storage erased-name joins) +declIndex (declOf index) +alloc (identity oracle) +hasEditor (receiver return gate) +memberSymbols/graphFirst (lookup indexes) +implicitEnums (reviewed element-enum table) +declInfos (Build-time normalized decl facts)
+	"sema.Registry":      18, // +compBases (cross-origin union) +editorGraphs/editorEnums +wireIDs (mirror/editor wire-ID join) +mirror (storage erased-name joins) +declIndex (declOf index) +alloc (identity oracle) +hasEditor (receiver return gate) +memberSymbols/graphFirst (lookup indexes) +implicitEnums (reviewed element-enum table) +declInfos (Build-time normalized decl facts) +shadowDefines (unregistered project plain defines)
 	"sema.DeclInfo":      27, // +GraphDecl/DeclareGraphDecl/DeclareFunc concrete-form flags; +define/alias/enum computed facts (target, bare name, notnull, alias expr+leaf, enum carrier/literal/element/member facts); +Deprecated/Preview use-site warning flags
 	"sema.DeclFieldFact": 9,  // +Deprecated/Preview field warning flags
 	// sema Ref union: envelope is kind+payload only; each
@@ -73,7 +73,7 @@ var fieldRatchet = map[string]int{
 	"sema.FuncTypePayload":    4,
 	"sema.GenericTypePayload": 2,
 	// sema operand/verdict envelopes.
-	"sema.ValueForm":     9, // +Composite gate; +EnumEditor; +CtorTarget/HasCtor; LiteralText -> typed Literal
+	"sema.ValueForm":     10, // +Composite gate; +EnumEditor; +CtorTarget/HasCtor; LiteralText -> typed Literal; +BitwiseFailed fold marker
 	"sema.CastValue":     2,
 	"sema.CastResult":    5,  // +Reject typed failure class riding the verdict
 	"sema.Resolved":      10, // +LitCast/HasLitCast stamped verdict; TempCaptureObject/Index per-operand stamps replace the single TempCapture bool

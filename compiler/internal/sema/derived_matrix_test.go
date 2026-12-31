@@ -14,10 +14,12 @@ import (
 
 // entityMatrixRegistry builds a minimal registry with one symbol
 // per (kind, origin) cell the entity-return decision must cover:
-// project component/graph/enum/define, builtin component/enum
+// project component/graph/enum, builtin component/enum/define
 // (mirror-joined), builtin Entity/Global singletons, and an
-// editor component (snapshot-joined). It returns the registry
-// and a node usable as a CheckResult key.
+// editor component (snapshot-joined). Plain defines register
+// only at builtin tier (project defines are shadow decls), so
+// the define cell lives in the builtin file. It returns the
+// registry and a node usable as a CheckResult key.
 func entityMatrixRegistry(t *testing.T, withEditor bool) (*Registry, ast.Node) {
 	t.Helper()
 	bag := &contract.Bag{}
@@ -25,11 +27,11 @@ func entityMatrixRegistry(t *testing.T, withEditor bool) (*Registry, ast.Node) {
 		return parser.ParseFile(source.File{Path: path, Bytes: []byte(src)}, bag)
 	}
 	project := []*ast.File{
-		parse("project/A.fcc", "component Widget {\n\tTitle string\n}\n\nenum Mood {\n\tOn = 1\n}\n\ndefine Animal: object\n"),
+		parse("project/A.fcc", "component Widget {\n\tTitle string\n}\n\nenum Mood {\n\tOn = 1\n}\n"),
 		parse("project/G.fcg", "graph Lib {\n}\n"),
 	}
 	builtin := []*ast.File{
-		parse("Lib.fcc", "component Gadget {\n}\n\ncomponent Entity {\n}\n\ncomponent Global {\n}\n\nenum BEnum {\n\tOn = 1\n}\n"),
+		parse("Lib.fcc", "component Gadget {\n}\n\ncomponent Entity {\n}\n\ncomponent Global {\n}\n\nenum BEnum {\n\tOn = 1\n}\n\ndefine Animal: object\n"),
 	}
 	var ed *toolchain.EditorSnapshot
 	var editor []*ast.File
@@ -94,7 +96,7 @@ func TestEntityReturnClassMatrix(t *testing.T) {
 		{"editor component", entityOf(targetHandle(t, reg, "EditorComp", OriginEditor)), "runtime:entity:777001", true},
 		{"project enum", entityOf(targetHandle(t, reg, "Mood", OriginProject)), "", false},
 		{"builtin enum", entityOf(targetHandle(t, reg, "BEnum", OriginBuiltin)), "", false},
-		{"project define", entityOf(targetHandle(t, reg, "Animal", OriginProject)), "", false},
+		{"builtin define", entityOf(targetHandle(t, reg, "Animal", OriginBuiltin)), "", false},
 		{"bare entity", GenericType(dialect.FamilyEntity, nil), "", false},
 	}
 	for _, c := range cases {

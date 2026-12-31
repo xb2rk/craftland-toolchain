@@ -6,7 +6,7 @@
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rms MoodStr, re entity<Comp>, rl List<int>) int64 { var x int64 = -r64\n    return x } }",
       "lib": "enum MoodInt {\n  Happy\n  Sad\n}\nenum MoodStr {\n  Alpha = \"a\"\n  Beta = \"b\"\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n}\n",
-      "errors": 1,
+      "errors": 2,
       "span": "Assets/Main.fcg:4:188"
     },
     {
@@ -22,7 +22,7 @@
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rms MoodStr, re entity<Comp>, rl List<int>) bool { var x bool = -rb\n    return x } }",
       "lib": "enum MoodInt {\n  Happy\n  Sad\n}\nenum MoodStr {\n  Alpha = \"a\"\n  Beta = \"b\"\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n}\n",
-      "errors": 1,
+      "errors": 2,
       "span": "Assets/Main.fcg:4:186"
     },
     {
@@ -30,7 +30,7 @@
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rms MoodStr, re entity<Comp>, rl List<int>) MoodInt { var x MoodInt = -rmi\n    return x } }",
       "lib": "enum MoodInt {\n  Happy\n  Sad\n}\nenum MoodStr {\n  Alpha = \"a\"\n  Beta = \"b\"\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n}\n",
-      "errors": 1,
+      "errors": 2,
       "span": "Assets/Main.fcg:4:192"
     },
     {
@@ -38,14 +38,14 @@
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rms MoodStr, re entity<Comp>, rl List<int>) Vector3 { var x Vector3 = -rv\n    return x } }",
       "lib": "enum MoodInt {\n  Happy\n  Sad\n}\nenum MoodStr {\n  Alpha = \"a\"\n  Beta = \"b\"\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n}\n",
-      "errors": 1,
+      "errors": 2,
       "span": "Assets/Main.fcg:4:192"
     },
     {
       "id": "unary-neg-nil",
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() int { var x int = -nil\n    return x } }",
-      "errors": 1,
+      "errors": 2,
       "span": "Assets/Main.fcg:3:46"
     },
     {
@@ -109,7 +109,7 @@
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rms MoodStr, re entity<Comp>, rl List<int>) int { var x int = rs & rs\n    return x } }",
       "lib": "enum MoodInt {\n  Happy\n  Sad\n}\nenum MoodStr {\n  Alpha = \"a\"\n  Beta = \"b\"\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n}\n",
-      "errors": 1,
+      "errors": 2,
       "span": "Assets/Main.fcg:4:184"
     },
     {
@@ -117,7 +117,7 @@
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rms MoodStr, re entity<Comp>, rl List<int>) int { var x int = rv & rv\n    return x } }",
       "lib": "enum MoodInt {\n  Happy\n  Sad\n}\nenum MoodStr {\n  Alpha = \"a\"\n  Beta = \"b\"\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n}\n",
-      "errors": 1,
+      "errors": 2,
       "span": "Assets/Main.fcg:4:184"
     },
     {
@@ -355,13 +355,15 @@
       "lib": "[notnull]\ndefine NNStr : string\n",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() {\n    var x Lib.NNStr = nil\n  }\n}\n",
       "errors": 1,
-      "span": "Assets/Main.fcg:5:8"
+      "span": "Assets/Lib.fcc:2:0"
     },
     {
       "id": "nullable-define-nil-var",
-      "expect": "accept",
+      "expect": "reject",
       "lib": "define NUStr : string\n",
-      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() {\n    var x Lib.NUStr = nil\n  }\n}\n"
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() {\n    var x Lib.NUStr = nil\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Lib.fcc:1:0"
     },
     {
       "id": "string-nil-var",
@@ -374,7 +376,7 @@
       "lib": "[notnull]\ndefine NNStr : string\n",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(x Lib.NNStr = nil) {\n\n  }\n}\n",
       "errors": 1,
-      "span": "Assets/Main.fcg:4:25"
+      "span": "Assets/Lib.fcc:2:0"
     },
     {
       "id": "sw-case-int",
@@ -621,7 +623,7 @@
       "id": "bi-inttofloat-floatarg",
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"Convert.fcc\" as Convert\nstatic graph P {\n  func Run() int {\n    var f float = Convert.IntToFloat(1.5)\n    return 0\n  }\n}\n",
-      "errors": 1,
+      "errors": 2,
       "span": "Assets/Main.fcg:5:37"
     },
     {
@@ -647,7 +649,7 @@
       "id": "bi-sqrt-str",
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"Math.fcc\" as Math\nstatic graph P {\n  func Run() int {\n    var f float = Math.Sqrt(\"x\")\n    return 0\n  }\n}\n",
-      "errors": 1,
+      "errors": 2,
       "span": "Assets/Main.fcg:5:28"
     },
     {
@@ -4336,9 +4338,41 @@
     },
     {
       "id": "enum-cast-define-element",
-      "expect": "accept",
+      "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int {\n    var x Lib.F = Lib.E.A as Lib.F\n    return 0\n  }\n}\n",
-      "lib": "enum E {\n  A\n}\ndefine Def : int\n[element Def]\nenum F {\n  B\n}\n"
+      "lib": "enum E {\n  A\n}\ndefine Def : int\n[element Def]\nenum F {\n  B\n}\n",
+      "errors": 2,
+      "span": "Assets/Lib.fcc:4:0"
+    },
+    {
+      "id": "decl-init-op-fail-cascade",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run(a bool, b bool) int {\n    var x int = a + b\n    return x\n  }\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:4:18"
+    },
+    {
+      "id": "call-arg-invalid-silent",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Sink(x int) int { return 0 }\n  func Run() int { return Sink(Nope) }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:31"
+    },
+    {
+      "id": "define-unused-decl-diag",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 1 }\n}\n",
+      "lib": "define Unused : int\n",
+      "errors": 1,
+      "span": "Assets/Lib.fcc:1:0"
+    },
+    {
+      "id": "enum-member-int32-overflow",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() Lib.Wide { return Lib.Wide.Overflow }\n}\n",
+      "lib": "enum Wide {\n  Overflow = 2147483648\n}\n",
+      "errors": 1,
+      "span": "Assets/Lib.fcc:2:2"
     }
   ]
 }

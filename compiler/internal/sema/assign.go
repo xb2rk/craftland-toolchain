@@ -120,6 +120,15 @@ func (r *Registry) compatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 	if ctx.Kind == CompatGraphField && ctx.External {
 		return false
 	}
+	// Broken handles (shadow defines, enums with
+	// unresolvable [element]) fit permissively in both
+	// directions: stock reports only the declaration-side
+	// diagnostics, never use-site mismatches against them
+	// (probes 2026-12-31).
+	if r.isBrokenHandle(want) ||
+		(arg.Type.Valid() && r.isBrokenHandle(arg.Type)) {
+		return true
+	}
 	if literalOutsideInt32Range(want, arg, r) {
 		return false
 	}

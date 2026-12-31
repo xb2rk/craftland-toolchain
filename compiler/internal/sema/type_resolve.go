@@ -29,6 +29,15 @@ func (r *Registry) resolveTypeFull(from Module, dt ast.DomainType) (TypeHandle, 
 	if h, ok := r.resolveType(from, dt); ok {
 		return h, true
 	}
+	// Qualified uses of shadow (unregistered project)
+	// defines resolve to a permissive broken handle with
+	// no use-site diagnostic (stock probes 2026-12-31);
+	// the decl itself diagnoses in checkHeaderDecl.
+	if dt.Qualifier != "" && dt.Type.Kind == ast.TypeNamed {
+		if h, ok := r.shadowDefineHandle(from, dt); ok {
+			return h, true
+		}
+	}
 	if dt.Qualifier == "" && dt.Type.Kind == ast.TypeNamed {
 		if h, ok := r.resolveGraphTypeArg(from, dt); ok {
 			return h, true
@@ -41,6 +50,46 @@ func (r *Registry) resolveTypeFull(from Module, dt ast.DomainType) (TypeHandle, 
 		}
 	}
 	return TypeHandle{}, false
+}
+
+// shadowDefineHandle resolves a qualified type name to
+// the permissive broken handle when the qualifier's
+// module declares a plain (shadow) define of that name.
+func (r *Registry) shadowDefineHandle(from Module, dt ast.DomainType) (TypeHandle, bool) {
+	for _, imp := range r.imports[from] {
+		if imp.decl == nil || imp.decl.Alias != dt.Qualifier {
+			continue
+		}
+		if r.shadowDefines[imp.module][dt.Type.Name] {
+			return NamedType(SymbolID{Module: imp.module, Kind: KindType, Name: dt.Type.Name}), true
+		}
+		return TypeHandle{}, false
+	}
+	return TypeHandle{}, false
+}
+
+// isShadowDefineHandle reports whether h is a permissive
+// broken handle for an unregistered project define.
+func (r *Registry) isShadowDefineHandle(h TypeHandle) bool {
+	p, ok := h.Payload.(*NamedTypePayload)
+	return ok && p.Target.Kind == KindType && r.shadowDefines[p.Target.Module][p.Target.Name]
+}
+
+// isBrokenHandle reports whether h is permissive-broken:
+// a shadow define, or a named enum whose [element] type
+// failed to resolve at Build (EnumHasElement without
+// EnumBase). Stock diagnoses such enums at their members
+// and stays silent at use sites (probes 2026-12-31).
+func (r *Registry) isBrokenHandle(h TypeHandle) bool {
+	if r.isShadowDefineHandle(h) {
+		return true
+	}
+	p, ok := h.Payload.(*NamedTypePayload)
+	if !ok || p.Target.Kind != KindEnum {
+		return false
+	}
+	info, ok := r.infoOf(p.Target)
+	return ok && info.EnumHasElement && !info.HasEnumBase
 }
 
 func (r *Registry) resolveType(from Module, dt ast.DomainType) (TypeHandle, bool) {

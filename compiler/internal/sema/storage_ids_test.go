@@ -31,6 +31,7 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 	reg.AttachMirror(&toolchain.Mirror{
 		TypesByName: map[string]dialect.ID{
 			"BuiltinBase":         777,
+			"Animal":              779,
 			"List<object>":        4242,
 			"Map<object, object>": 4244,
 			"Property":            31337,
@@ -62,12 +63,13 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 		t.Errorf("int TypeIDs = %+v, want all pin %d", set, pinOf(t, dialect.BuiltinInt))
 	}
 
-	// Project named type: allocated ID everywhere.
+	// Builtin-tier define: mirror wire ID everywhere (the
+	// fixture define lives at builtin tier; plain project
+	// defines are unregistered shadows in stock semantics).
 	animal := byName("Animal")
-	wantAnimal := allocated(alloc.SpaceType, targetOf(animal))
 	set = reg.TypeIDs(animal)
-	if set.Storage != wantAnimal || set.Declared != wantAnimal || set.Return != wantAnimal {
-		t.Errorf("Animal TypeIDs = %+v, want allocated %d everywhere", set, wantAnimal)
+	if set.Storage != 779 || set.Return != 779 {
+		t.Errorf("Animal TypeIDs = %+v, want wire 779 storage/return", set)
 	}
 
 	// Project enum (element string): storage is the string

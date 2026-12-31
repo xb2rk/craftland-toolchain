@@ -176,7 +176,7 @@ func unaryInvalidCategory(op ast.UnaryOp, f TypeFacts) OperatorFail {
 	case ast.OpBitNot:
 		return FailBitwise
 	case ast.OpNeg:
-		if f.IsVector {
+		if vectorArithOperand(f) {
 			return FailVector
 		}
 		return FailArith
@@ -210,10 +210,19 @@ func binaryInvalidCategory(op ast.BinaryOp, lc, rc TypeFacts) OperatorFail {
 	case ast.OpAnd, ast.OpOr:
 		return FailLogic
 	}
-	if lc.IsVector || rc.IsVector {
+	if vectorArithOperand(lc) || vectorArithOperand(rc) {
 		return FailVector
 	}
 	return FailArith
+}
+
+// vectorArithOperand reports Vector2/Vector3 carriers:
+// Quaternion is vector-shaped for storage, but stock
+// arithmetic treats it as non-numeric (probes 2026-12-31:
+// Quaternion op anything reports NonNumericForArithmetic,
+// never UnknownVectorArithmeticType).
+func vectorArithOperand(f TypeFacts) bool {
+	return f.IsVector && f.ExactCarrier != dialect.BuiltinQuaternion
 }
 
 // binOpCtx is the binary-row input: the operator, its family,

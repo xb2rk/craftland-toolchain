@@ -222,14 +222,9 @@ func TestEmitAssemblyDeclKinds(t *testing.T) {
 	if at, _ := title.GetVar(wire.TypeProp_Attributes); at != 4 {
 		t.Errorf("Title attrs = %d, want 4", at)
 	}
-	// Define: declare 1 base int pin.
-	score := findUgc(t, tree, "Score")
-	if d, _ := score.GetVar(wire.UgcType_Declare); d != 1 {
-		t.Errorf("Score declare = %d", d)
-	}
-	if bases := packedOf(score, wire.UgcType_BaseTypeIDs); len(bases) != 1 || bases[0] != 3 {
-		t.Errorf("Score bases = %v, want [int pin 3]", bases)
-	}
+	// No plain-define entry: project defines are
+	// unregistered shadows (stock semantics), so the
+	// define decl kind never reaches project assembly.
 	// Aliases declare 4 AcceptTypeIDs.
 	st := findUgc(t, tree, "ScoreText")
 	if d, _ := st.GetVar(wire.UgcType_Declare); d != 4 {
@@ -589,7 +584,7 @@ func TestEmitAssemblyAliasLeafProjections(t *testing.T) {
 	intT := scalar(dialect.BuiltinInt)
 	named := func(origin sema.Origin, kind sema.Kind, name string, storage, declared dialect.ID) ir.TypeRef {
 		return ir.TypeRef{
-			
+
 			Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Module: sema.Module{Origin: origin, Path: "Assets/Types.fcc"}, Kind: kind, Name: name}, Name: name},
 			IDs:     ir.TypeIDs{Storage: storage, HasStorage: true, Declared: declared, HasDeclared: true},
 		}

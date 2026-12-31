@@ -429,13 +429,28 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 		}
 		initT = vv.Type
 		if hasDeclared {
-			if (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
-				!c.reg.compatibleValue(declared, vv, AssignCompat(false)) {
+			// Stock treats an invalid-typed initializer as
+			// Nil at decl-init: the mismatch cascades beside
+			// whatever diagnosed the initializer (probes
+			// 2026-12-31: unresolved name, failed call, failed
+			// operator — all report "actually Nil"), unless
+			// the declared type accepts Nil (object targets).
+			fitValue := vv
+			if !vv.Type.Valid() && vv.Form.Kind != FormNil {
+				fitValue = NilCastValue()
+			}
+			// Bitwise-rooted failures already reported their
+			// fold diags; stock adds no Nil cascade for them.
+			if !vv.Form.BitwiseFailed && !c.reg.compatibleValue(declared, fitValue, AssignCompat(false)) {
 				span := decl.NameSpan
 				if span.StartLine == 0 {
 					span = decl.Init.Span()
 				}
-				c.diagk(RuleSemaAssignMismatch, DiagKindInitializer, span, "initializer does not fit declared type %s of %s: actual %s", c.typeName(declared), decl.Name, c.typeNameOf(vv))
+				actual := c.typeNameOf(vv)
+				if !vv.Type.Valid() && vv.Form.Kind != FormNil {
+					actual = "Nil"
+				}
+				c.diagk(RuleSemaAssignMismatch, DiagKindInitializer, span, "initializer does not fit declared type %s of %s: actual %s", c.typeName(declared), decl.Name, actual)
 			}
 		}
 	}

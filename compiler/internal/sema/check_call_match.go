@@ -112,6 +112,15 @@ func (c *checker) callArgMismatch(cands []Candidate, args []CallArg, mode CallMo
 		return 0, TypeHandle{}, false
 	}
 	for idx := range args {
+		// An invalid-typed argument was already diagnosed
+		// at its own site (unresolved name, failed operator);
+		// stock never reports it as an argument mismatch —
+		// later valid mismatches still report (probes
+		// 2026-12-31 k1-k3).
+		if args[idx].OutName == "" && !args[idx].Value.Type.Valid() &&
+			args[idx].Value.Form.Kind != FormNil {
+			continue
+		}
 		allReject := true
 		for _, ci := range viable {
 			cand := cands[ci]
@@ -129,6 +138,37 @@ func (c *checker) callArgMismatch(cands []Candidate, args []CallArg, mode CallMo
 		}
 	}
 	return 0, TypeHandle{}, false
+}
+
+// explainedByInvalidArgs reports whether some candidate
+// would bind if every invalid-typed argument (already
+// diagnosed at its own site) fitted its parameter. When it
+// does, stock emits no call diagnostic at all (probes
+// 2026-12-31: Sink(Nope), Sink(Quaternion+Quaternion)).
+func (c *checker) explainedByInvalidArgs(cands []Candidate, args []CallArg, mode CallMode, ctx MatchContext) bool {
+	for i := range cands {
+		cand := &cands[i]
+		if len(args) > len(cand.Params) {
+			continue
+		}
+		aug := make([]CallArg, len(args))
+		changed := false
+		for j := range args {
+			aug[j] = args[j]
+			v := args[j].Value
+			if args[j].OutName == "" && !v.Type.Valid() && v.Form.Kind != FormNil {
+				aug[j].Value = RuntimeValue(cand.Params[j].Type)
+				changed = true
+			}
+		}
+		if !changed {
+			continue
+		}
+		if res := c.reg.matchCall([]Candidate{*cand}, aug, mode, ctx); res.Status == MatchFound {
+			return true
+		}
+	}
+	return false
 }
 
 // agreedParamType reports the parameter type at position i

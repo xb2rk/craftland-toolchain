@@ -117,7 +117,11 @@ func TestCastMatrix(t *testing.T) {
 			litForm("5"), true, RuleCastLiteral, dialect.BuiltinBool, true},
 
 		// False positives: stock rejects each of these casts.
-		{"parent->child rejected", byName("Dog"), byName("Animal"), runtimeForm(), false, "", 0, false},
+		// Builtin-tier defines are runtime-cast targets
+		// (mirror pin), so parent->child accepts here; the
+		// fixture defines live at builtin tier because
+		// plain project defines never register in stock.
+		{"parent->child builtin runtime target", byName("Dog"), byName("Animal"), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
 		{"int->component rejected", view, scalar(dialect.BuiltinInt), runtimeForm(), false, "", 0, false},
 		{"int->tuple rejected", pair, scalar(dialect.BuiltinInt), runtimeForm(), false, "", 0, false},
 		{"List<int>->tuple rejected", pair, listOf(scalar(dialect.BuiltinInt)), runtimeForm(), false, "", 0, false},

@@ -1,6 +1,4 @@
 import "Lib.fcc" as Lib
-define Animal: object
-define Dog: Animal
 
 [element string]
 enum Mood {

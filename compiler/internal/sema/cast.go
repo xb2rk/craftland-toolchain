@@ -77,9 +77,14 @@ type ValueForm struct {
 	// (vector/list/tuple literal syntax): stock rejects
 	// every cast of those (matrix probes 2026-12-30), so
 	// the cast core owns the gate.
-	Composite  bool
-	CtorTarget SymbolID
-	HasCtor    bool
+	Composite bool
+	// BitwiseFailed marks an invalid-typed value whose
+	// root failure is a bitwise/shift fold (stock emits
+	// the assignment-shaped fold diag per offending
+	// operand and no decl-init Nil cascade follows).
+	BitwiseFailed bool
+	CtorTarget    SymbolID
+	HasCtor       bool
 }
 
 // CastValue is one cast operand: resolved type + form.
@@ -171,6 +176,13 @@ func (r *Registry) cast(target TypeHandle, value CastValue) CastResult {
 	}
 	if value.Form.Composite {
 		return rejected()
+	}
+	// Broken handles (shadow defines, enums with
+	// unresolvable [element]) cast permissively: stock
+	// diagnoses only their declarations (probes 2026-12-31).
+	if r.isBrokenHandle(target) ||
+		(value.Type.Valid() && r.isBrokenHandle(value.Type)) {
+		return CastResult{OK: true}
 	}
 	res, rule, ok := contract.RunOrdered(castCtx{reg: r, target: target, value: value}, castRules)
 	if !ok {

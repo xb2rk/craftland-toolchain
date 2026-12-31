@@ -235,9 +235,13 @@ const (
 	DiagKindCallMemberNonstatic contract.DiagKind = "call_member_nonstatic"
 	DiagKindCallArity           contract.DiagKind = "call_arity"
 	DiagKindCallGeneric         contract.DiagKind = "call_generic"
-	DiagKindValueFuncNonValue   contract.DiagKind = "value_func_non_value"
-	DiagKindCallUndefAPI        contract.DiagKind = "call_undef_api"
-	DiagKindNotAGraph           contract.DiagKind = "not_a_graph"
+	// DiagKindCallArgNotFit: a unique call candidate whose
+	// argument does not fit its parameter (stock presents
+	// this as an assignment mismatch at the argument).
+	DiagKindCallArgNotFit     contract.DiagKind = "call_arg_not_fit"
+	DiagKindValueFuncNonValue contract.DiagKind = "value_func_non_value"
+	DiagKindCallUndefAPI      contract.DiagKind = "call_undef_api"
+	DiagKindNotAGraph         contract.DiagKind = "not_a_graph"
 
 	// RuleSemaCallMode shapes.
 	DiagKindListenerArity        contract.DiagKind = "listener_arity"

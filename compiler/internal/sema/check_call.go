@@ -85,6 +85,13 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 					c.diagk(RuleSemaCallNone, DiagKindCallUndefAPI, id.Span(),
 						"Cannot call undefined built-in API:%s, it is speculated that the package that may need to be imported: %s",
 						id.Name, c.builtinFuncPackages(id.Name))
+				} else if c.hasGraph && c.reg.hasGraphFunc(c.graphID, id.Name) {
+					// The func exists but its signature
+					// types failed to resolve (already
+					// diagnosed at the declaration);
+					// stock emits no call diagnostic.
+					c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
+					return RuntimeValue(TypeHandle{})
 				} else {
 					c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, id.Span(), "unresolved name %s", id.Name)
 				}
@@ -168,6 +175,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			kind = DiagKindCallArity
 		default:
 			if idx, param, ok := c.callArgMismatch(cands, callArgs, mode, ctx); ok {
+				kind = DiagKindCallArgNotFit
 				actual := c.typeNameOf(callArgs[idx].Value)
 				if callArgs[idx].OutName != "" {
 					actual = "out var " + callArgs[idx].OutName
@@ -177,6 +185,14 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 					diagSpan = args[idx].Span()
 				}
 			}
+		}
+		// When every bind failure is explained by
+		// invalid-typed arguments (already diagnosed at
+		// their sites), stock stays silent about the call.
+		if (kind == DiagKindCallGeneric || kind == DiagKindCallArgNotFit) &&
+			c.explainedByInvalidArgs(cands, callArgs, mode, ctx) {
+			c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
+			return RuntimeValue(TypeHandle{})
 		}
 		c.diagk(rule, kind, diagSpan, "%s", msg)
 		c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})

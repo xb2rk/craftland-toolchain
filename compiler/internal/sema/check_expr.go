@@ -166,7 +166,19 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 				// (Nil operands carry no type either but
 				// are real values and keep their error.)
 				c.recordType(v, TypeHandle{})
-				return valBinding(RuntimeValue(TypeHandle{}))
+				return valBinding(CastValue{Form: ValueForm{BitwiseFailed: ov.Form.BitwiseFailed}})
+			}
+			if verdict.Fail == FailBitwise {
+				// Stock folds unary bitwise failures into
+				// an assignment-shaped diag naming the
+				// operand (expected int) — one diag, and
+				// the invalid result suppresses the
+				// decl-init Nil cascade downstream.
+				if carrier, ok := scalarCarrierOf(ov.Type); !ok || carrier != dialect.BuiltinInt {
+					c.diagk(RuleSemaOperandInvalid, DiagKindOperandBitwise, v.Span(), "bitwise operand invalid: '%s' on %s (expected int)", unaryOpText(v.Op), c.typeNameOf(ov))
+				}
+				c.recordType(v, TypeHandle{})
+				return valBinding(CastValue{Form: ValueForm{BitwiseFailed: true}})
 			}
 			if verdict.Fail != FailGeneric {
 				c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), v.Span(), "unary operand invalid: %s ('%s' on %s%s)", verdict.Fail, unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
@@ -196,14 +208,40 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 				// Nil operands are real values and keep
 				// their error despite the typeless form.
 				c.recordType(v, TypeHandle{})
-				return valBinding(RuntimeValue(TypeHandle{}))
+				return valBinding(CastValue{Form: ValueForm{
+					BitwiseFailed: lv.Form.BitwiseFailed || rv.Form.BitwiseFailed,
+				}})
+			}
+			if verdict.Fail == FailBitwise {
+				// Stock folds bitwise/shift failures into
+				// assignment-shaped diags, one per offending
+				// (non-int) operand, anchored at the left
+				// operand (probes 2026-12-31: rs&rs reports
+				// twice, r64&ri once). The invalid result
+				// carries BitwiseFailed so decl-init does
+				// not Nil-cascade beside the fold diags.
+				folded := false
+				// The side word keeps two offending operands
+				// of the same type from deduping into one
+				// diagnostic (stock reports both).
+				for i, ov := range []CastValue{lv, rv} {
+					if carrier, ok := scalarCarrierOf(ov.Type); !ok || carrier != dialect.BuiltinInt {
+						side := "right"
+						if i == 0 {
+							side = "left"
+						}
+						c.diagk(RuleSemaOperandInvalid, DiagKindOperandBitwise, v.Left.Span(), "bitwise operand invalid: '%s' on %s (expected int, %s operand)", binaryOpText(v.Op), c.typeNameOf(ov), side)
+						folded = true
+					}
+				}
+				if !folded {
+					c.diagk(RuleSemaOperandInvalid, DiagKindOperandBitwise, v.Left.Span(), "binary operands invalid: bitwise ('%s' on %s and %s)", binaryOpText(v.Op), c.typeNameOf(lv), c.typeNameOf(rv))
+				}
+				c.recordType(v, TypeHandle{})
+				return valBinding(CastValue{Form: ValueForm{BitwiseFailed: true}})
 			}
 			span := v.Span()
-			if verdict.Fail == FailBitwise {
-				// Stock anchors bitwise/shift failures at
-				// the left operand, not the operator.
-				span = v.Left.Span()
-			} else if v.OpSpan.StartLine > 0 {
+			if v.OpSpan.StartLine > 0 {
 				span = v.OpSpan
 			}
 			c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), span, "binary operands invalid: %s ('%s' on %s and %s)", verdict.Fail, binaryOpText(v.Op), c.typeNameOf(lv), c.typeNameOf(rv))

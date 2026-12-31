@@ -28,8 +28,6 @@ component View {
   Bag List<object>
 }
 
-define Score: int
-
 define ScoreFunc: func(step int) int
 
 alias ScoreText = string

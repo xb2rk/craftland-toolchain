@@ -294,6 +294,20 @@ func (r *Registry) graphFuncCandidates(owner SymbolID, name string) []graphFunc 
 	return out
 }
 
+// hasGraphFunc reports whether owner declares any func
+// member of this name, candidate-shaped or not (a func
+// whose signature types failed to resolve still exists
+// for call diagnostics: stock reports the sig errors
+// only, never "unresolved name" at its call sites).
+func (r *Registry) hasGraphFunc(owner SymbolID, name string) bool {
+	for _, m := range r.membersOf(owner) {
+		if m.ID.Kind == KindFunc && m.ID.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
 // FuncValueCandidate is one named function usable as a value,
 // with its graph-local slot (index among the graph's funcs in
 // declaration order, bindFunctionValue).

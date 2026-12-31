@@ -180,7 +180,7 @@ func TestCompileHeaderOnly(t *testing.T) {
 	req := session.Request{
 		Generation: fakeGeneration(),
 		Files: []source.File{{Path: "Assets/Header.fcc", Bytes: []byte(
-			"define ItemID : int\n")}},
+			"alias ItemID = int\n")}},
 		Mode:     session.ModeFull,
 		Manifest: true,
 	}
