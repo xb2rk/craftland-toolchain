@@ -2,7 +2,6 @@ package emit
 
 import (
 	"craftland/compiler/internal/dialect"
-	"craftland/compiler/internal/sema"
 )
 
 // APIKey identifies one intrinsic API join by stock library and
@@ -38,13 +37,13 @@ func IntrinsicAPINames() []APIKey {
 	add("", "SetReplicationData")
 	add("", "Connect")
 	for _, fam := range []dialect.GenericFamily{dialect.FamilyList, dialect.FamilyMap} {
-		if spec, ok := sema.CollectionABISpec(fam); ok {
+		if spec, ok := dialect.CollectionABISpec(fam); ok {
 			add(spec.Library, spec.Read)
 			add(spec.Library, spec.Write)
 		}
 	}
 	for _, carrier := range []dialect.BuiltinType{dialect.BuiltinVector2, dialect.BuiltinVector3, dialect.BuiltinQuaternion} {
-		spec, ok := sema.VectorABISpec(sema.ScalarType(carrier))
+		spec, ok := dialect.VectorABISpec(carrier)
 		if !ok {
 			continue
 		}

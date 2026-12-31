@@ -39,11 +39,11 @@ func TestCollectionDecompose(t *testing.T) {
 		t.Errorf("family spellings drifted: %q %q", fam.String(), dialect.GenericFamily(99).String())
 	}
 	// ABI spec table (names only; wire IDs join later).
-	spec, ok := CollectionABISpec(dialect.FamilyList)
+	spec, ok := dialect.CollectionABISpec(dialect.FamilyList)
 	if !ok || spec.Library != "List.fcc" || spec.Read != "ListGetElement" || spec.Write != "ListSetElement" {
 		t.Errorf("List spec = %+v/%v", spec, ok)
 	}
-	spec, ok = CollectionABISpec(dialect.FamilyMap)
+	spec, ok = dialect.CollectionABISpec(dialect.FamilyMap)
 	if !ok || spec.Library != "Map.fcc" || spec.Read != "MapGetValue" || spec.Write != "SetElement" {
 		t.Errorf("Map spec = %+v/%v", spec, ok)
 	}

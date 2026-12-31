@@ -251,12 +251,12 @@ func (b *builder) emitTupleValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 
 func (b *builder) emitIndexValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.IndexPayload)
-	fam, ok := familyOf(p.Object.Type)
-	if !ok {
+	gp, isGen := p.Object.Type.Payload.(*ir.GenericPayload)
+	if !isGen || (gp.Family != dialect.FamilyList && gp.Family != dialect.FamilyMap) {
 		b.unsupported(e.Span, "index on non-collection type")
 		return wire.NewMsg(wire.MsgVarValue)
 	}
-	spec, ok := sema.CollectionABISpec(fam)
+	spec, ok := dialect.CollectionABISpec(gp.Family)
 	if !ok {
 		b.unsupported(e.Span, "no collection ABI")
 		return wire.NewMsg(wire.MsgVarValue)
@@ -273,18 +273,6 @@ func (b *builder) emitIndexValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	m := callerMsg(b.posString(pos), "Invoke "+spec.Read, id,
 		[]*wire.Msg{b.emitValueExpr(fc, p.Object), b.emitValueExpr(fc, p.Index)}, nil)
 	return funcVal(m)
-}
-
-func familyOf(t ir.TypeRef) (dialect.GenericFamily, bool) {
-	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
-		switch gp.Family {
-		case ir.FamilyList:
-			return dialect.FamilyList, true
-		case ir.FamilyMap:
-			return dialect.FamilyMap, true
-		}
-	}
-	return dialect.FamilyNone, false
 }
 
 func (b *builder) emitVectorValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
@@ -315,7 +303,7 @@ func (b *builder) emitVectorValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		b.unsupported(e.Span, "vector literal %s unknown carrier", p.Head)
 		return wire.NewMsg(wire.MsgVarValue)
 	}
-	spec, ok := sema.VectorABISpec(sema.ScalarType(p.Carrier))
+	spec, ok := dialect.VectorABISpec(p.Carrier)
 	if !ok || spec.Constructor == "" {
 		b.unsupported(e.Span, "vector literal %s needs constructor intrinsic", p.Head)
 		return wire.NewMsg(wire.MsgVarValue)

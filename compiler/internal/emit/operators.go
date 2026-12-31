@@ -4,7 +4,6 @@ import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/ir"
-	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/wire"
 )
 
@@ -91,7 +90,7 @@ func assignOpToken(op ir.AssignOp) string {
 	return "="
 }
 
-// The vector token bridges to sema.VectorABI.BinaryByToken,
+// The vector token bridges to dialect.VectorABI.BinaryByToken,
 // which keys intrinsics by written token so emit never
 // imports frontend/ast for enum keys.
 // vectorTokenByOp is indexed by the dense dialect.BinaryOp
@@ -251,7 +250,7 @@ func (b *builder) emitBinary(fc *fnCtx, e *ir.Expr) *wire.Msg {
 }
 
 // emitVectorBinary lowers a Math.fcc vector binary intrinsic.
-func (b *builder) emitVectorBinary(span contract.Span, spec sema.VectorABI, iname string, first, second *wire.Msg, retType ir.TypeRef) (*wire.Msg, bool) {
+func (b *builder) emitVectorBinary(span contract.Span, spec dialect.VectorABI, iname string, first, second *wire.Msg, retType ir.TypeRef) (*wire.Msg, bool) {
 	id, ok := b.apiID("Math.fcc", iname)
 	if !ok {
 		return nil, false
@@ -271,7 +270,7 @@ func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op ir
 	_ = fc
 	if tok, isVecOp := vectorToken(op); isVecOp {
 		lc, rc := carrierOf(lTyp), carrierOf(rTyp)
-		if spec, ok := sema.VectorABISpec(sema.ScalarType(lc)); ok && lc == rc && lc != dialect.BuiltinUnknown {
+		if spec, ok := dialect.VectorABISpec(lc); ok && lc == rc && lc != dialect.BuiltinUnknown {
 			if op == ir.OpMul {
 				b.unsupported(span, "binary * on vectors %s", lc.Name())
 				return wire.NewMsg(wire.MsgVarValue)
@@ -283,7 +282,7 @@ func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op ir
 			}
 		}
 		if op == ir.OpMul {
-			if spec, ok := sema.VectorABISpec(sema.ScalarType(rc)); ok && rc != dialect.BuiltinUnknown {
+			if spec, ok := dialect.VectorABISpec(rc); ok && rc != dialect.BuiltinUnknown {
 				if row, ok2 := dialect.CarrierOf(lc); ok2 && row.Numeric {
 					if iname, has := spec.BinaryByToken(tok); has {
 						if msg, ok2 := b.emitVectorBinary(span, spec, iname, r, l, rTyp); ok2 {
@@ -292,7 +291,7 @@ func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op ir
 					}
 				}
 			}
-			if spec, ok := sema.VectorABISpec(sema.ScalarType(lc)); ok && lc != dialect.BuiltinUnknown {
+			if spec, ok := dialect.VectorABISpec(lc); ok && lc != dialect.BuiltinUnknown {
 				if row, ok2 := dialect.CarrierOf(rc); ok2 && row.Numeric {
 					if iname, has := spec.BinaryByToken(tok); has {
 						if msg, ok2 := b.emitVectorBinary(span, spec, iname, l, r, lTyp); ok2 {

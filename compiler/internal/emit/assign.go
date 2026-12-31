@@ -34,12 +34,12 @@ func (b *builder) emitAssignOp(fc *fnCtx, span contract.Span, target *ir.Expr, o
 			return b.emitIndexCompound(fc, span, target, op, value, nil)
 		}
 		p := target.Payload.(*ir.IndexPayload)
-		fam, ok := familyOf(p.Object.Type)
-		if !ok {
+		gp, isGen := p.Object.Type.Payload.(*ir.GenericPayload)
+		if !isGen || (gp.Family != dialect.FamilyList && gp.Family != dialect.FamilyMap) {
 			b.unsupported(span, "assign target index on non-collection")
 			return nil
 		}
-		spec, ok := sema.CollectionABISpec(fam)
+		spec, ok := dialect.CollectionABISpec(gp.Family)
 		if !ok {
 			b.unsupported(span, "no collection ABI")
 			return nil
@@ -135,7 +135,7 @@ func (b *builder) emitMemberAssign(fc *fnCtx, span contract.Span, target *ir.Exp
 }
 
 func (b *builder) emitVectorAxisAssign(fc *fnCtx, span contract.Span, target *ir.Expr, p *ir.MemberPayload, pl *sema.VectorAxisRefPayload, op ir.AssignOp, value *ir.Expr, compound bool) []*wire.Msg {
-	spec, ok := sema.VectorABISpec(sema.ScalarType(pl.Carrier))
+	spec, ok := dialect.VectorABISpec(pl.Carrier)
 	if !ok {
 		b.unsupported(span, "assign target member %s no vector ABI", p.Name)
 		return nil
@@ -172,7 +172,7 @@ func (b *builder) emitVectorAxisAssign(fc *fnCtx, span contract.Span, target *ir
 }
 
 func (b *builder) emitTupleFieldAssign(fc *fnCtx, span contract.Span, target *ir.Expr, p *ir.MemberPayload, pl *sema.TupleFieldRefPayload, op ir.AssignOp, value *ir.Expr, compound bool) []*wire.Msg {
-	spec, _ := sema.CollectionABISpec(dialect.FamilyList)
+	spec, _ := dialect.CollectionABISpec(dialect.FamilyList)
 	id, ok := b.apiID(spec.Library, spec.Write)
 	if !ok {
 		b.diag(RuleEmitMissingID, span, "tuple write API %s unresolved", spec.Write)
@@ -324,8 +324,13 @@ func (b *builder) graphFieldOperand(fc *fnCtx, p *ir.MemberPayload, pl *sema.Gra
 // current element is read, combined, written back plain.
 func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Expr, op ir.AssignOp, value *ir.Expr, elemOverride *ir.TypeRef) []*wire.Msg {
 	p := target.Payload.(*ir.IndexPayload)
-	fam, ok := familyOf(p.Object.Type)
-	if !ok {
+	var fam dialect.GenericFamily
+	famOK := false
+	if gp, isGen := p.Object.Type.Payload.(*ir.GenericPayload); isGen &&
+		(gp.Family == dialect.FamilyList || gp.Family == dialect.FamilyMap) {
+		fam, famOK = gp.Family, true
+	}
+	if !famOK {
 		if sym, symOK := p.Object.Type.NamedSymbol(); symOK && sym.Kind == sema.KindTuple {
 			fam = dialect.FamilyList
 		} else if sym, symOK := p.Object.Type.NamedSymbol(); symOK {
@@ -340,7 +345,7 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 			return nil
 		}
 	}
-	spec, ok := sema.CollectionABISpec(fam)
+	spec, ok := dialect.CollectionABISpec(fam)
 	if !ok {
 		b.unsupported(span, "no collection ABI")
 		return nil

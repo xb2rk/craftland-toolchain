@@ -131,21 +131,21 @@ func TestVectorBinaryType(t *testing.T) {
 		}
 	}
 	// ABI spec names pinned (wire IDs deferred).
-	spec, ok := VectorABISpec(v3)
+	spec, ok := dialect.VectorABISpec(dialect.BuiltinVector3)
 	if !ok || spec.Constructor != "NewVector3" {
 		t.Fatalf("Vector3 spec = %+v/%v", spec, ok)
 	}
 	if read, wok := spec.AxisRead(dialect.VectorAxisX); !wok || read != "GetX" {
 		t.Errorf("Vector3 X read = %q/%v, want GetX", read, wok)
 	}
-	if name, wok := spec.BinaryName(ast.OpMul); !wok || name != "Mul" {
+	if name, wok := spec.BinaryByToken("*"); !wok || name != "Mul" {
 		t.Errorf("Vector3 mul intrinsic = %q/%v, want Mul", name, wok)
 	}
-	spec2, _ := VectorABISpec(v2)
-	if name, _ := spec2.BinaryName(ast.OpAdd); name != "Vector2Add" {
+	spec2, _ := dialect.VectorABISpec(dialect.BuiltinVector2)
+	if name, _ := spec2.BinaryByToken("+"); name != "Vector2Add" {
 		t.Errorf("Vector2 add intrinsic = %q, want Vector2Add", name)
 	}
-	if _, ok := VectorABISpec(q); ok {
+	if _, ok := dialect.VectorABISpec(dialect.BuiltinQuaternion); ok {
 		t.Errorf("Quaternion must have no ABI spec")
 	}
 }

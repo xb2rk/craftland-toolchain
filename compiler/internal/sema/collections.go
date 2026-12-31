@@ -14,35 +14,8 @@ import (
 
 // Collection families use the canonical dialect.GenericFamily
 // vocabulary (FamilyList/FamilyMap); there is no sema-local
-// second enum for the same concept.
-
-// CollectionABI is the erased ABI shape of one family:
-// library file and read/write intrinsic names (
-// CollectionAPIs). Wire IDs are resolved from the mirror by
-// emit-side joins, not here.
-type CollectionABI struct {
-	Library string
-	Read    string
-	Write   string
-	Erased  string
-}
-
-// CollectionABISpec returns the ABI spec for a family, if any.
-func CollectionABISpec(f dialect.GenericFamily) (CollectionABI, bool) {
-	switch f {
-	case dialect.FamilyList:
-		return CollectionABI{
-			Library: "List.fcc", Read: "ListGetElement",
-			Write: "ListSetElement", Erased: "List<object>",
-		}, true
-	case dialect.FamilyMap:
-		return CollectionABI{
-			Library: "Map.fcc", Read: "MapGetValue",
-			Write: "SetElement", Erased: "Map<object, object>",
-		}, true
-	}
-	return CollectionABI{}, false
-}
+// second enum for the same concept. The erased ABI specs
+// (library + read/write names) live in dialect as pure data.
 
 // Decompose splits a collection handle into family, key type,
 // and element type. List keys are always int (
@@ -112,7 +85,7 @@ func (r *Registry) ConstructorFits(typ TypeHandle, target SymbolID) bool {
 	if !ok || target.Module.Origin != OriginBuiltin || target.Kind != KindFunc || target.Name != "New" {
 		return false
 	}
-	spec, ok := CollectionABISpec(fam)
+	spec, ok := dialect.CollectionABISpec(fam)
 	return ok && target.Module.Path == spec.Library
 }
 

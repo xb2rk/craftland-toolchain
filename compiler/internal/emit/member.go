@@ -102,7 +102,7 @@ func propertyHost(obj *ir.Expr) *ir.Expr {
 }
 
 func (b *builder) emitTupleFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload, pl *sema.TupleFieldRefPayload) *wire.Msg {
-	spec, ok := sema.CollectionABISpec(dialect.FamilyList)
+	spec, ok := dialect.CollectionABISpec(dialect.FamilyList)
 	if !ok {
 		b.unsupported(e.Span, "tuple read spec missing")
 		return wire.NewMsg(wire.MsgVarValue)
@@ -172,7 +172,7 @@ func (b *builder) graphFieldReceiver(fc *fnCtx, p *ir.MemberPayload) *wire.Msg {
 }
 
 func (b *builder) emitVectorAxisRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload, pl *sema.VectorAxisRefPayload) *wire.Msg {
-	spec, ok := sema.VectorABISpec(sema.ScalarType(pl.Carrier))
+	spec, ok := dialect.VectorABISpec(pl.Carrier)
 	if !ok {
 		b.unsupported(e.Span, "no vector ABI for %s", pl.Carrier.Name())
 		return wire.NewMsg(wire.MsgVarValue)

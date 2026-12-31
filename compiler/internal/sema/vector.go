@@ -7,90 +7,26 @@ import (
 
 // Vector typing ports bind/vector_expr.go:
 // Vector2/Vector3 are grammar intrinsics backed by Math.fcc
-// ABI functions (names pinned here; wire IDs join with mirror
-// metadata). Quaternion has a literal form (arity 4) but no
-// axis or binary ABI. Operands are exact scalar carriers —
-// checks spellings (numberType), so enum-typed components
-// reject like in operators.
+// ABI functions (spec data lives in dialect; wire IDs join
+// with mirror metadata). Quaternion has a literal form
+// (arity 4) but no axis or binary ABI. Operands are exact
+// scalar carriers — checks spellings (numberType), so
+// enum-typed components reject like in operators.
 
-// VectorABI is the intrinsic spec of one vector carrier.
-type VectorABI struct {
-	Carrier     dialect.BuiltinType
-	Constructor string
-	Axes        map[dialect.VectorAxis]AxisABI
-	Binary      map[ast.BinaryOp]string
-}
-
-// AxisABI names the get/set intrinsics of one axis.
-type AxisABI struct {
-	Read  string
-	Write string
-}
-
-var vectorABIs = map[dialect.BuiltinType]VectorABI{
-	dialect.BuiltinVector2: {
-		Constructor: "NewVector2",
-		Axes: map[dialect.VectorAxis]AxisABI{
-			dialect.VectorAxisX: {Read: "Vector2GetX", Write: "Vector2SetX"},
-			dialect.VectorAxisY: {Read: "Vector2GetY", Write: "Vector2SetY"},
-		},
-		Binary: map[ast.BinaryOp]string{
-			ast.OpAdd: "Vector2Add", ast.OpSub: "Vector2Sub", ast.OpMul: "Vector2Scale",
-		},
-	},
-	dialect.BuiltinVector3: {
-		Constructor: "NewVector3",
-		Axes: map[dialect.VectorAxis]AxisABI{
-			dialect.VectorAxisX: {Read: "GetX", Write: "SetX"},
-			dialect.VectorAxisY: {Read: "GetY", Write: "SetY"},
-			dialect.VectorAxisZ: {Read: "GetZ", Write: "SetZ"},
-		},
-		Binary: map[ast.BinaryOp]string{
-			ast.OpAdd: "Add", ast.OpSub: "Sub", ast.OpMul: "Mul",
-		},
-	},
-}
-
-// VectorABISpec returns the ABI spec for a vector carrier
-// handle (Vector2/Vector3 only; Quaternion has none).
-func VectorABISpec(h TypeHandle) (VectorABI, bool) {
-	c, ok := scalarCarrierOf(h)
-	if !ok {
-		return VectorABI{}, false
+// binaryToken spells the binary ops that have vector ABI
+// intrinsics as operator tokens. Vector binary typing lives
+// in the operator matrix (operator_matrix.go, op-vector-abi
+// row); dialect specs key intrinsics by this token.
+func binaryToken(op ast.BinaryOp) string {
+	switch op {
+	case ast.OpAdd:
+		return "+"
+	case ast.OpSub:
+		return "-"
+	case ast.OpMul:
+		return "*"
 	}
-	spec, ok := vectorABIs[c]
-	spec.Carrier = c
-	return spec, ok
-}
-
-// AxisRead returns the read intrinsic name for an axis.
-func (s VectorABI) AxisRead(axis dialect.VectorAxis) (string, bool) {
-	a, ok := s.Axes[axis]
-	return a.Read, ok && a.Read != ""
-}
-
-// vectorTokenOps maps a written operator token to the binary
-// op it spells. Emit consumes tokens so it never imports
-// frontend/ast for enum keys. Vector binary typing lives in
-// the operator matrix (operator_matrix.go, op-vector-abi row).
-var vectorTokenOps = map[string]ast.BinaryOp{
-	"+": ast.OpAdd, "-": ast.OpSub, "*": ast.OpMul,
-}
-
-// BinaryByToken returns the binary intrinsic name for a
-// written operator token ("+", "-", "*").
-func (s VectorABI) BinaryByToken(tok string) (string, bool) {
-	op, ok := vectorTokenOps[tok]
-	if !ok {
-		return "", false
-	}
-	return s.BinaryName(op)
-}
-
-// BinaryName returns the binary intrinsic name for an op.
-func (s VectorABI) BinaryName(op ast.BinaryOp) (string, bool) {
-	name, ok := s.Binary[op]
-	return name, ok && name != ""
+	return ""
 }
 
 // VectorArity returns the literal arity of a vector carrier
@@ -144,7 +80,11 @@ func (r *Registry) VectorLiteralOK(h TypeHandle, elems []CastValue) bool {
 // VectorAxisType returns the axis value type (always float)
 // for a supported (base, axis) pair.
 func (r *Registry) VectorAxisType(base TypeHandle, axis dialect.VectorAxis) (TypeHandle, bool) {
-	spec, ok := VectorABISpec(base)
+	carrier, cok := scalarCarrierOf(base)
+	if !cok {
+		return TypeHandle{}, false
+	}
+	spec, ok := dialect.VectorABISpec(carrier)
 	if !ok {
 		return TypeHandle{}, false
 	}

@@ -238,18 +238,18 @@ type binOpCtx struct {
 // operands.
 func vectorBinaryTry(c binOpCtx) (TypeHandle, bool) {
 	if c.op == ast.OpMul && numberScalar(c.left.Type) {
-		if spec, ok := VectorABISpec(c.right.Type); ok {
-			if _, ok := spec.BinaryName(c.op); ok {
+		if spec, ok := dialect.VectorABISpec(c.rc.ExactCarrier); ok {
+			if _, ok := spec.BinaryByToken(binaryToken(c.op)); ok {
 				return c.right.Type, true
 			}
 		}
 		return TypeHandle{}, false
 	}
-	spec, ok := VectorABISpec(c.left.Type)
+	spec, ok := dialect.VectorABISpec(c.lc.ExactCarrier)
 	if !ok {
 		return TypeHandle{}, false
 	}
-	if _, ok := spec.BinaryName(c.op); !ok {
+	if _, ok := spec.BinaryByToken(binaryToken(c.op)); !ok {
 		return TypeHandle{}, false
 	}
 	if c.op == ast.OpMul {
