@@ -211,7 +211,12 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 		return RuntimeValue(TypeHandle{})
 	}
-	c.platformDiag(winner.Platform, PointCall, calleeName(callee), node.Span())
+	// Calls into opposite-platform imported graphs were
+	// already diagnosed at the import; stock adds no
+	// per-call platform diag for them (probe cs1).
+	if !c.remotePlatform[winner.Target.Module] {
+		c.platformDiag(winner.Platform, PointCall, calleeName(callee), node.Span())
+	}
 	// Contextual literal args take their type from the
 	// winning parameter (bare braces, unnamed tuples). Args
 	// already checked against this exact type in the agreed-

@@ -126,6 +126,7 @@ var stockCodeByRuleKind = map[stockRuleKindKey]string{
 	{sema.RuleSemaImport, sema.DiagKindRefFcgInFcc}:           "Error_RefFcgInFcc",
 	{sema.RuleSemaImport, sema.DiagKindPackageNotExist}:       "Error_PackageNotExist",
 	{sema.RuleSemaImport, sema.DiagKindPackageCircularRef}:    "Error_PackageCircularRef",
+	{sema.RuleSemaImport, sema.DiagKindClientServerRef}:       "Error_ClientAndServerScriptRef",
 }
 
 // stockCodeByRule is the kind-insensitive default for rules

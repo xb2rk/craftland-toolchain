@@ -255,6 +255,41 @@ func TestCompilePropInitNotConst(t *testing.T) {
 	}
 }
 
+// TestCompileClientServerImportRef pins stock's
+// Error_ClientAndServerScriptRef: a platform_client graph
+// importing a platform_server graph diagnoses at the
+// import itself, call or not (probes 2026-12-31 cs1-cs3).
+func TestCompileClientServerImportRef(t *testing.T) {
+	req := session.Request{
+		Generation: fakeGeneration(),
+		Files: []source.File{
+			{Path: "Assets/Types.fcc", Bytes: []byte("enum E {\n  A\n}\n")},
+			{Path: "Assets/Srv.fcg", Bytes: []byte(
+				"import \"./Types.fcc\" as Types\n[platform_server]\nstatic graph Srv {\n  func F() int { return 1 }\n}\n")},
+			{Path: "Assets/Main.fcg", Bytes: []byte(
+				"import \"./Types.fcc\" as Types\nimport \"./Srv.fcg\" as Srv\n[platform_client]\nstatic graph P {\n  func Run() int { return Srv.F() }\n}\n")},
+		},
+		Mode:     session.ModeFull,
+		Manifest: true,
+	}
+	res := session.Compile(req)
+	if !res.Diags.HasErrors() {
+		t.Fatalf("opposite-platform import must fail closed, bundle=%v", res.Bundle.Names())
+	}
+	found := 0
+	for _, d := range res.Diags.Items() {
+		if string(d.Kind) == "client_server_ref" {
+			found++
+			if d.Span.StartLine != 2 || d.Span.StartCol != 1 {
+				t.Errorf("client-server diag span = %d:%d, want import 2:1 (col0 0)", d.Span.StartLine, d.Span.StartCol)
+			}
+		}
+	}
+	if found != 1 {
+		t.Fatalf("client_server_ref diags = %d, want exactly 1 (no per-call duplicate), all=%v", found, res.Diags.Items())
+	}
+}
+
 func TestCompileFailClosed(t *testing.T) {
 	bad := SessionRequestBad()
 	res := session.Compile(bad)

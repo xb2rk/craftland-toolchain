@@ -15,6 +15,7 @@ func (c *checker) checkFile(f *ast.File) {
 	c.hasGraph = false
 	c.fields = nil
 	c.partialSeen = map[string]bool{}
+	c.remotePlatform = nil
 	seenAliases := map[string]bool{}
 	for _, im := range c.reg.ImportsOf(c.mod) {
 		if im.Import == nil {
@@ -39,6 +40,23 @@ func (c *checker) checkFile(f *ast.File) {
 			c.diagk(RuleSemaImport, DiagKindPackageNotExist, im.Import.Span(),
 				"The referenced package does not exist: %s", im.Module.Path)
 		}
+		// Opposite-platform graph imports are themselves
+		// the error (stock Error_ClientAndServerScriptRef
+		// at the import, probes 2026-12-31 cs1-cs3):
+		// client<->server only; platform-Any pairs pass.
+		if f.Graph != nil && strings.HasSuffix(im.Module.Path, ".fcg") {
+			mine := PlatformFromDecorators(f.Graph.Decorators)
+			if mine != PlatformAny {
+				if theirs := c.reg.graphPlatformOf(im.Module); theirs != PlatformAny && theirs != mine {
+					c.diagk(RuleSemaImport, DiagKindClientServerRef, im.Import.Span(),
+						"Client scripts and server scripts cannot call each other.")
+					if c.remotePlatform == nil {
+						c.remotePlatform = map[Module]bool{}
+					}
+					c.remotePlatform[im.Module] = true
+				}
+			}
+		}
 	}
 	if f.Graph != nil {
 		c.checkGraph(f.Graph)
@@ -47,6 +65,22 @@ func (c *checker) checkFile(f *ast.File) {
 	for _, d := range f.HeaderDecls {
 		c.checkHeaderDecl(d)
 	}
+}
+
+// graphPlatformOf returns the platform of the first
+// graph declared in module (graph files declare one),
+// PlatformAny when none exists.
+func (r *Registry) graphPlatformOf(module Module) Platform {
+	for i := range r.symbols {
+		s := &r.symbols[i]
+		if s.ID.Module == module && s.ID.Kind == KindGraph {
+			if gd, ok := s.Decl.(*ast.GraphDecl); ok {
+				return PlatformFromDecorators(gd.Decorators)
+			}
+			return PlatformAny
+		}
+	}
+	return PlatformAny
 }
 
 // checkDuplicateDecls reports stock's IdentifierRedefinition

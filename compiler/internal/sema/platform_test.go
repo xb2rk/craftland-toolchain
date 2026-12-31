@@ -153,7 +153,11 @@ import "./`+tc.alias+`.fcg" as Lib
 			res := CheckProgram(reg, files, PlatformGate{Enforce: true})
 			rejected := false
 			for _, d := range res.Diags.Items() {
-				if d.Rule == RuleSemaPlatform {
+				// Opposite-platform graph imports reject
+				// at the import (ClientAndServerScriptRef,
+				// stock cs2 shape); other shapes reject at
+				// the call via the platform gate.
+				if d.Rule == RuleSemaPlatform || d.Kind == DiagKindClientServerRef {
 					rejected = true
 				}
 			}

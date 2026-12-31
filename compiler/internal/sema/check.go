@@ -70,6 +70,12 @@ type checker struct {
 	// silent (probes 2026-12-31 u1/u6/u8; two funcs each
 	// report their own first failure, u4).
 	unresolvedSeen bool
+	// remotePlatform marks modules imported by the
+	// current file whose graph platform is opposite to
+	// this file's graph (ClientAndServerScriptRef at the
+	// import; per-call platform diags for their members
+	// are suppressed in favor of the import diag).
+	remotePlatform map[Module]bool
 	// partialSeen tracks partial component names already
 	// declared in the current file (reset per file):
 	// a second partial of a based type in one file is
@@ -212,17 +218,21 @@ const (
 	DiagKindRefFcgInFcc           contract.DiagKind = "ref_fcg_in_fcc"
 	DiagKindPackageNotExist       contract.DiagKind = "package_not_exist"
 	DiagKindPackageCircularRef    contract.DiagKind = "package_circular_ref"
-	DiagKindListLiteral           contract.DiagKind = "list_literal"
-	DiagKindGenericMismatch       contract.DiagKind = "generic_mismatch"
-	DiagKindMapLiteral            contract.DiagKind = "map_literal"
-	DiagKindTupleField            contract.DiagKind = "tuple_field"
-	DiagKindTuplePlan             contract.DiagKind = "tuple_plan"
-	DiagKindTupleFieldDup         contract.DiagKind = "tuple_field_duplicate"
-	DiagKindTupleFieldUndefined   contract.DiagKind = "tuple_field_undefined"
-	DiagKindTupleFieldMismatch    contract.DiagKind = "tuple_field_type_mismatch"
-	DiagKindTupleTypeUndefined    contract.DiagKind = "tuple_type_undefined"
-	DiagKindComponentAccess       contract.DiagKind = "component_accessor"
-	DiagKindFieldSelfInit         contract.DiagKind = "field_self_init"
+	// DiagKindClientServerRef: a graph file imports a
+	// graph file of the opposite platform (stock
+	// Error_ClientAndServerScriptRef at the import).
+	DiagKindClientServerRef     contract.DiagKind = "client_server_ref"
+	DiagKindListLiteral         contract.DiagKind = "list_literal"
+	DiagKindGenericMismatch     contract.DiagKind = "generic_mismatch"
+	DiagKindMapLiteral          contract.DiagKind = "map_literal"
+	DiagKindTupleField          contract.DiagKind = "tuple_field"
+	DiagKindTuplePlan           contract.DiagKind = "tuple_plan"
+	DiagKindTupleFieldDup       contract.DiagKind = "tuple_field_duplicate"
+	DiagKindTupleFieldUndefined contract.DiagKind = "tuple_field_undefined"
+	DiagKindTupleFieldMismatch  contract.DiagKind = "tuple_field_type_mismatch"
+	DiagKindTupleTypeUndefined  contract.DiagKind = "tuple_type_undefined"
+	DiagKindComponentAccess     contract.DiagKind = "component_accessor"
+	DiagKindFieldSelfInit       contract.DiagKind = "field_self_init"
 	// DiagKindPropInitNotConst: field initializer is a
 	// qualified cross-graph field reference (stock
 	// Error_PropInitNotConst; own-graph bare refs are legal).
