@@ -43,6 +43,11 @@ type EnumMemberFact struct {
 	Name       string
 	Value      dialect.LiteralValue
 	HasLiteral bool
+	// Deprecated/Preview precompute the member's own
+	// [deprecated] / [preview] decorators (stock warns at
+	// enum member access).
+	Deprecated bool
+	Preview    bool
 }
 
 // decodeEnumMemberValues decodes every member's typed value
@@ -52,7 +57,12 @@ func decodeEnumMemberValues(d *ast.EnumDecl) []EnumMemberFact {
 	var next int64
 	out := make([]EnumMemberFact, 0, len(d.Members))
 	for _, m := range d.Members {
-		fact := EnumMemberFact{Name: m.Name, HasLiteral: m.Value != nil}
+		fact := EnumMemberFact{
+			Name:       m.Name,
+			HasLiteral: m.Value != nil,
+			Deprecated: hasCustomDecorator(m.Decorators, "deprecated"),
+			Preview:    hasCustomDecorator(m.Decorators, "preview"),
+		}
 		if lit, ok := m.Value.(*ast.LiteralExpr); ok && lit != nil {
 			fact.Value = lit.Value
 			if n, ok2 := fact.Value.Int64(); ok2 {

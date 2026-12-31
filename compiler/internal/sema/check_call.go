@@ -57,6 +57,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			winner = &cands[mres.Index]
 		}
 	}
+	c.warnCallDeprecated(cands, winner, node.Span())
 	if winner == nil {
 		for _, a := range args {
 			if ov, isOut := a.(*ast.OutVarArgExpr); isOut {

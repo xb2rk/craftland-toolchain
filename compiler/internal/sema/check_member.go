@@ -144,6 +144,7 @@ func (c *checker) resolveMemberValue(v *ast.MemberExpr, expected *TypeHandle) bi
 				if _, ok2 := c.fieldOf(head.threeTarget, v.Name); ok2 {
 					c.record(head.threeInner, Resolved{Ref: NewTypeNameRef(head.threeTarget, head.threeInner.NameSpan), HasRef: true, Type: h, HasType: true})
 					c.record(head.threeHead, Resolved{Type: h, HasType: true})
+					c.warnFieldOfOwner(head.threeTarget, v.Name, memberDotSpan(v))
 					c.platformDiag(c.fieldPlatform(head.threeTarget, v.Name), PointPropertyRead, v.Name, v.NameSpan)
 					t := ScalarType(dialect.BuiltinProperty)
 					b := valueBinding(NewPropertyRef(head.threeTarget, v.Name, true), true, t)
@@ -169,6 +170,7 @@ func (c *checker) resolveMemberValue(v *ast.MemberExpr, expected *TypeHandle) bi
 			case KindComponent:
 				if _, ok2 := c.fieldOf(head.namedTarget, v.Name); ok2 {
 					c.recordRefType(head.id, h)
+					c.warnFieldOfOwner(head.namedTarget, v.Name, memberDotSpan(v))
 					c.platformDiag(c.fieldPlatform(head.namedTarget, v.Name), PointPropertyRead, v.Name, v.NameSpan)
 					t := ScalarType(dialect.BuiltinProperty)
 					b := valueBinding(NewPropertyRef(head.namedTarget, v.Name, true), true, t)
@@ -223,6 +225,7 @@ func (c *checker) importAliasOf(alias string) (ResolvedImport, bool) {
 // The caller records the head node before calling.
 func (c *checker) graphMemberTail(v *ast.MemberExpr, headName string, tgt GraphTarget, editor, editorFallback, keepSlot bool, expected *TypeHandle) binding {
 	if ft, ok := c.graphFieldType(tgt, v.Name); ok {
+		c.warnFieldOfOwner(tgt.Graph, v.Name, memberDotSpan(v))
 		b := valueBinding(NewGraphFieldRef(tgt.Graph, v.Name, editor), true, ft)
 		c.record(v, b.resolved())
 		return b
@@ -300,6 +303,7 @@ func (c *checker) enumMemberBinding(v *ast.MemberExpr, typeName string, enumType
 	}
 	// Element-enum facts are recorded centrally in
 	// resolveEnumItem; no local record here.
+	c.warnEnumMember(item, v.NameSpan)
 	b := valueBinding(NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, qualified), true, enumType)
 	b.Value = enumItemCastValue(item, enumType)
 	c.record(v, b.resolved())
@@ -412,6 +416,7 @@ func (c *checker) memberOfNamedBinding(v *ast.MemberExpr, target SymbolID, expec
 	switch target.Kind {
 	case KindComponent:
 		if ft, ok := c.fieldOf(target, v.Name); ok {
+			c.warnFieldOfOwner(target, v.Name, memberDotSpan(v))
 			c.platformDiag(c.fieldPlatform(target, v.Name), PointPropertyRead, v.Name, v.NameSpan)
 			b := valueBinding(NewPropertyRef(target, v.Name, false), true, ft)
 			c.record(v, b.resolved())
@@ -423,6 +428,7 @@ func (c *checker) memberOfNamedBinding(v *ast.MemberExpr, target SymbolID, expec
 			tgt.Static = info.Static
 		}
 		if ft, ok := c.graphFieldType(tgt, v.Name); ok {
+			c.warnFieldOfOwner(target, v.Name, memberDotSpan(v))
 			b := valueBinding(NewGraphFieldRef(target, v.Name, false), true, ft)
 			c.record(v, b.resolved())
 			return b, true

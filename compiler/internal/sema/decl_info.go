@@ -21,6 +21,11 @@ type DeclInfo struct {
 	// Static/Platform describe graph and callable decls.
 	Static   bool
 	Platform Platform
+	// Deprecated/Preview precompute the [deprecated] /
+	// [preview] custom decorators for stock's use-site
+	// warnings (CheckCustomDecorator in stock).
+	Deprecated bool
+	Preview    bool
 	// GraphDecl/DeclareGraphDecl/DeclareFunc mark the
 	// concrete AST decl forms whose Static/platform facts
 	// consumers read without re-asserting the decl node.
@@ -81,8 +86,51 @@ type DeclFieldFact struct {
 	HasType  bool
 	Readonly bool
 	Platform Platform
-	Default  ast.Expr
-	Decl     *ast.FieldDecl
+	// Deprecated/Preview precompute the field's own
+	// [deprecated] / [preview] decorators (stock warns at
+	// component/script field access, not at type use).
+	Deprecated bool
+	Preview    bool
+	Default    ast.Expr
+	Decl       *ast.FieldDecl
+}
+
+// hasCustomDecorator reports a [name] custom decorator.
+func hasCustomDecorator(decs []ast.Decorator, name string) bool {
+	for _, d := range decs {
+		if d.Kind == ast.DecoratorCustom && d.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// declDecorators extracts the decorator list of every decl
+// form that carries one (nil for forms without).
+func declDecorators(decl ast.Node) []ast.Decorator {
+	switch d := decl.(type) {
+	case *ast.FuncDecl:
+		return d.Decorators
+	case *ast.FuncHeaderDecl:
+		return d.Decorators
+	case *ast.GraphDecl:
+		return d.Decorators
+	case *ast.ComponentDecl:
+		return d.Decorators
+	case *ast.TupleDecl:
+		return d.Decorators
+	case *ast.EnumDecl:
+		return d.Decorators
+	case *ast.DefineTypeDecl:
+		return d.Decorators
+	case *ast.FieldDecl:
+		return d.Decorators
+	case *ast.AliasDecl:
+		return d.Decorators
+	case *ast.DeclareGraphDecl:
+		return d.Decorators
+	}
+	return nil
 }
 
 // infoOf returns the DeclInfo row for id (first index wins,
@@ -118,6 +166,9 @@ func (r *Registry) buildDeclInfo() {
 
 func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 	var info DeclInfo
+	decs := declDecorators(decl)
+	info.Deprecated = hasCustomDecorator(decs, "deprecated")
+	info.Preview = hasCustomDecorator(decs, "preview")
 	switch d := decl.(type) {
 	case *ast.FuncDecl:
 		info.Candidate, info.HasCandidate = r.buildCandidate(id, d.Sig, d.Async, PlatformFromDecorators(d.Decorators))
@@ -224,8 +275,10 @@ func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 func (r *Registry) fieldFact(from Module, fd *ast.FieldDecl, full bool) DeclFieldFact {
 	fact := DeclFieldFact{
 		Name: fd.Name, Readonly: fieldIsReadonly(fd),
-		Platform: PlatformFromDecorators(fd.Decorators),
-		Default:  fd.Init, Decl: fd,
+		Platform:   PlatformFromDecorators(fd.Decorators),
+		Deprecated: hasCustomDecorator(fd.Decorators, "deprecated"),
+		Preview:    hasCustomDecorator(fd.Decorators, "preview"),
+		Default:    fd.Init, Decl: fd,
 	}
 	if fd.Type != nil {
 		var h TypeHandle

@@ -38,9 +38,9 @@ func (p *parser) graphElementList() []ast.Decl {
 		return p.at(lexer.RBrace) || p.at(lexer.EOF)
 	}, true, func() bool {
 		var elem ast.Decl
-		switch p.cur().Kind {
+		switch p.graphElementKind() {
 		case lexer.KwFunc, lexer.KwAsync:
-			elem = p.funcDecl()
+			elem = p.decoratedFuncDecl()
 		case lexer.KwEvent:
 			elem = p.eventListenerDecl()
 		default:
@@ -51,6 +51,35 @@ func (p *parser) graphElementList() []ast.Decl {
 		return true
 	})
 	return elems
+}
+
+// graphElementKind peeks past any leading decorator
+// groups to the construct keyword, so decorated func
+// members ([deprecated], [preview], platform markers)
+// dispatch like bare ones instead of falling into the
+// field path.
+func (p *parser) graphElementKind() lexer.Kind {
+	save := p.pos
+	defer func() { p.pos = save }()
+	for p.at(lexer.LBracket) {
+		p.skipBracketGroup()
+		for p.at(lexer.EOS) || p.at(lexer.Semi) {
+			p.advance()
+		}
+	}
+	return p.cur().Kind
+}
+
+// decoratedFuncDecl parses leading decorators plus a
+// func member, attaching the decorators to the decl.
+func (p *parser) decoratedFuncDecl() ast.Decl {
+	decs := p.parseDecorators()
+	d := p.funcDecl().(*ast.FuncDecl)
+	d.Decorators = decs
+	if len(decs) > 0 {
+		d.Span_ = spanBetween(decs[0].Span_, d.Span_)
+	}
+	return d
 }
 
 // --- header declarations (GRAMMAR §3.2/§4) ---

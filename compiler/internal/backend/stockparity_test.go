@@ -88,7 +88,6 @@ var stockParityDivergences = map[string]string{
 	"v1carrier_ReturnMissing":                divSpanAnchor,
 	"v1carrier_ReturnUndeclared":             divSpanAnchor,
 	"v1carrier_accept":                       divStockAccepts,
-	"v1corpus_bodyir":                        divStockAccepts,
 	"v1corpus_duplicateevent":                divStockAccepts,
 }
 

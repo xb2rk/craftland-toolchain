@@ -286,6 +286,7 @@ func (c *checker) checkIdentLiteral(v *ast.IdentLiteralExpr) CastValue {
 	}
 	if id, isNamed := namedTarget(t); isNamed && id.Kind == KindEnum {
 		if item, ok2 := c.resolveEnumItem(v.Type.Type.Name, v.Name, c.localShadowed(v.Type.Type.Name)); ok2 {
+			c.warnEnumMember(item, v.Span())
 			// Element-enum facts recorded in resolveEnumItem.
 			c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, v.Type.Qualifier != ""), HasRef: true, Type: t, HasType: true})
 			return enumItemCastValue(item, t)

@@ -44,8 +44,8 @@ var fieldRatchet = map[string]int{
 	"sema.SymbolID":      5,
 	"sema.Symbol":        2,
 	"sema.Registry":      17, // +compBases (cross-origin union) +editorGraphs/editorEnums +wireIDs (mirror/editor wire-ID join) +mirror (storage erased-name joins) +declIndex (declOf index) +alloc (identity oracle) +hasEditor (receiver return gate) +memberSymbols/graphFirst (lookup indexes) +implicitEnums (reviewed element-enum table) +declInfos (Build-time normalized decl facts)
-	"sema.DeclInfo":      25, // +GraphDecl/DeclareGraphDecl/DeclareFunc concrete-form flags; +define/alias/enum computed facts (target, bare name, notnull, alias expr+leaf, enum carrier/literal/element/member facts)
-	"sema.DeclFieldFact": 7,
+	"sema.DeclInfo":      27, // +GraphDecl/DeclareGraphDecl/DeclareFunc concrete-form flags; +define/alias/enum computed facts (target, bare name, notnull, alias expr+leaf, enum carrier/literal/element/member facts); +Deprecated/Preview use-site warning flags
+	"sema.DeclFieldFact": 9,  // +Deprecated/Preview field warning flags
 	// sema Ref union: envelope is kind+payload only; each
 	// family adds its payload cap here, never a field on Ref.
 	"sema.Ref":                  2,
