@@ -1,0 +1,215 @@
+{
+  "comment": "Statement verdicts probed against stock fccompile (OB56 1.14.1) 2026-12-31: permissive conditions, for-index bounds/step typing, for-range operand typing, switch default placement, jump placement, compound-assign typing, ++/-- target typing, assignable target shapes. expect=accept/reject at parse+check; errors pins the exact error count when set; span pins the first error location (line:col0).",
+  "cases": [
+    {
+      "id": "if-int-cond",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { if 1 { } } }"
+    },
+    {
+      "id": "if-string-cond",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { if \"x\" { } } }"
+    },
+    {
+      "id": "if-list-cond",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var xs List<int> = ListLib.New(0, 1)\n    if xs { } } }"
+    },
+    {
+      "id": "while-string-cond",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { while \"x\" { break } } }"
+    },
+    {
+      "id": "for-index-float-bounds",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { for i = 0.5, 10 { } } }"
+    },
+    {
+      "id": "for-index-string-bounds",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { for i = \"a\", 10 { } } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:34"
+    },
+    {
+      "id": "for-index-step-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { for i = 0, 10, \"x\" { } } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:34"
+    },
+    {
+      "id": "for-index-reverse",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { for i = 10, 0 { } } }"
+    },
+    {
+      "id": "for-range-single-var-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { for v in 5 { } } }",
+      "span": "Assets/Main.fcg:3:36"
+    },
+    {
+      "id": "for-range-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { for k, v in \"ab\" { } } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:34"
+    },
+    {
+      "id": "for-range-list",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var xs List<int> = ListLib.New(0, 1)\n    for k, v in xs { } } }"
+    },
+    {
+      "id": "compound-bitwise-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var s string = \"a\"\n    s &= \"b\" } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:4"
+    },
+    {
+      "id": "compound-shift-float",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var f float = 1.5\n    f <<= 1 } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:4"
+    },
+    {
+      "id": "compound-int64-plain",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var n int64 = 1\n    n += 2 } }"
+    },
+    {
+      "id": "compound-string-minus",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var s string = \"a\"\n    s -= \"b\" } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:4"
+    },
+    {
+      "id": "compound-string-plus",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var s string = \"a\"\n    s += \"b\" } }"
+    },
+    {
+      "id": "inc-string",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var s string = \"a\"\n    s++ } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:4"
+    },
+    {
+      "id": "inc-int",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var n int = 1\n    n++ } }"
+    },
+    {
+      "id": "assign-to-literal",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { 1 = 2 } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:30"
+    },
+    {
+      "id": "assign-paren-ident",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var x int = 1\n    (x) = 2 } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:4"
+    },
+    {
+      "id": "assign-call-target",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() int { return 1 }\n  func Run2() { Run() = 2 } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:16"
+    },
+    {
+      "id": "assign-binary-target",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var a int = 1\n    var b int = 2\n    a + b = 3 } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "switch-mixed-cases",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var x int = 1\n    switch x { case 1: case \"a\": default: } } }"
+    },
+    {
+      "id": "switch-default-not-last",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var x int = 1\n    switch x { default: case 1: } } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:15"
+    },
+    {
+      "id": "switch-two-defaults",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var x int = 1\n    switch x { case 1: default: default: } } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:23"
+    },
+    {
+      "id": "switch-empty",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var x int = 1\n    switch x { } } }"
+    },
+    {
+      "id": "switch-break-in-loop",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { while true { switch 1 { case 1: break } } } }"
+    },
+    {
+      "id": "break-in-switch-no-loop",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { switch 1 { case 1: break } } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:49"
+    },
+    {
+      "id": "break-outside",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { break } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:30"
+    },
+    {
+      "id": "continue-outside",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { continue } }",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:30"
+    },
+    {
+      "id": "switch-list-subject",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var xs List<int> = ListLib.New(0, 1)\n    switch xs { case 1: } } }"
+    },
+    {
+      "id": "switch-string-subject",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { switch \"a\" { case \"a\": default: } } }"
+    },
+    {
+      "id": "out-var-outside-call",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { var x int = out var y } }",
+      "span": "Assets/Main.fcg:3:42"
+    },
+    {
+      "id": "if-no-braces",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { if true var x int = 1 } }",
+      "span": "Assets/Main.fcg:3:38"
+    },
+    {
+      "id": "else-if-chain",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() { if false { } else if true { } else { } } }"
+    }
+  ]
+}
