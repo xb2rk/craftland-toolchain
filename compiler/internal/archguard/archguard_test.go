@@ -102,6 +102,13 @@ func TestFeatureMatrixSchema(t *testing.T) {
 		if !strings.HasPrefix(r.Owner, "internal/") {
 			t.Errorf("row %s: owner %q must be an internal/ package path", r.ID, r.Owner)
 		}
+		// Source is an anchor + short scope, not a ledger:
+		// long rationale lives in git history and the
+		// pre-trim snapshot at tag v1.0.0. Lower this cap
+		// when trimming more rows; raise only with reason.
+		if len(r.Source) > 2200 {
+			t.Errorf("row %s: source is %d chars, over the 2200 cap; trim to anchor + scope", r.ID, len(r.Source))
+		}
 		if filepath.IsAbs(r.Fixture) || strings.HasPrefix(r.Fixture, "/") {
 			t.Errorf("row %s: fixture %q must be a module-relative path", r.ID, r.Fixture)
 		}
