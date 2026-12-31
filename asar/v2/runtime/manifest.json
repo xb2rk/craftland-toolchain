@@ -39,6 +39,14 @@
         "slowImportMs": 30,
         "flushMs": 5000
       }
+    },
+    {
+      "id": "gif-prepare-trial",
+      "file": "modules/gif-prepare-trial.js",
+      "contexts": ["renderer"],
+      "options": {
+        "registryModuleId": 5729
+      }
     }
   ]
 }

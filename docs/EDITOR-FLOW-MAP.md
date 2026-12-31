@@ -865,6 +865,33 @@ path lệch). Thời gian tường ON dao động 9,1–14,6 s giữa hai lượ
 fire-and-forget + tải máy), nhưng `ve()`/`saveCacheInfo`/spawn nhất quán ở cả hai
 lượt ON. Kết luận: **giữ module active**. `[obs]`
 
+Trial `gif-prepare-trial` trên Steal-An-Egg (2026-12-31, sentinel-gated, mặc định
+dormant): bọc `onImport` của desc GIF và ép đối số thứ tư (cổng prepare) thành
+true khi `Cache/Gif/<fileId>/source.gif` cùng size và không cũ hơn file gif.
+Lưu ý cơ chế đã sửa so với giả thuyết đầu: `_importSingle` truyền `readOnly` vào
+đúng cổng đó và kết quả `onPrepareImport` đi vào đối số thứ năm mà handler GIF bỏ
+qua, nên đăng ký hook không có tác dụng — điểm chặn hiệu lực là `onImport`.
+Root project lấy từ capture `_importSingle` (`meta.path` rỗng lúc import, đã đo
+19/19 miss `no-meta-path` ở bản đầu). Kết quả mở warm: **19/19 hit**, gif inner
+575 ms (OFF cùng ngày 10.525 ms), `Meta.Save` 0 (OFF 19), `LoadProject` 21,38 s
+(OFF 28,01 s; `ve()` dao động theo `Temp/ProjectCache` nên chỉ đọc gif
+inner/metaSave làm tín hiệu). Chưa qua được cổng bundle-diff + gameview vì Run
+treo ở điểm dưới đây (cả ON lẫn OFF). `[obs]`
+
+Run Steal-An-Egg treo ở combine (cả hai phía A/B): `exportFCG` xong sau 2,87 s
+(`fccompile` exit 0), rồi `exportMainScene` gửi đúng một `RequestCombineMesh`
+(729 byte) tới EditorApp và không bao giờ qua span — quan sát 75 s ở lượt OFF và
+
+> 6 phút ở lượt ON, `Temp/Debug` không được tạo, `debug-session-status` báo không
+> chạy. Bridge `unityModule.Request()` không có timeout nên promise treo vô hạn và
+> UI đứng ở 0% (progress chỉ nhích ở `resourceExport`). DigAPet cùng đường chỉ mất
+> 68–117 ms cho `exportMainScene`. Kết luận: trial GIF vô can (OFF treo y hệt, log
+> trial không tăng dòng); điểm treo nằm trong handler combine của EditorApp với
+> scene này (1109 entity, có prefab/UI lỗi tham chiếu và texture thiếu file). Bước
+> tiếp nếu đào tiếp: instrument payload combine (parent/objects/blacklist) và
+> message U2V chiều nhận để biết Unity treo ở khâu nào; workaround ứng viên là
+> timeout có fallback quanh `CombineMeshes` — chưa làm vì chưa có payload. `[obs]`
+
 Chưa đo ở các lát này: không `.meta`.
 Ô không-meta **cố ý không** đo trên project thật: xoá `.meta` làm orphan `fileId`
 theo cache (khớp theo path sẽ gán id mới + warn duplicate guid), mất luôn
@@ -944,13 +971,13 @@ phải dùng một project copy tí hon chuyên dụng.
    (stat + `Meta.Create` + fingerprint serialize meta) — ứng viên song song hoá
    phần stateless (stat/fingerprint/prepare-hit) trong khi giữ đường
    construction stock; GIF convert lại mỗi lần mở (không `onPrepareImport`,
-   `__infoMd5` không persist vì serializer bỏ key `__*`). Ứng viên cụ thể,
-   nhỏ nhất: đăng ký nhánh prepare sẵn có của hàm import GIF (đã có đường
-   tắt khi `Cache/Gif/<fileId>/source.gif` tồn tại) làm `onPrepareImport`
-   cho desc GIF — texture và sound đã đăng ký hook tương ứng, GIF thì chưa.
-   Rủi ro phải đo: nhánh prepare không tự đóng atlas mới và `info` của nó
-   thiếu `spriteNames`/`SpriteID` khi không có gfile cũ, nên bắt buộc qua
-   cổng bundle-diff + gameview ở mục 13 trước khi giữ; FAB đọc toàn bộ zip
+   `__infoMd5` không persist vì serializer bỏ key `__*`). Đã thử dạng đúng của
+   ý này (`gif-prepare-trial`, mục 14): ép cổng prepare trong `onImport` khi
+   `source.gif` tươi — hit 19/19 trên Steal-An-Egg. Rủi ro còn lại: nhánh prepare
+   không tự đóng atlas mới và `info` của nó thiếu `spriteNames`/`SpriteID` khi
+   không có gfile cũ, nên bắt buộc qua cổng bundle-diff + gameview ở mục 13
+   trước khi giữ; cổng gameview hiện bị chặn bởi vụ treo combine của riêng
+   Steal-An-Egg (mục 14), không phải bởi trial; FAB đọc toàn bộ zip
    trước cả cache-check.
    b. Build/Publish: release luôn full-collect `-c` 37–59 s (đường incremental
    chỉ có ở tầng compiler của mình khi slot được dùng); prebuild `visit`
