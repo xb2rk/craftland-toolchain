@@ -282,8 +282,9 @@ func (d *factDeriver) walkStmt(s *ir.Stmt) {
 			d.walkExpr(cl.Value)
 			d.walkBlock(cl.Body)
 		}
-	case nil:
-		// Payload-less statements contribute nothing.
+	case *ir.BreakPayload, *ir.ContinuePayload, nil:
+		// Break/continue and payload-less statements
+		// contribute nothing.
 	default:
 		d.diag(RuleAssemblyInvalid, "unsupported IR stmt payload %T", s.Payload)
 	}

@@ -23,69 +23,19 @@ const (
 	AssignOpShr    = dialect.AssignOpShr
 )
 
-// StmtKind classifies IR statement nodes (grammar-closed forms).
-type StmtKind uint8
-
-const (
-	StmtBlock StmtKind = iota + 1
-	StmtExpr
-	StmtCall
-	StmtVarDecl
-	StmtAssign
-	StmtFuncPointAssign
-	StmtSelfModify
-	StmtReturn
-	StmtIf
-	StmtWhile
-	StmtFor
-	StmtSwitch
-	StmtBreak
-	StmtContinue
-)
-
-// AllStmtKinds lists every StmtKind in declaration order: the
-// exhaustiveness surface emit's stmt dispatch proves against.
-func AllStmtKinds() []StmtKind {
-	return []StmtKind{
-		StmtBlock, StmtExpr, StmtCall, StmtVarDecl, StmtAssign,
-		StmtFuncPointAssign, StmtSelfModify, StmtReturn, StmtIf,
-		StmtWhile, StmtFor, StmtSwitch, StmtBreak, StmtContinue,
+// AllStmtPayloads lists one zero instance of every stmt
+// payload type in grammar order: the exhaustiveness surface
+// emit's stmt dispatch proves against (archguard compares
+// case labels to these types). The payload type IS the stmt
+// kind; there is no separate Kind field.
+func AllStmtPayloads() []StmtPayload {
+	return []StmtPayload{
+		&BlockPayload{}, &ExprStmtPayload{}, &CallStmtPayload{},
+		&VarDeclPayload{}, &AssignPayload{}, &FuncPointAssignPayload{},
+		&SelfModifyPayload{}, &ReturnPayload{}, &IfPayload{},
+		&WhilePayload{}, &ForPayload{}, &SwitchPayload{},
+		&BreakPayload{}, &ContinuePayload{},
 	}
-}
-
-// String returns the constant name (archguard dispatch scan).
-func (k StmtKind) String() string {
-	switch k {
-	case StmtBlock:
-		return "StmtBlock"
-	case StmtExpr:
-		return "StmtExpr"
-	case StmtCall:
-		return "StmtCall"
-	case StmtVarDecl:
-		return "StmtVarDecl"
-	case StmtAssign:
-		return "StmtAssign"
-	case StmtFuncPointAssign:
-		return "StmtFuncPointAssign"
-	case StmtSelfModify:
-		return "StmtSelfModify"
-	case StmtReturn:
-		return "StmtReturn"
-	case StmtIf:
-		return "StmtIf"
-	case StmtWhile:
-		return "StmtWhile"
-	case StmtFor:
-		return "StmtFor"
-	case StmtSwitch:
-		return "StmtSwitch"
-	case StmtBreak:
-		return "StmtBreak"
-	case StmtContinue:
-		return "StmtContinue"
-	}
-	return "StmtUnknown"
 }
 
 // Block is a statement list in braces.
@@ -94,9 +44,9 @@ type Block struct {
 	Span  contract.Span
 }
 
-// Stmt is one lowered statement: kind + span + sealed payload.
+// Stmt is one lowered statement: span + sealed payload
+// (payload type discriminates the node kind).
 type Stmt struct {
-	Kind    StmtKind
 	Span    contract.Span
 	Payload StmtPayload
 }
@@ -239,3 +189,13 @@ type SwitchPayload struct {
 }
 
 func (*SwitchPayload) isStmtPayload() {}
+
+// BreakPayload marks a break statement (no data).
+type BreakPayload struct{}
+
+func (*BreakPayload) isStmtPayload() {}
+
+// ContinuePayload marks a continue statement (no data).
+type ContinuePayload struct{}
+
+func (*ContinuePayload) isStmtPayload() {}

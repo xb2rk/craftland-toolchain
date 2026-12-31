@@ -98,9 +98,10 @@ func TestEmitKindDispatchExhaustiveness(t *testing.T) {
 	root := compilerRoot(t)
 	emitDir := filepath.Join(root, "internal", "emit")
 	labels := caseLabelNames(t, packageFiles(t, emitDir))
-	for _, k := range ir.AllStmtKinds() {
-		if !labels[k.String()] {
-			t.Errorf("emit has no case for ir.%s", k.String())
+	for _, p := range ir.AllStmtPayloads() {
+		name := strings.TrimPrefix(reflect.TypeOf(p).String(), "*ir.")
+		if !labels[name] {
+			t.Errorf("emit has no case for stmt payload ir.%s", name)
 		}
 	}
 	for _, p := range ir.AllExprPayloads() {

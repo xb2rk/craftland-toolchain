@@ -197,20 +197,20 @@ func TestDeriveFactsWalksAllShapes(t *testing.T) {
 	lit := &ir.Expr{Payload: &ir.LiteralPayload{Text: "1", Value: dialect.IntLiteralOf(1)}}
 	ident := &ir.Expr{Payload: &ir.IdentPayload{Name: "x"}}
 	intT := ir.TypeRef{Class: ir.TypeScalar}
-	block := &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtReturn, Payload: &ir.ReturnPayload{Value: lit}}}}
+	block := &ir.Block{Stmts: []*ir.Stmt{{Payload: &ir.ReturnPayload{Value: lit}}}}
 	stmts := []*ir.Stmt{
-		{Kind: ir.StmtBlock, Payload: &ir.BlockPayload{Block: block}},
-		{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: ident}},
-		{Kind: ir.StmtCall, Payload: &ir.CallStmtPayload{Call: ident}},
-		{Kind: ir.StmtVarDecl, Payload: &ir.VarDeclPayload{Name: "v", Init: lit}},
-		{Kind: ir.StmtAssign, Payload: &ir.AssignPayload{Target: ident, Value: lit}},
-		{Kind: ir.StmtFuncPointAssign, Payload: &ir.FuncPointAssignPayload{Target: ident, Value: lit}},
-		{Kind: ir.StmtSelfModify, Payload: &ir.SelfModifyPayload{Target: ident, Inc: true}},
-		{Kind: ir.StmtIf, Payload: &ir.IfPayload{Cond: lit, Then: block, Else: &ir.Stmt{Kind: ir.StmtBlock, Payload: &ir.BlockPayload{Block: block}}}},
-		{Kind: ir.StmtWhile, Payload: &ir.WhilePayload{Cond: lit, Body: block}},
-		{Kind: ir.StmtFor, Payload: &ir.ForPayload{Range: &ir.RangeForIR{Collection: ident}, Clause: &ir.ForClauseIR{Start: lit, End: lit, Step: lit}, Body: block}},
-		{Kind: ir.StmtSwitch, Payload: &ir.SwitchPayload{Subject: ident, Clauses: []ir.SwitchClauseIR{{Value: lit, Body: block}, {IsDefault: true, Body: block}}}},
-		{Kind: ir.StmtBreak},
+		{Payload: &ir.BlockPayload{Block: block}},
+		{Payload: &ir.ExprStmtPayload{Expr: ident}},
+		{Payload: &ir.CallStmtPayload{Call: ident}},
+		{Payload: &ir.VarDeclPayload{Name: "v", Init: lit}},
+		{Payload: &ir.AssignPayload{Target: ident, Value: lit}},
+		{Payload: &ir.FuncPointAssignPayload{Target: ident, Value: lit}},
+		{Payload: &ir.SelfModifyPayload{Target: ident, Inc: true}},
+		{Payload: &ir.IfPayload{Cond: lit, Then: block, Else: &ir.Stmt{Payload: &ir.BlockPayload{Block: block}}}},
+		{Payload: &ir.WhilePayload{Cond: lit, Body: block}},
+		{Payload: &ir.ForPayload{Range: &ir.RangeForIR{Collection: ident}, Clause: &ir.ForClauseIR{Start: lit, End: lit, Step: lit}, Body: block}},
+		{Payload: &ir.SwitchPayload{Subject: ident, Clauses: []ir.SwitchClauseIR{{Value: lit, Body: block}, {IsDefault: true, Body: block}}}},
+		{Payload: &ir.BreakPayload{}},
 	}
 	exprs := []*ir.Expr{
 		{Payload: &ir.MemberPayload{Object: ident, Name: "M"}},
@@ -232,7 +232,7 @@ func TestDeriveFactsWalksAllShapes(t *testing.T) {
 		{Payload: &ir.OutVarPayload{Name: "o"}},
 	}
 	for _, e := range exprs {
-		stmts = append(stmts, &ir.Stmt{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: e}})
+		stmts = append(stmts, &ir.Stmt{Payload: &ir.ExprStmtPayload{Expr: e}})
 	}
 	f := &ir.File{
 		Path: "Assets/Walk.fcg", Kind: ir.GraphFileKind,
@@ -270,17 +270,17 @@ func TestDeriveFactsWalksAllShapes(t *testing.T) {
 func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
 	owner := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindComponent, Name: "View"}
 	e := &ir.Expr{Ref: sema.NewPropertyRef(owner, "Title", false), Payload: &ir.MemberPayload{Name: "Title"}}
-	f := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: e}}}}}}}}
+	f := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Payload: &ir.ExprStmtPayload{Expr: e}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("property without allocated IDs must diag")
 	}
 	ev := &ir.Expr{Ref: sema.NewEventValueRef(sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "h.fcc"}, Kind: sema.KindEvent, Name: "Tick"}), Payload: &ir.IdentPayload{Name: "Tick"}}
-	f2 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: ev}}}}}}}}
+	f2 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Payload: &ir.ExprStmtPayload{Expr: ev}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f2}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("event without allocated ID must diag")
 	}
 	en := &ir.Expr{Ref: sema.NewEnumValueRef(sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "h.fcc"}, Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, dialect.LiteralValue{}, false), Payload: &ir.MemberPayload{Name: "Calm"}}
-	f3 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: en}}}}}}}}
+	f3 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Payload: &ir.ExprStmtPayload{Expr: en}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f3}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("enum without allocated ID must diag")
 	}
@@ -295,7 +295,7 @@ func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
 func TestDeriveFactsLeafPayloadsQuiet(t *testing.T) {
 	leaf := func(p ir.ExprPayload) *ir.Stmt {
 		e := &ir.Expr{Payload: p}
-		return &ir.Stmt{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: e}}
+		return &ir.Stmt{Payload: &ir.ExprStmtPayload{Expr: e}}
 	}
 	stmts := []*ir.Stmt{
 		leaf(&ir.LiteralPayload{}),
@@ -408,7 +408,7 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 		return &ir.Graph{Name: name, Static: true, Module: "Assets/" + name + ".fcg", Fields: fields, Funcs: funcs}
 	}
 	ret := func(v *ir.Expr) *ir.Stmt {
-		return &ir.Stmt{Kind: ir.StmtReturn, Payload: &ir.ReturnPayload{Value: v}}
+		return &ir.Stmt{Payload: &ir.ReturnPayload{Value: v}}
 	}
 	cases := []struct {
 		name       string
@@ -421,13 +421,13 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 		{"FieldTypeOnly", mkFile("B", graph("B", []ir.Field{{Name: "F", Type: &rankT}}, nil)), false, false, 0},
 		{"LocalEnumInit", mkFile("C", graph("C", nil, []ir.Func{{
 			Name: "Run", Body: &ir.Block{Stmts: []*ir.Stmt{
-				{Kind: ir.StmtVarDecl, Payload: &ir.VarDeclPayload{Name: "v", Declared: &rankT, Init: enumVal()}},
+				{Payload: &ir.VarDeclPayload{Name: "v", Declared: &rankT, Init: enumVal()}},
 			}},
 		}})), true, true, rankID},
 		{"LocalEnumCast", mkFile("D", graph("D", nil, []ir.Func{{
 			Name: "Run", Params: []ir.Param{{Name: "o", Type: ir.TypeRef{Class: ir.TypeScalar}}},
 			Body: &ir.Block{Stmts: []*ir.Stmt{
-				{Kind: ir.StmtVarDecl, Payload: &ir.VarDeclPayload{Name: "v", Declared: &rankT, Init: &ir.Expr{
+				{Payload: &ir.VarDeclPayload{Name: "v", Declared: &rankT, Init: &ir.Expr{
 					Type: rankT, HasType: true,
 					Payload: &ir.CastPayload{Value: ident("o"), Target: rankT},
 				}}},
@@ -444,7 +444,7 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 		{"CallArgEnumValue", mkFile("G", graph("G", nil, []ir.Func{
 			{Name: "Take", Params: []ir.Param{{Name: "v", Type: rankT}}, Body: &ir.Block{Stmts: []*ir.Stmt{ret(lit1())}}},
 			{Name: "Run", Body: &ir.Block{Stmts: []*ir.Stmt{
-				{Kind: ir.StmtReturn, Payload: &ir.ReturnPayload{Value: &ir.Expr{
+				{Payload: &ir.ReturnPayload{Value: &ir.Expr{
 					Payload: &ir.CallPayload{
 						Callee: ident("Take"),
 						Args:   []*ir.Expr{enumVal()},
@@ -455,7 +455,7 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 		{"LocalListOfEnum", mkFile("H", graph("H", nil, []ir.Func{{
 			Name: "Run",
 			Body: &ir.Block{Stmts: []*ir.Stmt{
-				{Kind: ir.StmtVarDecl, Payload: &ir.VarDeclPayload{Name: "l", Declared: &listRankT}},
+				{Payload: &ir.VarDeclPayload{Name: "l", Declared: &listRankT}},
 			}},
 		}})), false, false, 0},
 		{"EntityViewField", mkFile("I", graph("I", []ir.Field{{Name: "V", Type: &entityCompT}}, nil)), false, true, compID},

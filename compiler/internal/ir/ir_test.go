@@ -113,42 +113,9 @@ func TestTypeRefPayloadsByClass(t *testing.T) {
 	}
 }
 
-// stmtKindForPayload is the test-side exhaustiveness net: every
-// payload type must map to exactly its envelope Kind.
-func stmtKindForPayload(pl ir.StmtPayload) ir.StmtKind {
-	switch pl.(type) {
-	case *ir.BlockPayload:
-		return ir.StmtBlock
-	case *ir.ExprStmtPayload:
-		return ir.StmtExpr
-	case *ir.CallStmtPayload:
-		return ir.StmtCall
-	case *ir.VarDeclPayload:
-		return ir.StmtVarDecl
-	case *ir.AssignPayload:
-		return ir.StmtAssign
-	case *ir.FuncPointAssignPayload:
-		return ir.StmtFuncPointAssign
-	case *ir.SelfModifyPayload:
-		return ir.StmtSelfModify
-	case *ir.ReturnPayload:
-		return ir.StmtReturn
-	case *ir.IfPayload:
-		return ir.StmtIf
-	case *ir.WhilePayload:
-		return ir.StmtWhile
-	case *ir.ForPayload:
-		return ir.StmtFor
-	case *ir.SwitchPayload:
-		return ir.StmtSwitch
-	}
-	return 0
-}
-
 // TestSampleTreeKindPayloadAgreement builds a small lowered tree the
-// way lower will and asserts every stmt envelope Kind agrees with
-// its sealed payload, spans survive verbatim, and types carry
-// carrier handles (never re-spelled names).
+// way lower will and asserts spans survive verbatim and types
+// carry carrier handles (never re-spelled names).
 func TestSampleTreeKindPayloadAgreement(t *testing.T) {
 	span := contract.Span{File: 7, Path: "Main.fcg", StartByte: 10, EndByte: 14, StartLine: 3, StartCol: 5}
 	intRef := scalarRef(dialect.BuiltinInt)
@@ -157,8 +124,8 @@ func TestSampleTreeKindPayloadAgreement(t *testing.T) {
 		Payload: &ir.LiteralPayload{Text: "41", Value: dialect.IntLiteralOf(41)}}
 	bin := &ir.Expr{Span: span, Type: intRef, HasType: true,
 		Payload: &ir.BinaryPayload{Op: ir.OpAdd, Left: lit, Right: lit, OpSpan: span}}
-	ret := &ir.Stmt{Kind: ir.StmtReturn, Span: span, Payload: &ir.ReturnPayload{Value: bin}}
-	varDecl := &ir.Stmt{Kind: ir.StmtVarDecl, Span: span, Payload: &ir.VarDeclPayload{
+	ret := &ir.Stmt{Span: span, Payload: &ir.ReturnPayload{Value: bin}}
+	varDecl := &ir.Stmt{Span: span, Payload: &ir.VarDeclPayload{
 		Name: "total", NameSpan: span, Declared: &intRef, Init: lit, Slot: 0}}
 	fn := ir.Func{
 		Name: "F", NameSpan: span, Params: []ir.Param{
@@ -172,9 +139,6 @@ func TestSampleTreeKindPayloadAgreement(t *testing.T) {
 		Funcs: []ir.Func{fn}, Span: span}
 
 	for _, st := range g.Funcs[0].Body.Stmts {
-		if got := stmtKindForPayload(st.Payload); got != st.Kind {
-			t.Fatalf("stmt kind=%v payload=%T want kind %v", st.Kind, st.Payload, got)
-		}
 		if st.Span != span {
 			t.Fatalf("stmt span lost in lowering shape: %+v", st.Span)
 		}

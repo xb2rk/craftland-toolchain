@@ -49,16 +49,16 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 	if _, ok := l.res.ByNode[s]; !ok {
 		l.diag(RuleLowerMissingEntry, s.Span(), "no checked verdict for statement %T", s)
 	}
-	mk := func(kind ir.StmtKind, payload ir.StmtPayload) *ir.Stmt {
-		return &ir.Stmt{Kind: kind, Span: s.Span(), Payload: payload}
+	mk := func(payload ir.StmtPayload) *ir.Stmt {
+		return &ir.Stmt{Span: s.Span(), Payload: payload}
 	}
 	switch v := s.(type) {
 	case *ast.BlockStmt:
-		return mk(ir.StmtBlock, &ir.BlockPayload{Block: l.block(v)})
+		return mk(&ir.BlockPayload{Block: l.block(v)})
 	case *ast.ExprStmt:
-		return mk(ir.StmtExpr, &ir.ExprStmtPayload{Expr: l.expr(v.Expr)})
+		return mk(&ir.ExprStmtPayload{Expr: l.expr(v.Expr)})
 	case *ast.CallStmt:
-		return mk(ir.StmtCall, &ir.CallStmtPayload{Call: l.callExpr(s, v.Callee, v.Args)})
+		return mk(&ir.CallStmtPayload{Call: l.callExpr(s, v.Callee, v.Args)})
 	case *ast.VarDeclStmt:
 		return l.varDecl(v)
 	case *ast.AssignStmt:
@@ -66,31 +66,31 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 		if v.Op != ast.AssignOpEq {
 			l.allocateModifyTemps(v, target)
 		}
-		return mk(ir.StmtAssign, &ir.AssignPayload{Op: v.Op, Target: target, Value: l.expr(v.Value)})
+		return mk(&ir.AssignPayload{Op: v.Op, Target: target, Value: l.expr(v.Value)})
 	case *ast.FuncPointAssignStmt:
-		return mk(ir.StmtFuncPointAssign, &ir.FuncPointAssignPayload{Target: l.expr(v.Target), Value: l.expr(v.Value)})
+		return mk(&ir.FuncPointAssignPayload{Target: l.expr(v.Target), Value: l.expr(v.Value)})
 	case *ast.SelfModifyStmt:
 		target := l.expr(v.Target)
 		l.allocateModifyTemps(v, target)
-		return mk(ir.StmtSelfModify, &ir.SelfModifyPayload{Target: target, Inc: v.Inc})
+		return mk(&ir.SelfModifyPayload{Target: target, Inc: v.Inc})
 	case *ast.ReturnStmt:
 		var val *ir.Expr
 		if v.Value != nil {
 			val = l.expr(v.Value)
 		}
-		return mk(ir.StmtReturn, &ir.ReturnPayload{Value: val})
+		return mk(&ir.ReturnPayload{Value: val})
 	case *ast.IfStmt:
 		p := &ir.IfPayload{Cond: l.expr(v.Cond), Then: l.block(v.Then), ElseSpan: v.ElseSpan, CondSpan: v.Cond.Span()}
 		if v.Else != nil {
 			if eb, ok := v.Else.(*ast.BlockStmt); ok {
-				p.Else = &ir.Stmt{Kind: ir.StmtBlock, Span: eb.Span_, Payload: &ir.BlockPayload{Block: l.block(eb)}}
+				p.Else = &ir.Stmt{Span: eb.Span_, Payload: &ir.BlockPayload{Block: l.block(eb)}}
 			} else {
 				p.Else = l.stmt(v.Else)
 			}
 		}
-		return mk(ir.StmtIf, p)
+		return mk(p)
 	case *ast.WhileStmt:
-		return mk(ir.StmtWhile, &ir.WhilePayload{Cond: l.expr(v.Cond), Body: l.block(v.Body)})
+		return mk(&ir.WhilePayload{Cond: l.expr(v.Cond), Body: l.block(v.Body)})
 	case *ast.ForStmt:
 		return l.forStmt(v, mk)
 	case *ast.SwitchStmt:
@@ -114,14 +114,14 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 			cl.Body = l.stmtList(c.Body)
 			p.Clauses = append(p.Clauses, cl)
 		}
-		return mk(ir.StmtSwitch, p)
+		return mk(p)
 	case *ast.BreakStmt:
-		return mk(ir.StmtBreak, nil)
+		return mk(&ir.BreakPayload{})
 	case *ast.ContinueStmt:
-		return mk(ir.StmtContinue, nil)
+		return mk(&ir.ContinuePayload{})
 	default:
 		l.diag(RuleLowerUnsupported, s.Span(), "unsupported statement %T", s)
-		return mk(ir.StmtExpr, &ir.ExprStmtPayload{})
+		return mk(&ir.ExprStmtPayload{})
 	}
 }
 
@@ -170,7 +170,7 @@ func (l *lowerer) varDecl(v *ast.VarDeclStmt) *ir.Stmt {
 		if d.Init != nil {
 			p.Init = l.expr(d.Init)
 		}
-		return &ir.Stmt{Kind: ir.StmtVarDecl, Span: v.Span_, Payload: p}
+		return &ir.Stmt{Span: v.Span_, Payload: p}
 	}
 	// Init-first allocation (out-vars in the initializer
 	// take earlier slots, stock wire order), with the
@@ -182,10 +182,10 @@ func (l *lowerer) varDecl(v *ast.VarDeclStmt) *ir.Stmt {
 	}
 	p.Slot = l.frame.declare(d.Name)
 	l.frame.pending--
-	return &ir.Stmt{Kind: ir.StmtVarDecl, Span: v.Span_, Payload: p}
+	return &ir.Stmt{Span: v.Span_, Payload: p}
 }
 
-func (l *lowerer) forStmt(v *ast.ForStmt, mk func(ir.StmtKind, ir.StmtPayload) *ir.Stmt) *ir.Stmt {
+func (l *lowerer) forStmt(v *ast.ForStmt, mk func(ir.StmtPayload) *ir.Stmt) *ir.Stmt {
 	p := &ir.ForPayload{}
 	if v.Range != nil {
 		r := v.Range
@@ -219,7 +219,7 @@ func (l *lowerer) forStmt(v *ast.ForStmt, mk func(ir.StmtKind, ir.StmtPayload) *
 	} else {
 		l.diag(RuleLowerUnsupported, v.Span(), "for statement with neither range nor clause")
 	}
-	return mk(ir.StmtFor, p)
+	return mk(p)
 }
 
 // ast.AssignOp and ir.AssignOp are aliases of dialect.AssignOp,

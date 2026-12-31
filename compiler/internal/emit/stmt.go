@@ -35,20 +35,20 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 	if s == nil {
 		return nil
 	}
-	switch s.Kind {
-	case ir.StmtReturn:
+	switch s.Payload.(type) {
+	case *ir.ReturnPayload:
 		p := s.Payload.(*ir.ReturnPayload)
 		v := wire.NewMsg(wire.MsgVarValue)
 		if p.Value != nil {
 			v = b.emitValueExpr(fc, p.Value)
 		}
 		return one(callerMsg(b.posString(s.Span), dialect.OpProcessCtlReturn.CallerName(), b.opcode(dialect.OpProcessCtlReturn, s.Span), []*wire.Msg{v}, nil))
-	case ir.StmtVarDecl:
+	case *ir.VarDeclPayload:
 		return one(b.emitVarDecl(fc, s))
-	case ir.StmtAssign:
+	case *ir.AssignPayload:
 		p := s.Payload.(*ir.AssignPayload)
 		return b.emitAssignOp(fc, s.Span, p.Target, p.Op, p.Value)
-	case ir.StmtSelfModify:
+	case *ir.SelfModifyPayload:
 		p := s.Payload.(*ir.SelfModifyPayload)
 		op := ir.AssignOpAdd
 		if !p.Inc {
@@ -62,32 +62,32 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 			},
 		}
 		return b.emitAssignOp(fc, s.Span, p.Target, op, oneLit)
-	case ir.StmtFuncPointAssign:
+	case *ir.FuncPointAssignPayload:
 		p := s.Payload.(*ir.FuncPointAssignPayload)
 		if af, ok := p.Value.Payload.(*ir.AnonFuncPayload); ok && af.Func != nil {
 			b.registerAnon(fc, af.Func)
 		}
 		return nil
-	case ir.StmtIf:
+	case *ir.IfPayload:
 		p := s.Payload.(*ir.IfPayload)
 		return one(b.emitIf(fc, s.Span, p))
-	case ir.StmtWhile:
+	case *ir.WhilePayload:
 		p := s.Payload.(*ir.WhilePayload)
 		params := []*wire.Msg{b.emitValueExpr(fc, p.Cond)}
 		subs := b.emitScoped(fc, p.Body.Stmts)
 		return one(b.statementCallerByOp(s.Span, dialect.OpProcessCtlWhile, params, subs))
-	case ir.StmtFor:
+	case *ir.ForPayload:
 		return one(b.emitFor(fc, s))
-	case ir.StmtSwitch:
+	case *ir.SwitchPayload:
 		return b.emitSwitch(fc, s)
-	case ir.StmtBreak:
+	case *ir.BreakPayload:
 		return one(b.statementCallerByOp(s.Span, dialect.OpProcessCtlBreak, nil, nil))
-	case ir.StmtContinue:
+	case *ir.ContinuePayload:
 		return one(b.statementCallerByOp(s.Span, dialect.OpProcessCtlContinue, nil, nil))
-	case ir.StmtBlock:
+	case *ir.BlockPayload:
 		p := s.Payload.(*ir.BlockPayload)
 		return b.emitScoped(fc, p.Block.Stmts)
-	case ir.StmtExpr:
+	case *ir.ExprStmtPayload:
 		p := s.Payload.(*ir.ExprStmtPayload)
 		if p.Expr != nil {
 			if _, isCall := p.Expr.Payload.(*ir.CallPayload); isCall {
@@ -100,11 +100,11 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 		}
 		b.unsupported(s.Span, "expr-stmt payload %T unsupported", pl)
 		return nil
-	case ir.StmtCall:
+	case *ir.CallStmtPayload:
 		p := s.Payload.(*ir.CallStmtPayload)
 		return one(b.emitCall(fc, s.Span, p.Call, true))
 	default:
-		b.unsupported(s.Span, "stmt kind %v unsupported", s.Kind)
+		b.unsupported(s.Span, "stmt payload %T unsupported", s.Payload)
 		return nil
 	}
 }
@@ -193,8 +193,11 @@ func (b *builder) emitIf(fc *fnCtx, span contract.Span, p *ir.IfPayload) *wire.M
 	arms := []ifArm{{cond: p.Cond, body: p.Then, condSpan: p.CondSpan}}
 	els := p.Else
 	elseSpan := p.ElseSpan
-	for els != nil && els.Kind == ir.StmtIf {
-		ep := els.Payload.(*ir.IfPayload)
+	for els != nil {
+		ep, isIf := els.Payload.(*ir.IfPayload)
+		if !isIf {
+			break
+		}
 		arms = append(arms, ifArm{cond: ep.Cond, body: ep.Then, condSpan: ep.CondSpan})
 		elseSpan = ep.ElseSpan
 		els = ep.Else

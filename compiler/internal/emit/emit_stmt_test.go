@@ -59,7 +59,7 @@ func localIdentDecl(name string, slot int, typ ir.TypeRef, span, declSpan contra
 }
 
 func retStmt(v *ir.Expr, span contract.Span) *ir.Stmt {
-	return &ir.Stmt{Kind: ir.StmtReturn, Span: span, Payload: &ir.ReturnPayload{Value: v}}
+	return &ir.Stmt{Span: span, Payload: &ir.ReturnPayload{Value: v}}
 }
 
 // TestEmitControlShapes pins If arms/CodeBlock wrapping, while,
@@ -76,16 +76,16 @@ func TestEmitControlShapes(t *testing.T) {
 	fn := ir.Func{
 		Name: "F", NameSpan: sp(2, 6), Span: sp(2, 1),
 		Body: &ir.Block{Span: sp(2, 12), Stmts: []*ir.Stmt{
-			{Kind: ir.StmtIf, Span: sp(3, 3), Payload: &ir.IfPayload{
+			{Span: sp(3, 3), Payload: &ir.IfPayload{
 				Cond: trueLit(sp(3, 7)), Then: body, CondSpan: sp(3, 6),
-				Else:     &ir.Stmt{Kind: ir.StmtBlock, Span: sp(5, 9), Payload: &ir.BlockPayload{Block: elseBody}},
+				Else:     &ir.Stmt{Span: sp(5, 9), Payload: &ir.BlockPayload{Block: elseBody}},
 				ElseSpan: sp(5, 3),
 			}},
-			{Kind: ir.StmtWhile, Span: sp(7, 3), Payload: &ir.WhilePayload{
+			{Span: sp(7, 3), Payload: &ir.WhilePayload{
 				Cond: trueLit(sp(7, 9)),
 				Body: &ir.Block{Span: sp(7, 16), Stmts: []*ir.Stmt{
-					{Kind: ir.StmtBreak, Span: sp(8, 5), Payload: nil},
-					{Kind: ir.StmtContinue, Span: sp(9, 5), Payload: nil},
+					{Span: sp(8, 5), Payload: &ir.BreakPayload{}},
+					{Span: sp(9, 5), Payload: &ir.ContinuePayload{}},
 				}},
 			}},
 		}},
@@ -155,7 +155,7 @@ func TestEmitForShapes(t *testing.T) {
 		Name: "F", NameSpan: sp(2, 6), Span: sp(2, 1),
 		Params: []ir.Param{{Name: "nums", NameSpan: sp(2, 10), Type: listOfInt, Slot: 0, Span: sp(2, 10)}},
 		Body: &ir.Block{Span: sp(2, 18), Stmts: []*ir.Stmt{
-			{Kind: ir.StmtFor, Span: sp(3, 3), Payload: &ir.ForPayload{
+			{Span: sp(3, 3), Payload: &ir.ForPayload{
 				Clause: &ir.ForClauseIR{
 					Var: "i", VarSpan: sp(3, 7), IterSlot: 1,
 					Start: litExpr(dialect.LitInt, "1", intT, sp(3, 11)),
@@ -166,7 +166,7 @@ func TestEmitForShapes(t *testing.T) {
 					retStmt(localIdent("i", 1, intT, sp(3, 22)), sp(3, 21)),
 				}},
 			}},
-			{Kind: ir.StmtFor, Span: sp(5, 3), Payload: &ir.ForPayload{
+			{Span: sp(5, 3), Payload: &ir.ForPayload{
 				Range: &ir.RangeForIR{
 					Key: "k", KeySpan: sp(5, 7), KeySlot: 1,
 					Value: "v", ValSpan: sp(5, 10), ValueSlot: 2,
@@ -213,16 +213,16 @@ func TestEmitAssignShapes(t *testing.T) {
 			{Name: "s", NameSpan: sp(2, 16), Type: strT, Slot: 1, Span: sp(2, 16)},
 		},
 		Body: &ir.Block{Span: sp(2, 22), Stmts: []*ir.Stmt{
-			{Kind: ir.StmtAssign, Span: sp(3, 3), Payload: &ir.AssignPayload{
+			{Span: sp(3, 3), Payload: &ir.AssignPayload{
 				Op: ir.AssignOpEq, Target: localIdentDecl("x", 0, intT, sp(3, 3), sp(2, 10)),
 				Value: litExpr(dialect.LitInt, "5", intT, sp(3, 8))}},
-			{Kind: ir.StmtAssign, Span: sp(4, 3), Payload: &ir.AssignPayload{
+			{Span: sp(4, 3), Payload: &ir.AssignPayload{
 				Op: ir.AssignOpAdd, Target: localIdentDecl("x", 0, intT, sp(4, 3), sp(2, 10)),
 				Value: litExpr(dialect.LitInt, "2", intT, sp(4, 8))}},
-			{Kind: ir.StmtAssign, Span: sp(5, 3), Payload: &ir.AssignPayload{
+			{Span: sp(5, 3), Payload: &ir.AssignPayload{
 				Op: ir.AssignOpAdd, Target: localIdent("s", 1, strT, sp(5, 3)),
 				Value: litExpr(dialect.LitString, `"y"`, strT, sp(5, 8))}},
-			{Kind: ir.StmtSelfModify, Span: sp(6, 3), Payload: &ir.SelfModifyPayload{
+			{Span: sp(6, 3), Payload: &ir.SelfModifyPayload{
 				Target: localIdentDecl("x", 0, intT, sp(6, 3), sp(2, 10)), Inc: true}},
 		}},
 	}
@@ -306,7 +306,7 @@ func TestEmitIndexCompound(t *testing.T) {
 		Name: "F", NameSpan: sp(2, 6), Span: sp(2, 1),
 		Params: []ir.Param{{Name: "nums", NameSpan: sp(2, 10), Type: listOfInt, Slot: 0, Span: sp(2, 10)}},
 		Body: &ir.Block{Span: sp(2, 18), Stmts: []*ir.Stmt{
-			{Kind: ir.StmtAssign, Span: sp(3, 3), Payload: &ir.AssignPayload{
+			{Span: sp(3, 3), Payload: &ir.AssignPayload{
 				Op: ir.AssignOpAdd, Target: target,
 				Value: litExpr(dialect.LitInt, "5", intT, sp(3, 13))}},
 		}},
@@ -492,7 +492,7 @@ func TestEmitSwitchDesugar(t *testing.T) {
 		Name: "F", NameSpan: sp(2, 6), Span: sp(2, 1),
 		Params: []ir.Param{{Name: "x", NameSpan: sp(2, 10), Type: intT, Slot: 0, Span: sp(2, 10)}},
 		Body: &ir.Block{Span: sp(2, 14), Stmts: []*ir.Stmt{
-			{Kind: ir.StmtSwitch, Span: sp(3, 3), Payload: &ir.SwitchPayload{
+			{Span: sp(3, 3), Payload: &ir.SwitchPayload{
 				Subject:     subject,
 				SubjectSlot: 1,
 				Clauses: []ir.SwitchClauseIR{

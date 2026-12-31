@@ -87,7 +87,7 @@ var fieldRatchet = map[string]int{
 	// ir envelopes (sealed payloads carry the shapes).
 	"ir.TypeRef": 7, // sealed Named payload; +ScalarCarrier stamp
 	"ir.Expr":    7, // +EventID/HasEventID D3 stamp; Kind dropped (payload type discriminates)
-	"ir.Stmt":    3,
+	"ir.Stmt":    2, // Kind dropped (payload type discriminates)
 	// session composition envelopes: growing Request means a
 	// new compile input source that must argue its
 	// single-read provenance here.

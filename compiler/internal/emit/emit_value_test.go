@@ -751,8 +751,8 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 					Name: "Run", NameSpan: sp(2, 6), Span: sp(2, 1),
 					Params: []ir.Param{{Name: "x", NameSpan: sp(2, 10), Type: intT, Slot: 0, Span: sp(2, 10)}},
 					Body: &ir.Block{Span: sp(2, 14), Stmts: []*ir.Stmt{
-						{Kind: ir.StmtReturn, Span: sp(3, 3), Payload: &ir.ReturnPayload{Value: subject}},
-						{Kind: ir.StmtVarDecl, Span: sp(4, 3), Payload: &ir.VarDeclPayload{
+						{Span: sp(3, 3), Payload: &ir.ReturnPayload{Value: subject}},
+						{Span: sp(4, 3), Payload: &ir.VarDeclPayload{
 							Name: "r", NameSpan: sp(4, 7), Declared: &intT, Slot: 2,
 							Init: &ir.Expr{
 								Span: sp(4, 11), Type: intT, HasType: true,

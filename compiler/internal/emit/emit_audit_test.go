@@ -88,7 +88,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 				{Name: "v", NameSpan: sp(2, 26), Type: vec3T, Slot: 2, Span: sp(2, 26)},
 			},
 			Body: &ir.Block{Span: sp(2, 32), Stmts: []*ir.Stmt{
-				{Kind: ir.StmtAssign, Span: sp(3, 3), Payload: &ir.AssignPayload{Op: op, Target: target, Value: value}},
+				{Span: sp(3, 3), Payload: &ir.AssignPayload{Op: op, Target: target, Value: value}},
 			}},
 		}
 	}

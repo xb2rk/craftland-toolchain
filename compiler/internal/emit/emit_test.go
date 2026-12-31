@@ -217,7 +217,7 @@ func TestEmitOutParamDeclPosAnchor(t *testing.T) {
 			{Name: "v", NameSpan: sp(3, 20), Span: sp(3, 12), Type: intT, Out: true, Slot: 0},
 		},
 		Body: &ir.Block{Stmts: []*ir.Stmt{
-			{Kind: ir.StmtReturn, Span: sp(5, 1),
+			{Span: sp(5, 1),
 				Payload: &ir.ReturnPayload{Value: read}},
 		}},
 	}
@@ -283,9 +283,9 @@ func TestEmitCollectionZeroValues(t *testing.T) {
 			Funcs: []ir.Func{{
 				Name: "Run", NameSpan: sp(5, 6), Span: sp(5, 1),
 				Body: &ir.Block{Stmts: []*ir.Stmt{
-					{Kind: ir.StmtVarDecl, Span: sp(6, 5),
+					{Span: sp(6, 5),
 						Payload: &ir.VarDeclPayload{Name: "m", NameSpan: sp(6, 9), Declared: &mapT, Slot: 0}},
-					{Kind: ir.StmtVarDecl, Span: sp(7, 5),
+					{Span: sp(7, 5),
 						Payload: &ir.VarDeclPayload{Name: "l", NameSpan: sp(7, 9), Declared: &listT, Slot: 1}},
 				}},
 			}},
@@ -370,13 +370,13 @@ func TestEmitDefineZeroValues(t *testing.T) {
 			Funcs: []ir.Func{{
 				Name: "Run", NameSpan: sp(6, 6), Span: sp(6, 1),
 				Body: &ir.Block{Stmts: []*ir.Stmt{
-					{Kind: ir.StmtVarDecl, Span: sp(7, 5),
+					{Span: sp(7, 5),
 						Payload: &ir.VarDeclPayload{Name: "a", NameSpan: sp(7, 9), Declared: &spriteT, Slot: 0}},
-					{Kind: ir.StmtVarDecl, Span: sp(8, 5),
+					{Span: sp(8, 5),
 						Payload: &ir.VarDeclPayload{Name: "b", NameSpan: sp(8, 9), Declared: &intT, Slot: 1}},
-					{Kind: ir.StmtVarDecl, Span: sp(9, 5),
+					{Span: sp(9, 5),
 						Payload: &ir.VarDeclPayload{Name: "c", NameSpan: sp(9, 9), Declared: &enumStrT, Slot: 2}},
-					{Kind: ir.StmtVarDecl, Span: sp(10, 5),
+					{Span: sp(10, 5),
 						Payload: &ir.VarDeclPayload{Name: "d", NameSpan: sp(10, 9), Declared: &aliasIntT, Slot: 3}},
 				}},
 			}},
