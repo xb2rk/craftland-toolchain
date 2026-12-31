@@ -44,7 +44,7 @@ trong FEATURE-MATRIX kèm nguồn, không sửa lặng lẽ.
 | `project.pvz` | `${PROJECTS_ROOT}\PlantsVsZombiesFCC` | project thật + `Temp\UGCLanguage\editorGen` + `Assets` |
 | `grammar.formatter` | `${USERPROFILE}\Documents\Git\craftland-formatter` | `docs/GRAMMAR.md` 1290 dòng (authority ngữ pháp/ngữ nghĩa số 1, đã kiểm chứng 2026-12-28); `docs/GRAMMAR_AND_SYNTAX.md`, `docs/ARCHITECTURE.md` phụ. Bản vendored trong PVZ xem `project.pvz` |
 | `ext.ffugclanguage` | `${USERPROFILE}\.vscode\extensions\craftlandstudio.ffugclanguage-1.12.1` | `dist/server_syntax.js`, `library/release`, copilot instructions |
-| `project.digapet` / `project.fish-it` / `project.lethalrun` / `project.plantsvspet` / `project.stealapet` / `project.steal-an-egg` | `${PROJECTS_ROOT}\<DigAPet\|fish-it\|LethalRun\|plantsvspet\|StealAPet\|Steal-An-Egg>` | 7 project test/parity thật (mỗi project: `Assets` + `Temp\UGCLanguage\editorGen`); StealAPet là bản source (không dùng bản `-build`) |
+| `project.digapet` / `project.fish-it` / `project.lethalrun` / `project.plantsvspet` / `project.stealapet` / `project.steal-an-egg` | `${PROJECTS_ROOT}\<DigAPet\|fish-it\|LethalRun\|plantsvspet\|StealAPet\|Steal-An-Egg>` | 7 project test/parity thật (mỗi project: `Assets` + `Temp\UGCLanguage\editorGen`); StealAPet dùng bản build snapshot `StealAPet-<timestamp>-build` (bản source `StealAPet` đang dang dở, cả stock lẫn candidate đều reject — không dùng làm đối chứng parity) |
 | `cache.root` | `${LOCALAPPDATA}\craftland-toolchain\cache` | cache local (bounded policy) |
 
 Token: `${LOCALAPPDATA}` = `os.UserCacheDir()`, `${APPDATA}` = `os.UserConfigDir()` (Roaming),
