@@ -136,6 +136,27 @@ func (c opndClass) isVector() bool {
 	return c.exactOK && slices.Contains(vectorCarriers, c.exact)
 }
 
+// binaryInvalidCategory names why a binary operation was
+// rejected, by operator family (vector operands win first):
+// stock maps each family to a distinct error code, so the
+// diagnostic message carries the category for presentation
+// mapping — the verdict itself is unchanged.
+func binaryInvalidCategory(op ast.BinaryOp, lc, rc opndClass) string {
+	if lc.isVector() || rc.isVector() {
+		return "vector"
+	}
+	switch op {
+	case ast.OpEq, ast.OpNeq, ast.OpLt, ast.OpLte, ast.OpGt, ast.OpGte:
+		return "comparison"
+	case ast.OpAnd, ast.OpOr:
+		return "logic"
+	case ast.OpBitAnd, ast.OpBitOr, ast.OpBitXor, ast.OpShl, ast.OpShr:
+		return "bitwise"
+	default:
+		return "arithmetic"
+	}
+}
+
 func (c opndClass) numeric(allowInt64 bool) bool {
 	if !c.exactOK {
 		return false

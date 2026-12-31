@@ -271,7 +271,7 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		listenerName = ev.Segments[len(ev.Segments)-1]
 	}
 	if v := c.gate.Check(platform, PointListener, listenerName); v != nil {
-		c.diag(RuleSemaPlatform, ev.NameSpan, "platform violation %s at listener", v.Code)
+		c.diag(RuleSemaPlatform, ev.NameSpan, "%s", platformMessage(v))
 	}
 	c.pushScope()
 	for _, p := range ev.Params {

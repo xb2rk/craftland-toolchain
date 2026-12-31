@@ -143,8 +143,14 @@ func (c *checker) checkReturn(st *ast.ReturnStmt) {
 		// only a mismatch inside a named func; graph event
 		// bodies return void and stock rejects values there
 		// too, so diagnose uniformly when a context exists.
+		// Async contexts get their own message: stock maps
+		// them to a distinct error code.
 		if len(c.rets) > 0 {
-			c.diag(RuleSemaReturnMismatch, st.Span(), "returning a value from a void function")
+			if rc.async {
+				c.diag(RuleSemaReturnMismatch, st.Span(), "returning a value from an async function")
+			} else {
+				c.diag(RuleSemaReturnMismatch, st.Span(), "returning a value from a void function")
+			}
 		}
 		return
 	}

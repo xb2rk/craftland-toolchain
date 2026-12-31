@@ -74,7 +74,7 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		c.checkExpr(v.Right)
 		res, ok := c.reg.BinaryResult(v.Op, c.valueOf(v.Left), c.valueOf(v.Right))
 		if !ok {
-			c.diag(RuleSemaOperandInvalid, v.Span(), "binary operands invalid")
+			c.diag(RuleSemaOperandInvalid, v.Span(), "binary operands invalid: %s", binaryInvalidCategory(v.Op, classifyOpnd(c.reg, c.valueOf(v.Left)), classifyOpnd(c.reg, c.valueOf(v.Right))))
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
 		}

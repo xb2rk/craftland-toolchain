@@ -137,7 +137,7 @@ func (c *checker) asyncContext() bool {
 
 func (c *checker) platformDiag(platform Platform, point PlatformPoint, name string, span contract.Span) {
 	if v := c.gate.Check(platform, point, name); v != nil {
-		c.diag(RuleSemaPlatform, span, "platform violation %s", v.Code)
+		c.diag(RuleSemaPlatform, span, "%s", platformMessage(v))
 	}
 }
 

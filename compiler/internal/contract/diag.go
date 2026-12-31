@@ -35,7 +35,7 @@ const (
 
 // RuleID is a stable typed diagnostic rule identifier. Values are
 // declared by the producing package beside its rule table; the
-// parity layer (a later phase) maps them to stock error codes, so
+// backend presentation layer maps them to stock error codes, so
 // producers never format codes into Message text.
 type RuleID string
 

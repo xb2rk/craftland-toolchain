@@ -260,7 +260,7 @@ static graph G {
 			platformDiags = append(platformDiags, d)
 		}
 	}
-	if len(platformDiags) != 1 || !strings.Contains(platformDiags[0].Message, "Error_CallNonServerMetaWithServer") ||
+	if len(platformDiags) != 1 || !strings.Contains(platformDiags[0].Message, "Cannot access a client-only API") ||
 		platformDiags[0].Span.StartLine != wantLine {
 		t.Fatalf("platform diags = %v, want exactly the client-field rejection at line %d; all=%v", platformDiags, wantLine, res.Diags.Items())
 	}

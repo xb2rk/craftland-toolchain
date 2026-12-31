@@ -165,3 +165,14 @@ func (g PlatformGate) Check(target Platform, point PlatformPoint, name string) *
 func (g PlatformGate) OK(target Platform, point PlatformPoint, name string) bool {
 	return g.Check(target, point, name) == nil
 }
+
+// platformMessage renders a violation with stock's sentence
+// (catalog templates for the two context codes), so the
+// diagnostic text matches what stock prints; the code itself
+// travels in PlatformViolation.Code for presentation mapping.
+func platformMessage(v *PlatformViolation) string {
+	if v.Code == "Error_CallNonClientMetaWithClient" {
+		return "Cannot access a server-only API, event or property from a client script: " + v.Name
+	}
+	return "Cannot access a client-only API, event or property from a server script: " + v.Name
+}
