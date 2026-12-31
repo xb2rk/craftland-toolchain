@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"craftland/compiler/internal/dialect"
-	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/toolchain"
 )
 
@@ -96,11 +95,11 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 		if !found {
 			continue
 		}
-		d, ok := r.declOf(id).(*ast.EnumDecl)
+		info, ok := r.infoOf(id)
 		if !ok {
 			continue
 		}
-		base, ok := r.editorEnumJoinBase(d, id.Module, members)
+		base, ok := editorEnumBase(info, members)
 		if !ok {
 			continue
 		}
@@ -116,22 +115,19 @@ func (r *Registry) joinEditorTables(ed *toolchain.EditorSnapshot) {
 	}
 }
 
-// editorEnumJoinBase picks the storage base for a snapshot-
-// joined editor enum: the declaration's [element T] when
-// present; else the carrier voted by literal members in the
-// declaration; else (bare editor members carry no literals)
-// the carrier voted by the snapshot values themselves —
-// string-valued editor enums (e.g. scene-node keys holding
-// "/204/..." IDs) stay string-backed instead of defaulting
-// to int against their own quoted text.
-func (r *Registry) editorEnumJoinBase(d *ast.EnumDecl, from Module, members map[string]toolchain.EditorEnumValue) (TypeHandle, bool) {
-	if enumElementDecorator(d) != nil {
-		return r.enumBaseHandle(d, from)
-	}
-	for _, m := range d.Members {
-		if m.Value != nil {
-			return r.enumBaseHandle(d, from)
-		}
+// editorEnumBase picks the storage base for a snapshot-
+// joined editor enum from its DeclInfo facts: the
+// declaration's base (from [element T] or literal voting,
+// precomputed at Build) when the decl carries an element
+// decorator or any member literal; else (bare editor
+// members carry no literals) the carrier voted by the
+// snapshot values themselves — string-valued editor enums
+// (e.g. scene-node keys holding "/204/..." IDs) stay
+// string-backed instead of defaulting to int against their
+// own quoted text.
+func editorEnumBase(info DeclInfo, members map[string]toolchain.EditorEnumValue) (TypeHandle, bool) {
+	if info.EnumHasElement || info.EnumAnyLiteral {
+		return info.EnumBase, info.HasEnumBase
 	}
 	var carrier dialect.BuiltinType
 	for _, v := range members {

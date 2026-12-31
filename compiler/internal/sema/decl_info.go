@@ -1,6 +1,7 @@
 package sema
 
 import (
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
 
@@ -43,6 +44,31 @@ type DeclInfo struct {
 	EnumElementType     TypeHandle
 	EnumElementIsDefine bool
 	Accepts             []TypeHandle
+	// DefineTypeDecl facts: IsDefine marks the decl form;
+	// DefineTarget is the domain resolved at Build (invalid
+	// when absent or unresolvable); DefineBareName is the
+	// bare-named domain name for define-chain walks (""
+	// otherwise); DefineNotNull precomputes [notnull].
+	IsDefine       bool
+	DefineTarget   TypeHandle
+	DefineBareName string
+	DefineNotNull  bool
+	// AliasDecl facts: AliasExpr is the declared alias
+	// expression (consumers evaluate it structurally);
+	// AliasLeaf is the precomputed single-leaf target
+	// (invalid for binary aliases or unresolvable leaves).
+	AliasExpr ast.AliasExpr
+	AliasLeaf TypeHandle
+	// EnumDecl decode facts: EnumCarrier is the voted
+	// member carrier (0 when members do not decode to one
+	// carrier); EnumAnyLiteral reports any declared member
+	// literal; EnumHasElement reports an [element T]
+	// decorator; EnumMembers carries per-member decoded
+	// values in declaration order.
+	EnumCarrier    dialect.BuiltinType
+	EnumAnyLiteral bool
+	EnumHasElement bool
+	EnumMembers    []EnumMemberFact
 }
 
 // DeclFieldFact is one declared member field's precomputed
@@ -154,13 +180,37 @@ func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 			info.EnumBase, info.HasEnumBase = base, true
 		}
 		if dec := enumElementDecorator(d); dec != nil {
+			info.EnumHasElement = true
 			if h, ok := r.ResolveType(id.Module, *dec); ok {
 				info.EnumElementType = h
 				_, info.EnumElementIsDefine = h.Payload.(*NamedTypePayload)
 			}
 		}
+		info.EnumCarrier, _ = decodeEnumMembers(d)
+		for _, m := range d.Members {
+			if m.Value != nil {
+				info.EnumAnyLiteral = true
+				break
+			}
+		}
+		info.EnumMembers = decodeEnumMemberValues(d)
 		info.Accepts = r.acceptTypes(id.Module, d.Decorators)
+	case *ast.AliasDecl:
+		info.AliasExpr = d.Type
+		if leaf, ok := r.aliasLeafHandleExpr(d.Type, id.Module); ok {
+			info.AliasLeaf = leaf
+		}
 	case *ast.DefineTypeDecl:
+		info.IsDefine = true
+		info.DefineNotNull = hasNotNull(d.Decorators)
+		if d.Domain != nil {
+			if h, ok := r.ResolveTypeFull(id.Module, *d.Domain); ok {
+				info.DefineTarget = h
+			}
+			if d.Domain.Qualifier == "" && d.Domain.Type.Kind == ast.TypeNamed {
+				info.DefineBareName = d.Domain.Type.Name
+			}
+		}
 		info.Accepts = r.acceptTypes(id.Module, d.Decorators)
 	case *ast.FieldDecl:
 		info.Platform = PlatformFromDecorators(d.Decorators)

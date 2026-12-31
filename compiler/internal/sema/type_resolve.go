@@ -95,7 +95,7 @@ func (r *Registry) resolveNamedType(from Module, dt ast.DomainType) (TypeHandle,
 	// to itself (define A: B / define B: A) is not a usable
 	// type in stock (probe 2026-12-30); reject the name so
 	// every type position diagnoses uniformly.
-	if _, isDef := r.declOf(id).(*ast.DefineTypeDecl); isDef && r.defineChainCycles(id) {
+	if info, isDef := r.infoOf(id); isDef && info.IsDefine && r.defineChainCycles(id) {
 		return TypeHandle{}, false
 	}
 	return NamedType(id), true
@@ -110,15 +110,11 @@ func (r *Registry) defineChainCycles(id SymbolID) bool {
 			return true
 		}
 		seen[id] = true
-		d, ok := r.declOf(id).(*ast.DefineTypeDecl)
-		if !ok || d.Domain == nil {
+		info, ok := r.infoOf(id)
+		if !ok || !info.IsDefine || info.DefineBareName == "" {
 			return false
 		}
-		dom := *d.Domain
-		if dom.Qualifier != "" || dom.Type.Kind != ast.TypeNamed {
-			return false
-		}
-		next, ok := r.resolveNamedByAttempts(id.Module, dom.Type.Name, namedTypeAttempts)
+		next, ok := r.resolveNamedByAttempts(id.Module, info.DefineBareName, namedTypeAttempts)
 		if !ok {
 			return false
 		}
@@ -275,28 +271,23 @@ func (r *Registry) ScalarCarrier(h TypeHandle) (dialect.BuiltinType, bool) {
 				return 0, false
 			}
 			seen[p.Target] = true
-			switch d := r.declOf(p.Target).(type) {
-			case *ast.EnumDecl:
-				info, hasInfo := r.infoOf(p.Target)
-				if !hasInfo || !info.HasEnumBase {
-					return 0, false
-				}
+			info, hasInfo := r.infoOf(p.Target)
+			if !hasInfo {
+				return 0, false
+			}
+			switch {
+			case info.HasEnumBase:
 				h = info.EnumBase
-			case *ast.DefineTypeDecl:
-				if d.Domain == nil {
+			case info.IsDefine:
+				if !info.DefineTarget.Valid() {
 					return 0, false
 				}
-				parent, ok := r.ResolveType(p.Target.Module, *d.Domain)
-				if !ok {
+				h = info.DefineTarget
+			case info.AliasExpr != nil:
+				if !info.AliasLeaf.Valid() {
 					return 0, false
 				}
-				h = parent
-			case *ast.AliasDecl:
-				target, ok := r.aliasLeafHandle(d, p.Target.Module)
-				if !ok {
-					return 0, false
-				}
-				h = target
+				h = info.AliasLeaf
 			default:
 				return 0, false
 			}
@@ -350,12 +341,11 @@ func (r *Registry) enumBaseHandle(d *ast.EnumDecl, from Module) (TypeHandle, boo
 	return ScalarType(dialect.BuiltinInt), true
 }
 
-// aliasLeafHandle resolves a single-leaf alias chain link
-// (parentheses unwrapped). Binary alias expressions have no
-// single target handle and report false here; assignability
-// evaluates them structurally in assign.go.
-func (r *Registry) aliasLeafHandle(d *ast.AliasDecl, from Module) (TypeHandle, bool) {
-	expr := d.Type
+// aliasLeafHandleExpr resolves a single-leaf alias chain
+// link (parentheses unwrapped). Binary alias expressions
+// have no single target handle and report false here;
+// assignability evaluates them structurally in assign.go.
+func (r *Registry) aliasLeafHandleExpr(expr ast.AliasExpr, from Module) (TypeHandle, bool) {
 	for {
 		switch e := expr.(type) {
 		case *ast.AliasParenExpr:
@@ -376,9 +366,9 @@ func (r *Registry) nominalParentHandle(h TypeHandle) (TypeHandle, bool) {
 	if !ok || p.Target.Kind != KindType {
 		return TypeHandle{}, false
 	}
-	d, ok := r.declOf(p.Target).(*ast.DefineTypeDecl)
-	if !ok || d.Domain == nil {
+	info, ok := r.infoOf(p.Target)
+	if !ok || !info.IsDefine || !info.DefineTarget.Valid() {
 		return TypeHandle{}, false
 	}
-	return r.ResolveType(p.Target.Module, *d.Domain)
+	return info.DefineTarget, true
 }

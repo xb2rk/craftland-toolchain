@@ -171,12 +171,12 @@ func (c *checker) checkTupleRecursiveDefaults() {
 		if sym.ID.Kind != KindTuple || sym.ID.Module.Origin != OriginProject {
 			continue
 		}
-		d, ok := c.reg.declOf(sym.ID).(*ast.TupleDecl)
+		info, ok := c.reg.infoOf(sym.ID)
 		if !ok {
 			continue
 		}
-		for i := range d.Fields {
-			init := d.Fields[i].Init
+		for _, fact := range info.Fields {
+			init := fact.Default
 			if init == nil {
 				continue
 			}

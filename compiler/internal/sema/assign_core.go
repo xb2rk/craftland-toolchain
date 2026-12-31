@@ -111,13 +111,13 @@ func init() {
 				if !ok || p.Target.Kind != KindAlias {
 					return false, false
 				}
-				d, ok := c.r.declOf(p.Target).(*ast.AliasDecl)
-				if !ok || c.seen[p.Target] {
+				info, ok := c.r.infoOf(p.Target)
+				if !ok || info.AliasExpr == nil || c.seen[p.Target] {
 					return false, true
 				}
 				c.seen[p.Target] = true
 				defer delete(c.seen, p.Target)
-				return c.r.aliasAcceptsTypes(d, p.Target.Module, d.Type, c.actual, c.inContainer, true, c.seen), true
+				return c.r.aliasAcceptsTypes(p.Target.Module, info.AliasExpr, c.actual, c.inContainer, true, c.seen), true
 			},
 		},
 		{
@@ -130,17 +130,16 @@ func init() {
 				if c.seen[p.Target] {
 					return false, true
 				}
-				d, ok := c.r.declOf(p.Target).(*ast.AliasDecl)
-				if !ok {
+				info, ok := c.r.infoOf(p.Target)
+				if !ok || info.AliasExpr == nil {
 					return false, true
 				}
 				c.seen[p.Target] = true
 				defer delete(c.seen, p.Target)
-				target, ok := c.r.aliasLeafHandle(d, p.Target.Module)
-				if !ok {
+				if !info.AliasLeaf.Valid() {
 					return false, true
 				}
-				return c.r.assignable(c.want, target, c.inContainer, c.noStringRule, c.seen), true
+				return c.r.assignable(c.want, info.AliasLeaf, c.inContainer, c.noStringRule, c.seen), true
 			},
 		},
 		{
@@ -233,10 +232,10 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 // aliasAcceptsTypes evaluates an alias expression against the
 // actual type: leaves recurse through assignable, "|" is any,
 // "&" is all (aliasAccepts accepts).
-func (r *Registry) aliasAcceptsTypes(d *ast.AliasDecl, from Module, expr ast.AliasExpr, actual TypeHandle, inContainer, noStringRule bool, seen map[SymbolID]bool) bool {
+func (r *Registry) aliasAcceptsTypes(from Module, expr ast.AliasExpr, actual TypeHandle, inContainer, noStringRule bool, seen map[SymbolID]bool) bool {
 	switch e := expr.(type) {
 	case *ast.AliasParenExpr:
-		return r.aliasAcceptsTypes(d, from, e.Inner, actual, inContainer, noStringRule, seen)
+		return r.aliasAcceptsTypes(from, e.Inner, actual, inContainer, noStringRule, seen)
 	case *ast.AliasTypeExpr:
 		leaf, ok := r.ResolveType(from, e.Type)
 		if !ok {
@@ -244,11 +243,11 @@ func (r *Registry) aliasAcceptsTypes(d *ast.AliasDecl, from Module, expr ast.Ali
 		}
 		return r.assignable(leaf, actual, inContainer, noStringRule, seen)
 	case *ast.AliasBinaryExpr:
-		left := r.aliasAcceptsTypes(d, from, e.Left, actual, inContainer, noStringRule, seen)
+		left := r.aliasAcceptsTypes(from, e.Left, actual, inContainer, noStringRule, seen)
 		if e.Op == ast.AliasOr && left {
 			return true
 		}
-		right := r.aliasAcceptsTypes(d, from, e.Right, actual, inContainer, noStringRule, seen)
+		right := r.aliasAcceptsTypes(from, e.Right, actual, inContainer, noStringRule, seen)
 		if e.Op == ast.AliasOr {
 			return right
 		}
@@ -275,19 +274,12 @@ func (r *Registry) funcSignatureOf(h TypeHandle) (*FuncTypePayload, bool) {
 	if !ok || p.Target.Kind != KindFuncPoint {
 		return nil, false
 	}
-	d, ok := r.declOf(p.Target).(*ast.DefineFuncPointDecl)
+	cand, ok := r.CandidateFromDecl(p.Target)
 	if !ok {
 		return nil, false
 	}
-	resolved, ok := r.ResolveType(p.Target.Module, ast.DomainType{Type: ast.TypeRef{
-		Kind: ast.TypeFunc,
-		Func: &ast.FuncTypeRef{Async: d.Async, Sig: d.Sig},
-	}})
-	if !ok {
-		return nil, false
-	}
-	fp, ok := resolved.Payload.(*FuncTypePayload)
-	return fp, ok
+	fp := candToFuncPayload(cand)
+	return &fp, true
 }
 
 func sameFuncSignature(a, b *FuncTypePayload) bool {

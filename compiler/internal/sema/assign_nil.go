@@ -32,8 +32,8 @@ func (r *Registry) NilAssignable(want TypeHandle) bool {
 		case KindAlias, KindFuncPoint, KindTuple, KindComponent:
 			return true
 		case KindType:
-			d, ok := r.declOf(p.Target).(*ast.DefineTypeDecl)
-			return ok && !hasNotNull(d.Decorators)
+			info, ok := r.infoOf(p.Target)
+			return ok && info.IsDefine && !info.DefineNotNull
 		}
 		return false
 	case *FuncTypePayload:

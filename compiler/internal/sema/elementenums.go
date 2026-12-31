@@ -35,35 +35,38 @@ type ResolvedEnumItem struct {
 	ElementLibrary string
 }
 
-// enumMemberValue computes one member's typed value: the
-// explicit literal's frontend-parsed value (sign already
-// folded), a vector literal's resolved components, else the
-// running sequential int value. Sequential tracking follows
-// the historical rule — only LitInt members whose value
-// parsed advance the counter. Bare members only reach here
-// in int-carrier enums (decodeEnumMembers votes bare=int,
-// stock probe 2026-12-30), so the sequential stamp is the
-// stock shape.
-func enumMemberValue(d *ast.EnumDecl, member string) dialect.LiteralValue {
+// EnumMemberFact is one declared enum member's decoded
+// value fact (DeclInfo.EnumMembers, declaration order).
+// HasLiteral reports a declared member value (bare members
+// decode to the sequential int).
+type EnumMemberFact struct {
+	Name       string
+	Value      dialect.LiteralValue
+	HasLiteral bool
+}
+
+// decodeEnumMemberValues decodes every member's typed value
+// in declaration order (bare members take the sequential
+// int; the counter follows literal ints).
+func decodeEnumMemberValues(d *ast.EnumDecl) []EnumMemberFact {
 	var next int64
+	out := make([]EnumMemberFact, 0, len(d.Members))
 	for _, m := range d.Members {
-		var v dialect.LiteralValue
+		fact := EnumMemberFact{Name: m.Name, HasLiteral: m.Value != nil}
 		if lit, ok := m.Value.(*ast.LiteralExpr); ok && lit != nil {
-			v = lit.Value
-			if n, ok2 := v.Int64(); ok2 {
+			fact.Value = lit.Value
+			if n, ok2 := fact.Value.Int64(); ok2 {
 				next = n + 1
 			}
 		} else if vl, ok := m.Value.(*ast.VectorLitExpr); ok && vl != nil {
-			v = vectorEnumMemberValue(vl)
+			fact.Value = vectorEnumMemberValue(vl)
 		} else {
-			v = dialect.IntLiteralOf(next)
+			fact.Value = dialect.IntLiteralOf(next)
 			next++
 		}
-		if m.Name == member {
-			return v
-		}
+		out = append(out, fact)
 	}
-	return dialect.LiteralValue{}
+	return out
 }
 
 // vectorEnumMemberValue resolves a Vector2{...}/Vector3{...}
@@ -183,56 +186,43 @@ func enumElementDecorator(d *ast.EnumDecl) *ast.DomainType {
 	return nil
 }
 
-func (r *Registry) resolveEnumDecl(from Module, typeName string, shadowed bool) (*ast.EnumDecl, SymbolID, bool) {
-	if shadowed {
-		return nil, SymbolID{}, false
-	}
-	id, ok := r.resolveNamedByAttempts(from, typeName, enumDeclAttempts)
-	if !ok {
-		return nil, SymbolID{}, false
-	}
-	d, ok := r.declOf(id).(*ast.EnumDecl)
-	return d, id, ok
-}
-
 // ResolveEnumItem resolves Type.Member to its typed value:
 // valid single-carrier decode, first member of that name
 // (duplicate names decode and emit in stock; operands take
 // the first — stock probe 2026-12-30), base type
-// from the [element] decorator or carrier inference.
+// from the [element] decorator or carrier inference. All
+// decl facts come from the Build-time DeclInfo row.
 func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
-	d, id, ok := r.resolveEnumDecl(from, typeName, shadowed)
+	if shadowed {
+		return ResolvedEnumItem{}, false
+	}
+	id, ok := r.resolveNamedByAttempts(from, typeName, enumDeclAttempts)
 	if !ok {
 		return ResolvedEnumItem{}, false
 	}
-	if _, valid := decodeEnumMembers(d); !valid {
+	info, hasInfo := r.infoOf(id)
+	if !hasInfo || !info.HasEnumBase || info.EnumCarrier == 0 {
 		return ResolvedEnumItem{}, false
 	}
-	var memberDecl *ast.EnumMember
-	for i := range d.Members {
-		m := &d.Members[i]
-		if m.Name == member {
-			memberDecl = m
+	var fact *EnumMemberFact
+	for i := range info.EnumMembers {
+		if info.EnumMembers[i].Name == member {
+			fact = &info.EnumMembers[i]
 			break
 		}
 	}
-	if memberDecl == nil {
+	if fact == nil {
 		return ResolvedEnumItem{}, false
 	}
 	// Editor-origin decls bind members only when the decl
 	// itself carries the value (declared-value editor enums).
 	// Bare editor members take their values solely from the
 	// snapshot join (ResolveEditorEnumItem).
-	if id.Module.Origin == OriginEditor && memberDecl.Value == nil {
+	if id.Module.Origin == OriginEditor && !fact.HasLiteral {
 		return ResolvedEnumItem{}, false
 	}
-	info, hasInfo := r.infoOf(id)
-	if !hasInfo || !info.HasEnumBase {
-		return ResolvedEnumItem{}, false
-	}
-	base := info.EnumBase
-	out := ResolvedEnumItem{Enum: id, Name: member, Base: base, Value: enumMemberValue(d, member)}
-	if enumElementDecorator(d) != nil && id.Module.Origin == OriginBuiltin {
+	out := ResolvedEnumItem{Enum: id, Name: member, Base: info.EnumBase, Value: fact.Value}
+	if info.EnumHasElement && id.Module.Origin == OriginBuiltin {
 		out.ElementBacked = true
 		out.ElementLibrary = id.Module.Path
 		// bindEnum witness substitution: the operand value

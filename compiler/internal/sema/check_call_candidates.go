@@ -143,12 +143,12 @@ func (c *checker) candFromValueType(t TypeHandle) []Candidate {
 			}
 			return nil
 		}
-		dd, ok := c.reg.declOf(id).(*ast.DefineTypeDecl)
-		if !ok || dd.Domain == nil {
+		info, ok := c.reg.infoOf(id)
+		if !ok || !info.IsDefine || !info.DefineTarget.Valid() {
 			return nil
 		}
-		h2, ok := c.reg.ResolveTypeFull(id.Module, *dd.Domain)
-		if !ok || SameType(h2, t) {
+		h2 := info.DefineTarget
+		if SameType(h2, t) {
 			return nil
 		}
 		t = h2
