@@ -16,7 +16,7 @@ import (
 //
 // Stock fccompile prints each diagnostic as two lines —
 // "[Error_<Code>] <message>" then a tab-indented
-// "<absolute path>:<line>:<col>" — and, when the editor passes
+// "<path>:<line>:<col>" line — and, when the editor passes
 // -bnd <token>, the boundary token on its own line after every
 // record. The editor's log panel splits records on that token
 // and makes a record double-clickable when it ends in
@@ -335,9 +335,21 @@ func pathUnderDir(absSlashPath, dirSlash string) bool {
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// StockLocation renders the absolute slash path:line:col
-// line stock prints (0-based col). spanned is false when the
+// StockLocation renders the path:line:col line stock
+// prints (0-based col). spanned is false when the
 // diagnostic carries no usable source position.
+//
+// The editor host makes a log record double-clickable by
+// matching its trailing path:line:col against a pattern
+// whose first two characters are "any char + slash":
+// a Windows absolute path loses its drive letter to that
+// pattern, and the host then joins the truncated text onto
+// the project folder, producing a nonexistent path. Stock
+// avoids this by printing project-relative "./..." paths
+// in editor runs, and the host's join reconstructs the
+// absolute path (spaces included, then shell-quoted). So:
+// files under dir render "./relative", everything else
+// renders absolute slash form.
 func StockLocation(d contract.Diagnostic, dir string) (string, bool) {
 	if d.Span.StartLine <= 0 {
 		return "", false
@@ -345,6 +357,12 @@ func StockLocation(d contract.Diagnostic, dir string) (string, bool) {
 	p, ok := locationAbsPath(d, dir)
 	if !ok {
 		return "", false
+	}
+	if dirAbs, err := filepath.Abs(dir); err == nil {
+		if rel, rerr := filepath.Rel(dirAbs, filepath.FromSlash(p)); rerr == nil &&
+			rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			p = "./" + filepath.ToSlash(rel)
+		}
 	}
 	col := d.Span.StartCol - 1
 	if col < 0 {

@@ -2,6 +2,7 @@ package backend_test
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -90,8 +91,8 @@ func TestStockErrorCodeMapping(t *testing.T) {
 
 // TestRenderStockDiagnosticsMatchesStockShape pins the exact
 // two-line stock shape (lab S014): bracketed code line, then
-// tab + absolute path:line:col with 0-based col, then the
-// boundary token line.
+// tab + path:line:col with 0-based col, then the boundary
+// token line.
 func TestRenderStockDiagnosticsMatchesStockShape(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "proj")
 	d := stockDiagSpan(sema.RuleSemaPlatform,
@@ -102,7 +103,7 @@ func TestRenderStockDiagnosticsMatchesStockShape(t *testing.T) {
 	if !ok {
 		t.Fatal("RenderStockDiagnostics not ok for platform diag")
 	}
-	loc := filepath.ToSlash(filepath.Join(dir, "Assets", "Graph.fcg"))
+	loc := "./Assets/Graph.fcg"
 	want := "[Error_CallNonServerMetaWithServer] Cannot access a client-only API, event or property from a server script: SetMaterialProperty\n" +
 		"\t" + loc + ":6:4\n" + boundary + "\n"
 	if got != want {
@@ -160,7 +161,7 @@ func TestRenderSyntaxDiagnosticsPlainStockShape(t *testing.T) {
 	if !ok {
 		t.Fatal("syntax render not ok")
 	}
-	loc := filepath.ToSlash(filepath.Join(dir, "Assets", "Graph.fcg"))
+	loc := "./Assets/Graph.fcg"
 	want := "expected call, assignment, or ++/-- statement, got - \"-\"\n\t" + loc + ":287:26\n" + boundary + "\n"
 	if got != want {
 		t.Fatalf("render =\n%q\nwant\n%q", got, want)
@@ -195,7 +196,7 @@ func TestRenderDiagnosticRecordsUnmappedClickable(t *testing.T) {
 	d := stockDiagSpan(contract.RuleID("validate.invalid"), "validate: bad thing", "Assets/Graph.fcg", 3, 2)
 	const boundary = "-----------boundary-----------"
 	got := backend.RenderDiagnosticRecords([]contract.Diagnostic{d}, dir, boundary, 0)
-	loc := filepath.ToSlash(filepath.Join(dir, "Assets", "Graph.fcg"))
+	loc := "./Assets/Graph.fcg"
 	want := "fcwrap: validate.invalid: validate: bad thing\n\t" + loc + ":3:1\n" + boundary + "\n"
 	if got != want {
 		t.Fatalf("records =\n%q\nwant\n%q", got, want)
@@ -219,6 +220,52 @@ func TestRenderSyntaxDiagnosticsCollapsesCascadePerFile(t *testing.T) {
 	}
 	if !strings.Contains(got, "expected expression") || !strings.Contains(got, "unterminated string literal") {
 		t.Fatalf("render missing first-per-file syntax errors: %q", got)
+	}
+}
+
+// TestStockLocationRelativeMatchesHostPattern pins the
+// double-click contract: a spanned diagnostic whose file
+// lives under the compile directory (here an absolute
+// Windows-style path with a drive letter and a space, taken
+// as the span path verbatim) must render project-relative,
+// because the editor host pattern (any-char + slash, then
+// path segments, ending path:line:col) truncates an
+// absolute drive path to ":/..." and its project join then
+// targets a nonexistent file. The host pattern below is
+// the stock module's own keyed pattern, reconstructed.
+func TestStockLocationRelativeMatchesHostPattern(t *testing.T) {
+	if filepath.Separator != '\\' {
+		t.Skip("drive-letter case is Windows-shaped")
+	}
+	dir := `D:\Craftland Projects\PlantsVsZombiesFCC`
+	d := stockDiagSpan(contract.RuleFrontendParseError,
+		"expected expression, got > \">\"",
+		`D:\Craftland Projects\PlantsVsZombiesFCC\Assets\Scripts\Chest.fcg`, 104, 29)
+	d.Phase = contract.PhaseFrontend
+	loc, ok := backend.StockLocation(d, dir)
+	if !ok {
+		t.Fatal("StockLocation not spanned")
+	}
+	const wantLoc = "./Assets/Scripts/Chest.fcg:104:28"
+	if loc != wantLoc {
+		t.Fatalf("StockLocation = %q, want %q", loc, wantLoc)
+	}
+	hostPat := regexp.MustCompile(`(.[\\/]([^\:\\/*?"<>|\r\n]+(\\|\/))*[^\:\\/*?"<>|\r\n]*\.(fcgc|fcg|fcc))(\:\d+(?:\:\d+)?)\s*$`)
+	rec := d.Message + "\n\t" + loc
+	m := hostPat.FindStringSubmatch(strings.TrimSpace(rec))
+	if m == nil {
+		t.Fatalf("host pattern does not match record %q", rec)
+	}
+	if m[1] != "./Assets/Scripts/Chest.fcg" {
+		t.Fatalf("host capture path = %q, want ./Assets/Scripts/Chest.fcg", m[1])
+	}
+	// Outside-dir files keep absolute slash form.
+	outside := stockDiagSpan(contract.RuleFrontendParseError,
+		"expected expression", `C:\elsewhere\Thing.fcg`, 2, 6)
+	outside.Phase = contract.PhaseFrontend
+	loc2, ok := backend.StockLocation(outside, dir)
+	if !ok || loc2 != "C:/elsewhere/Thing.fcg:2:5" {
+		t.Fatalf("outside StockLocation = %q,%v, want absolute C:/elsewhere/Thing.fcg:2:5", loc2, ok)
 	}
 }
 

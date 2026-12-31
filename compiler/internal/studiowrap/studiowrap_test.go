@@ -655,7 +655,7 @@ func TestEditorMappedFailureSkipsStockFallback(t *testing.T) {
 	if code != 1 || stock.calls != 0 {
 		t.Fatalf("code=%d stock=%d, want 1/0 (mapped failure, no stock rerun)", code, stock.calls)
 	}
-	loc := filepath.ToSlash(filepath.Join(e.root, "Assets", "Graph.fcg"))
+	loc := "./Assets/Graph.fcg"
 	want := "[Error_CallNonServerMetaWithServer] Cannot access a client-only API, event or property from a server script: SetMaterialProperty\n\t" + loc + ":6:4\n" + boundary + "\n"
 	if stderr.String() != want {
 		t.Fatalf("stderr =\n%q\nwant\n%q", stderr.String(), want)
