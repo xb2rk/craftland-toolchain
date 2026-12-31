@@ -136,7 +136,7 @@ func (p *parser) defineTypeOrFuncPoint() ast.Decl {
 }
 
 // defineIsFuncPoint scans for a depth-0 COLON followed by an anonymous
-// func header before the statement end (V1 defineIsFuncPoint).
+// func header before the statement end.
 func (p *parser) defineIsFuncPoint() bool {
 	depth := 0
 	for i := p.pos + 1; i < len(p.toks); i++ {
@@ -426,8 +426,7 @@ func (p *parser) funcDecl() ast.Decl {
 
 func (p *parser) eventListenerDecl() ast.Decl {
 	start := p.expect(lexer.KwEvent).Span
-	// At most one dot (V1 eventListenHeaderDecl; stock probe
-	// 2026-12-27 rejects A.B.C with "expecting '('").
+	// At most one dot; stock rejects A.B.C with "expecting '('".
 	var segments []string
 	nameSpan := p.cur().Span
 	segments = append(segments, p.qualifiedIdent())

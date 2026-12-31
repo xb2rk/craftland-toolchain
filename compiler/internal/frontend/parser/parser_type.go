@@ -168,7 +168,7 @@ func (p *parser) anonFuncHeader() (async bool, sig ast.Signature) {
 	return async, sig
 }
 
-// aliasStmt / parseAlias: `|` prec 1, `&` prec 2, parens (V1 parseAlias).
+// aliasStmt / parseAlias: `|` prec 1, `&` prec 2, parens.
 func (p *parser) aliasStmt() ast.AliasExpr { return p.parseAlias(1) }
 
 func (p *parser) parseAlias(minPrec int) ast.AliasExpr {

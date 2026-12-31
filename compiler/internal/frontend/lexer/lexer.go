@@ -425,8 +425,8 @@ func (l *Lexer) scanDigits() {
 	}
 }
 
-// advanceRune consumes one rune, counting one column (V1 advance
-// semantics: columns count runes, not bytes).
+// advanceRune consumes one rune, counting one column (columns count
+// runes, not bytes).
 func (l *Lexer) advanceRune() {
 	_, size := utf8.DecodeRune(l.src[l.i:])
 	if size < 1 {
@@ -444,9 +444,8 @@ func (l *Lexer) lexString(quote byte, kind Kind) {
 	for l.i < len(l.src) {
 		ch := l.src[l.i]
 		if isLineBreak(ch) {
-			// Interpreted strings may span lines (V1 interpretedStringLen
-			// accepts any char except an unescaped quote); rune literals
-			// may not (V1 runeLitLen fails at a newline).
+			// Interpreted strings may span lines (any char except an
+			// unescaped quote); rune literals may not (newline fails).
 			if kind == StringLit {
 				l.advanceLineBreak()
 				continue
@@ -656,7 +655,7 @@ func isHex(b byte) bool   { return isDigit(b) || (b >= 'a' && b <= 'f') || (b >=
 
 // isIdentStart is the ASCII fast path only; bytes >= utf8.RuneSelf are
 // dispatched through the rune path in run() so NBSP and other symbols
-// are never swallowed as identifier parts (V1 unicode.IsLetter rule).
+// are never swallowed as identifier parts (unicode.IsLetter rule).
 func isIdentStart(b byte) bool {
 	return b == chUnderscore || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }

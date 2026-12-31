@@ -6,16 +6,14 @@ import (
 	"testing"
 )
 
-// Golden token streams generated from V1's hand lexer
-// (V1 internal/parser/lexer_hand.go LexHand — snapshot at tag v1.0.0) with
-// test-only scaffolding, canonicalized to a shared vocabulary:
-// literal classes collapse to INT/FLOAT/STRING/..., keywords and
-// operators canonicalize to their spelling, EOS text is ignored
-// (V1 EOS may carry the newline/comment text; ours carries "\n").
-// The golden file is ported verbatim from V3 — it is the
-// independent V1 oracle for this lexer, so it must never be
-// regenerated from this package's own output. (Regeneration
-// recipe lives in .agents/v2.5/benchmarks.md Phase A notes.)
+// Golden token streams generated from the frozen reference lexer
+// (snapshot at tag v1.0.0) with test-only scaffolding,
+// canonicalized to a shared vocabulary: literal classes collapse
+// to INT/FLOAT/STRING/..., keywords and operators canonicalize
+// to their spelling, EOS text is ignored (reference EOS may carry
+// the newline/comment text; ours carries "\n"). The golden file
+// is the independent oracle for this lexer — never regenerate it
+// from this package's own output.
 
 type equivGoldenCase struct {
 	Name   string      `json:"name"`

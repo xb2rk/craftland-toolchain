@@ -1,8 +1,7 @@
 // Package parser builds a typed ast.File from FC tokens. It is a
-// rule-per-function recursive-descent port of the V1 hand parser
-// (V1 internal/parser — snapshot archived/ at tag v1.0.0) driven by GRAMMAR.md: file
-// forms are chosen by token lookahead, expressions use precedence
-// climbing with the V1 ambiguity procedure (generic-first retry,
+// rule-per-function recursive-descent parser driven by GRAMMAR.md:
+// file forms are chosen by token lookahead, expressions use
+// precedence climbing with ambiguity retries (generic-first,
 // tuple-prefix head retry, speculative brace literals), and every
 // failure is a typed contract.Diagnostic with a span. Pure: no IO.
 package parser
@@ -49,7 +48,7 @@ type parser struct {
 	depth        int
 	depthDiagged bool
 	// genericFirst selects the generic-postfix reading of '<' over the
-	// comparison reading during expression retries (V1 parseExprRetry).
+	// comparison reading during expression retries.
 	genericFirst bool
 	// noTuplePrefix disallows tuple-literal prefixes while reparsing
 	// if/while/for heads, where '{' after the head is the code block.
@@ -148,7 +147,7 @@ func (p *parser) expect(kind lexer.Kind) lexer.Token {
 }
 
 // eos consumes a statement terminator: ';'/EOS/EOF, or an empty match
-// before a closing bracket (V1 closingBracket predicate).
+// before a closing bracket.
 func (p *parser) eos() bool {
 	if p.atAny(lexer.Semi, lexer.EOS, lexer.EOF) {
 		p.advance()
@@ -223,7 +222,7 @@ func (p *parser) syncToBoundary() {
 	}
 }
 
-// --- follow sets (V1 follow* equivalents, typed) ---
+// --- follow sets (typed) ---
 
 var (
 	followTerm         = makeKindSet(lexer.Semi, lexer.EOS, lexer.EOF, lexer.RBrace)
@@ -326,7 +325,7 @@ func spanBetween(first, last contract.Span) contract.Span {
 	return first
 }
 
-// --- speculation helpers (V1 specNode/specSucceeds) ---
+// --- speculation helpers ---
 
 func (p *parser) specExpr(fn func() ast.Expr) (ast.Expr, bool) {
 	c := p.save()
@@ -364,7 +363,7 @@ func (p *parser) withTupleAllowed(fn func()) {
 
 // parseExprRetry tries the generic-postfix reading of '<' first; when
 // the parse is not clean at a follow token it rewinds and reparses
-// with the comparison reading (V1 parseExprRetry).
+// with the comparison reading.
 func (p *parser) parseExprRetry(follow kindSet) ast.Expr {
 	c := p.save()
 	p.genericFirst = true
@@ -406,7 +405,7 @@ func (p *parser) prevSpan() contract.Span {
 }
 
 // looksLikeGraphFile skips imports, decorator groups, separators and an
-// optional STATIC, then checks for GRAPH (V1 looksLikeGraphFile).
+// optional STATIC, then checks for GRAPH.
 func (p *parser) looksLikeGraphFile() bool {
 	save := p.pos
 	defer func() { p.pos = save }()

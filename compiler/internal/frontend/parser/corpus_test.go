@@ -12,7 +12,7 @@ import (
 
 // TestCorpusDifferential parses every .fcg/.fcc file under the
 // frontend-lexer-parser corpus fixtures (snapshots of the frozen
-// V1 corpus and fixtures, absolute paths cleaned) and requires
+// corpus and fixtures, absolute paths cleaned) and requires
 // zero diagnostics: every file is syntactically valid (several
 // fixtures are sema-rejected by design, which does not affect
 // parsing), so the parser must accept them cleanly. This runs
@@ -20,9 +20,8 @@ import (
 // under the inline unit tests, which keep the fine-grained
 // assertions (precedence shapes, recovery diagnostic counts)
 // that files alone cannot express. AST goldens (TestASTGolden)
-// cover corpus/ only; fixtures/ goldens from the frozen V3
-// parser are pending (Step 3 parity work) and must not be
-// generated from this parser.
+// cover corpus/ only; fixtures/ goldens from the frozen parser
+// are pending and must not be generated from this parser.
 func TestCorpusDifferential(t *testing.T) {
 	// package dir: internal/frontend/parser -> compiler root is ../../..
 	fixtureRoot := filepath.Join("..", "..", "..", "testdata", "corpus_v1", "frontend-lexer-parser")

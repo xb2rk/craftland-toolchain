@@ -47,9 +47,9 @@ const (
 // LiteralExpr is an atomic literal. Text is the token spelling; Neg
 // records a folded leading minus from basicLit (enum/default forms).
 // Value is the typed value parsed once at construction
-// (ParseLiteralValue, Phase 8R Increment 4); it is excluded from
-// JSON so the frozen-V3 AST goldens keep pinning tree shape and
-// spelling — typed values are pinned by parser truth-table tests.
+// (ParseLiteralValue); it is excluded from JSON so the frozen
+// AST goldens keep pinning tree shape and spelling — typed
+// values are pinned by parser truth-table tests.
 type LiteralExpr struct {
 	Kind  LiteralKind
 	Text  string
@@ -160,7 +160,7 @@ func (*OutVarArgExpr) expr()                 {}
 
 // MemberExpr is `object.Name` (GRAMMAR §8.2). NameSpan is the member-name
 // token after the dot (wire property operands key on it); DotSpan is the
-// dot token (V1 property/graph-field caller f1 keys on it).
+// dot token (property/graph-field callers key on it).
 type MemberExpr struct {
 	Object   Expr
 	Name     string

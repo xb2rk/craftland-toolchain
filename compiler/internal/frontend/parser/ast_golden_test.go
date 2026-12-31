@@ -14,16 +14,14 @@ import (
 )
 
 // TestASTGolden compares this parser's full AST (indented JSON,
-// spans included) against goldens produced by the FROZEN V3
-// parser (V3 — snapshot archived/ at tag v1.0.0) under ast_golden/. Acceptance
-// (zero diagnostics, TestCorpusDifferential) proves the same
-// files are accepted; this proves the same tree is built — the
-// V3 parser is itself the port of V1's hand parser, which V1
-// differential-tested against ANTLR, so ours == V3 closes the
-// chain ours == V1-hand == ANTLR on this corpus.
+// spans included) against frozen goldens under ast_golden/
+// (produced by the frozen reference parser, snapshot at tag
+// v1.0.0). Acceptance (zero diagnostics, TestCorpusDifferential)
+// proves the same files are accepted; this proves the same tree
+// is built.
 //
 // Regeneration: re-run the scratch generator (a verbatim copy of
-// the V3 snapshot (archived/ at tag v1.0.0) internal/{contract,source,frontend} in a
+// the frozen parser's internal/{contract,source,frontend} in a
 // temp module retaining the craftland/compiler-v3 module name,
 // main parses each fixture file with FileID 1 / Path=relkey and
 // writes MarshalIndent goldens). A mismatch is a parser bug to
@@ -59,7 +57,7 @@ func TestASTGolden(t *testing.T) {
 			goldenPath := filepath.Join(goldenRoot, filepath.FromSlash(key)+".json")
 			want, err := os.ReadFile(goldenPath)
 			if err != nil {
-				t.Fatalf("%s: read golden: %v (regenerate with the V3 scratch generator)", key, err)
+				t.Fatalf("%s: read golden: %v (regenerate with the frozen scratch generator, see TestASTGolden)", key, err)
 			}
 			bag := &contract.Bag{}
 			f := ParseFile(source.File{ID: 1, Path: key, Bytes: b}, bag)
@@ -75,7 +73,7 @@ func TestASTGolden(t *testing.T) {
 			}
 			got = append(got, '\n')
 			if !bytes.Equal(got, want) {
-				t.Fatalf("%s: AST diverges from frozen V3 golden\n%s", key, firstDiff(got, want))
+				t.Fatalf("%s: AST diverges from frozen golden\n%s", key, firstDiff(got, want))
 			}
 			checked++
 			return nil

@@ -181,7 +181,7 @@ func assignOpFor(k lexer.Kind) (ast.AssignOp, bool) {
 }
 
 // exprStatement parses varSelfModify/varModify/funcPointModify/
-// funcCallStatement forms (V1 exprStatement, GRAMMAR §7.3/§7.4/§7.6).
+// funcCallStatement forms (GRAMMAR §7.3/§7.4/§7.6).
 func (p *parser) exprStatement() ast.Stmt {
 	kind := ast.CallPlain
 	hasPrefix := false
@@ -255,7 +255,7 @@ func (p *parser) ifStmt() ast.Stmt {
 }
 
 // withHeadRetry retries parseHead with tuple prefixes disallowed when the
-// first attempt consumed tokens ambiguously (V1 noTuplePrefix retry).
+// first attempt consumed tokens ambiguously.
 // parseTail runs with normal tuple-prefix mode in both attempts.
 func (p *parser) withHeadRetry(parseHead func(), parseTail func()) {
 	c := p.save()
@@ -272,7 +272,7 @@ func (p *parser) withHeadRetry(parseHead func(), parseTail func()) {
 }
 
 // ifBranchStmt retries the head with tuple prefixes disallowed when
-// the block '{' was eaten as a tuple literal (V1 ifBranchStmt).
+// the block '{' was eaten as a tuple literal.
 func (p *parser) ifBranchStmt() *ast.IfStmt {
 	var ifTok lexer.Token
 	var head ast.Expr
@@ -368,7 +368,7 @@ func (p *parser) switchStmt() ast.Stmt {
 	// try the tuple-literal reading first (stock accepts tuple
 	// subjects, probe 2026-12-27); if it does not parse cleanly to
 	// the block '{', rewind and parse with tuple prefixes disallowed
-	// so the block is not eaten as `value{...}` (V1 head-retry).
+	// so the block is not eaten as `value{...}`.
 	var subject ast.Expr
 	p.withHeadRetry(func() {
 		subject = p.expressionStmt()

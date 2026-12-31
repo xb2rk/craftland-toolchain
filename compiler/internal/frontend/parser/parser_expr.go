@@ -9,12 +9,12 @@ import (
 
 // --- literals & composites (GRAMMAR §10) ---
 
-// ast.LiteralKind is an alias of dialect.LiteralKind (Phase
-// 8R Inc8): the former dialectKindOf conversion site is gone.
+// ast.LiteralKind is an alias of dialect.LiteralKind — there is
+// no conversion site; consumers use the dialect type directly.
 
 // litTok builds a LiteralExpr from a consumed token (GRAMMAR §10.2).
-// The typed value is parsed here, exactly once (Phase 8R
-// Increment 4); every later stage consumes Value.
+// The typed value is parsed here, exactly once; every later
+// stage consumes Value.
 func litTok(kind ast.LiteralKind, tok lexer.Token) *ast.LiteralExpr {
 	return &ast.LiteralExpr{
 		Kind:  kind,
@@ -82,7 +82,7 @@ func (p *parser) basicLit() ast.Expr {
 	}
 }
 
-// braceTail consumes the optional trailing `, eos` before `}` (V1 braceBody).
+// braceTail consumes the optional trailing `, eos` before `}`.
 func (p *parser) braceTail() {
 	if p.at(lexer.Comma) {
 		p.advance()
@@ -93,7 +93,7 @@ func (p *parser) braceTail() {
 // braceElems parses the optional element list of a brace composite
 // (opening `{` already consumed by the caller) and consumes the
 // closing `}`, returning its span. Shared tail of vectorV/listV/mapV
-// (V1 braceBody); body runs with tuple prefixes allowed.
+// body runs with tuple prefixes allowed.
 func (p *parser) braceElems(body func()) contract.Span {
 	if !p.at(lexer.RBrace) {
 		p.withTupleAllowed(body)
@@ -237,7 +237,7 @@ func (p *parser) locStrV() ast.Expr {
 	p.expect(lexer.LBrace)
 	text := p.parseExprRetry(followComma)
 	p.expect(lexer.Comma)
-	// V1 listV(): the list may carry its `List<T>` head (LocString{..,
+	// The list may carry its `List<T>` head (LocString{..,
 	// List<string>{..}}) or be a bare brace form.
 	var args *ast.ListLitExpr
 	if p.at(lexer.KwList) && p.peek(1).Kind == lexer.Lt {
@@ -449,7 +449,7 @@ func (p *parser) binaryOp() (ast.BinaryOp, int, bool) {
 	return 0, 0, false
 }
 
-// tryGenericPostfix speculatively parses `< Dom (, Dom)* >` (V1).
+// tryGenericPostfix speculatively parses `< Dom (, Dom)* >`.
 func (p *parser) tryGenericPostfix() ([]ast.DomainType, bool) {
 	if !p.genericFirst {
 		return nil, false

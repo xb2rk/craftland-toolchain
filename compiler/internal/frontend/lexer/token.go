@@ -214,8 +214,8 @@ type kindTextDef struct {
 
 // nonKeywordText is the single spelling table for every non-keyword
 // kind. Kind.String and nothing else reads spellings from here or
-// from keywordDefs; the previous V3 layout kept a second switch in
-// String() spelling the same operators again, free to drift.
+// from keywordDefs; a second switch in String() spelling the
+// same operators again would be free to drift.
 var nonKeywordText = []kindTextDef{
 	{Invalid, "invalid"},
 	{EOF, "EOF"},
@@ -324,11 +324,10 @@ func (k Kind) isLiteral() bool {
 }
 
 // eosCapable reports whether emitting this token arms NLSEMI insertion
-// before a following line terminator (GRAMMAR §2.7). The set mirrors the
-// V1 hand lexer's MODE1-after table (lexer_hand.go mode1After): break,
+// before a following line terminator (GRAMMAR §2.7). The set: break,
 // continue, return, thisEntity/globalEntity, the type/value keywords,
-// identifiers, literals, `)`, `]`, `}`, `++`, `--`, and `>` (the V1
-// asymmetry: `<` does not arm, `>` does). Other keywords and operators
+// identifiers, literals, `)`, `]`, `}`, `++`, `--`, and `>` (asymmetry:
+// `<` does not arm, `>` does). Other keywords and operators
 // do not arm, so a newline after them is plain whitespace.
 func (k Kind) eosCapable() bool {
 	if k == Ident || k.isLiteral() {
