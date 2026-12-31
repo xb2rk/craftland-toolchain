@@ -70,9 +70,9 @@ compiler/
 
 Luồng dữ liệu: `Snapshot → AST → sema(Ref + Facts) → alloc freeze → IR → wire .fcg/.fccb → index/row/manifest → validate`.
 Session chỉ orchestrate. Các package ngoài lõi (đều qua seam có chủ sở hữu, không vào core):
-`blobstore` (cache store, Phase 9.1a), `backend` (identity/load/compile/publish, 9.4),
-`studiowrap` (Studio slot adapter, 9.6), `parallel` (worker pool tất định, 9.3) và
-`cmd/fcwrap`. Row `seam-daemon-hotreload` vẫn deferred (hoãn sau Phase 10 — xem ROADMAP).
+`blobstore` (cache store), `backend` (identity/load/compile/publish),
+`studiowrap` (Studio slot adapter), `parallel` (worker pool tất định) và
+`cmd/fcwrap`. Row `seam-daemon-hotreload` vẫn deferred (hoãn — xem ROADMAP).
 
 ## Luật kỹ thuật (bắt buộc)
 

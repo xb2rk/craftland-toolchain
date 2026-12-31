@@ -45,7 +45,7 @@
     {
       "id": "compiler.release.ob56ext",
       "path": "${USERPROFILE}\\.vscode\\extensions\\craftlandstudio.ffugclanguage-1.12.1\\library\\release",
-      "purpose": "OB56-line oracle via the VSCode ext library (profiles.json lineage, golden, testenv). Version scheme (user-confirmed 2026-12-28): 1.14.x = OB56, 1.13.x = OB55; x changes with hotfixes inside the OB. NOTE: ext 1.12.0 directory no longer exists; ext 1.12.1 ships fccompile 1.14.1 (hash below). V1 profiles.json pinned the exact 1.14.0 binary (old sha 3349E38D...1108C), absent on this machine — dialect pins are OB-line/capability-based (mirror IDs); the exact patch binary is reference info here. Revisit in the Phase 1 dialect increment.",
+      "purpose": "OB56-line oracle via the VSCode ext library (profiles.json lineage, golden, testenv). Version scheme (user-confirmed 2026-12-28): 1.14.x = OB56, 1.13.x = OB55; x changes with hotfixes inside the OB. NOTE: ext 1.12.0 directory no longer exists; ext 1.12.1 ships fccompile 1.14.1 (hash below). V1 profiles.json pinned the exact 1.14.0 binary (old sha 3349E38D...1108C), absent on this machine — dialect pins are OB-line/capability-based (mirror IDs); the exact patch binary is reference info here.",
       "readOnly": true,
       "files": [
         {
