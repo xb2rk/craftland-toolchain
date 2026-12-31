@@ -16,7 +16,7 @@ type telemetryEvent struct {
 	Kind string `json:"kind,omitempty"` // FCC_BUILD_KIND as seen
 	// Purpose is FCC_COMPILE_PURPOSE as derived by asar-v2
 	// compile-dedupe (editor/preview/build/publish or caller-set);
-	// recording only, routing is unchanged (Phase 11.2 trace join).
+	// recording only, routing is unchanged (join key only).
 	Purpose string `json:"purpose,omitempty"`
 	// TraceID is FCC_TRACE_ID as threaded by publish-route, when
 	// present; joins one editor action across dedupe/wrapper logs.
@@ -24,8 +24,8 @@ type telemetryEvent struct {
 	// EditorDigest is FCC_EDITORGEN_DIGEST: SHA-256 (hex) of the
 	// registration-normalized EditorGenSymbol.json as computed by
 	// compile-dedupe (one of its key parts). Replaces the old
-	// boolean FCC_EDITORGEN_READY assertion with a joinable digest
-	// (Phase 11.5 pairing contract); recording only.
+	// boolean FCC_EDITORGEN_READY assertion with a joinable
+	// digest (pairing contract); recording only.
 	EditorDigest string `json:"editorDigest,omitempty"`
 	// Cache is the L3 exact-bundle outcome of our compile:
 	// "hit" | "miss" | "disabled" (omitted when not applicable,

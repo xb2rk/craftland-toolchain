@@ -8,8 +8,7 @@ import (
 )
 
 // returnOracle adapts the compile's own registry to parity's
-// return-class witness interface (D7, after V1
-// CompileForParity's ParitySourceData): the class tables are
+// return-class witness interface: the class tables are
 // harvested once from the same registry that produced the
 // bundle, so harnesses never rebuild a second registry to bind
 // derived returns. Class keys are allocator-independent

@@ -8,8 +8,8 @@ type flagSpec struct {
 	delegate   bool
 }
 
-// flagSpecs mirrors the Studio compiler CLI surface (V1
-// studiowrap evidence): only the canonical preview flags are
+// flagSpecs mirrors the Studio compiler CLI surface: only
+// the canonical preview flags are
 // routed to our compiler; help/version/agent/session and every
 // unknown flag delegate untouched to stock.
 var flagSpecs = map[string]flagSpec{

@@ -338,8 +338,8 @@ func TestRealProjectStockCompare(t *testing.T) {
 				}
 				stockFiles[e.Name()] = data
 			}
-			// Schema gate (Phase 8R Inc10): stock fields the
-			// wire schemas do not claim are infrastructure
+			// Schema gate: stock fields the wire schemas do
+			// not claim are infrastructure
 			// drift, hard-fail here rather than logging as
 			// semantic diffs.
 			if gaps := parity.UnknownFields(stockFiles); len(gaps) > 0 {

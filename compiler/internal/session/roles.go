@@ -1,7 +1,7 @@
 package session
 
-// Operand-role profile inference (V1 generation registry
-// inferOperandRole): a builtin API whose signature carries an
+// Operand-role profile inference: a builtin API whose
+// signature carries an
 // EventID- or PropID-typed parameter renumbers that operand
 // per compilation, so graphRow and the validator must know
 // which boxed-int64 parameter position carries the ID. The

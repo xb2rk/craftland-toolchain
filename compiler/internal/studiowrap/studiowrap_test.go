@@ -303,9 +303,9 @@ func TestSlotDangerousConsent(t *testing.T) {
 }
 
 func TestEditorModeCompilesAndPublishes(t *testing.T) {
-	// Phase 11.2 trace join: purpose/trace env must land in telemetry.
-	// Phase 11.5 pairing: editor digest env and the L3 outcome must
-	// land alongside them (first cold compile in a fresh cache root
+	// Trace join: purpose/trace env must land in telemetry.
+	// Pairing: editor digest env and the L3 outcome must land
+	// alongside them (first cold compile in a fresh cache root
 	// is a miss; sources counts the prepared inputs).
 	t.Setenv("FCC_COMPILE_PURPOSE", "preview")
 	t.Setenv("FCC_TRACE_ID", "trace-123")

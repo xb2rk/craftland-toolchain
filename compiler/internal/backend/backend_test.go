@@ -109,7 +109,7 @@ func TestBackendCompilePublishHermetic(t *testing.T) {
 
 // Worker count is configuration, never semantics: compiles at
 // 1 and 8 workers must produce byte-identical bundles and the
-// same identity (Phase 9.6a plumbing pin).
+// same identity.
 func TestBackendWorkersInvariant(t *testing.T) {
 	files := []source.File{{Path: "Assets/Main.fcg", Bytes: []byte(mainSrc)}}
 	b := backend.New()

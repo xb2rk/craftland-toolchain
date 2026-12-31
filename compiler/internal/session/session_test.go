@@ -106,10 +106,10 @@ func TestCompileEndToEnd(t *testing.T) {
 	for gid, p := range man.GraphID2Path {
 		if p == "./Assets/Main.fcg" {
 			foundMain = true
-			// Main imports Types.fcc (unused): under the V1
-			// Scripts formula (D5) direct imports union into the
-			// row's Scripts, so the row exists carrying exactly
-			// the Types blob, sorted+compacted (no x3 repetition).
+			// Main imports Types.fcc (unused): direct imports
+			// union into the row's Scripts, so the row exists
+			// carrying exactly the Types blob, sorted+compacted
+			// (no x3 repetition).
 			row, ok := man.ScriptDepend[gid]
 			if !ok {
 				t.Errorf("Main has no ScriptDepend row (import edge missing): %v", man.ScriptDepend)
@@ -119,7 +119,7 @@ func TestCompileEndToEnd(t *testing.T) {
 					t.Fatal(err)
 				}
 				if len(row.Scripts) != 1 || row.Scripts[0] != typesID {
-					t.Errorf("Main row Scripts %v, want exactly [%s] (V1 union, no x3)", row.Scripts, typesID)
+					t.Errorf("Main row Scripts %v, want exactly [%s] (union, no x3)", row.Scripts, typesID)
 				}
 			}
 		}

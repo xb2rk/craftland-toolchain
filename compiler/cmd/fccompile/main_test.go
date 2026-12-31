@@ -13,8 +13,8 @@ import (
 
 // TestIsSlotInvocation pins the unified-binary dispatch: stock
 // slot argv (-e/-s/-bnd, separate or = form), FCC_BUILD_KIND,
-// and the fccompile_* slot binary name (V1 rule: an installed
-// slot binary must be indistinguishable from stock, including
+// and the fccompile_* slot binary name (an installed slot
+// binary must be indistinguishable from stock, including
 // bare -ver/-h delegation) select wrapper mode; dev CLI argv
 // (incl. -editor and other dev-only flags, which override the
 // name rule) does not. The bare fccompile.exe name deliberately
@@ -100,7 +100,7 @@ func TestRunUsageAndReleaseErrors(t *testing.T) {
 	}
 }
 
-// Phase 9.1a CLI: stats on an empty root, then purge removes an
+// Cache CLI: stats on an empty root, then purge removes an
 // aged entry through the same run() dispatch the binary uses.
 func TestRunCacheStatsPurge(t *testing.T) {
 	root := t.TempDir()

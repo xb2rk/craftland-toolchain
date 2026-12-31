@@ -17,16 +17,14 @@ import (
 // cacheFormatVersion versions the L3 entry payload format.
 const cacheFormatVersion = "l3-bundle-v1"
 
-// l3CacheKey derives the exact-bundle cache key (Phase 9.1b)
-// from everything that can change the output bundle: cache and
+// l3CacheKey derives the exact-bundle cache key from
+// everything that can change the output bundle: cache and
 // allocator format versions prepended to the generation's
-// IdentityParts (Phase 9.4: the one shared part list — semantic
-// digest, sources digest, mode/manifest/gate, seed — also used
-// by backend's BundleIdentity under its own namespace). Roles
+// IdentityParts (the one shared part list — semantic digest,
+// sources digest, mode/manifest/gate, seed — also used by
+// backend's BundleIdentity under its own namespace). Roles
 // are not keyed separately: they are a pure function of the
 // generation's mirror+libs already inside the semantic digest.
-// The composed parts are byte-identical to the pre-9.4 key, so
-// existing cache entries stay valid.
 func l3CacheKey(req Request, gen *toolchain.Generation) string {
 	parts := append([]string{cacheFormatVersion, alloc.FormatVersion},
 		gen.IdentityParts(source.DigestFiles(req.Files), int(req.Mode), int(req.Gate.Context), req.Manifest, req.Gate.Enforce)...)
@@ -49,20 +47,17 @@ func l3CacheKey(req Request, gen *toolchain.Generation) string {
 		// first-launch kicks): compiled output embeds the Res
 		// registration suffix (rerolled per editor module
 		// load) and volatile enum IDs, both excluded from the
-		// semantic digest by design (Phase 11.4). Serving a
+		// semantic digest by design. Serving a
 		// previous session's L3 bundle pairs its registration
 		// IDs with the new editorGen and the match fails
 		// registration/prefab lookups; renaming the cache dir
 		// (forcing a miss) was the manual workaround. Keying
 		// the generation token plus the Res suffix makes the
 		// first compile of every editor session a miss while
-		// within-session hits stay valid. Mirrors V1, whose
-		// identity carried EditorVolatile — V1 was only
-		// accidentally safe because stock-random ERes IDs
-		// busted its token every regen (the suffix itself is
-		// normalized away in the token, hence the explicit
-		// suffix part); our stable-ids spec removed that
-		// accidental bust.
+		// within-session hits stay valid. (The suffix itself
+		// is normalized away in the token, hence the explicit
+		// suffix part; do not rely on random IDs to bust —
+		// the stable-ids spec removed that accidental bust.)
 		parts = append(parts, "edvolatile:"+gen.EditorVolatile, "edsuffix:"+gen.Editor.ResRegistrationSuffix())
 	}
 	return blobstore.DiskCacheKey(parts...)

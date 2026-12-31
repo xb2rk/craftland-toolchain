@@ -193,9 +193,9 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 	return runEditor(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, loadOpts, compileOpts)
 }
 
-// route is the pure kind×mode routing decision (Phase 10
-// tour T12): stockReason non-empty delegates to stock with
-// that telemetry reason; dangerous marks a publish/build
+// route is the pure kind×mode routing decision:
+// stockReason non-empty delegates to stock with that
+// telemetry reason; dangerous marks a publish/build
 // invocation answered by our compiler.
 type route struct {
 	stockReason string
@@ -340,8 +340,8 @@ func printDiagnostics(stderr io.Writer, vb backend.VerifiedBundle) {
 	}
 }
 
-// recordCompileOutcome stamps the pairing telemetry (Phase 11.5)
-// from one finished backend compile: the L3 outcome as a recorded
+// recordCompileOutcome stamps the pairing telemetry from one
+// finished backend compile: the L3 outcome as a recorded
 // fact and the structured error count. Runs on failure too — the
 // VerifiedBundle carries diagnostics even when Compile errors.
 func recordCompileOutcome(cfg Config, event *telemetryEvent, vb backend.VerifiedBundle) {

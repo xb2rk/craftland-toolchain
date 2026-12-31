@@ -1,5 +1,5 @@
 // Command fccompile is the unified compiler binary (dev CLI +
-// Studio slot wrapper, as in V1's fccompiler): invoked with
+// Studio slot wrapper): invoked with
 // dev flags it compiles via backend and publishes atomically;
 // invoked with stock slot argv, under a slot binary name
 // (fccompile_*), or via the explicit "wrap" subcommand it
@@ -61,7 +61,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	mirrorSHA := flags.String("mirror-sha", "", "expected SHA-256 of BuiltinSymbol.json (optional pin)")
 	editorSHA := flags.String("editor-sha", "", "expected SHA-256 of EditorGenSymbol.json (optional pin)")
 	debugMode := flags.Bool("debug", false, "stock -d debug mode: keep StdLibrary log/assert calls instead of stripping them")
-	cacheEnabled := flags.Bool("cache", true, "enable the L3 exact-bundle cache (Phase 9.1b)")
+	cacheEnabled := flags.Bool("cache", true, "enable the L3 exact-bundle cache")
 	cacheRoot := flags.String("cache-root", "", "cache root (default $CRAFTLAND_CACHE_DIR or <user cache>/craftland-toolchain/cache)")
 	if err := flags.Parse(args); err != nil {
 		return 2
@@ -89,9 +89,9 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 }
 
 // devOnlyFlags are tokens only the dev CLI defines. Seeing
-// any of them selects dev mode regardless of the binary name
-// (V1 rule): Studio never sends them, so an operator can
-// still drive an installed slot binary in dev mode. Note -i
+// any of them selects dev mode regardless of the binary name:
+// Studio never sends them, so an operator can still drive an
+// installed slot binary in dev mode. Note -i
 // and -o are shared with the stock slot surface and are
 // deliberately absent here.
 var devOnlyFlags = map[string]bool{
@@ -114,7 +114,7 @@ var devOnlyFlags = map[string]bool{
 // bare fccompile.exe name does not select slot mode by
 // itself: it is also the dev binary's installed name, so
 // only slot argv/env select wrapper mode there. Dev-only
-// flags override the name rule (checked first, V1 rule).
+// flags override the name rule (checked first).
 func isSlotInvocation(argv0 string, args []string) bool {
 	for _, a := range args {
 		if a == "--" {
@@ -260,7 +260,7 @@ func formatDiagnostic(d contract.Diagnostic) string {
 	return fmt.Sprintf("%s: %s", d.Rule, d.Message)
 }
 
-// runCache is the cache administration CLI (Phase 9.1a):
+// runCache is the cache administration CLI:
 // `fccompile cache stats|purge [-root DIR] [-max-bytes N]
 // [-max-age-days D]`. Stats is read-only apart from creating
 // the root directories; purge runs Maintain (age expiry, then

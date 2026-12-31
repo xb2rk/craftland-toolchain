@@ -33,9 +33,8 @@ import (
 var Version = "dev"
 
 // Routing modes (Config.Mode). "serve" is the canonical name
-// for ours-compiles-into-the-editor-slot (V1 vocabulary);
-// "editor" is accepted as a legacy alias and canonicalized to
-// serve in resolveConfig.
+// for ours-compiles-into-the-editor-slot; "editor" is accepted
+// as a legacy alias and canonicalized to serve in resolveConfig.
 const (
 	ModeOff       = "off"       // stock passthrough only
 	ModeShadow    = "shadow"    // stock publishes; ours compiles aside and compares (telemetry)
@@ -331,8 +330,8 @@ func envTruthy(v string) bool {
 }
 
 // rollbackRequested is the emergency kill-switch: env only, by
-// design (works even with a broken config file). Both the new
-// and V1 spellings are honored.
+// design (works even with a broken config file). Both
+// spellings are honored.
 func rollbackRequested() bool {
 	return envTruthy(os.Getenv("FC_WRAP_ROLLBACK")) || envTruthy(os.Getenv("FC_WRAPPER_ROLLBACK"))
 }

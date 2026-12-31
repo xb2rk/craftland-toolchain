@@ -28,8 +28,8 @@ import (
 // boundary (the underlying stage diagnostics ride along).
 const RuleCompileFailed contract.RuleID = "session.compile_failed"
 
-// Mode selects the stock-flag bundle shape (V3 assembly
-// OutputMode transforms, Phase 6): the full bundle, graphs
+// Mode selects the stock-flag bundle shape: the full bundle,
+// graphs
 // without the manifest, keepname file naming with JSON
 // sidecars, or the metadata graph strip. Manifest is an
 // independent switch (stock -g).
@@ -54,17 +54,17 @@ type Request struct {
 	Gate       sema.PlatformGate
 	Mode       Mode
 	Manifest   bool
-	// Cache, when non-nil, enables the L3 exact-bundle cache
-	// (Phase 9.1b): a hit returns the stored bundle + oracle
-	// without compiling; a miss compiles and publishes
-	// best-effort (publish failures never fail the compile).
+	// Cache, when non-nil, enables the L3 exact-bundle cache:
+	// a hit returns the stored bundle + oracle without
+	// compiling; a miss compiles and publishes best-effort
+	// (publish failures never fail the compile).
 	Cache *blobstore.Store
 	// Workers caps the deterministic stage pools (parse, lower,
 	// emit, validate); 0 selects parallel.DefaultWorkers.
 	// Worker count never changes output (canonical merges).
 	Workers int
-	// Debug is the stock -d mode (V1 LoadOptions.Debug):
-	// debug compiles keep StdLibrary log/assert calls; the
+	// Debug is the stock -d mode: debug compiles keep
+	// StdLibrary log/assert calls; the
 	// default strips them. It changes output bytes, so the
 	// L3 cache key carries it (see cache.go).
 	Debug bool
@@ -83,14 +83,13 @@ type Result struct {
 	Bundle assembly.Bundle
 	Diags  *contract.Bag
 	// CacheHit reports the bundle came from the L3 exact-bundle
-	// store without running the pipeline (Phase 11.5 pairing:
-	// surfaces the outcome to backend/studiowrap telemetry so a
-	// hit is a recorded fact, not an emitMs inference).
+	// store without running the pipeline (surfaces the outcome
+	// to backend/studiowrap telemetry so a hit is a recorded
+	// fact, not an emitMs inference).
 	CacheHit bool
 	// ReturnOracle answers parity's return-class witness
-	// queries from this compile's own registry (D7, after V1
-	// CompileForParity). Nil on abort paths that never reached
-	// a completed check.
+	// queries from this compile's own registry. Nil on abort
+	// paths that never reached a completed check.
 	ReturnOracle sema.ReturnClassOracle
 }
 
@@ -136,10 +135,9 @@ func abort(bag *contract.Bag, stage string) Result {
 }
 
 // pipeline carries one Compile invocation's stage-to-stage
-// state (Phase 10.5 decomposition of the former linear Compile):
-// each stage method runs one segment of the old body verbatim,
-// aborting with the same stage names. The state fields are
-// exactly the values that cross stage boundaries.
+// state: each stage method runs one segment, aborting with
+// the same stage names. The state fields are exactly the
+// values that cross stage boundaries.
 type pipeline struct {
 	req      Request
 	gen      *toolchain.Generation
@@ -201,8 +199,8 @@ func (p *pipeline) setup() *Result {
 	}
 	p.ed = p.gen.Editor
 
-	// L3 exact-bundle lookup (Phase 9.1b): keyed by everything
-	// that can change the output; a hit skips the whole pipeline.
+	// L3 exact-bundle lookup: keyed by everything that can
+	// change the output; a hit skips the whole pipeline.
 	if p.req.Cache != nil {
 		p.cacheKey = l3CacheKey(p.req, p.gen)
 		if raw, ok := p.req.Cache.Get(p.cacheKey); ok {
@@ -309,9 +307,9 @@ func (p *pipeline) emit() *Result {
 // assemble derives facts, builds the dependency index and
 // manifest, validates rows, and materializes the bundle.
 func (p *pipeline) assemble() *Result {
-	// Reviewed element-enum resolution table (Phase 8 C7):
-	// the dialect implicit values; only builtin element
-	// requests are recorded, so no editor overlay is needed.
+	// Reviewed element-enum resolution table: the dialect
+	// implicit values; only builtin element requests are
+	// recorded, so no editor overlay is needed.
 	resolved := map[string]sema.ElementEnumValue{}
 	for k, v := range dialect.ImplicitEnumValues() {
 		resolved[k] = sema.ElementEnumValue{Name: v.Name, Integer: v.Integer, Str: v.Str, IsString: v.IsString}
@@ -324,9 +322,8 @@ func (p *pipeline) assemble() *Result {
 		return p.abort("facts")
 	}
 	// GraphRow reads only the frozen index and per-graph
-	// facts (tour T9: the deferred wave-3 parallelization),
-	// so rows fan out on the pool into per-index slots and
-	// merge in graph order.
+	// facts, so rows fan out on the pool into per-index slots
+	// and merge in graph order.
 	graphs := p.graphRes.Graphs
 	rowSlots := make([]assembly.DependencyRow, len(graphs))
 	rowBags := make([]*contract.Bag, len(graphs))
@@ -447,10 +444,10 @@ func manifestInput(reg *sema.Registry, tables assembly.SymbolTables, elements *s
 		}
 	}
 	// Element-enum manifest values in recorder encounter
-	// order (stock order is deterministic encounter order,
-	// Phase 8 C7): group resolved values by enum type,
-	// preserving first-reference order, keys joined to
-	// numeric enum IDs when available.
+	// order (stock order is deterministic encounter order):
+	// group resolved values by enum type, preserving
+	// first-reference order, keys joined to numeric enum IDs
+	// when available.
 	if elements != nil && resolved != nil {
 		groups := map[string][]any{}
 		seenVal := map[string]map[any]bool{}
@@ -517,8 +514,8 @@ func manifestInput(reg *sema.Registry, tables assembly.SymbolTables, elements *s
 	}
 	sort.Strings(in.ModuleDepend)
 	// ScriptImports keep ImportsOf source order; BuildManifest
-	// unions their blob IDs into row Scripts and sorts+compacts
-	// (V1 bundle.go:515, D5). Stock repeats them x3 instead -
-	// intentional delta (matrix manifest-scripts-order).
+	// unions their blob IDs into row Scripts and sorts+compacts.
+	// Stock repeats them x3 instead - intentional delta
+	// (matrix manifest-scripts-order).
 	return in
 }

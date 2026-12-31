@@ -8,7 +8,7 @@ import (
 	"craftland/compiler/internal/source"
 )
 
-// BenchmarkCompile is the Phase 8R Inc10 end-to-end gate:
+// BenchmarkCompile is the end-to-end gate:
 // a hermetic multi-graph project (fake generation + 96
 // in-memory graph files) through the whole session pipeline
 // (parse → check → freeze → lower → emit → assembly →

@@ -1,7 +1,7 @@
 package session
 
-// Stock-flag bundle mode transforms (V3 assembly OutputMode
-// shapes): keepname renames graph blobs to their source base
+// Stock-flag bundle mode transforms: keepname renames graph
+// blobs to their source base
 // name with a JSON sidecar per graph; metadata strips
 // Rules/Variables from graph messages (stock -m keeps ID,
 // Functions, Name, declare); graph-only/full differ only in

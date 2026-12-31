@@ -2,12 +2,10 @@
 // wrappers (cmd, future daemon/studiowrap): it owns input loading
 // (LoadInputs), the compile+verify+publish flow, and the bundle
 // identity/proof vocabulary, so callers never reach into session
-// or toolchain internals. The type and hashing shape ports the
-// V1 contract/backend core (internal-only here: all consumers
-// live in this module); V1-only fields with no pipeline analogue
-// (Optimize/dialect profiles) are deliberately absent —
-// the dialect is fixed OB56 vocabulary, not per-request data.
-// Debug (-d) is carried: it gates log-call stripping in emit.
+// or toolchain internals. Per-request dialect/optimize fields
+// are deliberately absent — the dialect is fixed OB56
+// vocabulary, not per-request data. Debug (-d) is carried: it
+// gates log-call stripping in emit.
 package backend
 
 import (
@@ -82,7 +80,7 @@ const (
 )
 
 // InvocationKind distinguishes editor-preview builds from publish
-// builds. It is recorded for routing (studiowrap, Phase 9.6) and
+// builds. It is recorded for routing (studiowrap) and
 // deliberately does not alter bundle identity or output bytes.
 type InvocationKind string
 
@@ -106,9 +104,9 @@ type PreparedInputs struct {
 	Generation *toolchain.Generation `json:"-"`
 	Files      []source.File         `json:"-"`
 	// Snapshot is the immutable single-read of Files when
-	// loaded via LoadInputs (Phase 10.2: source.Snapshot kept
-	// and wired in as the loader owner). Nil for hand-built
-	// inputs (tests), which fall back to Files directly.
+	// loaded via LoadInputs (source.Snapshot is the loader
+	// owner). Nil for hand-built inputs (tests), which fall
+	// back to Files directly.
 	Snapshot      *source.Snapshot `json:"-"`
 	SourcesDigest string           `json:"sourcesDigest"`
 	SourceCount   int              `json:"sourceCount"`
@@ -125,9 +123,9 @@ type BundleIdentity struct {
 	SchemaVersion    string `json:"schemaVersion"`
 	ValidatorVersion string `json:"validatorVersion"`
 
-	// IdentityParts fields (Phase 9.4 shared part list, in
-	// order): generation semantic digest, sources digest,
-	// mode, manifest flag, gate context/enforce, seed.
+	// IdentityParts fields (shared part list, in order):
+	// generation semantic digest, sources digest, mode,
+	// manifest flag, gate context/enforce, seed.
 	GenerationDigest string `json:"generationDigest"`
 	SourcesDigest    string `json:"sourcesDigest"`
 	Mode             int    `json:"mode"`
@@ -137,9 +135,9 @@ type BundleIdentity struct {
 	SeedEff          int64  `json:"seedEff"`
 	EditorStable     string `json:"editorStable,omitempty"`
 	SourceCount      int    `json:"sourceCount"`
-	// Debug is the stock -d mode (V1 identity Debug bit):
-	// debug compiles keep log/assert calls. Omitempty keeps
-	// pre-Debug identity JSON (and keys) unchanged.
+	// Debug is the stock -d mode: debug compiles keep
+	// log/assert calls. Omitempty keeps pre-Debug identity
+	// JSON (and keys) unchanged.
 	Debug bool `json:"debug,omitempty"`
 }
 
@@ -334,7 +332,7 @@ type VerifiedBundle struct {
 	oracle sema.ReturnClassOracle
 	// cacheHit mirrors session.Result.CacheHit (L3 exact-bundle
 	// hit); not serialized, exposed via CacheHit for the slot
-	// wrapper's pairing telemetry (Phase 11.5).
+	// wrapper's pairing telemetry.
 	cacheHit bool
 }
 

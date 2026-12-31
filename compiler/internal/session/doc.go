@@ -1,6 +1,6 @@
 // Package session orchestrates one whole compile and then
-// nothing else (Phase 6; the anti-pattern it replaces is
-// V3's 713-line session with dependency heuristics):
+// nothing else (no dependency heuristics here — that is the
+// anti-pattern this package must not reintroduce):
 // parse once, build the registry, allocate + freeze, check,
 // lower, emit, assembly facts/index/manifest, validate, and
 // hand back the materialized bundle. Every decision in that

@@ -199,7 +199,7 @@ func hasBuiltinSymbol(dir string) bool {
 // collectProjectPaths lists every .fcg/.fcc under the Assets
 // dir as slash paths relative to the project root, sorted.
 // Reading the bytes themselves is source.ReadSnapshot's job
-// (single-read owner, Phase 10.2).
+// (single-read owner).
 func collectProjectPaths(assetsDir, root string) ([]string, error) {
 	var paths []string
 	err := filepath.WalkDir(assetsDir, func(p string, d fs.DirEntry, err error) error {
