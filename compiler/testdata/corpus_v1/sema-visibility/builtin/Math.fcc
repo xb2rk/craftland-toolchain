@@ -1,0 +1,3 @@
+func Abs(value Number) Number
+func Sqrt(value float) float
+func RandomInt(min int, max int) int

@@ -15,7 +15,7 @@ import (
 func TestOperatorVerdicts(t *testing.T) {
 	root := filepath.Join("..", "..", "testdata", "corpus_v1", "sema-ops")
 	cases := loadVerdictCases(t, filepath.Join(root, "matrix.json"))
-	names := []string{"Convert.fcc", "List.fcc", "Strings.fcc", "StdLibrary.fcc", "Collection.fcc"}
+	names := []string{"Convert.fcc", "List.fcc", "Strings.fcc", "StdLibrary.fcc", "Collection.fcc", "Math.fcc"}
 	stubs := loadBuiltinStubs(t, filepath.Join("..", "..", "testdata", "corpus_v1", "sema-visibility", "builtin"), names...)
 	runInlineVerdicts(t, cases, stubs, names, inlineVerdictOpts{SortProject: true})
 }

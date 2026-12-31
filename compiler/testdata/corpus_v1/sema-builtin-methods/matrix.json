@@ -739,6 +739,27 @@
    "expect": "reject",
    "errors": 1,
    "span": "Assets/Main.fcg:10:13"
+  },
+  {
+   "id": "bi-map-new-typed",
+   "expect": "accept",
+   "lib": null,
+   "libfg": null,
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() int {\n    var m Map<string, int> = Map.New()\n    return 0\n  }\n}\n"
+  },
+  {
+   "id": "bi-getallkeys-typed",
+   "expect": "accept",
+   "lib": null,
+   "libfg": null,
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    var ks List<string> = Map.GetAllKeys(m)\n    return 0\n  }\n}\n"
+  },
+  {
+   "id": "bi-containkey-erased",
+   "expect": "accept",
+   "lib": null,
+   "libfg": null,
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F(m Map<string, int>) int {\n    if Map.ContainKey(m, 1) {\n      return 1\n    }\n    return 0\n  }\n}\n"
   }
  ]
 }

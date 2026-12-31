@@ -31,8 +31,12 @@ func (c *checker) resolveCalleeBinding(callee ast.Expr) binding {
 	case *ast.ParenExpr:
 		return c.resolveCalleeBinding(cal.Value)
 	default:
+		// Expression callee (index/member chain): bind
+		// through its func type, named funcpoints
+		// included (fs[0](21) / m["k"](1) indirect calls,
+		// stock probes 2026-12-31).
 		t := c.checkExpr(callee)
-		return binding{Cands: candFromFuncType(t)}
+		return binding{Cands: c.candFromValueType(t)}
 	}
 }
 

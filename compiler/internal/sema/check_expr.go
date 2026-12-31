@@ -160,6 +160,14 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 		ov := c.checkExprFull(v.Value)
 		verdict := c.reg.unaryType(v.Op, ov)
 		if !verdict.OK {
+			if !ov.Type.Valid() && ov.Form.Kind != FormNil {
+				// Operand already diagnosed at its own
+				// site; do not cascade a second error.
+				// (Nil operands carry no type either but
+				// are real values and keep their error.)
+				c.recordType(v, TypeHandle{})
+				return valBinding(RuntimeValue(TypeHandle{}))
+			}
 			if verdict.Fail != FailGeneric {
 				c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), v.Span(), "unary operand invalid: %s ('%s' on %s%s)", verdict.Fail, unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
 			} else {
@@ -180,6 +188,16 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 		rv := c.checkExprFull(v.Right)
 		verdict := c.reg.binaryType(v.Op, lv, rv, false)
 		if !verdict.OK {
+			if (!lv.Type.Valid() && lv.Form.Kind != FormNil) || (!rv.Type.Valid() && rv.Form.Kind != FormNil) {
+				// An operand already failed to resolve
+				// and was diagnosed at its own site; a
+				// second operand-invalid error here
+				// would only cascade (fp-anon-capture).
+				// Nil operands are real values and keep
+				// their error despite the typeless form.
+				c.recordType(v, TypeHandle{})
+				return valBinding(RuntimeValue(TypeHandle{}))
+			}
 			span := v.Span()
 			if verdict.Fail == FailBitwise {
 				// Stock anchors bitwise/shift failures at

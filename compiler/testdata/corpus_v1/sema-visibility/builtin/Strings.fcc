@@ -1,1 +1,4 @@
 func Length(target string) int
+func Format(content string, params List<object>) string
+func Split(target string, sepStr string) List<string>
+func Connect(left object, right object) string

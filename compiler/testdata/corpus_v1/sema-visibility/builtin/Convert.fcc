@@ -1,3 +1,5 @@
 func ToString(target object) string
 func NumToString(value Number, style string) string
 func StringToInt(target string, out var result int, out var isSuccess bool)
+func IntToFloat(value int) float
+func BitwiseIntToList(value int) List<int>

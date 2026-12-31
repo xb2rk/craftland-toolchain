@@ -1,2 +1,6 @@
 func New(length int, capacity int) List<object>
 func Length(target List<object>) int
+func Append(target List<object>, value object)
+func RemoveAt(target List<object>, index int)
+func Insert(target List<object>, index int, value object)
+func IndexOf(target List<object>, value object) int
