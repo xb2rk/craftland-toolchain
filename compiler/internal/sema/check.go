@@ -70,6 +70,11 @@ type checker struct {
 	// silent (probes 2026-12-31 u1/u6/u8; two funcs each
 	// report their own first failure, u4).
 	unresolvedSeen bool
+	// partialSeen tracks partial component names already
+	// declared in the current file (reset per file):
+	// a second partial of a based type in one file is
+	// Error_PartialDuplicate (probes 2026-12-31 pd2).
+	partialSeen map[string]bool
 	// enumMissSeen caps enum member-miss diagnostics at
 	// the first per (file module, function, enum): stock
 	// resolves enum members through a per-function cache,
@@ -218,11 +223,19 @@ const (
 	DiagKindTupleTypeUndefined    contract.DiagKind = "tuple_type_undefined"
 	DiagKindComponentAccess       contract.DiagKind = "component_accessor"
 	DiagKindFieldSelfInit         contract.DiagKind = "field_self_init"
-	DiagKindSwitchOperands        contract.DiagKind = "switch_operands"
-	DiagKindForRange              contract.DiagKind = "for_range"
-	DiagKindForIndex              contract.DiagKind = "for_index"
-	DiagKindIncrement             contract.DiagKind = "increment"
-	DiagKindUnknownCompound       contract.DiagKind = "unknown_compound"
+	// DiagKindPropInitNotConst: field initializer is a
+	// qualified cross-graph field reference (stock
+	// Error_PropInitNotConst; own-graph bare refs are legal).
+	DiagKindPropInitNotConst contract.DiagKind = "prop_init_not_const"
+	DiagKindSwitchOperands   contract.DiagKind = "switch_operands"
+	DiagKindForRange         contract.DiagKind = "for_range"
+	DiagKindForIndex         contract.DiagKind = "for_index"
+	// DiagKindForStepOmitted: two-part for-index whose
+	// bounds are not both constant literals (stock
+	// Error_ForLoopStepValueOmitted).
+	DiagKindForStepOmitted  contract.DiagKind = "for_step_omitted"
+	DiagKindIncrement       contract.DiagKind = "increment"
+	DiagKindUnknownCompound contract.DiagKind = "unknown_compound"
 
 	// RuleSemaAssignMismatch shapes.
 	DiagKindModifyScriptFunc  contract.DiagKind = "modify_script_func"
@@ -240,6 +253,10 @@ const (
 	DiagKindMissingReturn contract.DiagKind = "missing_return"
 	DiagKindAsyncReturn   contract.DiagKind = "async_return"
 	DiagKindVoidReturn    contract.DiagKind = "void_return"
+	// DiagKindEventReturnValue: return with a value inside
+	// an event listener (stock Error_NoReturnValueInEvent,
+	// anchored at the value).
+	DiagKindEventReturnValue contract.DiagKind = "event_return_value"
 
 	// RuleSemaJumpOutsideLoop shapes.
 	DiagKindBreak    contract.DiagKind = "break"
@@ -252,13 +269,22 @@ const (
 	// DiagKindCallArgNotFit: a unique call candidate whose
 	// argument does not fit its parameter (stock presents
 	// this as an assignment mismatch at the argument).
-	DiagKindCallArgNotFit     contract.DiagKind = "call_arg_not_fit"
+	DiagKindCallArgNotFit contract.DiagKind = "call_arg_not_fit"
+	// DiagKindParamIsOut/NotOut: call argument out-shape
+	// mismatches in either direction (stock
+	// Error_ParamIsOut / Error_ParamIsNotOut).
+	DiagKindParamIsOut        contract.DiagKind = "param_is_out"
+	DiagKindParamIsNotOut     contract.DiagKind = "param_is_not_out"
 	DiagKindValueFuncNonValue contract.DiagKind = "value_func_non_value"
 	DiagKindCallUndefAPI      contract.DiagKind = "call_undef_api"
 	DiagKindNotAGraph         contract.DiagKind = "not_a_graph"
 
 	// RuleSemaCallMode shapes.
-	DiagKindListenerArity        contract.DiagKind = "listener_arity"
+	DiagKindListenerArity contract.DiagKind = "listener_arity"
+	// DiagKindCallUndefEvent: listener bound to an event
+	// header that does not exist (stock
+	// Error_CallUndefEvent at the event name).
+	DiagKindCallUndefEvent       contract.DiagKind = "call_undef_event"
 	DiagKindOutParam             contract.DiagKind = "out_param"
 	DiagKindRequiredAfterDefault contract.DiagKind = "required_after_default"
 	DiagKindDefaultNotSupported  contract.DiagKind = "default_not_supported"
@@ -271,6 +297,14 @@ const (
 	DiagKindUndefinedDomain           contract.DiagKind = "undefined_in_domain"
 	DiagKindSymbolIdentifierUndefined contract.DiagKind = "symbol_identifier_undefined"
 	DiagKindPartialTypeMismatch       contract.DiagKind = "partial_type_mismatch"
+	// DiagKindNotAGraphOrComponent: entity<Arg> accessor
+	// whose Arg is neither graph nor component (stock
+	// Error_NotAGraphOrComponent at the Arg type token).
+	DiagKindNotAGraphOrComponent contract.DiagKind = "not_a_graph_or_component"
+	// DiagKindPartialDuplicate: second partial declaration
+	// of a type that already has a partial in the same
+	// file (stock Error_PartialDuplicate).
+	DiagKindPartialDuplicate contract.DiagKind = "partial_duplicate"
 
 	// RuleSemaPlatform shapes (by stock meaning).
 	DiagKindPlatformClientOnly contract.DiagKind = "platform_client_only"

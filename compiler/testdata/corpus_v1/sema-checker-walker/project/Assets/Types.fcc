@@ -35,6 +35,7 @@ alias ScoreText = string
 alias WideScore = int | Score
 
 event Tick(amount int)
+event Pulse(amount int)
 
 declare graph Api {
   Version int

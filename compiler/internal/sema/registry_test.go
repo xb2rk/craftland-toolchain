@@ -836,6 +836,7 @@ func TestRegistryClusterBatch(t *testing.T) {
 	lib := parse(1, "Lib.fcc", `
 async func WaitSome(ms int)
 func AppendAny(target List<object>, value object)
+event OnTick()
 tuple Pair {
     A int = 0
     B int = 0

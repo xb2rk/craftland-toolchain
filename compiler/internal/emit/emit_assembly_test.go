@@ -239,14 +239,17 @@ func TestEmitAssemblyDeclKinds(t *testing.T) {
 			t.Errorf("unexpected assembly entry for %q", n)
 		}
 	}
-	// Event: args typed + named.
+	// Event: args typed + named. Tick and Pulse headers
+	// both emit custom event data; assert on Tick by name.
 	events := asm.GetMessages(wire.Assembly_CustomEventData)
-	if len(events) != 1 {
-		t.Fatalf("events = %d, want Tick only", len(events))
+	var ev *wire.Msg
+	for _, e := range events {
+		if e.GetString(wire.CustomEvent_Name) == "Tick" {
+			ev = e
+		}
 	}
-	ev := events[0]
-	if ev.GetString(wire.CustomEvent_Name) != "Tick" {
-		t.Errorf("event name = %q", ev.GetString(wire.CustomEvent_Name))
+	if ev == nil {
+		t.Fatalf("Tick event missing (have %d events)", len(events))
 	}
 	if ats := ev.GetPacked(wire.CustomEvent_ArgsType); len(ats) != 1 || ats[0] != 3 {
 		t.Errorf("Tick ArgsType = %v, want [int pin 3]", ats)

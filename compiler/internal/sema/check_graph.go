@@ -14,6 +14,7 @@ func (c *checker) checkFile(f *ast.File) {
 	c.graph = nil
 	c.hasGraph = false
 	c.fields = nil
+	c.partialSeen = map[string]bool{}
 	seenAliases := map[string]bool{}
 	for _, im := range c.reg.ImportsOf(c.mod) {
 		if im.Import == nil {
@@ -275,12 +276,13 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 	}
 	var initT TypeHandle
 	var initVal CastValue
+	unresolvedBefore := c.unresolvedSeen
 	if fd.Init != nil {
 		// A field cannot initialize from itself (stock
 		// Error_PropInitNotConst, probe 2026-12-30);
 		// references to OTHER fields are legal.
 		if id, isIdent := fd.Init.(*ast.IdentExpr); isIdent && id.Name == fd.Name {
-			c.diagk(RuleSemaOperandInvalid, DiagKindFieldSelfInit, fd.Init.Span(), "field %s cannot initialize from itself", fd.Name)
+			c.diagk(RuleSemaOperandInvalid, DiagKindFieldSelfInit, fd.NameSpan, "field %s cannot initialize from itself", fd.Name)
 		}
 		if hasDeclared {
 			initVal = c.checkExprExpectedFull(fd.Init, declared)
@@ -288,11 +290,51 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 			initVal = c.checkExprFull(fd.Init)
 		}
 		initT = initVal.Type
+		// Qualified cross-graph field references are not
+		// constant initializers (stock
+		// Error_PropInitNotConst at the field name,
+		// probes 2026-12-31 p2/p8); bare own-field
+		// references stay legal.
+		if _, isMember := fd.Init.(*ast.MemberExpr); isMember {
+			if r, ok := c.res.ByNode[fd.Init]; ok && r.HasRef &&
+				(r.Ref.Kind == RefGraphField || r.Ref.Kind == RefSelfField) {
+				c.diagk(RuleSemaOperandInvalid, DiagKindPropInitNotConst, fd.NameSpan, "field %s cannot initialize from a non-constant", fd.Name)
+			}
+		}
+		if il, isIdentLit := fd.Init.(*ast.IdentLiteralExpr); isIdentLit {
+			// `Graph.Field` in field-init position parses
+			// as an ident literal over the graph type:
+			// same non-constant rule, and the field's
+			// declared type feeds the fit check (the
+			// ident-literal value itself carries the
+			// graph handle).
+			if t, ok := c.resolveType(il.Type); ok {
+				if id, isNamed := namedTarget(t); isNamed && id.Kind == KindGraph {
+					c.diagk(RuleSemaOperandInvalid, DiagKindPropInitNotConst, fd.NameSpan, "field %s cannot initialize from a non-constant", fd.Name)
+					if ft, ok2 := c.graphFieldType(GraphTarget{Graph: id}, il.Name); ok2 {
+						initVal = RuntimeValue(ft)
+						initT = ft
+					}
+				}
+			}
+		}
 	}
 	if hasDeclared && fd.Init != nil {
-		if vv := initVal; (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+		// Fit diags anchor at the field name (stock
+		// probes p7/p8/p9); an invalid-typed initializer
+		// cascades as Nil like decl-init (p9), gated by
+		// the per-function unresolved abort.
+		fitValue := initVal
+		if !initVal.Type.Valid() && initVal.Form.Kind != FormNil {
+			fitValue = NilCastValue()
+		}
+		if vv := fitValue; !unresolvedBefore && !initVal.Form.BitwiseFailed &&
 			!c.reg.compatibleValue(declared, vv, AssignCompat(false)) {
-			c.diagk(RuleSemaAssignMismatch, DiagKindInitializer, fd.Init.Span(), "field %s initializer type mismatch: expected %s, actual %s", fd.Name, c.typeName(declared), c.typeNameOf(vv))
+			actual := c.typeNameOf(initVal)
+			if !initVal.Type.Valid() && initVal.Form.Kind != FormNil {
+				actual = "Nil"
+			}
+			c.diagk(RuleSemaAssignMismatch, DiagKindInitializer, fd.NameSpan, "field %s initializer type mismatch: expected %s, actual %s", fd.Name, c.typeName(declared), actual)
 		}
 	}
 	final := declared
@@ -412,6 +454,16 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 			// the header itself.
 			c.record(ev, Resolved{Ref: NewEventValueRef(hdr.target), HasRef: true})
 		}
+	} else {
+		// No header declares this event name: stock
+		// diagnoses the listener binding itself
+		// (Error_CallUndefEvent at the event name,
+		// probes 2026-12-31 c2/c3).
+		evName := ""
+		if len(ev.Segments) > 0 {
+			evName = ev.Segments[len(ev.Segments)-1]
+		}
+		c.diagk(RuleSemaCallMode, DiagKindCallUndefEvent, ev.NameSpan, "Cannot call undefined Event:%s", evName)
 	}
 	listenerName := ""
 	if len(ev.Segments) > 0 {
@@ -433,7 +485,7 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		c.defineLocalChecked(p.Name, h, ok, p.NameSpan, p.NameSpan)
 	}
 	// bindFunctionBody(listener): event handler body is async context.
-	c.rets = append(c.rets, retCtx{async: true})
+	c.rets = append(c.rets, retCtx{async: true, event: true})
 	savedLoops := c.loops
 	c.loops = &LoopState{}
 	if ev.Body != nil {

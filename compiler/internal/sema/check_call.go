@@ -174,7 +174,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			msg += ": arity"
 			kind = DiagKindCallArity
 		default:
-			if idx, param, ok := c.callArgMismatch(cands, callArgs, mode, ctx); ok {
+			if idx, param, paramOut, ok := c.callArgMismatch(cands, callArgs, mode, ctx); ok {
 				kind = DiagKindCallArgNotFit
 				actual := c.typeNameOf(callArgs[idx].Value)
 				if callArgs[idx].OutName != "" {
@@ -183,6 +183,19 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 				msg = fmt.Sprintf("call to %s does not bind: argument %d does not fit (expected %s, actual %s)", name, idx+1, c.typeName(param), actual)
 				if idx < len(args) && args[idx].Span().StartLine > 0 {
 					diagSpan = args[idx].Span()
+				}
+				// Out-shape mismatches present distinctly
+				// in stock (probes 2026-12-31 o1/o2): a
+				// value for an out parameter anchors at
+				// the argument; an out var for a plain
+				// parameter anchors at the variable name.
+				if paramOut && callArgs[idx].OutName == "" {
+					kind = DiagKindParamIsOut
+				} else if !paramOut && callArgs[idx].OutName != "" {
+					kind = DiagKindParamIsNotOut
+					if ov, isOut := args[idx].(*ast.OutVarArgExpr); isOut && ov.NameSpan.StartLine > 0 {
+						diagSpan = ov.NameSpan
+					}
 				}
 			}
 		}

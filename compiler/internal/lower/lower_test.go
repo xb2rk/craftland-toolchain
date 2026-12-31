@@ -491,8 +491,12 @@ func TestLowerHeaderKinds(t *testing.T) {
 	}
 	byKind := map[ir.HeaderKind]ir.HeaderDecl{}
 	for _, h := range typesFile.Headers {
-		byKind[h.Kind] = h
+		if _, exists := byKind[h.Kind]; !exists {
+			byKind[h.Kind] = h
+		}
 	}
+	// Tick is the first event header in the file; the map
+	// keeps first-per-kind (Pulse header follows it).
 	// No HeaderDefine row: plain project defines are
 	// unregistered shadows (stock semantics) and the
 	// checker aborts before lowering; the HeaderDefine

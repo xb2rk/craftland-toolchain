@@ -105,11 +105,12 @@ func (c *checker) callModeRejected(cands []Candidate, nargs int, mode CallMode, 
 // callArgMismatch finds the first argument position rejected
 // by every viable candidate (out-shape mismatch or value not
 // compatible with the parameter type), reporting that
-// position and the first viable candidate's parameter type.
-func (c *checker) callArgMismatch(cands []Candidate, args []CallArg, mode CallMode, ctx MatchContext) (int, TypeHandle, bool) {
+// position, the first viable candidate's parameter type,
+// and its out flag (for ParamIsOut/NotOut presentation).
+func (c *checker) callArgMismatch(cands []Candidate, args []CallArg, mode CallMode, ctx MatchContext) (int, TypeHandle, bool, bool) {
 	viable := c.viableCallCandidates(cands, args, mode, ctx)
 	if len(viable) == 0 {
-		return 0, TypeHandle{}, false
+		return 0, TypeHandle{}, false, false
 	}
 	for idx := range args {
 		// An invalid-typed argument was already diagnosed
@@ -134,10 +135,11 @@ func (c *checker) callArgMismatch(cands []Candidate, args []CallArg, mode CallMo
 			}
 		}
 		if allReject {
-			return idx, cands[viable[0]].Params[idx].Type, true
+			p := cands[viable[0]].Params[idx]
+			return idx, p.Type, p.Out, true
 		}
 	}
-	return 0, TypeHandle{}, false
+	return 0, TypeHandle{}, false, false
 }
 
 // explainedByInvalidArgs reports whether some candidate

@@ -98,8 +98,21 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 		// base declaration of the same name is undefined
 		// (Error_SymbolIdentifierUndefined, probe
 		// 2026-12-30); abstract/concrete bases satisfy it.
-		if h.Modifier == "partial" && !c.componentHasBase(h.Name.Type.Name) {
-			c.diagk(RuleSemaUnresolvedName, DiagKindSymbolIdentifierUndefined, h.Name.Span(), "The identifier is undefined:%s, is the symbol missing?", h.Name.Type.Name)
+		// A second partial of a based type in the same
+		// file is Error_PartialDuplicate (probe
+		// 2026-12-31 pd2; no-base partials keep the
+		// undefined path above).
+		if h.Modifier == "partial" {
+			if c.partialSeen == nil {
+				c.partialSeen = map[string]bool{}
+			}
+			if c.partialSeen[h.Name.Type.Name] && c.componentHasBase(h.Name.Type.Name) {
+				c.diagk(RuleSemaDuplicate, DiagKindPartialDuplicate, h.Name.Span(), "Partial definition for '%s' already exists in this file. Each type can only be partialed once per file", h.Name.Type.Name)
+			}
+			c.partialSeen[h.Name.Type.Name] = true
+			if !c.componentHasBase(h.Name.Type.Name) {
+				c.diagk(RuleSemaUnresolvedName, DiagKindSymbolIdentifierUndefined, h.Name.Span(), "The identifier is undefined:%s, is the symbol missing?", h.Name.Type.Name)
+			}
 		}
 		for _, dec := range h.Decorators {
 			if dec.Kind == ast.DecoratorCombine {

@@ -16,6 +16,10 @@ type retCtx struct {
 	result    TypeHandle
 	hasResult bool
 	async     bool
+	// event marks an event-listener body: returning a
+	// value there is Error_NoReturnValueInEvent, not the
+	// async-context code.
+	event bool
 }
 
 func (c *checker) lookupLocal(name string) (localVar, bool) {

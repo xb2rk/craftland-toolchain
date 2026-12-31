@@ -4388,6 +4388,59 @@
       "lib": "enum E {\n  A\n}\n",
       "errors": 2,
       "span": "Assets/Main.fcg:5:22"
+    },
+    {
+      "id": "listen-undef-event",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  event NopeEvent(x int) {\n  }\n  func Run() int { return 0 }\n}\n",
+      "lib": "event Known(x int)\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:8"
+    },
+    {
+      "id": "event-return-value",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  event Known(x int) {\n    return 5\n  }\n  func Run() int { return 0 }\n}\n",
+      "lib": "event Known(x int)\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:11"
+    },
+    {
+      "id": "param-is-out-value-arg",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Sink(out var v int) int { return 0 }\n  func Run() int { return Sink(5) }\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:3:12"
+    },
+    {
+      "id": "param-is-not-out-outvar-arg",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Sink(x int) int { return 0 }\n  func Run() int { return Sink(out var v) }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:39"
+    },
+    {
+      "id": "notagraph-component-head",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(e entity) int {\n    var x int = e<Lib.E>.X\n    return x\n  }\n}\n",
+      "lib": "enum E {\n  A\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:5:18"
+    },
+    {
+      "id": "for-step-omitted-nonconst",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run(a int, b int) int {\n    var s int = 0\n    for i = a, b {\n      s += i\n    }\n    return s\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "partial-duplicate-same-file",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 1 }\n}\n",
+      "lib": "component C {\n  Z int = 0\n}\npartial component C {\n  X int = 0\n}\npartial component C {\n  Y int = 0\n}\n",
+      "errors": 1,
+      "span": "Assets/Lib.fcc:7:18"
     }
   ]
 }

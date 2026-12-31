@@ -182,6 +182,15 @@ func (c *checker) resolveMemberValue(v *ast.MemberExpr, expected *TypeHandle) bi
 		}
 	}
 
+	// Step 6b: script func head (F.X member access on a
+	// declared function name): stock ModifyScriptFunc at
+	// the dot (probe 2026-12-31 da2).
+	if head.id != nil && !head.shadowed && !head.isField && c.isScriptFuncName(head.id.Name) {
+		c.diagk(RuleSemaAssignMismatch, DiagKindModifyScriptFunc, memberDotSpan(v), "Functions defined by scripts cannot be modified: %s", head.id.Name)
+		c.record(v, Resolved{})
+		return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}
+	}
+
 	// Step 7: typed receiver (tuple/vector/entity/named).
 	if b, ok := c.memberOfTypedObject(v, expected); ok {
 		return b
@@ -429,6 +438,20 @@ func (c *checker) memberOfTypedObject(v *ast.MemberExpr, expected *TypeHandle) (
 					c.record(v, Resolved{})
 					return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}, true
 				}
+				if argTarget.Kind != KindComponent && argTarget.Kind != KindGraph {
+					// entity<Arg> where Arg is neither a
+					// graph nor a component (enum, tuple,
+					// funcpoint, alias...): stock
+					// Error_NotAGraphOrComponent at the
+					// Arg type token (probes 2026-12-31).
+					span := memberDotSpan(v)
+					if gp := unwrapGenericPostfix(v.Object); gp != nil && len(gp.Args) == 1 {
+						span = gp.Args[0].Span()
+					}
+					c.diagk(RuleSemaUnresolvedName, DiagKindNotAGraphOrComponent, span, "%s should be a script or component", c.reg.typeIdentity(p.Args[0]))
+					c.record(v, Resolved{})
+					return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}, true
+				}
 				return c.memberOfNamedBinding(v, argTarget, expected)
 			}
 		}
@@ -464,6 +487,19 @@ func renderMemberChain(e ast.Expr) string {
 		return renderMemberChain(t.Object) + "<...>"
 	}
 	return "?"
+}
+
+// unwrapGenericPostfix returns the GenericPostfixExpr
+// under any parentheses, or nil.
+func unwrapGenericPostfix(e ast.Expr) *ast.GenericPostfixExpr {
+	for {
+		if p, ok := e.(*ast.ParenExpr); ok {
+			e = p.Value
+			continue
+		}
+		gp, _ := e.(*ast.GenericPostfixExpr)
+		return gp
+	}
 }
 
 // isAccessorObject reports whether a member object is in

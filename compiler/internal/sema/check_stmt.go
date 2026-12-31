@@ -203,7 +203,12 @@ func (c *checker) checkReturn(st *ast.ReturnStmt) {
 		// Async contexts get their own message: stock maps
 		// them to a distinct error code.
 		if len(c.rets) > 0 {
-			if rc.async {
+			if rc.event {
+				// Event listeners cannot return values
+				// (stock Error_NoReturnValueInEvent at
+				// the returned value, any type).
+				c.diagk(RuleSemaReturnMismatch, DiagKindEventReturnValue, st.Value.Span(), "event listener cannot return a value")
+			} else if rc.async {
 				c.diagk(RuleSemaReturnMismatch, DiagKindAsyncReturn, st.Span(), "returning a value from an async function")
 			} else {
 				// Stock anchors at the returned value for
@@ -738,6 +743,22 @@ func (c *checker) checkCond(e ast.Expr) {
 	}
 }
 
+// isConstBound reports whether a for-index bound is a
+// constant literal (parentheses and unary +/- allowed):
+// two-part loops may omit the step only for constant
+// boundaries (stock Error_ForLoopStepValueOmitted).
+func isConstBound(e ast.Expr) bool {
+	switch v := e.(type) {
+	case *ast.LiteralExpr:
+		return true
+	case *ast.ParenExpr:
+		return isConstBound(v.Value)
+	case *ast.UnaryExpr:
+		return (v.Op == ast.OpNeg || v.Op == ast.OpPos) && isConstBound(v.Value)
+	}
+	return false
+}
+
 func (c *checker) checkFor(st *ast.ForStmt) {
 	// Header operands check in the ENCLOSING scope: their
 	// out-var outputs commit there and stay visible after
@@ -772,7 +793,21 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 			args = append(args, c.checkExprFull(cl.Step))
 		}
 		plan, ok := c.reg.indexPlanFor(args)
-		if !ok {
+		if !ok && cl.Step == nil && !(isConstBound(cl.Start) && isConstBound(cl.End)) {
+			// Two-part for-index with a non-constant
+			// boundary: stock requires the explicit step
+			// (Error_ForLoopStepValueOmitted at the loop
+			// variable). The variable still types from
+			// the start operand so the body checks.
+			span := cl.VarSpan
+			if span.StartLine == 0 {
+				span = st.Span()
+			}
+			c.diagk(RuleSemaOperandInvalid, DiagKindForStepOmitted, span, "for loop step value omitted with non-constant boundary")
+			if startVal.Type.Valid() {
+				iterT, iterOK = startVal.Type, true
+			}
+		} else if !ok {
 			span := cl.VarSpan
 			if span.StartLine == 0 {
 				span = st.Span()

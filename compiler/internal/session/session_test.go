@@ -219,6 +219,42 @@ func TestCompileMutualGraphImports(t *testing.T) {
 	}
 }
 
+// TestCompilePropInitNotConst pins stock's rule that a
+// field initializer cannot reference another graph's
+// field (Error_PropInitNotConst at the field name;
+// probes 2026-12-31 p2/p8). Bare own-graph field
+// references stay legal.
+func TestCompilePropInitNotConst(t *testing.T) {
+	req := session.Request{
+		Generation: fakeGeneration(),
+		Files: []source.File{
+			{Path: "Assets/Types.fcc", Bytes: []byte("enum E {\n  A\n}\n")},
+			{Path: "Assets/Lib.fcg", Bytes: []byte(
+				"import \"./Types.fcc\" as Types\nstatic graph Q {\n  Y int = 3\n}\n")},
+			{Path: "Assets/Main.fcg", Bytes: []byte(
+				"import \"./Types.fcc\" as Types\nimport \"./Lib.fcg\" as Q\nstatic graph P {\n  X int = Q.Y\n}\n")},
+		},
+		Mode:     session.ModeFull,
+		Manifest: true,
+	}
+	res := session.Compile(req)
+	if !res.Diags.HasErrors() {
+		t.Fatalf("cross-graph field init must fail closed, bundle=%v", res.Bundle.Names())
+	}
+	found := false
+	for _, d := range res.Diags.Items() {
+		if string(d.Kind) == "prop_init_not_const" {
+			found = true
+			if d.Span.StartLine != 4 || d.Span.StartCol != 3 {
+				t.Errorf("prop-init diag span = %d:%d, want field name 4:3 (col0 2)", d.Span.StartLine, d.Span.StartCol)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no prop_init_not_const diag in %v", res.Diags.Items())
+	}
+}
+
 func TestCompileFailClosed(t *testing.T) {
 	bad := SessionRequestBad()
 	res := session.Compile(bad)
