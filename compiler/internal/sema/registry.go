@@ -229,7 +229,7 @@ func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *
 				}
 				id := SymbolID{Module: mod, Kind: kind, Name: name}
 				if kind == KindComponent || kind == KindEnum {
-					if canon, merged := si.continuation(kind, name, d); merged {
+					if canon, merged := si.continuation(kind, name, mod, d); merged {
 						id = canon
 						for _, m := range memberDecls(d) {
 							mkind, mname, mok := declKindName(m)

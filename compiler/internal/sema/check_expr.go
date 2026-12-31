@@ -466,6 +466,15 @@ func (c *checker) resolveEventValue(qualifier, name string, span contract.Span) 
 			return res.Symbol.ID, true
 		}
 		if res.Status == LookupAmbiguous {
+			// Duplicate event headers (identical or
+			// conflicting) bind the first silently at
+			// value use sites: stock diagnoses only the
+			// listener binding, never dispatch sites
+			// (probes v1invalid_invalid-component-dup /
+			// -event-conflict).
+			if len(res.Candidates) > 0 {
+				return res.Candidates[0].ID, true
+			}
 			c.diag(RuleSemaAmbiguousName, span, "ambiguous event %s", name)
 			return SymbolID{}, false
 		}

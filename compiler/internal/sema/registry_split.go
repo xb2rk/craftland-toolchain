@@ -32,10 +32,12 @@ func newSplitIndexer() *splitIndexer {
 
 // continuation reports whether d continues an already indexed
 // split declaration; when it does, d joins the part list and
-// the canonical (first-part) identity is returned.
-func (si *splitIndexer) continuation(kind Kind, name string, d ast.Decl) (SymbolID, bool) {
+// the canonical (first-part) identity is returned. Same-module
+// plain duplicates also merge (first identity wins for
+// lookups; the duplicate itself is diagnosed at check time).
+func (si *splitIndexer) continuation(kind Kind, name string, module Module, d ast.Decl) (SymbolID, bool) {
 	st, exists := si.states[splitKey{kind, name}]
-	if !exists || !splitMergeable(st.parts, d) {
+	if !exists || !(splitMergeable(st.parts, d) || st.id.Module == module) {
 		return SymbolID{}, false
 	}
 	st.parts = append(st.parts, d)
@@ -70,8 +72,9 @@ func (si *splitIndexer) finish(r *Registry) {
 // splitMergeable reports whether d continues an already
 // indexed split declaration: a component when either side
 // carries an abstract/partial modifier (GRAMMAR §4.6), an
-// enum when either side is [partial] (§4.4). Plain duplicate
-// declarations never merge — ambiguity stays fail-closed.
+// enum when either side is [partial] (§4.4). Plain
+// cross-module duplicates never merge — same-module plain
+// duplicates merge in continuation (keyed above).
 func splitMergeable(parts []ast.Decl, d ast.Decl) bool {
 	for _, p := range parts {
 		switch p := p.(type) {

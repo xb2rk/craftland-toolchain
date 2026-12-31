@@ -4295,6 +4295,28 @@
       "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
       "errors": 1,
       "span": "Assets/Main.fcg:6:16"
+    },
+    {
+      "id": "dup-comp-decl-use",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(e entity) int { return e<Comp>.X }\n}\n",
+      "lib": "component Comp {\n  X int = 0\n}\ncomponent Comp {\n  X int = 0\n}\n",
+      "errors": 1,
+      "span": "Assets/Lib.fcc:4:10"
+    },
+    {
+      "id": "dup-event-identical",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 0 }\n}\n",
+      "lib": "event Pulse(amount int)\nevent Pulse(amount int)\n"
+    },
+    {
+      "id": "event-conflict-listener",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  event Pulse(amount int) {\n  }\n  func Run() int { return 0 }\n}\n",
+      "lib": "event Pulse(amount int)\nevent Pulse(amount int, extra bool)\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:8"
     }
   ]
 }

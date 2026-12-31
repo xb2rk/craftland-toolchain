@@ -138,6 +138,40 @@ func TestCompileEndToEnd(t *testing.T) {
 	}
 }
 
+// TestCompileGraphFileWithoutImports pins stock's loader
+// rule: a .fcg file with no import declarations fails at
+// the parse stage with a plain syntax error at its first
+// token (probes 2026-12-31, seeds v1invalid_invalid /
+// -type-projection), before any checking.
+func TestCompileGraphFileWithoutImports(t *testing.T) {
+	req := session.Request{
+		Generation: fakeGeneration(),
+		Files: []source.File{{Path: "Assets/NoImports.fcg", Bytes: []byte(
+			"static graph P {\n  func Run() int { return 0 }\n}\n")}},
+		Mode:     session.ModeFull,
+		Manifest: true,
+	}
+	res := session.Compile(req)
+	if !res.Diags.HasErrors() {
+		t.Fatalf("import-less graph file must fail closed, bundle=%v", res.Bundle.Names())
+	}
+	found := false
+	for _, d := range res.Diags.Items() {
+		if strings.Contains(d.Message, "expecting 'import'") {
+			found = true
+			if d.Span.StartLine != 1 || d.Span.StartCol != 1 {
+				t.Errorf("diag span = %d:%d, want first token 1:1 (col0 0)", d.Span.StartLine, d.Span.StartCol)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no mismatched-input diag in %v", res.Diags.Items())
+	}
+	if len(res.Bundle.Files) != 0 {
+		t.Errorf("failed compile must return empty bundle, got %v", res.Bundle.Names())
+	}
+}
+
 func TestCompileFailClosed(t *testing.T) {
 	bad := SessionRequestBad()
 	res := session.Compile(bad)
@@ -190,7 +224,11 @@ func TestInferRoles(t *testing.T) {
 // operand's out var takes the slot before the loop variable,
 // and the out var stays visible after the loop.
 func TestCompileForHeaderOutVarSlots(t *testing.T) {
-	files := []source.File{{Path: "Assets/Main.fcg", Bytes: []byte(`
+	files := []source.File{
+		{Path: "Assets/Types.fcc", Bytes: []byte("enum E {\n  A\n}\n")},
+		{Path: "Assets/Main.fcg", Bytes: []byte(`
+import "./Types.fcc" as Types
+
 [platform_server]
 graph Main {
   Out int = 0

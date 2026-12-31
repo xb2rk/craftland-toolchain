@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -119,6 +120,75 @@ func parseAll(files []source.File, bag *contract.Bag, workers int) []*ast.File {
 	return out
 }
 
+// checkGraphFileImports enforces stock's grammar-level
+// requirement that a graph file carries at least one
+// import declaration: stock reports a plain syntax error
+// at the file's first token and never binds the file
+// (probes 2026-12-31: import-less .fcg rejects at 1:0
+// regardless of body validity; every real project file
+// imports). The parser stays lenient (hermetic sema
+// fixtures parse import-less files), so the rule lives at
+// the session boundary where stock's loader applies it.
+func (p *pipeline) checkGraphFileImports(project []*ast.File) {
+	for i, f := range project {
+		if f == nil || f.Kind != ast.GraphFileKind || len(f.Imports) > 0 {
+			continue
+		}
+		if i >= len(p.req.Files) {
+			continue
+		}
+		text := firstTokenText(p.req.Files[i].Bytes)
+		if text == "" {
+			continue
+		}
+		p.bag.Add(contract.Diagnostic{
+			Rule:     contract.RuleFrontendParseError,
+			Severity: contract.SeverityError,
+			Phase:    contract.PhaseFrontend,
+			Span:     f.Span_,
+			Message:  fmt.Sprintf("mismatched input '%s' expecting 'import'", text),
+		})
+	}
+}
+
+// firstTokenText returns the first lexer-visible token's
+// text (identifier run or single punctuation byte) after
+// BOM, whitespace, and comments.
+func firstTokenText(b []byte) string {
+	s := string(b)
+	s = strings.TrimPrefix(s, "\ufeff")
+	for {
+		s = strings.TrimLeft(s, " \t\r\n")
+		if strings.HasPrefix(s, "//") {
+			if i := strings.IndexByte(s, '\n'); i >= 0 {
+				s = s[i+1:]
+				continue
+			}
+			return ""
+		}
+		if strings.HasPrefix(s, "/*") {
+			if i := strings.Index(s, "*/"); i >= 0 {
+				s = s[i+2:]
+				continue
+			}
+			return ""
+		}
+		break
+	}
+	if s == "" {
+		return ""
+	}
+	c := s[0]
+	if c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+		i := 1
+		for i < len(s) && (s[i] == '_' || (s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= '0' && s[i] <= '9')) {
+			i++
+		}
+		return s[:i]
+	}
+	return s[:1]
+}
+
 func abort(bag *contract.Bag, stage string) Result {
 	bag.Errorf(RuleCompileFailed, contract.PhaseSession, contract.Span{}, "session: compile aborted at %s", stage)
 	return Result{Diags: bag}
@@ -212,6 +282,7 @@ func (p *pipeline) front() *Result {
 	project := parseAll(p.req.Files, p.bag, p.req.Workers)
 	p.builtin = parseAll(p.gen.Libs, p.bag, p.req.Workers)
 	editorLibs := parseAll(p.gen.EditorLibs, p.bag, p.req.Workers)
+	p.checkGraphFileImports(project)
 	if p.bag.HasErrors() {
 		return p.abort("parse")
 	}

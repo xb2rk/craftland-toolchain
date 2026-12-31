@@ -83,7 +83,10 @@ func (c *checker) checkDuplicateDecls(f *ast.File) {
 		case *ast.FuncHeaderDecl:
 			note(h.Name, h.NameSpan)
 		case *ast.EventHeaderDecl:
-			note(h.Name, h.Span())
+			// Duplicate event headers are not redefinitions:
+			// identical signatures dedupe silently and
+			// conflicting ones diagnose at the listener
+			// binding (findEventHeader conflict).
 		case *ast.DefineFuncPointDecl:
 			note(h.Name.Name, h.Name.Span())
 		}
@@ -369,7 +372,14 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		// (Error_AssignmentTypeNotMatch); parameter NAMES are
 		// free (probes 2026-12-30).
 		if hdr.hasDecl {
-			if len(ev.Params) != len(hdr.params) {
+			if hdr.conflict {
+				// Multiple distinct headers share this
+				// event name: stock binds the listener
+				// against none of them (ArgsCountMissMatch
+				// at the listener name, probe
+				// v1invalid_invalid-event-conflict).
+				c.diagk(RuleSemaCallMode, DiagKindListenerArity, ev.NameSpan, "event listener parameter count does not match its header: expected %d, actual %d", len(hdr.params), len(ev.Params))
+			} else if len(ev.Params) != len(hdr.params) {
 				c.diagk(RuleSemaCallMode, DiagKindListenerArity, ev.NameSpan, "event listener parameter count does not match its header: expected %d, actual %d", len(hdr.params), len(ev.Params))
 			} else {
 				for i := range ev.Params {
@@ -395,7 +405,10 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 	}
 	if v := c.gate.Check(platform, PointListener, listenerName); v != nil {
 		msg, kind := platformMessage(v)
-		c.diagk(RuleSemaPlatform, kind, ev.NameSpan, "%s", msg)
+		// Stock anchors listener platform errors at the
+		// event keyword, not the listener name
+		// (probe v1invalid_invalid-declaration-platform).
+		c.diagk(RuleSemaPlatform, kind, ev.Span(), "%s", msg)
 	}
 	c.pushScope()
 	for _, p := range ev.Params {
@@ -423,10 +436,16 @@ type eventHeaderInfo struct {
 	target    SymbolID
 	hasTarget bool
 	hasDecl   bool // an AST EventHeaderDecl was found (params authoritative)
+	// conflict marks multiple distinct signatures under
+	// one event name (identical duplicates dedupe silently).
+	conflict bool
 }
 
 // findEventHeader looks up the header declaring this listener's
 // event (own module first, then builtin) for platform facts.
+// Duplicate headers with identical signatures dedupe to the
+// first; distinct signatures under one name mark conflict
+// (the listener diag, not a redefinition at the decls).
 func (c *checker) findEventHeader(ev *ast.EventListenerDecl) (eventHeaderInfo, bool) {
 	name := ""
 	if len(ev.Segments) > 0 {
@@ -442,18 +461,60 @@ func (c *checker) findEventHeader(ev *ast.EventListenerDecl) (eventHeaderInfo, b
 	}
 	for _, origin := range [3]Origin{OriginProject, OriginBuiltin, OriginEditor} {
 		res := c.reg.resolve(c.mod, origin, KindEvent, qualified, origin != OriginProject)
-		if res.Status != LookupFound {
-			continue
+		if res.Status == LookupFound {
+			if hd, ok := res.Symbol.Decl.(*ast.EventHeaderDecl); ok {
+				return eventHeaderInfo{
+					platform: PlatformFromDecorators(hd.Decorators), params: hd.Params,
+					target: res.Symbol.ID, hasTarget: true, hasDecl: true,
+				}, true
+			}
+			return eventHeaderInfo{target: res.Symbol.ID, hasTarget: true}, true
 		}
-		if hd, ok := res.Symbol.Decl.(*ast.EventHeaderDecl); ok {
-			return eventHeaderInfo{
-				platform: PlatformFromDecorators(hd.Decorators), params: hd.Params,
-				target: res.Symbol.ID, hasTarget: true, hasDecl: true,
-			}, true
+		if res.Status == LookupAmbiguous {
+			var distinct []eventHeaderInfo
+			seenSig := map[string]bool{}
+			for _, cand := range res.Candidates {
+				hd, isDecl := cand.Decl.(*ast.EventHeaderDecl)
+				var info eventHeaderInfo
+				var key string
+				if isDecl {
+					info = eventHeaderInfo{
+						platform: PlatformFromDecorators(hd.Decorators), params: hd.Params,
+						target: cand.ID, hasTarget: true, hasDecl: true,
+					}
+					key = c.eventSigKey(hd)
+				} else {
+					info = eventHeaderInfo{target: cand.ID, hasTarget: true}
+					key = "decl:" + cand.ID.String()
+				}
+				if !seenSig[key] {
+					seenSig[key] = true
+					distinct = append(distinct, info)
+				}
+			}
+			if len(distinct) == 0 {
+				continue
+			}
+			distinct[0].conflict = len(distinct) > 1
+			return distinct[0], true
 		}
-		return eventHeaderInfo{target: res.Symbol.ID, hasTarget: true}, true
 	}
 	return eventHeaderInfo{}, false
+}
+
+// eventSigKey renders a header signature identity for
+// duplicate-header dedupe (parameter type identities in
+// order; names excluded like func-class identity).
+func (c *checker) eventSigKey(hd *ast.EventHeaderDecl) string {
+	parts := make([]string, len(hd.Params))
+	for i, p := range hd.Params {
+		if h, ok := c.reg.resolveTypeFull(c.mod, p.Type); ok {
+			parts[i] = c.reg.typeIdentity(h)
+		} else {
+			parts[i] = p.Type.Qualifier + "." + p.Type.Type.Name
+		}
+	}
+	return strings.Join(parts, ",")
 }
 
 // paramDeclSpan is the wire declPos anchor for a parameter:
