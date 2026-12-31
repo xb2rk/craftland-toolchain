@@ -326,7 +326,7 @@ func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) [
 	emit = func(t ir.TypeRef, id dialect.ID, name, site string) {
 		field := wire.UgcType_AcceptTypeIDs
 		var refs []uint64
-		if t.Class != ir.TypeAlias {
+		if _, isAlias := t.Payload.(*ir.AliasPayload); !isAlias {
 			if rid, ok := b.assemblyTypeID(t); ok {
 				refs = append(refs, rid)
 			} else {
@@ -337,7 +337,7 @@ func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) [
 				field = wire.UgcType_BaseTypeIDs
 			}
 			for i, alt := range ap.Alternatives {
-				if alt.Class != ir.TypeAlias {
+				if _, altIsAlias := alt.Payload.(*ir.AliasPayload); !altIsAlias {
 					if rid, ok := b.assemblyTypeID(alt); ok {
 						refs = append(refs, rid)
 					} else {
@@ -476,7 +476,7 @@ func (b *builder) assemblyTypeID(t ir.TypeRef) (uint64, bool) {
 	if t.IDs.HasDeclared {
 		return t.IDs.Declared.Uint64(), true
 	}
-	if t.Class == ir.TypeScalar {
+	if _, isScalar := t.Payload.(*ir.ScalarTypePayload); isScalar {
 		return pinOf(t.Carrier)
 	}
 	if gp, ok := t.Payload.(*ir.GenericPayload); ok && gp.Family == ir.FamilyEntity && len(gp.Args) == 0 {

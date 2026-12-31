@@ -85,7 +85,7 @@ var fieldRatchet = map[string]int{
 	"sema.Place":      5, // +Readonly (assign-target classification fact)
 	"sema.IndexPlace": 2,
 	// ir envelopes (sealed payloads carry the shapes).
-	"ir.TypeRef": 7, // sealed Named payload; +ScalarCarrier stamp
+	"ir.TypeRef": 6, // sealed Named payload; +ScalarCarrier stamp; Class dropped (payload type discriminates)
 	"ir.Expr":    7, // +EventID/HasEventID D3 stamp; Kind dropped (payload type discriminates)
 	"ir.Stmt":    2, // Kind dropped (payload type discriminates)
 	// session composition envelopes: growing Request means a

@@ -16,7 +16,7 @@ const (
 // scalarType builds the IR scalar TypeRef for a carrier.
 func scalarType(c dialect.BuiltinType) ir.TypeRef {
 	row, _ := dialect.CarrierOf(c)
-	return ir.TypeRef{Class: ir.TypeScalar, Carrier: c, Scalar: row.Scalar}
+	return ir.TypeRef{Carrier: c, Scalar: row.Scalar, Payload: &ir.ScalarTypePayload{}}
 }
 
 // scalarCarrierOf returns the resolved scalar carrier of a
@@ -96,7 +96,7 @@ func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 	if t.IDs.HasDeclared {
 		return t.IDs.Declared.Uint64(), true
 	}
-	if t.Class == ir.TypeScalar {
+	if _, isScalar := t.Payload.(*ir.ScalarTypePayload); isScalar {
 		if id, ok := pinOf(t.Carrier); ok {
 			return id, true
 		}
@@ -140,7 +140,7 @@ func (b *builder) apiID(module, name string) (uint64, bool) {
 func (b *builder) typeLiteralID(t ir.TypeRef) uint64 {
 	// Unknown typeof target: stock emits the -1 sentinel
 	// (probe 2026-12-30, typeof(NopeComp)).
-	if t.Class == ir.TypeUnknown {
+	if t.IsUnknown() {
 		return ^uint64(0)
 	}
 	if id, ok := b.storageTypeIDOK(t); ok {
@@ -155,10 +155,8 @@ func (b *builder) typeLiteralID(t ir.TypeRef) uint64 {
 // typeNameOf renders a display name for a type (func-call
 // naming and diagnostics only; never identity).
 func typeNameOf(t ir.TypeRef) string {
-	if t.Class == ir.TypeFunc {
-		if fp, ok := t.Payload.(*ir.FuncPayload); ok && fp.Func != nil {
-			return funcCallName(t)
-		}
+	if fp, ok := t.Payload.(*ir.FuncPayload); ok && fp.Func != nil {
+		return funcCallName(t)
 	}
 	if n := namedDisplayName(t); n != "" {
 		return n
@@ -225,5 +223,5 @@ func funcCallName(t ir.TypeRef) string {
 // typePresent reports whether t carries any identity facts
 // worth diagnosing over when its ID misses.
 func typePresent(t ir.TypeRef) bool {
-	return t.Class != ir.TypeUnknown && t.Class != ir.TypeVoid
+	return !t.IsUnknown()
 }

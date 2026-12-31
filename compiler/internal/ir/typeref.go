@@ -5,20 +5,6 @@ import (
 	"craftland/compiler/internal/sema"
 )
 
-// TypeClass classifies a resolved type (mirrors the sema type
-// classes: unknown/void are distinct, named/scalar are distinct).
-type TypeClass uint8
-
-const (
-	TypeUnknown TypeClass = iota
-	TypeNamed
-	TypeScalar
-	TypeGeneric
-	TypeFunc
-	TypeAlias
-	TypeVoid
-)
-
 // GenericFamily is the generic constructor family. Canonical
 // vocabulary in dialect.
 type GenericFamily = dialect.GenericFamily
@@ -57,7 +43,6 @@ const (
 // lower copies these fields from sema verbatim. IDs.Declared is
 // the only declared-identity projection; do not duplicate it.
 type TypeRef struct {
-	Class        TypeClass
 	Carrier      dialect.BuiltinType
 	Scalar       dialect.ScalarKind
 	ColorCarrier bool
@@ -67,10 +52,25 @@ type TypeRef struct {
 	// types (D3 stamp): lower fills it from sema's ScalarCarrier
 	// decision so emit never re-resolves enum bases through the
 	// Registry. BuiltinUnknown when the type has no scalar
-	// carrier. Distinct from Carrier, which only scalar-class
+	// carrier. Distinct from Carrier, which only scalar
 	// refs record directly.
 	ScalarCarrier dialect.BuiltinType
 }
+
+// IsUnknown reports whether t carries no type identity at
+// all: no payload, no directly recorded carrier, and no
+// stamped scalar carrier. The zero TypeRef is unknown;
+// stamped IDs alone (unknownTypeRef's RetSub stamps) do not
+// make a type known.
+func (t TypeRef) IsUnknown() bool {
+	return t.Payload == nil && t.Carrier == dialect.BuiltinUnknown && t.ScalarCarrier == dialect.BuiltinUnknown
+}
+
+// ScalarTypePayload marks a scalar-class TypeRef; the
+// carrier itself lives on the envelope Carrier field.
+type ScalarTypePayload struct{}
+
+func (*ScalarTypePayload) isTypePayload() {}
 
 // Named returns the declared symbol identity and display name
 // of a TypeNamed ref.

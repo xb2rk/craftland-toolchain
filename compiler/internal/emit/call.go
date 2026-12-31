@@ -91,8 +91,10 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 		}
 	default:
 		// Indirect func-value call through a local/field.
-		if _, isIdent := callee.Payload.(*ir.IdentPayload); isIdent && callee.HasType && callee.Type.Class == ir.TypeFunc {
-			name = funcCallName(callee.Type)
+		if _, isIdent := callee.Payload.(*ir.IdentPayload); isIdent && callee.HasType {
+			if _, isFunc := callee.Type.Payload.(*ir.FuncPayload); isFunc {
+				name = funcCallName(callee.Type)
+			}
 		}
 		if ip, ok := callee.Payload.(*ir.IdentPayload); ok {
 			_, isField := fc.fields[ip.Name]

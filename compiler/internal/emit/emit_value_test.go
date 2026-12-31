@@ -66,7 +66,7 @@ func funcTypeOf(params []ir.TypeRef, result *ir.TypeRef) ir.TypeRef {
 	// Stamp as lower would: func storage is the FuncPoint
 	// mirror carrier (4243 in testMirror).
 	return ir.TypeRef{
-		Class: ir.TypeFunc,
+		
 		IDs: ir.TypeIDs{
 			Storage: 4243, HasStorage: true,
 		},
@@ -284,7 +284,7 @@ func TestEmitMemberReads(t *testing.T) {
 	subject := identE("subject", 0, sema.NewLocalRef(contract.Span{}), scalar(dialect.BuiltinEntity), sp(4, 3))
 	postfix := &ir.Expr{
 		Span: sp(4, 3), Type: intT, HasType: true,
-		Payload: &ir.GenericPostfixPayload{Object: subject, Args: []ir.TypeRef{{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Name: "View"}}}},
+		Payload: &ir.GenericPostfixPayload{Object: subject, Args: []ir.TypeRef{{Payload: &ir.NamedTypePayload{Name: "View"}}}},
 	}
 	prop := &ir.Expr{
 		Span: sp(4, 3), Type: strT, HasType: true,
@@ -359,7 +359,7 @@ func TestEmitMemberReads(t *testing.T) {
 	// Enum member (string + implicit int).
 	mood := &ir.Expr{
 		Span: sp(4, 3), HasType: true,
-		Type: ir.TypeRef{Class: ir.TypeNamed, ScalarCarrier: dialect.BuiltinString, Payload: &ir.NamedTypePayload{Name: "Mood"}},
+		Type: ir.TypeRef{ScalarCarrier: dialect.BuiltinString, Payload: &ir.NamedTypePayload{Name: "Mood"}},
 		Ref:  sema.NewEnumValueRef(moodEnumID, "Calm", sema.ScalarType(dialect.BuiltinString), dialect.StringLiteralOf("calm"), false),
 		Payload: &ir.MemberPayload{
 			Object: identE("Mood", -1, sema.Ref{}, intT, sp(4, 3)),
@@ -390,7 +390,7 @@ func TestEmitMemberReads(t *testing.T) {
 	// not a plain string or int.
 	sceneNode := &ir.Expr{
 		Span: sp(4, 3), HasType: true,
-		Type: ir.TypeRef{Class: ir.TypeGeneric, Payload: &ir.GenericPayload{Family: ir.FamilyEntity}},
+		Type: ir.TypeRef{Payload: &ir.GenericPayload{Family: ir.FamilyEntity}},
 		Ref: sema.NewEnumValueRef(moodEnumID, "EmptyParentNode",
 			sema.GenericType(dialect.FamilyEntity, nil), dialect.StringLiteralOf("/204/c5Sl1Tlu"), false),
 		Payload: &ir.MemberPayload{
@@ -413,7 +413,7 @@ func TestEmitValueKinds(t *testing.T) {
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	// Index read: pos keys on bracket span.
 	base := identE("nums", 0, sema.NewLocalRef(contract.Span{}), ir.TypeRef{
-		Class:   ir.TypeGeneric,
+		
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
 	}, sp(4, 3))
 	idx := &ir.Expr{
@@ -496,7 +496,7 @@ func TestEmitValueKinds(t *testing.T) {
 	// 2026-12-30 via fishit GlobalSkybox: nil as MaterialID
 	// encodes present StringValue "").
 	defineStr := ir.TypeRef{
-		Class: ir.TypeNamed, Scalar: dialect.ScalarString, ScalarCarrier: dialect.BuiltinString,
+		Scalar: dialect.ScalarString, ScalarCarrier: dialect.BuiltinString,
 		Payload: &ir.NamedTypePayload{
 			Symbol: sema.SymbolID{Module: sema.Module{Origin: sema.OriginBuiltin, Path: "StdLibrary.fcc"}, Kind: sema.KindType, Name: "MaterialID"},
 			Name:   "MaterialID",
@@ -522,7 +522,7 @@ func TestEmitValueKinds(t *testing.T) {
 		t.Errorf("cast float->float = %v, want float32 1.5 kept", fb)
 	}
 	// Typeof -> boxed type id.
-	named := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Score.fcc"}, Kind: sema.KindType, Name: "Score"}, Name: "Score"}, IDs: ir.TypeIDs{Declared: 777, HasDeclared: true}}
+	named := ir.TypeRef{Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Score.fcc"}, Kind: sema.KindType, Name: "Score"}, Name: "Score"}, IDs: ir.TypeIDs{Declared: 777, HasDeclared: true}}
 	typeofE := &ir.Expr{
 		Span: sp(4, 3), Type: scalar(dialect.BuiltinTypeType), HasType: true,
 		Payload: &ir.TypeofPayload{Target: named},
@@ -682,7 +682,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 // the derived entity type ID).
 func TestEmitEntityCallerReturnType(t *testing.T) {
 	entT := ir.TypeRef{
-		Class: ir.TypeGeneric,
+		
 		IDs:   ir.TypeIDs{Storage: 424242, HasStorage: true, Return: 424242, HasReturn: true},
 	}
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
@@ -887,7 +887,7 @@ func TestEmitEnumBoolFloatVectorDecode(t *testing.T) {
 	member := func(enumName, memberName string, carrier dialect.BuiltinType, val dialect.LiteralValue) *ir.Expr {
 		return &ir.Expr{
 			Span: sp(4, 3), HasType: true,
-			Type: ir.TypeRef{Class: ir.TypeNamed, ScalarCarrier: carrier,
+			Type: ir.TypeRef{ScalarCarrier: carrier,
 				Payload: &ir.NamedTypePayload{Name: enumName}},
 			Ref: sema.NewEnumValueRef(moodEnumID, memberName, sema.ScalarType(carrier), val, false),
 			Payload: &ir.MemberPayload{

@@ -400,7 +400,7 @@ func synthStepExpr(delta int64, span contract.Span) *ir.Expr {
 	}
 	return &ir.Expr{
 		Span:    span,
-		Type:    ir.TypeRef{Class: ir.TypeScalar, Carrier: dialect.BuiltinInt, Scalar: dialect.ScalarInt},
+		Type:    ir.TypeRef{Carrier: dialect.BuiltinInt, Scalar: dialect.ScalarInt, Payload: &ir.ScalarTypePayload{}},
 		HasType: true,
 		Payload: &ir.LiteralPayload{
 			Text:  text,

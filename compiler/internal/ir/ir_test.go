@@ -17,7 +17,7 @@ func scalarRef(b dialect.BuiltinType) ir.TypeRef {
 	if !ok {
 		panic("test setup: no carrier row")
 	}
-	return ir.TypeRef{Class: ir.TypeScalar, Carrier: b, Scalar: c.Scalar}
+	return ir.TypeRef{Carrier: b, Scalar: c.Scalar, Payload: &ir.ScalarTypePayload{}}
 }
 
 func TestTypeRefCarrierRowFromFixture(t *testing.T) {
@@ -64,14 +64,14 @@ func TestTypeRefIsString(t *testing.T) {
 	if !scalarRef(dialect.BuiltinString).IsString() {
 		t.Fatalf("BuiltinString must be string domain")
 	}
-	named := ir.TypeRef{Class: ir.TypeNamed, Scalar: dialect.ScalarString, Payload: &ir.NamedTypePayload{Name: "Label"}}
+	named := ir.TypeRef{Scalar: dialect.ScalarString, Payload: &ir.NamedTypePayload{Name: "Label"}}
 	if !named.IsString() {
 		t.Fatalf("named scalar-string type must be string domain")
 	}
 	if scalarRef(dialect.BuiltinInt).IsString() {
 		t.Fatalf("int must not be string domain")
 	}
-	if _, ok := (ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Name: "Point"}}).CarrierRow(); ok {
+	if _, ok := (ir.TypeRef{Payload: &ir.NamedTypePayload{Name: "Point"}}).CarrierRow(); ok {
 		t.Fatalf("user named type must have no carrier row")
 	}
 }
@@ -80,7 +80,7 @@ func TestTypeRefPayloadsByClass(t *testing.T) {
 	int64Ref := scalarRef(dialect.BuiltinInt64)
 
 	gen := ir.TypeRef{
-		Class:   ir.TypeGeneric,
+		
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{int64Ref}},
 	}
 	gp, ok := gen.Payload.(*ir.GenericPayload)
@@ -89,7 +89,7 @@ func TestTypeRefPayloadsByClass(t *testing.T) {
 	}
 
 	alias := ir.TypeRef{
-		Class: ir.TypeAlias, IDs: ir.TypeIDs{Declared: 424242, HasDeclared: true},
+		IDs: ir.TypeIDs{Declared: 424242, HasDeclared: true},
 		Payload: &ir.AliasPayload{Op: ir.AliasOr, Alternatives: []ir.TypeRef{
 			scalarRef(dialect.BuiltinInt), scalarRef(dialect.BuiltinFloat),
 		}},
@@ -104,7 +104,7 @@ func TestTypeRefPayloadsByClass(t *testing.T) {
 	}
 
 	fn := ir.TypeRef{
-		Class:   ir.TypeFunc,
+		
 		Payload: &ir.FuncPayload{Func: &ir.FuncTypeRef{Async: true, Sig: ir.FuncSig{Result: &int64Ref}}},
 	}
 	fp, ok := fn.Payload.(*ir.FuncPayload)
@@ -129,7 +129,7 @@ func TestSampleTreeKindPayloadAgreement(t *testing.T) {
 		Name: "total", NameSpan: span, Declared: &intRef, Init: lit, Slot: 0}}
 	fn := ir.Func{
 		Name: "F", NameSpan: span, Params: []ir.Param{
-			{Name: "xs", NameSpan: span, Type: ir.TypeRef{Class: ir.TypeGeneric,
+			{Name: "xs", NameSpan: span, Type: ir.TypeRef{
 				Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intRef}}}, Slot: 0, Span: span},
 		},
 		Result: &intRef,
@@ -168,7 +168,7 @@ func TestHeaderDeclPayloadKinds(t *testing.T) {
 		{Kind: ir.HeaderFunc, Name: "Clamp", Payload: &ir.FuncHeaderPayload{Func: &ir.Func{Name: "Clamp"}}},
 		{Kind: ir.HeaderEvent, Name: "Ready", Payload: &ir.EventHeaderPayload{Params: []ir.Param{{Name: "n", Type: intRef}}}},
 		{Kind: ir.HeaderDeclareGraph, Name: "G", Payload: &ir.DeclareGraphHeaderPayload{Graph: &ir.Graph{Name: "G"}}},
-		{Kind: ir.HeaderAlias, Name: "NumberLike", Payload: &ir.AliasHeaderPayload{Type: ir.TypeRef{Class: ir.TypeAlias,
+		{Kind: ir.HeaderAlias, Name: "NumberLike", Payload: &ir.AliasHeaderPayload{Type: ir.TypeRef{
 			Payload: &ir.AliasPayload{Op: ir.AliasOr, Alternatives: []ir.TypeRef{intRef}}}}},
 	}
 	wantPayload := map[ir.HeaderKind]func(ir.HeaderPayload) bool{

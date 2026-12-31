@@ -95,7 +95,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	postfix := func(host *ir.Expr, argName string) *ir.Expr {
 		return &ir.Expr{
 			Span: host.Span, Type: host.Type, HasType: true,
-			Payload: &ir.GenericPostfixPayload{Object: host, Args: []ir.TypeRef{{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Name: argName}}}},
+			Payload: &ir.GenericPostfixPayload{Object: host, Args: []ir.TypeRef{{Payload: &ir.NamedTypePayload{Name: argName}}}},
 		}
 	}
 	subject := func() *ir.Expr {
@@ -302,7 +302,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	// the file set registers its layout.
 	pairSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindTuple, Name: "Pair"}
 	tfTarget.Payload.(*ir.MemberPayload).Object = localIdent("p", 1,
-		ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: pairSym, Name: "Pair"}, IDs: ir.TypeIDs{Declared: 888, HasDeclared: true}}, sp(3, 3))
+		ir.TypeRef{Payload: &ir.NamedTypePayload{Symbol: pairSym, Name: "Pair"}, IDs: ir.TypeIDs{Declared: 888, HasDeclared: true}}, sp(3, 3))
 	// IR contract: lower stamps the receiver capture from
 	// the checker fact for compound tuple writes.
 	tfTarget.Payload.(*ir.MemberPayload).CaptureObject = true
@@ -349,7 +349,7 @@ func TestEmitTupleValueDeclOrder(t *testing.T) {
 	intT := intType()
 	pairSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindTuple, Name: "Pair"}
 	pairType := ir.TypeRef{
-		Class:   ir.TypeNamed,
+		
 		Payload: &ir.NamedTypePayload{Symbol: pairSym, Name: "Pair"},
 		IDs: ir.TypeIDs{
 			Storage: 4242, HasStorage: true,

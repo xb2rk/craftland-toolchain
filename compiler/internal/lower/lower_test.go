@@ -718,7 +718,10 @@ func TestLowerDerivedAndHeaders(t *testing.T) {
 	}
 	run := findFunc(t, mainGraph(t, p), "Run")
 	nums := run.Params[1]
-	if nums.Name != "nums" || nums.Type.Class != ir.TypeGeneric {
+	if nums.Name != "nums" {
+		t.Fatalf("nums type = %+v", nums.Type)
+	}
+	if _, isGeneric := nums.Type.Payload.(*ir.GenericPayload); !isGeneric {
 		t.Fatalf("nums type = %+v", nums.Type)
 	}
 	if !nums.Type.IDs.HasDeclared || nums.Type.IDs.Declared == 0 {
@@ -790,8 +793,8 @@ func TestLowerEntityRefs(t *testing.T) {
 		}
 		payload := ent.Ref.Payload.(*sema.EntityRefPayload)
 		globals[payload.Global] = true
-		if ent.Type.Class != ir.TypeGeneric {
-			t.Errorf("entity type class = %v, want generic entity", ent.Type.Class)
+		if _, isGeneric := ent.Type.Payload.(*ir.GenericPayload); !isGeneric {
+			t.Errorf("entity type payload = %T, want generic entity", ent.Type.Payload)
 		}
 	}
 	if !globals[true] || !globals[false] {

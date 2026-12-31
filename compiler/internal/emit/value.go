@@ -418,7 +418,7 @@ func isEntityEnumBase(e *ir.Expr, pl *sema.EnumValueRefPayload) bool {
 	if gp, ok := pl.Base.Payload.(*sema.GenericTypePayload); ok && pl.Base.Class == sema.TypeGeneric && gp.Family == dialect.FamilyEntity {
 		return true
 	}
-	if gp, ok := e.Type.Payload.(*ir.GenericPayload); ok && e.Type.Class == ir.TypeGeneric && gp.Family == ir.FamilyEntity {
+	if gp, ok := e.Type.Payload.(*ir.GenericPayload); ok && gp.Family == ir.FamilyEntity {
 		return true
 	}
 	return scalarCarrierOf(e.Type) == dialect.BuiltinEntity

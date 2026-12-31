@@ -29,7 +29,6 @@ func (l *lowerer) convertBySpan(dt ast.DomainType) ir.TypeRef {
 // emit applied to TypeUnknown before stamping existed.
 func unknownTypeRef() ir.TypeRef {
 	return ir.TypeRef{
-		Class: ir.TypeUnknown,
 		IDs: ir.TypeIDs{
 			Storage: dialect.RetSub, HasStorage: true,
 			Return: dialect.RetSub, HasReturn: true,
@@ -80,16 +79,16 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 	case f.ExactOK:
 		row, _ := dialect.CarrierOf(f.ExactCarrier)
 		out := ir.TypeRef{
-			Class:         ir.TypeScalar,
 			Carrier:       f.ExactCarrier,
 			Scalar:        row.Scalar,
 			ColorCarrier:  f.ExactCarrier == dialect.BuiltinColor,
 			ScalarCarrier: f.ExactCarrier,
+			Payload:       &ir.ScalarTypePayload{},
 		}
 		return l.stampIDs(out, h)
 	case f.NamedOK:
 		target := f.Named
-		out := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: target, Name: target.Name}}
+		out := ir.TypeRef{Payload: &ir.NamedTypePayload{Symbol: target, Name: target.Name}}
 		if f.CarrierOK {
 			out.ScalarCarrier = f.Carrier
 			if row, ok2 := dialect.CarrierOf(f.Carrier); ok2 {
@@ -105,7 +104,7 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 		return l.convertGeneric(h, span, f.Family, f.Children)
 	case f.Func != nil:
 		p := f.Func
-		out := ir.TypeRef{Class: ir.TypeFunc}
+		out := ir.TypeRef{}
 		ft := &ir.FuncTypeRef{Async: p.Async}
 		for _, prm := range p.Params {
 			pt := l.convertType(prm.Type, span)
@@ -128,7 +127,7 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 }
 
 func (l *lowerer) convertGeneric(h sema.TypeHandle, span contract.Span, fam ir.GenericFamily, args []sema.TypeHandle) ir.TypeRef {
-	out := ir.TypeRef{Class: ir.TypeGeneric}
+	out := ir.TypeRef{}
 	gp := &ir.GenericPayload{Family: fam}
 	for _, a := range args {
 		gp.Args = append(gp.Args, l.convertType(a, span))
@@ -195,7 +194,7 @@ func (l *lowerer) convertAlias(e ast.AliasExpr, site string) ir.TypeRef {
 		for i, sub := range []ast.AliasExpr{a.Left, a.Right} {
 			cs := site + "/" + strconv.Itoa(i)
 			ct := l.convertAlias(sub, cs)
-			if ct.Class == ir.TypeAlias {
+			if _, isAlias := ct.Payload.(*ir.AliasPayload); isAlias {
 				if ap, ok := ct.Payload.(*ir.AliasPayload); ok {
 					ap.ChildID = l.reg.AliasChildID(cs)
 					ap.HasChildID = ap.ChildID != 0
@@ -204,7 +203,6 @@ func (l *lowerer) convertAlias(e ast.AliasExpr, site string) ir.TypeRef {
 			alts[i] = ct
 		}
 		return ir.TypeRef{
-			Class: ir.TypeAlias,
 			// Alias roots carry no handle; emit's alias branch
 			// projected them to object (0) — stamp that here
 			// with presence bits (0 is a valid pin).

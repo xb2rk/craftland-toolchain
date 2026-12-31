@@ -464,7 +464,6 @@ func TestEmitAssemblyEnumCarrierPins(t *testing.T) {
 
 func genRefForTest(fam ir.GenericFamily, id dialect.ID, args ...ir.TypeRef) ir.TypeRef {
 	return ir.TypeRef{
-		Class:   ir.TypeGeneric,
 		Payload: &ir.GenericPayload{Family: fam, Args: args},
 		IDs:     ir.TypeIDs{Storage: id, HasStorage: true, Declared: id, HasDeclared: true, Return: id, HasReturn: true},
 	}
@@ -590,7 +589,7 @@ func TestEmitAssemblyAliasLeafProjections(t *testing.T) {
 	intT := scalar(dialect.BuiltinInt)
 	named := func(origin sema.Origin, kind sema.Kind, name string, storage, declared dialect.ID) ir.TypeRef {
 		return ir.TypeRef{
-			Class:   ir.TypeNamed,
+			
 			Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Module: sema.Module{Origin: origin, Path: "Assets/Types.fcc"}, Kind: kind, Name: name}, Name: name},
 			IDs:     ir.TypeIDs{Storage: storage, HasStorage: true, Declared: declared, HasDeclared: true},
 		}

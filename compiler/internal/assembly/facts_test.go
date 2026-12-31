@@ -196,7 +196,7 @@ func TestDeriveFactsElementsMerge(t *testing.T) {
 func TestDeriveFactsWalksAllShapes(t *testing.T) {
 	lit := &ir.Expr{Payload: &ir.LiteralPayload{Text: "1", Value: dialect.IntLiteralOf(1)}}
 	ident := &ir.Expr{Payload: &ir.IdentPayload{Name: "x"}}
-	intT := ir.TypeRef{Class: ir.TypeScalar}
+	intT := ir.TypeRef{Payload: &ir.ScalarTypePayload{}}
 	block := &ir.Block{Stmts: []*ir.Stmt{{Payload: &ir.ReturnPayload{Value: lit}}}}
 	stmts := []*ir.Stmt{
 		{Payload: &ir.BlockPayload{Block: block}},
@@ -364,17 +364,17 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 		rankSym: rankID, compSym: compID,
 	}}
 	rankT := ir.TypeRef{
-		Class:   ir.TypeNamed,
+
 		Payload: &ir.NamedTypePayload{Symbol: rankSym, Name: "Rank"},
 		IDs:     ir.TypeIDs{Declared: rankID, HasDeclared: true},
 	}
 	listRankT := ir.TypeRef{
-		Class:   ir.TypeGeneric,
+
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{rankT}},
 	}
 	entityCompT := ir.TypeRef{
-		Class:   ir.TypeGeneric,
-		Payload: &ir.GenericPayload{Family: ir.FamilyEntity, Args: []ir.TypeRef{{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: compSym, Name: "Thing"}, IDs: ir.TypeIDs{Declared: compID, HasDeclared: true}}}},
+
+		Payload: &ir.GenericPayload{Family: ir.FamilyEntity, Args: []ir.TypeRef{{Payload: &ir.NamedTypePayload{Symbol: compSym, Name: "Thing"}, IDs: ir.TypeIDs{Declared: compID, HasDeclared: true}}}},
 	}
 	enumVal := func() *ir.Expr {
 		return &ir.Expr{
@@ -394,7 +394,7 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 		}
 	}
 	compT := ir.TypeRef{
-		Class:   ir.TypeNamed,
+
 		Payload: &ir.NamedTypePayload{Symbol: compSym, Name: "Thing"},
 		IDs:     ir.TypeIDs{Declared: compID, HasDeclared: true},
 	}
@@ -425,7 +425,7 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 			}},
 		}})), true, true, rankID},
 		{"LocalEnumCast", mkFile("D", graph("D", nil, []ir.Func{{
-			Name: "Run", Params: []ir.Param{{Name: "o", Type: ir.TypeRef{Class: ir.TypeScalar}}},
+			Name: "Run", Params: []ir.Param{{Name: "o", Type: ir.TypeRef{Payload: &ir.ScalarTypePayload{}}}},
 			Body: &ir.Block{Stmts: []*ir.Stmt{
 				{Payload: &ir.VarDeclPayload{Name: "v", Declared: &rankT, Init: &ir.Expr{
 					Type: rankT, HasType: true,

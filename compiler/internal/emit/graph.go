@@ -71,7 +71,7 @@ func fieldTypeOf(fld *ir.Field) ir.TypeRef {
 	if fld.Init != nil && fld.Init.HasType {
 		return fld.Init.Type
 	}
-	return ir.TypeRef{Class: ir.TypeUnknown}
+	return ir.TypeRef{}
 }
 
 // omitVarDefZero reports whether a no-initializer field of

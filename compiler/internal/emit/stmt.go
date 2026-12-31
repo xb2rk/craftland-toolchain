@@ -119,7 +119,7 @@ func (b *builder) emitVarDecl(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 	if pos == "" {
 		pos = b.posString(s.Span)
 	}
-	slotType := ir.TypeRef{Class: ir.TypeUnknown}
+	slotType := ir.TypeRef{}
 	if p.Declared != nil {
 		slotType = *p.Declared
 	} else if p.Init != nil {

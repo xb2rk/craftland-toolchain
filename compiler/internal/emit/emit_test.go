@@ -22,7 +22,7 @@ func sp(line, col int) contract.Span {
 
 func scalar(c dialect.BuiltinType) ir.TypeRef {
 	row, _ := dialect.CarrierOf(c)
-	out := ir.TypeRef{Class: ir.TypeScalar, Carrier: c, Scalar: row.Scalar}
+	out := ir.TypeRef{Carrier: c, Scalar: row.Scalar, Payload: &ir.ScalarTypePayload{}}
 	// Hand-built IR must carry the stamp lower would write:
 	// scalar pin in all three projections.
 	if row.HasPin {
@@ -261,14 +261,14 @@ func TestEmitCollectionZeroValues(t *testing.T) {
 	intT := intType()
 	strT := scalar(dialect.BuiltinString)
 	mapT := ir.TypeRef{
-		Class: ir.TypeGeneric,
-		IDs:   ir.TypeIDs{Storage: dialect.ID(dialect.AssemblyFamilyMap), HasStorage: true},
+
+		IDs: ir.TypeIDs{Storage: dialect.ID(dialect.AssemblyFamilyMap), HasStorage: true},
 		Payload: &ir.GenericPayload{Family: ir.FamilyMap,
 			Args: []ir.TypeRef{strT, intT}},
 	}
 	listT := ir.TypeRef{
-		Class: ir.TypeGeneric,
-		IDs:   ir.TypeIDs{Storage: dialect.ID(dialect.AssemblyFamilyList), HasStorage: true},
+
+		IDs: ir.TypeIDs{Storage: dialect.ID(dialect.AssemblyFamilyList), HasStorage: true},
 		Payload: &ir.GenericPayload{Family: ir.FamilyList,
 			Args: []ir.TypeRef{intT}},
 	}
@@ -341,7 +341,7 @@ func TestEmitDefineZeroValues(t *testing.T) {
 			scalar = dialect.ScalarString
 		}
 		return ir.TypeRef{
-			Class:         ir.TypeNamed,
+
 			Scalar:        scalar,
 			ScalarCarrier: carrier,
 			Payload: &ir.NamedTypePayload{
@@ -497,7 +497,7 @@ func TestEmitTupleDeclaredDefaults(t *testing.T) {
 		}},
 	}
 	metaT := ir.TypeRef{
-		Class:   ir.TypeNamed,
+
 		Payload: &ir.NamedTypePayload{Symbol: sym, Name: "Meta"},
 		IDs:     ir.TypeIDs{Storage: 424242, HasStorage: true},
 	}
@@ -658,14 +658,14 @@ func TestEmitLiteralForms(t *testing.T) {
 func TestEmitStorageIDs(t *testing.T) {
 	intT := intType()
 	listT := ir.TypeRef{
-		Class: ir.TypeGeneric,
+
 		Payload: &ir.GenericPayload{
 			Family: ir.FamilyList,
 			Args:   []ir.TypeRef{intT},
 		},
 	}
 	entityT := ir.TypeRef{
-		Class:   ir.TypeGeneric,
+
 		Payload: &ir.GenericPayload{Family: ir.FamilyEntity},
 	}
 	mkFile := func(ret ir.TypeRef) []*ir.File {
