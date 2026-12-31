@@ -368,8 +368,8 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 	{
 		Rule: contract.Rule{
 			ID:     "op-arith-promote",
-			Why:    "arithmetic promotes exact numeric scalars BigFloat>float>Number>int64(compound only)>int; % rejects BigFloat; int64 rejects in expression mode",
-			Source: "bind/operators.go; stock probes I6P15-I6P21/I6P23, spec GRAMMAR §8.1",
+			Why:    "arithmetic promotes exact numeric scalars BigFloat>float>Number>int64(compound only)>int; % rejects BigFloat; int64 rejects in expression mode and paired with float even in compound mode",
+			Source: "bind/operators.go; stock probes I6P15-I6P21/I6P23/I6P46, spec GRAMMAR §8.1",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
 			if c.fam != famArith || !c.lc.numeric(c.allowInt64) || !c.rc.numeric(c.allowInt64) {
@@ -377,6 +377,13 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 			}
 			if c.op == ast.OpMod &&
 				(c.lc.exact == dialect.BuiltinBigFloat || c.rc.exact == dialect.BuiltinBigFloat) {
+				return TypeHandle{}, false
+			}
+			// Stock rejects the float/int64 pairing even
+			// in compound mode (float += int64 folds into
+			// the assignment check at the caller).
+			if (c.lc.exact == dialect.BuiltinInt64 && c.rc.exact == dialect.BuiltinFloat) ||
+				(c.rc.exact == dialect.BuiltinInt64 && c.lc.exact == dialect.BuiltinFloat) {
 				return TypeHandle{}, false
 			}
 			for _, rung := range arithRank {
@@ -489,6 +496,73 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 // the sema side; check_stmt consumes it.
 func isCompoundAssign(op ast.AssignOp) bool {
 	return op != ast.AssignOpEq
+}
+
+// Compound decision predicates for check_stmt: the checker
+// only consumes verdicts; every carrier/operator comparison
+// behind a compound diagnostic lives in this matrix
+// (archguard single-owner ratchet). Stock probes
+// 2026-12-31 (batch 4) pin each predicate.
+
+// CompoundEnumAcceptable reports the stock compound-mode
+// enum flow: an int-carrier enum value combines into an int
+// target or a same-enum target under arithmetic compound
+// assignment (expression-mode enum arithmetic still rejects).
+func (r *Registry) CompoundEnumAcceptable(op ast.BinaryOp, vv CastValue, targetT TypeHandle) bool {
+	if binaryOpFamily[op] != famArith {
+		return false
+	}
+	id, isNamed := namedTarget(vv.Type)
+	if !isNamed || id.Kind != KindEnum {
+		return false
+	}
+	carrier, ok := r.ScalarCarrier(vv.Type)
+	if !ok || carrier != dialect.BuiltinInt {
+		return false
+	}
+	if tc, ok := scalarCarrierOf(targetT); ok && tc == dialect.BuiltinInt {
+		return true
+	}
+	if tid, isNamed := namedTarget(targetT); isNamed && tid == id {
+		return true
+	}
+	return false
+}
+
+// IsBigFloatType reports whether t resolves (through
+// named/define chains) to the BigFloat carrier.
+func (r *Registry) IsBigFloatType(t TypeHandle) bool {
+	carrier, ok := r.ScalarCarrier(t)
+	return ok && carrier == dialect.BuiltinBigFloat
+}
+
+// CompoundModOnBigFloatTarget reports the compound-only
+// BigFloat % folding (expression mode stays
+// NonNumericForArithmetic).
+func (r *Registry) CompoundModOnBigFloatTarget(op ast.BinaryOp, targetT TypeHandle) bool {
+	return op == ast.OpMod && r.IsBigFloatType(targetT)
+}
+
+// CompoundTargetScalarOrEnum reports whether a compound
+// target is a scalar or enum type: only for those does a
+// value that does not fit the target fold into the
+// assignment check — tuple/entity/list targets report the
+// operator error instead.
+func CompoundTargetScalarOrEnum(t TypeHandle) bool {
+	if _, ok := scalarCarrierOf(t); ok {
+		return true
+	}
+	id, isNamed := namedTarget(t)
+	return isNamed && id.Kind == KindEnum
+}
+
+// IndexedStringElementRejectsOp reports the indexed-compound
+// exception: string elements under non-+ operators report
+// the operator error instead of folding into the assignment
+// check.
+func (r *Registry) IndexedStringElementRejectsOp(targetT TypeHandle, op ast.BinaryOp) bool {
+	carrier, ok := r.ScalarCarrier(targetT)
+	return ok && carrier == dialect.BuiltinString && op != ast.OpAdd
 }
 
 // compoundWantOK is the graph-field compound gate (assign.go):

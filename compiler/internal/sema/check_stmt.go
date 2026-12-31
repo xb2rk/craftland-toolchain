@@ -1,6 +1,8 @@
 package sema
 
 import (
+	"slices"
+
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
@@ -409,6 +411,25 @@ func (c *checker) targetDisplay(e ast.Expr) string {
 	return c.typeNameOf(c.valueOf(e))
 }
 
+// indexKeyMismatch reports whether an indexed target's key
+// already produced the bracket-anchored assignment
+// diagnostic in the index check, so the assignment check
+// must not cascade a second one.
+func (c *checker) indexKeyMismatch(idx *ast.IndexExpr) bool {
+	if idx == nil {
+		return false
+	}
+	_, keyType, _, ok := c.reg.Decompose(c.valueOf(idx.Object).Type)
+	if !ok {
+		return false
+	}
+	kv := c.valueOf(idx.Index)
+	if !kv.Type.Valid() && kv.Form.Kind != FormNil {
+		return false
+	}
+	return !c.reg.CompatibleValue(keyType, kv, AssignCompat(false))
+}
+
 // assignableTargetShape reports whether an assignment
 // target is a supported writable shape (identifier, member,
 // or index — parenthesized targets are NOT supported, stock
@@ -460,15 +481,24 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		if !targetT.Valid() && !editor {
 			return
 		}
-		if !c.reg.CompatibleValue(targetT, vv, GraphFieldCompat(op, compound, editor)) {
-			c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
+		// Non-editor compound graph-field writes share the
+		// compound categorization below with local targets
+		// (stock probes 2026-12-31: string -= is the
+		// operator error, enum += enum accepts); plain and
+		// editor writes go through the write-mode core.
+		if !compound || editor {
+			if !c.reg.CompatibleValue(targetT, vv, GraphFieldCompat(op, compound, editor)) {
+				c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
+			}
+			return
 		}
-		return
 	}
 	if !isCompoundAssign(st.Op) {
+		idxTarget, _ := st.Target.(*ast.IndexExpr)
 		if targetT.Valid() && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+			!c.indexKeyMismatch(idxTarget) &&
 			!c.reg.CompatibleValue(targetT, vv, AssignCompat(false)) {
-			c.diag(RuleSemaAssignMismatch, st.Value.Span(), "cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
+			c.diag(RuleSemaAssignMismatch, st.Target.Span(), "cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 		}
 		return
 	}
@@ -485,8 +515,15 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 	if idx, isIndex := st.Target.(*ast.IndexExpr); isIndex {
 		// IndexedCompoundOK decomposes the base collection;
 		// tv.Type is the index-read element type, not the base.
-		if !c.reg.IndexedCompoundOK(c.valueOf(idx.Object).Type, c.valueOf(idx.Index), vv, op) {
-			c.diag(RuleSemaOperandInvalid, st.Span(), "indexed compound update invalid: '%s' on element %s and value %s", binaryOpText(op), c.typeName(targetT), c.typeNameOf(vv))
+		if !c.reg.IndexedCompoundOK(c.valueOf(idx.Object).Type, c.valueOf(idx.Index), vv, op) && targetT.Valid() && !c.indexKeyMismatch(idx) {
+			// Stock folds indexed compound failures into
+			// the assignment check, except string elements
+			// under non-+ operators (operator error).
+			if c.reg.IndexedStringElementRejectsOp(targetT, op) {
+				c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: arithmetic ('%s' on %s and %s)", binaryOpText(op), c.typeName(targetT), c.typeNameOf(vv))
+			} else {
+				c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeNameOf(vv), c.typeName(targetT))
+			}
 		}
 		if needsTempShape(idx.Object) || needsTempShape(idx.Index) {
 			if r, ok := c.res.ByNode[st]; ok {
@@ -496,15 +533,40 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		}
 		return
 	}
+	// Vector targets reject arithmetic compound updates in
+	// stock (NonNumericForArithmetic) even where the vector
+	// ABI would type the binary expression.
+	if binaryOpFamily[op] == famArith {
+		if carrier, ok := c.reg.ScalarCarrier(targetT); ok && slices.Contains(vectorCarriers, carrier) {
+			c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: arithmetic ('%s' on %s and %s)", binaryOpText(op), c.typeNameOf(tv), c.typeNameOf(vv))
+			return
+		}
+	}
 	res, ok := c.reg.BinaryResultMode(op, tv, vv, true)
 	if !ok {
 		cat := binaryInvalidCategory(op, classifyOpnd(c.reg, tv), classifyOpnd(c.reg, vv))
-		if cat == "bitwise" {
+		switch {
+		case cat == "bitwise":
 			// Stock folds bitwise/shift compound failures
 			// into the assignment check (result type int
 			// vs the target type).
 			c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result int, target %s", c.typeName(targetT))
-		} else {
+		case c.reg.CompoundEnumAcceptable(op, vv, targetT):
+			// Int-carrier enum values flow into int (or
+			// same-enum) targets under arithmetic compound
+			// assignment in stock.
+			return
+		case c.reg.CompoundModOnBigFloatTarget(op, targetT):
+			// % on a BigFloat target folds into the
+			// assignment check in stock compound mode
+			// (expression mode stays NonNumeric).
+			c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result int, target %s", c.typeName(targetT))
+		case targetT.Valid() && CompoundTargetScalarOrEnum(targetT) && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+			!c.reg.CompatibleValue(targetT, vv, AssignCompat(false)):
+			// The value itself does not fit the target:
+			// stock reports the assignment, not the operator.
+			c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeNameOf(vv), c.typeName(targetT))
+		default:
 			c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", cat, binaryOpText(op), c.typeNameOf(tv), c.typeNameOf(vv))
 		}
 		return

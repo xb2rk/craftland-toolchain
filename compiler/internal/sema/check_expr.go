@@ -211,6 +211,24 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		c.checkExpr(v.Index)
 		res, ok := c.reg.IndexReadType(objT, c.valueOf(v.Index))
 		if !ok {
+			// Stock folds a wrong key type into the
+			// assignment check at the bracket, in every
+			// context (read, var-init, plain and compound
+			// assignment); the element type still flows so
+			// downstream checks do not cascade.
+			if _, keyType, elem, decompOK := c.reg.Decompose(objT); decompOK {
+				kv := c.valueOf(v.Index)
+				if (kv.Type.Valid() || kv.Form.Kind == FormNil) &&
+					!c.reg.CompatibleValue(keyType, kv, AssignCompat(false)) {
+					span := v.BracketSpan
+					if span.StartLine == 0 {
+						span = v.Span()
+					}
+					c.diag(RuleSemaAssignMismatch, span, "index key does not fit expected type %s: actual %s", c.typeName(keyType), c.typeNameOf(kv))
+					c.recordType(v, elem)
+					return elem
+				}
+			}
 			c.diag(RuleSemaOperandInvalid, v.Span(), "index read invalid: cannot index %s with %s", c.typeName(objT), c.typeNameOf(c.valueOf(v.Index)))
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
