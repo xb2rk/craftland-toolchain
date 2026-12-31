@@ -46,6 +46,12 @@ type Lexer struct {
 	// nlsemi is true when the previous emitted token is EOS-capable (GRAMMAR §2.7).
 	nlsemi bool
 
+	// numErrSeen caps malformed-number diagnostics at the
+	// first per file: stock's scanner aborts at the first
+	// bad number (probes I4P1/I4P3 report one span although
+	// later lines carry more bad spellings).
+	numErrSeen bool
+
 	toks  []Token
 	diags []contract.Diagnostic
 }
@@ -323,13 +329,16 @@ func (l *Lexer) lexNumberOrDot() {
 	if l.peek(0) == 'i' {
 		l.i++
 		l.col++
+		l.validateUnderscores(start, startLine, startCol, isDigit)
 		l.emitToken(ImagLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 		return
 	}
+	l.validateUnderscores(start, startLine, startCol, isDigit)
 	if isFloat {
 		l.emitToken(FloatLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 		return
 	}
+	l.validateLeadingZeroOctal(start, startLine, startCol)
 	l.emitToken(IntLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 }
 
@@ -353,6 +362,15 @@ func (l *Lexer) lexPrefixedInt(start, startLine, startCol int) {
 		l.i++
 		l.col++
 	}
+	digit := isDigit
+	switch prefix {
+	case 'b', 'B':
+		digit = func(b byte) bool { return b == '0' || b == '1' }
+	case 'o', 'O':
+		digit = func(b byte) bool { return b >= '0' && b <= '7' }
+	case 'x', 'X':
+		digit = isHex
+	}
 	// hex float? 0x.. . .. p..
 	if (prefix == 'x' || prefix == 'X') && (l.peek(0) == '.' || l.peek(0) == 'p' || l.peek(0) == 'P') {
 		if l.peek(0) == '.' {
@@ -375,18 +393,22 @@ func (l *Lexer) lexPrefixedInt(start, startLine, startCol int) {
 		if l.peek(0) == 'i' {
 			l.i++
 			l.col++
+			l.validateUnderscores(start, startLine, startCol, digit)
 			l.emitToken(ImagLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 			return
 		}
+		l.validateUnderscores(start, startLine, startCol, digit)
 		l.emitToken(FloatLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 		return
 	}
 	if l.peek(0) == 'i' {
 		l.i++
 		l.col++
+		l.validateUnderscores(start, startLine, startCol, digit)
 		l.emitToken(ImagLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 		return
 	}
+	l.validateUnderscores(start, startLine, startCol, digit)
 	l.emitToken(IntLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 }
 
@@ -407,10 +429,61 @@ func (l *Lexer) lexFloatFromDot(start, startLine, startCol int) {
 	if l.peek(0) == 'i' {
 		l.i++
 		l.col++
+		l.validateUnderscores(start, startLine, startCol, isDigit)
 		l.emitToken(ImagLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
 		return
 	}
+	l.validateUnderscores(start, startLine, startCol, isDigit)
 	l.emitToken(FloatLit, start, l.i, startLine, startCol, string(l.src[start:l.i]))
+}
+
+// validateUnderscores reports the first underscore in the
+// just-scanned number token that is not between two digits:
+// stock's number grammar accepts single underscores only
+// between digits (probe I4P3: 1__000, 100_ and 0x_10 all
+// reject at the first offending underscore).
+func (l *Lexer) validateUnderscores(start, startLine, startCol int, digit func(byte) bool) {
+	if l.numErrSeen {
+		return
+	}
+	for off := start; off < l.i; off++ {
+		if l.src[off] != chUnderscore {
+			continue
+		}
+		if off == start || !digit(l.src[off-1]) || off+1 >= l.i || !digit(l.src[off+1]) {
+			l.numberDiag(l.span(off, off+1, startLine, startCol+(off-start)), "invalid underscore in numeric literal")
+			return
+		}
+	}
+}
+
+// validateLeadingZeroOctal reports the first 8/9 digit in a
+// leading-zero integer token: stock lexes such spellings as
+// legacy octal (0123 = 83, probe I4P15) and rejects 8/9 at
+// the digit (probe I4P1: 08 fails at the 8). Floats never
+// reach here (a '.' or exponent makes the token decimal).
+func (l *Lexer) validateLeadingZeroOctal(start, startLine, startCol int) {
+	if l.numErrSeen {
+		return
+	}
+	text := l.src[start:l.i]
+	if len(text) <= 1 || text[0] != '0' || !isDigit(text[1]) {
+		return
+	}
+	for off := 1; off < len(text); off++ {
+		if text[off] == '8' || text[off] == '9' {
+			l.numberDiag(l.span(start+off, start+off+1, startLine, startCol+off), "invalid digit in leading-zero integer literal")
+			return
+		}
+	}
+}
+
+func (l *Lexer) numberDiag(span contract.Span, msg string) {
+	if l.numErrSeen {
+		return
+	}
+	l.numErrSeen = true
+	l.errorSpan(span, msg)
 }
 
 func (l *Lexer) scanDigits() {

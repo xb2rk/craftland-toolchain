@@ -91,6 +91,24 @@ func GraphFieldCompat(external bool) CompatCtx {
 	return CompatCtx{Kind: CompatGraphField, External: external}
 }
 
+// literalOutsideInt32Range reports an integer literal in
+// int64 form written to an int-carrier target outside the
+// int32 range: the int carrier is 32-bit in stock, so the
+// write mismatches at the target (probes I4P6, 2026-12-31
+// int-range probes) even though the literal itself parses.
+// Int64/BigFloat/Number targets are unaffected.
+func literalOutsideInt32Range(want TypeHandle, arg CastValue, r *Registry) bool {
+	if arg.Form.Kind != FormLiteral || arg.Form.Literal.Kind != dialect.LitInt {
+		return false
+	}
+	n, ok := arg.Form.Literal.Int64()
+	if !ok || (n >= -2147483648 && n <= 2147483647) {
+		return false
+	}
+	car, ok := r.ScalarCarrier(want)
+	return ok && car == dialect.BuiltinInt
+}
+
 // compatibleValue reports whether arg may be written to want
 // under ctx. Single owner for write-site compatibility (F).
 // Plain assigns and plain graph-field writes share one
@@ -100,6 +118,9 @@ func GraphFieldCompat(external bool) CompatCtx {
 // rules have no plain-write equivalent.
 func (r *Registry) compatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx) bool {
 	if ctx.Kind == CompatGraphField && ctx.External {
+		return false
+	}
+	if literalOutsideInt32Range(want, arg, r) {
 		return false
 	}
 	switch ctx.Kind {

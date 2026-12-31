@@ -41,6 +41,7 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 		c.diag(RuleSemaUnhandled, dec.Span(), "[element] is only valid on enum declarations")
 	}
 	c.graph = g
+	c.litErrSeen = false
 	c.fields = map[string]fieldInfo{}
 	// Platform context is the enclosing graph's decorator
 	// platform: call/property points
@@ -208,6 +209,7 @@ func (c *checker) checkGraphMemberDuplicates(g *ast.GraphDecl) {
 }
 
 func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
+	c.litErrSeen = false
 	sig := c.resolveSignature(fn.Sig, fn.Async)
 	c.res.Sigs[fn] = sig
 	c.pushScope()

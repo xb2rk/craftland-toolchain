@@ -208,6 +208,9 @@ func (r *Registry) resolveImport(from Module, im *ast.ImportDecl) Module {
 			if m := (Module{Origin: OriginProject, Path: p}); r.modules[m] {
 				return m
 			}
+			if m, ok := r.moduleByFoldedPath(OriginProject, p); ok {
+				return m
+			}
 		}
 	}
 	if target == pathBase(target) {
@@ -217,8 +220,34 @@ func (r *Registry) resolveImport(from Module, im *ast.ImportDecl) Module {
 		if m := (Module{Origin: OriginBuiltin, Path: target}); r.modules[m] {
 			return m
 		}
+		if m, ok := r.moduleByFoldedPath(OriginEditor, target); ok {
+			return m
+		}
+		if m, ok := r.moduleByFoldedPath(OriginBuiltin, target); ok {
+			return m
+		}
 	}
 	return Module{}
+}
+
+// moduleByFoldedPath resolves a module path case-insensitively
+// when exactly one indexed module folds to it: stock runs on
+// case-insensitive filesystems and accepts `./PEER.fcg`
+// against Peer.fcg (v1corpus_casepaths probe). Ambiguous
+// folds (two files differing only by case) stay unresolved
+// rather than guessing.
+func (r *Registry) moduleByFoldedPath(origin Origin, p string) (Module, bool) {
+	var found Module
+	count := 0
+	for m := range r.modules {
+		if m.Origin == origin && strings.EqualFold(m.Path, p) {
+			found, count = m, count+1
+		}
+	}
+	if count == 1 {
+		return found, true
+	}
+	return Module{}, false
 }
 
 func unquoteImportPath(raw string) string {

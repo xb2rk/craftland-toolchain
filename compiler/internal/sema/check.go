@@ -55,6 +55,13 @@ type checker struct {
 	// them into the current scope before the body is checked.
 	outputs  *OutputBuffer
 	deferOut int
+	// litErrSeen caps uncompilable-literal diagnostics at
+	// the first per function (reset in checkGraph and
+	// checkFuncDecl): stock's binder aborts the function
+	// at the first uncompilable literal, so later bad
+	// spellings in the same body never report (probes
+	// I4P12/I4P18).
+	litErrSeen bool
 	// graphs resolves cross-graph field types (declared, then
 	// memoized on-demand inference via inferGraphField).
 	graphs *GraphResolver
@@ -168,6 +175,7 @@ const (
 	DiagKindLocString       contract.DiagKind = "locstring"
 	DiagKindVectorLiteral   contract.DiagKind = "vector_literal"
 	DiagKindListLiteral     contract.DiagKind = "list_literal"
+	DiagKindGenericMismatch contract.DiagKind = "generic_mismatch"
 	DiagKindMapLiteral      contract.DiagKind = "map_literal"
 	DiagKindTupleField      contract.DiagKind = "tuple_field"
 	DiagKindTuplePlan       contract.DiagKind = "tuple_plan"
@@ -223,6 +231,17 @@ func (c *checker) diag(rule contract.RuleID, span contract.Span, format string, 
 // presentation layer maps (rule, kind) to stock codes.
 func (c *checker) diagk(rule contract.RuleID, kind contract.DiagKind, span contract.Span, format string, args ...any) {
 	c.bag.ErrorKind(rule, kind, contract.PhaseSema, span, format, args...)
+}
+
+// diagUncompilable reports an uncompilable literal at
+// bind, at most once per function (litErrSeen): stock's
+// binder aborts the function at the first bad spelling.
+func (c *checker) diagUncompilable(span contract.Span, msg string) {
+	if c.litErrSeen {
+		return
+	}
+	c.litErrSeen = true
+	c.diagk(RuleSemaOperandInvalid, DiagKindUncompilable, span, "%s", msg)
 }
 
 func (c *checker) record(n ast.Node, r Resolved) {

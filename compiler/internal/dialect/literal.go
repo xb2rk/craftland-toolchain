@@ -171,6 +171,35 @@ func (v LiteralValue) Int64() (int64, bool) {
 	return 0, false
 }
 
+// UncompilableFor reports whether this spelling cannot be
+// represented in the target carrier's literal form — the
+// single representability verdict every stage consumes
+// (stock Error_UncompilableValue family, probes I4P*):
+// BigFloat targets take only exact decimal parts (plain
+// decimal ints/floats), every other numeric target takes
+// the parsed int64/float64 form, colors take the four
+// legal hex lengths, and imaginary spellings never
+// compile. String/bool/nil spellings always represent.
+func (v LiteralValue) UncompilableFor(carrier BuiltinType) bool {
+	switch lit := v.Lit.(type) {
+	case *IntLit:
+		if carrier == BuiltinBigFloat {
+			return !lit.DecOK
+		}
+		return !lit.I64OK
+	case *FloatLit:
+		if carrier == BuiltinBigFloat {
+			return !lit.DecOK
+		}
+		return !lit.F64OK
+	case *ColorLit:
+		return !lit.ColorOK
+	case *ImagLit:
+		return true
+	}
+	return false
+}
+
 // Float64 returns the float64 payload when the value is a
 // representable LitFloat.
 func (v LiteralValue) Float64() (float64, bool) {

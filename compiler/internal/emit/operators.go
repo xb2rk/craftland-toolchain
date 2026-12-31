@@ -262,12 +262,46 @@ func (b *builder) emitVectorBinary(span contract.Span, spec dialect.VectorABI, i
 	return funcVal(m), true
 }
 
+// emitVectorDiv encodes vector/scalar and scalar/vector
+// division as stock does (probes 2026-12-31, seed I6P42):
+// one scalar Arithmetic reciprocal (1/x) feeding the Mul
+// scale intrinsic, vector operand first either way. It
+// reports false when neither side is a Vector2/Vector3
+// carrier with a numeric scalar opposite, leaving the
+// scalar operator table to decide.
+func (b *builder) emitVectorDiv(fc *fnCtx, span contract.Span, l, r *wire.Msg, lTyp, rTyp ir.TypeRef) (*wire.Msg, bool) {
+	lc, rc := carrierOf(lTyp), carrierOf(rTyp)
+	reciprocal := func(scalarMsg *wire.Msg, scalarTyp ir.TypeRef) *wire.Msg {
+		one := scalarType(dialect.BuiltinFloat)
+		return b.emitBinaryValues(fc, span, span, ir.OpDiv, wire.VarValueFloat(1), scalarMsg, one, scalarTyp, one)
+	}
+	if spec, ok := dialect.VectorABISpec(lc); ok && lc != dialect.BuiltinUnknown {
+		if row, ok2 := dialect.CarrierOf(rc); ok2 && row.Numeric {
+			if iname, has := spec.BinaryByToken("*"); has {
+				return b.emitVectorBinary(span, spec, iname, l, reciprocal(r, rTyp), lTyp)
+			}
+		}
+	}
+	if spec, ok := dialect.VectorABISpec(rc); ok && rc != dialect.BuiltinUnknown {
+		if row, ok2 := dialect.CarrierOf(lc); ok2 && row.Numeric {
+			if iname, has := spec.BinaryByToken("*"); has {
+				return b.emitVectorBinary(span, spec, iname, r, reciprocal(l, lTyp), rTyp)
+			}
+		}
+	}
+	return nil, false
+}
+
 // emitBinaryValues shapes one binary caller from pre-lowered
 // operands: vector intrinsics first, then string concat, then
 // the operator table (compare/arithmetic [l, sel, r];
 // bitwise [l, r, sel] with f1 at the left operand).
 func (b *builder) emitBinaryValues(fc *fnCtx, span, leftPos contract.Span, op ir.BinaryOp, l, r *wire.Msg, lTyp, rTyp, resultType ir.TypeRef) *wire.Msg {
-	_ = fc
+	if op == ir.OpDiv {
+		if msg, ok := b.emitVectorDiv(fc, span, l, r, lTyp, rTyp); ok {
+			return msg
+		}
+	}
 	if tok, isVecOp := vectorToken(op); isVecOp {
 		lc, rc := carrierOf(lTyp), carrierOf(rTyp)
 		if spec, ok := dialect.VectorABISpec(lc); ok && lc == rc && lc != dialect.BuiltinUnknown {

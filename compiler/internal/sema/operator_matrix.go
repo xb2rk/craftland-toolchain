@@ -232,16 +232,28 @@ type binOpCtx struct {
 // vectorBinaryTry is the body of the op-vector-abi row:
 // bindVectorOperator over the ABI name tables in vector.go.
 // `*` scales by a number scalar on either side; `+`/`-`/`*`
-// between same-carrier vectors use the intrinsic. Quaternion
-// has no binary ABI. Failure does not decide — the scalar rows
-// still run, which is why equality/concat typecheck on vector
-// operands.
+// between same-carrier vectors use the intrinsic. `/` by a
+// number scalar on either side scales by the reciprocal
+// (stock probes 2026-12-31: Vector3/float, float/Vector3 and
+// Vector3/int accept; vector/vector and Quaternion/float
+// reject). Quaternion has no binary ABI. Failure does not
+// decide — the scalar rows still run, which is why
+// equality/concat typecheck on vector operands.
 func vectorBinaryTry(c binOpCtx) (TypeHandle, bool) {
 	if c.op == ast.OpMul && numberScalar(c.left.Type) {
 		if spec, ok := dialect.VectorABISpec(c.rc.ExactCarrier); ok {
 			if _, ok := spec.BinaryByToken(binaryToken(c.op)); ok {
 				return c.right.Type, true
 			}
+		}
+		return TypeHandle{}, false
+	}
+	if c.op == ast.OpDiv {
+		if _, ok := dialect.VectorABISpec(c.lc.ExactCarrier); ok && numberScalar(c.right.Type) {
+			return c.left.Type, true
+		}
+		if _, ok := dialect.VectorABISpec(c.rc.ExactCarrier); ok && numberScalar(c.left.Type) {
+			return c.right.Type, true
 		}
 		return TypeHandle{}, false
 	}
@@ -271,7 +283,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 	{
 		Rule: contract.Rule{
 			ID:     "op-vector-abi",
-			Why:    "vector operands try the Math.fcc ABI first (+/- same carrier, * scalar scale either side); failure falls through to the scalar rows",
+			Why:    "vector operands try the Math.fcc ABI first (+/- same carrier, * scalar scale either side, / scalar either side scaled by the reciprocal); failure falls through to the scalar rows",
 			Source: "bindVectorOperator; stock probes I6P11/I6P38-I6P44, S007_vector",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {

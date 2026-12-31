@@ -18,7 +18,7 @@ func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) CastVal
 	// members). Diagnose but keep the string carrier so
 	// checking continues without cascading mismatches.
 	if v.Kind == ast.LitRune {
-		c.diagk(RuleSemaOperandInvalid, DiagKindUncompilable, v.Span(), "uncompilable rune literal")
+		c.diagUncompilable(v.Span(), "uncompilable rune literal")
 	}
 	carrier := literalCarrier(v.Kind)
 	t := ScalarType(carrier)
@@ -29,6 +29,24 @@ func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) CastVal
 			if v.Kind == ast.LitInt || v.Kind == ast.LitFloat {
 				t = ScalarType(dialect.BuiltinBigFloat)
 			}
+		}
+	}
+	// Representability is decided here, once, from the
+	// frontend-parsed value (dialect.LiteralValue): a
+	// spelling its target carrier cannot represent is
+	// Error_UncompilableValue at bind (probes I4P6/I4P7/
+	// I4P9/I4P11/I4P13/I4P18), never an emit-stage cascade.
+	// The literal keeps its classified type so downstream
+	// checks do not pile mismatches onto it.
+	if v.Kind != ast.LitRune {
+		car := carrier
+		if expected != nil && expected.Valid() {
+			if ec, ok := c.reg.ScalarCarrier(*expected); ok {
+				car = ec
+			}
+		}
+		if v.Value.UncompilableFor(car) {
+			c.diagUncompilable(v.Span(), "uncompilable literal")
 		}
 	}
 	c.recordType(v, t)
@@ -84,10 +102,20 @@ func (c *checker) checkListLit(v *ast.ListLitExpr, expected *TypeHandle) TypeHan
 	}
 	var vals []CastValue
 	for _, e := range v.Elems {
+		var val CastValue
 		if elemExp != nil {
-			vals = append(vals, c.checkExprExpectedFull(e, *elemExp))
+			val = c.checkExprExpectedFull(e, *elemExp)
 		} else {
-			vals = append(vals, c.checkExprFull(e))
+			val = c.checkExprFull(e)
+		}
+		vals = append(vals, val)
+		// Declared List<T>: stock validates each element
+		// against T in container mode and reports
+		// GenericMissmatch at the element (probes
+		// v1carrier_DifferentEnum/ScalarWidth/Sibling).
+		if hasDeclared && elemExp != nil && val.Type.Valid() &&
+			!c.reg.compatibleValue(*elemExp, val, AssignCompat(true)) {
+			c.diagk(RuleSemaOperandInvalid, DiagKindGenericMismatch, e.Span(), "list element does not fit %s", c.typeName(*elemExp))
 		}
 	}
 	var result TypeHandle
@@ -152,6 +180,19 @@ func (c *checker) checkMapLit(v *ast.MapLitExpr, expected *TypeHandle) TypeHandl
 			vv = c.checkExprFull(it.Value)
 		}
 		entries = append(entries, [2]CastValue{kv, vv})
+		// Declared Map<K,V>: keys and values validate
+		// against K/V in container mode (stock
+		// GenericMissmatch at the offending part).
+		if hasDeclared {
+			if keyExp != nil && kv.Type.Valid() &&
+				!c.reg.compatibleValue(*keyExp, kv, AssignCompat(true)) {
+				c.diagk(RuleSemaOperandInvalid, DiagKindGenericMismatch, it.Key.Span(), "map key does not fit %s", c.typeName(*keyExp))
+			}
+			if elemExp != nil && vv.Type.Valid() &&
+				!c.reg.compatibleValue(*elemExp, vv, AssignCompat(true)) {
+				c.diagk(RuleSemaOperandInvalid, DiagKindGenericMismatch, it.Value.Span(), "map value does not fit %s", c.typeName(*elemExp))
+			}
+		}
 	}
 	var result TypeHandle
 	if hasDeclared {

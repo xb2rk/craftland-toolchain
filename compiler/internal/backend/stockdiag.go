@@ -75,6 +75,7 @@ var stockCodeByRuleKind = map[stockRuleKindKey]string{
 	{sema.RuleSemaOperandInvalid, sema.DiagKindForIndex}:        "Error_NonNumericForLoop",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindIncrement}:       "Error_NonNumericForArithmetic",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindVectorLiteral}:   "Error_VectorParsingError",
+	{sema.RuleSemaOperandInvalid, sema.DiagKindGenericMismatch}: "Error_GenericMissmatch",
 
 	{sema.RuleSemaAssignMismatch, sema.DiagKindReadonly}:          "Error_Readonly",
 	{sema.RuleSemaAssignMismatch, sema.DiagKindUnsupportedTarget}: "Error_UnknownAssignmentTargetType",

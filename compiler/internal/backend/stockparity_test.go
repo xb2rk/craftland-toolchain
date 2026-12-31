@@ -24,67 +24,52 @@ import (
 // codes (through the backend presentation mapping; syntax
 // diagnostics carry no code on either side) and the same
 // set of spans (basename:line:col, 0-based col — the same
-// normalization the matrix generator records). Message
+// normalization the matrix generator records); for every
+// seed row stock accepted, the candidate must accept
+// without a panic. Message
 // wording is deliberately not compared: ours is frequently
 // clearer than stock's, and code+span is the contract the
 // editor panel and users depend on.
 //
 // Known divergences are pinned in stockParityDivergences
-// with a reason instead of being silently skipped: fixing
-// the underlying checker gap must remove the entry, and the
-// subtest then fails until the entry is deleted.
+// with a reason instead of being silently skipped. The
+// pin is machine-checked both ways: an entry only passes
+// while the candidate still diverges in the declared
+// class (assertDivergenceStillPresent), so fixing the
+// underlying gap turns the entry stale-red until it is
+// deleted, and a trailing sweep proves every entry is
+// exercised by a checked row. Two divergence PATTERNS are
+// accepted without an entry (documented policy, counted
+// in the run log): the assignment cascade (stock adds
+// Error_AssignmentTypeNotMatch beside the root operator
+// error; the candidate reports the root error only) and
+// the superset pattern (candidate codes/spans include
+// stock's exactly — the candidate keeps checking past
+// stock's first-error abort inside a function). Rows the
+// oracle generator itself marked setupOk=false never
+// compiled the fixture under stock and are skipped as
+// evidence, not compared.
 const (
-	divCascadeAssign = "stock cascades assignment-mismatch beside the operator error; candidate reports the operator error only"
-	divUnaryUnmapped = "stock cascades assignment-mismatch beside the unary error; candidate reports the unary error only"
-	divCompound      = "compound diagnostic unmapped or cascades differently pending probe"
-	divLiteralEmit   = "literal spelling validated in emit instead of at bind as UncompilableValue; emit also cascades per use"
 	divSpanAnchor    = "span anchor differs from stock (different token chosen for the same error)"
 	divAccepts       = "candidate accepts where stock rejects (checker gap)"
 	divInvalidCorpus = "invalid-input recovery cascade differs from stock single plain error"
 	divEditorEnum    = "editor-enum resolution cascade differs from stock"
-	divGenericMiss   = "generic element enforcement gap (candidate accepts)"
 	divReadonlyCode  = "readonly-write case: stock reports AssignmentTypeNotMatch, candidate reports Readonly"
 	divExit2         = "stock exits 2 with no recorded codes or spans"
 	divSiblingDefine = "sibling define resolution cascade differs"
+	divCascadeCode   = "stock cascades assignment-mismatch beside a differently classified operator error; candidate reports its own operator error only"
+	divStockAccepts  = "stock accepts; candidate rejects (accept-side gap)"
 )
 
 var stockParityDivergences = map[string]string{
 	"I0P1_sibling_define_reject":             divSiblingDefine,
-	"I4P11_color_badlen":                     divLiteralEmit,
-	"I4P12_rune_string":                      divLiteralEmit,
-	"I4P13_imag":                             divLiteralEmit,
 	"I4P14_enum_seq":                         divSpanAnchor,
 	"I4P17_enum_in_graph":                    divSpanAnchor,
-	"I4P18_bigfloat_intforms":                divLiteralEmit,
-	"I4P1_leadzero":                          divLiteralEmit,
-	"I4P20_enum_fcc":                         divAccepts,
-	"I4P21_bigfloat_intforms2":               divLiteralEmit,
 	"I4P23_enum_element":                     divSpanAnchor,
-	"I4P3_underscore_edge":                   divAccepts,
-	"I4P6_overflow_int":                      divLiteralEmit,
-	"I4P7_overflow_int64":                    divLiteralEmit,
-	"I4P9_bigfloat_hexfloat":                 divLiteralEmit,
 	"I5P2_int_as_bigfloat":                   divExit2,
 	"I5P4_float_as_bigfloat":                 divExit2,
-	"I6P01_neg_int64_reject":                 divUnaryUnmapped,
-	"I6P13_neg_vector_reject":                divUnaryUnmapped,
-	"I6P14_neg_enum_reject":                  divUnaryUnmapped,
-	"I6P16_mod_bigfloat_reject":              divCascadeAssign,
-	"I6P17_int64_plain_add_reject":           divCascadeAssign,
-	"I6P18_int64_plain_add_float_reject":     divCascadeAssign,
-	"I6P21_bool_add_reject":                  divCascadeAssign,
-	"I6P23_enum_arith_reject":                divCascadeAssign,
-	"I6P28_order_string_reject":              divCascadeAssign,
-	"I6P29_order_bool_reject":                divCascadeAssign,
-	"I6P32_order_vector_reject":              divCascadeAssign,
-	"I6P34_order_stringenum_reject":          divCascadeAssign,
-	"I6P35_logical_int_reject":               divCascadeAssign,
-	"I6P36_logical_mixed_reject":             divCascadeAssign,
-	"I6P38_vector_mismatch_reject":           divCascadeAssign,
-	"I6P39_vector_add_int_reject":            divCascadeAssign,
-	"I6P40_vector_mul_vector_reject":         divCascadeAssign,
-	"I6P43_quaternion_add_reject":            divCascadeAssign,
-	"I6P55_compound_vector_accepts":          divAccepts,
+	"I6P43_quaternion_add_reject":            divCascadeCode,
+	"S006_alias":                             divStockAccepts,
 	"S011_editorgen":                         divEditorEnum,
 	"S015_readonly_reject":                   divReadonlyCode,
 	"v1invalid_invalid":                      divInvalidCorpus,
@@ -96,12 +81,11 @@ var stockParityDivergences = map[string]string{
 	"v1invalid_invalid-type-projection":      divInvalidCorpus,
 	"v1carrier_AliasSibling":                 divSpanAnchor,
 	"v1carrier_CastWidth":                    divEditorEnum,
-	"v1carrier_DifferentEnum":                divGenericMiss,
-	"v1carrier_DifferentResource":            divGenericMiss,
 	"v1carrier_ReturnMissing":                divSpanAnchor,
 	"v1carrier_ReturnUndeclared":             divSpanAnchor,
-	"v1carrier_ScalarWidth":                  divGenericMiss,
-	"v1carrier_Sibling":                      divGenericMiss,
+	"v1carrier_accept":                       divStockAccepts,
+	"v1corpus_bodyir":                        divStockAccepts,
+	"v1corpus_duplicateevent":                divStockAccepts,
 }
 
 type oracleSeed struct {
@@ -113,10 +97,11 @@ type oracleSeed struct {
 }
 
 type oracleMatrixRow struct {
-	Case  string   `json:"case"`
-	Exit  int      `json:"exit"`
-	Codes []string `json:"codes"`
-	Spans []string `json:"spans"`
+	Case    string   `json:"case"`
+	Exit    int      `json:"exit"`
+	SetupOk bool     `json:"setupOk"`
+	Codes   []string `json:"codes"`
+	Spans   []string `json:"spans"`
 }
 
 func loadOracleSeeds(t *testing.T, repoRoot string) []oracleSeed {
@@ -248,6 +233,81 @@ func sameStringSet(a, b map[string]bool) bool {
 	return true
 }
 
+// setSubsetOf reports a ⊆ b.
+func setSubsetOf(a, b map[string]bool) bool {
+	for k := range a {
+		if !b[k] {
+			return false
+		}
+	}
+	return true
+}
+
+// cascadePattern is the accepted assignment-cascade
+// shape: stock codes are exactly the candidate's plus
+// Error_AssignmentTypeNotMatch, and the candidate's spans
+// are a subset of stock's (the root operator span is
+// shared; only the cascade's target span is absent).
+func cascadePattern(candCodes, candSpans, wantCodes, wantSpans map[string]bool) bool {
+	if !wantCodes["Error_AssignmentTypeNotMatch"] || candCodes["Error_AssignmentTypeNotMatch"] {
+		return false
+	}
+	for c := range wantCodes {
+		if c != "Error_AssignmentTypeNotMatch" && !candCodes[c] {
+			return false
+		}
+	}
+	for c := range candCodes {
+		if !wantCodes[c] {
+			return false
+		}
+	}
+	return setSubsetOf(candSpans, wantSpans)
+}
+
+// supersetPattern is the accepted verbosity shape: the
+// candidate rejects with codes and spans that include
+// stock's exactly (it keeps checking where stock's binder
+// aborted the function after its first error).
+func supersetPattern(rejected bool, candCodes, candSpans, wantCodes, wantSpans map[string]bool) bool {
+	return rejected && setSubsetOf(wantCodes, candCodes) && setSubsetOf(wantSpans, candSpans)
+}
+
+// assertDivergenceStillPresent proves a pinned entry is
+// not stale: the candidate must still diverge, and for
+// the classes with a sharp shape it must diverge in
+// exactly that shape. Fixing a gap without deleting the
+// entry fails here instead of passing silently.
+func assertDivergenceStillPresent(t *testing.T, name, reason string, panicVal any, rejected bool, codes, spans, wantCodes, wantSpans map[string]bool) {
+	t.Helper()
+	exact := panicVal == nil && rejected && sameStringSet(codes, wantCodes) && sameStringSet(spans, wantSpans)
+	if exact {
+		t.Fatalf("stale divergence entry %s (%s): candidate now matches stock exactly; delete the entry", name, reason)
+	}
+	switch reason {
+	case divAccepts:
+		if rejected || panicVal != nil {
+			t.Fatalf("divergence %s reclassified: entry claims the candidate accepts, got rejected=%v panic=%v; update the entry", name, rejected, panicVal)
+		}
+	case divSpanAnchor:
+		// The anchor (span) is the claimed difference;
+		// codes may differ alongside it (AliasSibling
+		// also lacks a presentation mapping), so the
+		// sharp check is: rejected and spans differ.
+		if !rejected || sameStringSet(spans, wantSpans) {
+			t.Fatalf("divergence %s reclassified: entry claims a span difference, got rejected=%v codes=%v spans=%v; update the entry", name, rejected, sortedKeys(codes), sortedKeys(spans))
+		}
+	case divCascadeCode:
+		if !rejected || !setSubsetOf(spans, wantSpans) || sameStringSet(codes, wantCodes) {
+			t.Fatalf("divergence %s reclassified: entry claims a cascade beside a different operator code, got rejected=%v codes=%v spans=%v; update the entry", name, rejected, sortedKeys(codes), sortedKeys(spans))
+		}
+	case divStockAccepts:
+		if !rejected || panicVal != nil {
+			t.Fatalf("divergence %s reclassified: entry claims the candidate rejects a stock-accepted row, got rejected=%v panic=%v; update the entry", name, rejected, panicVal)
+		}
+	}
+}
+
 func TestStockDiagnosticParity(t *testing.T) {
 	repoRoot, err := filepath.Abs("../../..")
 	if err != nil {
@@ -280,16 +340,28 @@ func TestStockDiagnosticParity(t *testing.T) {
 		return gen
 	}
 
-	checked := 0
+	checked, acceptChecked, patternAccepted := 0, 0, 0
+	seenDivergence := map[string]bool{}
 	for _, seed := range seeds {
 		if seed.Run != nil && !*seed.Run {
 			continue
 		}
 		row, ok := matrix[seed.Case]
-		if !ok || row.Exit == 0 {
+		if !ok {
 			continue
 		}
-		checked++
+		if !row.SetupOk {
+			// The generator itself recorded that stock
+			// never compiled this fixture (setup
+			// failure), so the row is not evidence.
+			t.Logf("skip setup-failed oracle row %s", seed.Case)
+			continue
+		}
+		if row.Exit == 0 {
+			acceptChecked++
+		} else {
+			checked++
+		}
 		t.Run(seed.Case, func(t *testing.T) {
 			gen := generationFor(seed)
 			files := oracleSeedFiles(t, repoRoot, seed)
@@ -302,17 +374,6 @@ func TestStockDiagnosticParity(t *testing.T) {
 			}
 			vb, _, panicVal := compileOracleSeed(in)
 			codes, spans, rejected := oracleCandidateSummary(vb.Diagnostics, gen.Root)
-			if reason, known := stockParityDivergences[seed.Case]; known {
-				t.Logf("known divergence (%s): candidate rejected=%v codes=%v spans=%v; stock exit=%d codes=%v spans=%v panic=%v",
-					reason, rejected, sortedKeys(codes), sortedKeys(spans), row.Exit, row.Codes, row.Spans, panicVal)
-				return
-			}
-			if panicVal != nil {
-				t.Fatalf("candidate panicked: %v (stock exit=%d codes=%v spans=%v)", panicVal, row.Exit, row.Codes, row.Spans)
-			}
-			if !rejected {
-				t.Fatalf("stock rejects (exit %d, codes %v, spans %v) but candidate accepted", row.Exit, row.Codes, row.Spans)
-			}
 			wantCodes := map[string]bool{}
 			for _, c := range row.Codes {
 				wantCodes[c] = true
@@ -320,6 +381,40 @@ func TestStockDiagnosticParity(t *testing.T) {
 			wantSpans := map[string]bool{}
 			for _, s := range row.Spans {
 				wantSpans[s] = true
+			}
+			if reason, known := stockParityDivergences[seed.Case]; known {
+				seenDivergence[seed.Case] = true
+				assertDivergenceStillPresent(t, seed.Case, reason, panicVal, rejected, codes, spans, wantCodes, wantSpans)
+				t.Logf("known divergence (%s): candidate rejected=%v codes=%v spans=%v; stock exit=%d codes=%v spans=%v panic=%v",
+					reason, rejected, sortedKeys(codes), sortedKeys(spans), row.Exit, row.Codes, row.Spans, panicVal)
+				return
+			}
+			if panicVal != nil {
+				t.Fatalf("candidate panicked: %v (stock exit=%d codes=%v spans=%v)", panicVal, row.Exit, row.Codes, row.Spans)
+			}
+			if row.Exit == 0 {
+				if rejected {
+					t.Fatalf("stock accepts but candidate rejects: codes=%v spans=%v", sortedKeys(codes), sortedKeys(spans))
+				}
+				return
+			}
+			if sameStringSet(codes, wantCodes) && sameStringSet(spans, wantSpans) {
+				return // exact reject parity
+			}
+			if cascadePattern(codes, spans, wantCodes, wantSpans) {
+				patternAccepted++
+				t.Logf("accepted cascade pattern: candidate %v at %v; stock adds %v at %v",
+					sortedKeys(codes), sortedKeys(spans), row.Codes, row.Spans)
+				return
+			}
+			if supersetPattern(rejected, codes, spans, wantCodes, wantSpans) {
+				patternAccepted++
+				t.Logf("accepted superset pattern: candidate %v at %v; stock %v at %v",
+					sortedKeys(codes), sortedKeys(spans), row.Codes, row.Spans)
+				return
+			}
+			if !rejected {
+				t.Fatalf("stock rejects (exit %d, codes %v, spans %v) but candidate accepted", row.Exit, row.Codes, row.Spans)
 			}
 			if !sameStringSet(codes, wantCodes) {
 				t.Errorf("codes: candidate %v, stock %v", sortedKeys(codes), row.Codes)
@@ -329,8 +424,13 @@ func TestStockDiagnosticParity(t *testing.T) {
 			}
 		})
 	}
+	for name := range stockParityDivergences {
+		if !seenDivergence[name] {
+			t.Errorf("stale divergence entry %s: no checked reject row exercises it (seed removed, setup-failed, or stock now accepts)", name)
+		}
+	}
 	if checked == 0 {
 		t.Fatal("no reject rows checked; matrix or seeds unreadable")
 	}
-	t.Logf("checked %d stock reject rows (%d known divergences)", checked, len(stockParityDivergences))
+	t.Logf("checked %d stock reject rows (%d known divergences, %d pattern-accepted) and %d stock accept rows", checked, len(stockParityDivergences), patternAccepted, acceptChecked)
 }

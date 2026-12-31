@@ -281,6 +281,73 @@
       "expect": "accept",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nimport \"./Lib.fcc\" as Lib\nstatic graph G { func Run(ri int, r64 int64, rf float, rs string, rb bool, ro object, rn Number, rv Vector3, rmi MoodInt, rms MoodStr, re entity<Comp>, rl List<int>) { var x float = ri as float } }",
       "lib": "enum MoodInt {\n  Happy\n  Sad\n}\nenum MoodStr {\n  Alpha = \"a\"\n  Beta = \"b\"\n}\ntuple Pair {\n  First int\n  Second string\n}\ncomponent Comp {\n  HP int\n}\n"
+    },
+    {
+      "id": "literal-underscore-double",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int {\n    var a int = 1__000\n    return a\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:17"
+    },
+    {
+      "id": "literal-leading-zero-octal-8",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int {\n    var a int = 08\n    return a\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:17"
+    },
+    {
+      "id": "literal-int64-overflow",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int64 {\n    var a int64 = 9999999999999999999\n    return a\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:18"
+    },
+    {
+      "id": "literal-bigfloat-hex-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() BigFloat {\n    var a BigFloat = 0x10\n    return a\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:21"
+    },
+    {
+      "id": "literal-int-range",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int {\n    var a int = 2147483648\n    return a\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:8"
+    },
+    {
+      "id": "vector-div-scalar",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run(a Vector3, f float) Vector3 {\n    return a / f\n  }\n}\n"
+    },
+    {
+      "id": "list-generic-mismatch",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() object {\n    var v = List<int>{\"x\"}\n    return v\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:22"
+    },
+    {
+      "id": "list-generic-enum-mismatch",
+      "expect": "reject",
+      "lib": "enum Mood {\n  A\n  B\n}\n",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() object {\n    var v = List<Lib.Mood>{1}\n    return v\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:27"
+    },
+    {
+      "id": "list-generic-string-accept",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() object {\n    var v = List<string>{1}\n    return v\n  }\n}\n"
+    },
+    {
+      "id": "map-generic-key-mismatch",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() object {\n    var v = Map<int, int>{\"k\": 1}\n    return v\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:26"
     }
   ]
 }
