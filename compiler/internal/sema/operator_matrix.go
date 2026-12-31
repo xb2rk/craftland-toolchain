@@ -92,6 +92,20 @@ var vectorCarriers = []dialect.BuiltinType{
 // (facts.go) directly; the only CastValue fact facts cannot
 // see is nil form, carried explicitly in the row contexts.
 
+// Numeric reports whether the exact carrier is in the
+// arithmetic set (int/float/Number/BigFloat, plus int64 in
+// compound mode). Enum-typed handles are not exact scalars
+// and never numeric here.
+func (f TypeFacts) Numeric(allowInt64 bool) bool {
+	if !f.ExactOK {
+		return false
+	}
+	if slices.Contains(arithCarriersPlain, f.ExactCarrier) {
+		return true
+	}
+	return allowInt64 && f.ExactCarrier == dialect.BuiltinInt64
+}
+
 // binaryInvalidCategory names why a binary operation was
 // rejected, by operator family (vector operands win first):
 // stock maps each family to a distinct error code, so the

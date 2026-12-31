@@ -443,6 +443,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 	}
 	tv := c.valueOf(st.Target)
 	vv := c.valueOf(st.Value)
+	external := false
 	// Graph-field writes go through the write-mode core.
 	if r, ok := c.res.ByNode[st.Target]; ok && r.HasRef &&
 		(r.Ref.Kind == RefGraphField || r.Ref.Kind == RefSelfField) {
@@ -459,12 +460,13 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		if !targetT.Valid() && !editor {
 			return
 		}
-		// Plain writes and editor/external writes (plain or
-		// compound) go through the plain-fit core. Non-editor
-		// compound writes fall through to the unified
-		// compound typing below (compound.go), sharing the
-		// categorization with local targets.
-		if !compound || editor {
+		external = editor
+		// Plain writes go through the plain-fit core.
+		// Compound writes (editor/external included) fall
+		// through to the unified compound typing below
+		// (compound.go), sharing categorization with local
+		// targets; external places reject there.
+		if !compound {
 			if !c.reg.CompatibleValue(targetT, vv, GraphFieldCompat(editor)) {
 				c.diagk(RuleSemaAssignMismatch, DiagKindGraphWrite, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 			}
@@ -485,23 +487,22 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		c.diagk(RuleSemaOperandInvalid, DiagKindUnknownCompound, st.Span(), "unknown compound op %v", st.Op)
 		return
 	}
-	// Unified compound typing (compound.go): one verdict for
-	// local/member/graph-field targets and one for indexed
-	// elements; this checker only renders it.
-	in := CompoundInput{Op: op, Site: SiteValue, Target: tv, TargetType: targetT, Value: vv}
+	// Unified compound typing (compound.go): build the one
+	// Place shape for local/member/graph-field and indexed
+	// targets; this checker only renders the verdict.
+	place := Place{Type: targetT, Read: tv, External: external}
 	if idx, isIndex := st.Target.(*ast.IndexExpr); isIndex {
-		in.Site = SiteIndexed
-		in.Base = c.valueOf(idx.Object).Type
-		in.Key = c.valueOf(idx.Index)
+		base := c.valueOf(idx.Object).Type
+		place.Index = &IndexPlace{Base: base, Key: c.valueOf(idx.Index)}
 		// The indexed binary types against the element
 		// value, not the index-read result (which may be
 		// the element type only on a good key).
-		if _, _, elem, ok := c.reg.Decompose(in.Base); ok {
-			in.Target = RuntimeValue(elem)
-			in.TargetType = elem
+		if _, _, elem, ok := c.reg.Decompose(base); ok {
+			place.Type = elem
+			place.Read = RuntimeValue(elem)
 		}
 	}
-	c.renderCompoundVerdict(st, op, in, c.reg.TypeCompound(in))
+	c.renderCompoundVerdict(st, op, place, vv, c.reg.TypeCompound(place, op, vv))
 	// Indexed temp capture mirrors the syntactic shape rule
 	// (lower allocates $modify slots per operand by the same
 	// shapes): an operand needs a temp unless it is a literal
@@ -520,17 +521,16 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 // the single diagnostic for this statement (anchor: the
 // statement span). FailKeyNotFit renders nothing: the index
 // check already diagnosed the bracket.
-func (c *checker) renderCompoundVerdict(st *ast.AssignStmt, op ast.BinaryOp, in CompoundInput, v CompoundVerdict) {
+func (c *checker) renderCompoundVerdict(st *ast.AssignStmt, op ast.BinaryOp, place Place, vv CastValue, v CompoundVerdict) {
 	if v.OK || v.Fail == FailKeyNotFit {
 		return
 	}
 	// An invalid indexed element type was already diagnosed
 	// at the index read; do not cascade.
-	if in.Site == SiteIndexed && !in.TargetType.Valid() {
+	if place.Indexed() && !place.Type.Valid() {
 		return
 	}
-	targetT := in.TargetType
-	vv := in.Value
+	targetT := place.Type
 	switch v.Fail {
 	case FailExternalTarget:
 		c.diagk(RuleSemaAssignMismatch, DiagKindGraphWrite, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
@@ -539,7 +539,7 @@ func (c *checker) renderCompoundVerdict(st *ast.AssignStmt, op ast.BinaryOp, in 
 	case FailResultNotFit:
 		c.diagk(RuleSemaAssignMismatch, DiagKindResultNotFit, st.Span(), "compound result does not fit target: result %s, target %s", c.typeName(v.Result), c.typeName(targetT))
 	case FailOperatorInvalid:
-		c.diagk(RuleSemaOperandInvalid, v.Category.DiagKind(), st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", v.Category, binaryOpText(op), c.typeNameOf(in.Target), c.typeNameOf(vv))
+		c.diagk(RuleSemaOperandInvalid, v.Category.DiagKind(), st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", v.Category, binaryOpText(op), c.typeNameOf(place.Read), c.typeNameOf(vv))
 	}
 }
 

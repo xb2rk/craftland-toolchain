@@ -172,8 +172,8 @@ func (r *Registry) MapLiteralResult(expected TypeHandle, entries [][2]CastValue)
 }
 
 // Indexed compound updates are typed by TypeCompound
-// (compound.go, SiteIndexed): key fit, compound-mode binary
-// typing and result re-fit are its ordered rows.
+// (compound.go): key fit, compound-mode binary typing and
+// result re-fit are its sequential steps.
 
 // Indexed temp capture is decided by the checker's
 // needsTempShape on AST operands and stamped as TempCapture;

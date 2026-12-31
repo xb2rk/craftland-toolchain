@@ -76,7 +76,7 @@ func TestVectorAxisType(t *testing.T) {
 	// Axis writes judge against the axis type (float) through
 	// the generic assign/compound cores.
 	axisT, _ := reg.VectorAxisType(v3, dialect.VectorAxisX)
-	if v := reg.TypeCompound(CompoundInput{Op: ast.OpAdd, Site: SiteValue, Target: RuntimeValue(axisT), TargetType: axisT, Value: rv(sc(dialect.BuiltinInt))}); !v.OK {
+	if v := reg.TypeCompound(Place{Type: axisT, Read: RuntimeValue(axisT)}, ast.OpAdd, rv(sc(dialect.BuiltinInt))); !v.OK {
 		t.Errorf("Vector3.X += int must accept, got %+v", v)
 	}
 	if !reg.CompatibleValue(axisT, rv(flt), AssignCompat(false)) {

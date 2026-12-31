@@ -286,11 +286,7 @@ func TestGraphFieldWriteModes(t *testing.T) {
 	i, i64, f, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinInt64), sc(dialect.BuiltinFloat), sc(dialect.BuiltinString)
 	write := func(fieldType TypeHandle, value CastValue, op ast.BinaryOp, compound, external bool) bool {
 		if compound {
-			site := SiteValue
-			if external {
-				site = SiteEditorExternal
-			}
-			return reg.TypeCompound(CompoundInput{Op: op, Site: site, Target: RuntimeValue(fieldType), TargetType: fieldType, Value: value}).OK
+			return reg.TypeCompound(Place{Type: fieldType, Read: RuntimeValue(fieldType), External: external}, op, value).OK
 		}
 		return reg.CompatibleValue(fieldType, value, GraphFieldCompat(external))
 	}

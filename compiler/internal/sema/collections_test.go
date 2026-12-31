@@ -184,7 +184,7 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 		if !ok {
 			return false
 		}
-		v := reg.TypeCompound(CompoundInput{Op: op, Site: SiteIndexed, Target: RuntimeValue(elem), TargetType: elem, Value: value, Base: base, Key: key})
+		v := reg.TypeCompound(Place{Type: elem, Read: RuntimeValue(elem), Index: &IndexPlace{Base: base, Key: key}}, op, value)
 		return v.OK
 	}
 	if !indexedOK(listTypeOf(i64), rv(i), rv(i), ast.OpAdd) {

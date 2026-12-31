@@ -212,7 +212,7 @@ func TestBinaryTypeBitwiseAndCompare(t *testing.T) {
 }
 
 // TestGraphFieldCompoundVerdicts pins the compound row
-// verdicts for graph-field targets (SiteValue): string
+// verdicts for graph-field value places: string
 // targets concat with int/string args (stock probe
 // 2026-12-30), bitwise on non-int targets folds into a
 // result mismatch, int64 arithmetic accepts in compound
@@ -235,9 +235,9 @@ func TestGraphFieldCompoundVerdicts(t *testing.T) {
 		{"int64 &= int rejects (bitwise fold)", ast.OpBitAnd, i64, i, false},
 	}
 	for _, tc := range cases {
-		v := reg.TypeCompound(CompoundInput{Op: tc.op, Site: SiteValue, Target: RuntimeValue(tc.want), TargetType: tc.want, Value: rv(tc.arg)})
+		v := reg.TypeCompound(Place{Type: tc.want, Read: RuntimeValue(tc.want)}, tc.op, rv(tc.arg))
 		if v.OK != tc.ok {
-			t.Errorf("%s: verdict OK=%v (fail=%v rule=%s), want %v", tc.desc, v.OK, v.Fail, v.Rule, tc.ok)
+			t.Errorf("%s: verdict OK=%v (fail=%v), want %v", tc.desc, v.OK, v.Fail, tc.ok)
 		}
 	}
 }

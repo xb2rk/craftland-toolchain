@@ -62,20 +62,6 @@ type TypeFacts struct {
 // FactsOf classifies t. It is the only place that combines
 // the exact-scalar, carrier-chain, named-identity and
 // collection views of a handle.
-// Numeric reports whether the exact carrier is in the
-// arithmetic set (int/float/Number/BigFloat, plus int64 in
-// compound mode). Enum-typed handles are not exact scalars
-// and never numeric here.
-func (f TypeFacts) Numeric(allowInt64 bool) bool {
-	if !f.ExactOK {
-		return false
-	}
-	if slices.Contains(arithCarriersPlain, f.ExactCarrier) {
-		return true
-	}
-	return allowInt64 && f.ExactCarrier == dialect.BuiltinInt64
-}
-
 func (r *Registry) FactsOf(t TypeHandle) TypeFacts {
 	f := TypeFacts{Valid: t.Valid()}
 	if c, ok := scalarCarrierOf(t); ok {
