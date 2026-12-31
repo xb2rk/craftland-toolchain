@@ -53,6 +53,22 @@ vd `D:\Craftland Projects`; chưa đặt thì `doctor` skip các ref project, kh
 **Không bao giờ commit username/path tuyệt đối của một máy** — hash pin trong registry là phần máy-độc-lập.
 Không khẳng định "không có môi trường" khi chưa kiểm tra path/hash.
 
+## Editor recon (app.asar)
+
+- Nguồn sự thật cho luồng editor là stock **đang cài** theo hash đã ghi trong
+  `docs/EDITOR-FLOW-MAP.md`. Extract/beautify bằng `scripts/recon/stock-extract.mjs`
+  + `scripts/recon/beautify-all.mjs` ra scratch gitignored; không sửa bản extract,
+  không coi thư mục `Git\app.asar` cũ là source. Beautify chỉ là format lại JS minified.
+- `docs/EDITOR-FLOW-MAP.md` (cái gì chạy, bằng chứng nào) + engram topic
+  `editor-flow/recon` (tại sao chốt thế) là một cặp phải cập nhật cùng nhau.
+- Heap `io-*` tải/import trong catalog đã **retired** (xem map mục 12): không revive,
+  không promote, không dùng làm thiết kế khi chưa có baseline stock mới +
+  A/B trên project thật + cổng bundle/visual ở gameview.
+- Module `_patchmods` là bề mặt deploy riêng, chưa được bao phủ bởi quyết định trên:
+  phải audit từng module trước khi dựa vào. Probe mới luôn bắt đầu bằng observer read-only.
+- Không bypass đường construction của `_importSingle`; wasm (EditorApp/GameApp) là
+  consumer ở ranh giới, không phải bề mặt patch.
+
 ## Cấu trúc đích (`compiler/`)
 
 ```text

@@ -3,7 +3,9 @@
   "title": "purgeDeletedFiles via one Dirent existence walk",
   "description": "purgeDeletedFiles (common~ED) recursed the whole GFile tree calling ExistsSync+StatSync per node on every project load (top sampled IO caller, 2026-12-23: ~12.7k sampled existsSync). This replaces the per-node probes with one Dirent walk of projectFolder building a path->isDirectory map (one syscall per directory), reused across the recursion via a depth counter and rebuilt when older than 5s; per-node decisions become map lookups. Any failure (including an empty walk) falls back to the verbatim stock logic via a sticky flag. Measured live: purge signatures disappeared from top IO stacks and load-phase lag dropped roughly 3x on PlantsVsZombiesFCC.",
   "risk": "medium",
-  "status": "production",
+  "status": "retired",
+  "retiredReason": "Retired 2026-12-31 by owner decision: the load/import patch heap is not design authority for the new editor-flow recon. Do not revive or re-select without a fresh stock baseline, DigAPet/Steal-An-Egg A/B measurements, and a gameview bundle/visual equivalence gate. Retained only as historical evidence; see docs/EDITOR-FLOW-MAP.md.",
+  "retiredDate": "2026-12-31",
   "targets": [
     {
       "selector": {

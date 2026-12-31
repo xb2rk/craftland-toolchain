@@ -32,6 +32,7 @@ directory to `dist/runtime/` for `loader sync`-style consumers.
 | `warn-off`           | renderer | Console.warn filter; canonical replacement for the retired static `warn-off` spec.                                                                              | No                    |
 | `log-method-filters` | renderer | HandleLogMsg prototype wrap; canonical replacement for that part of the `log-noise` spec.                                                                       | No                    |
 | `cache-uptodate`     | renderer | CheckCacheUpToDate mtime fast-path; canonical replacement for the retired `cache-uptodate-fix` + `audio-skip` specs.                                            | No                    |
+| `import-observer`    | renderer | Sentinel-gated (`import-observer.enabled`) read-only load/import timing probe; dormant unless the sentinel exists.                                              | No                    |
 
 Dormant files kept for parity (not in the manifest, measured no-hit):
 `freeze-guard.js`, `startup-cache.js`. Helpers `_fc-opt.js` and

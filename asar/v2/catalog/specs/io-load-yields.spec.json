@@ -3,7 +3,9 @@
   "title": "Project load: fingerprint result memo, Dirent file count, throttled progress",
   "description": "Throughput-oriented load cost cuts. Project open re-stats and re-fingerprints the same file across ve() prepare, loadLastExistingFiles and _importSingle (fingerprint module 74310: ExistsSync+StatSync+stringify+md5 per call). This spec memoizes StatSync per path for 30s and the full md5 result by path+size+mtimeMs+metaJSON, walks GetTotalFileCount with Dirent (one syscall per directory), and throttles load progress callbacks to 50ms. No macrotask yields: during initial load the scene/assets do not exist yet, so responsiveness has no value and yields only add hops (v1/v2 measured). Measured 2026-12-23: per-open statSync down roughly a third with the result memo visible in later passes; no correctness change (all guards fall through to stock).",
   "risk": "medium",
-  "status": "production",
+  "status": "retired",
+  "retiredReason": "Retired 2026-12-31 by owner decision: the load/import patch heap is not design authority for the new editor-flow recon. Do not revive or re-select without a fresh stock baseline, DigAPet/Steal-An-Egg A/B measurements, and a gameview bundle/visual equivalence gate. Retained only as historical evidence; see docs/EDITOR-FLOW-MAP.md.",
+  "retiredDate": "2026-12-31",
   "targets": [
     {
       "selector": {

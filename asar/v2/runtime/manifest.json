@@ -35,6 +35,18 @@
       "options": {
         "moduleId": 93161
       }
+    },
+    {
+      "id": "import-observer",
+      "file": "modules/import-observer.js",
+      "contexts": ["renderer"],
+      "options": {
+        "projectModuleId": 80115,
+        "metaModuleId": 49618,
+        "unityModuleId": 93161,
+        "slowImportMs": 30,
+        "flushMs": 5000
+      }
     }
   ]
 }

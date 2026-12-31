@@ -3,7 +3,9 @@
   "title": "Trial: ve() fingerprint-prepare concurrency 4 -> 12",
   "description": "Trial: ve() prepares imported-file fingerprints/results with Math.min(ye=4) workers. DigAPet warm open measured llf-prepared at 32.9s (PVZ 0.6-2.6s) - if prepare is IO-bound cache checking, more workers cut it roughly proportionally; if CPU/conversion-bound, little changes. Site-scoped patch (only the Promise.all worker count inside ve, not the exported ye const). Gate: DigAPet warm llf-prepared duration + load correctness (decide fp-hit counts unchanged, EditorGen outputs unchanged).",
   "risk": "medium",
-  "status": "trial",
+  "status": "retired",
+  "retiredReason": "Retired 2026-12-31 by owner decision: the load/import patch heap is not design authority for the new editor-flow recon. Do not revive or promote without a fresh stock baseline, DigAPet/Steal-An-Egg A/B measurements, and a gameview bundle/visual equivalence gate. Retained only as historical evidence; see docs/EDITOR-FLOW-MAP.md.",
+  "retiredDate": "2026-12-31",
   "targets": [
     {
       "selector": {

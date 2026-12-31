@@ -3,7 +3,9 @@
   "title": "Observatory: lifecycle timestamps index->project->editor->run->gameview",
   "description": "Trial probe (never selected): entry-init timestamps for background/index/editorview/gameview/debugView plus milestone marks (project load start/end, project-loaded event, RunGame window open, _OnBuild entry, Sentry WrapSpan/WrapTransaction durations, gameview BUS env-ready + loadProject loop, loadLastExistingFiles phase marks + per-extension importSingle aggregates flushed at llf/imports boundaries) appended as JSONL to %TEMP%/fc12-lifecycle.jsonl. Pure observer: timing/logging calls only, failures swallowed, no behavior change. Join with compile-dedupe.log and fcwrap-telemetry.jsonl via scripts/p12-join-lifecycle.py. Build chained after the production selection (temp catalog) for live measurement; strict-builds standalone on all frozen baselines as a gate.",
   "risk": "low",
-  "status": "trial",
+  "status": "retired",
+  "retiredReason": "Retired 2026-12-31 by owner decision: Phase 12 timing probe is not the measurement baseline for the new editor-flow recon. Do not revive without revalidating every anchor on the current stock baseline and proving observer-only behavior in gameview. Retained only as historical evidence; see docs/EDITOR-FLOW-MAP.md.",
+  "retiredDate": "2026-12-31",
   "targets": [
     {
       "selector": {

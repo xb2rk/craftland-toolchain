@@ -3,7 +3,9 @@
   "title": "Trial P1: parallel validation prepass for the loadLastExistingFiles loop",
   "description": "Warm opens spend 6.8-8.5s+ in the sequential llf loop over ~2500 projectFiles, where each iteration does ExistsSync+StatSync+meta Create+fileId check before importSingle (which then re-stats and re-creates the meta). Run that validation prefix with an 8-worker pool (same operations, same missing-fileId assign+Save, per-file errors ignored instead of aborting the loop), collect ok/bad by the original projectFiles id, then keep the sequential loop/progress exactly as stock, importing only validated files and warning only on the same fileid-changed case stock warns on. Registration order and _importSingle are untouched. Gate: warm PVZ/DigAPet llf loop time (llf-done minus llf-prepared) drops measurably across consecutive opens with identical import-decide counts and correct scene visuals.",
   "risk": "medium",
-  "status": "trial",
+  "status": "retired",
+  "retiredReason": "Retired 2026-12-31 by owner decision: the load/import patch heap is not design authority for the new editor-flow recon. Do not revive or promote without a fresh stock baseline, DigAPet/Steal-An-Egg A/B measurements, and a gameview bundle/visual equivalence gate. Retained only as historical evidence; see docs/EDITOR-FLOW-MAP.md.",
+  "retiredDate": "2026-12-31",
   "targets": [
     {
       "selector": {

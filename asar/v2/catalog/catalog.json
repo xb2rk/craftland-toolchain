@@ -25,10 +25,7 @@
     "ui-save-compile-guard",
     "ui-build-phase-yields",
     "editorgen-stable-ids",
-    "publish-route",
-    "io-load-yields",
-    "io-fab-cache-skip",
-    "io-purge-fast"
+    "publish-route"
   ],
   "denyList": [
     "cache-server-v2",

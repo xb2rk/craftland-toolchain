@@ -3,7 +3,9 @@
   "title": "Trial P3: skip .library re-extract and force-copy when cache is already current",
   "description": "Every open, loadProject force-copies each official .library from the ExtraDataRoot package dir (CopyFileSync + .meta) and loadLibrary then JSZip-loads the whole zip in memory, parses manifest.json, deletes Cache/<name> and re-unzips everything, for every library. (a) Force-copy only when the destination is missing, size differs, or the source is newer (size+mtimeMs, the same fields fe.v fingerprints). (b) loadLibrary: when Cache/<name>/.fc-lib-marker matches the zip size+mtimeMs and the extracted manifest.json parses with UUID==filename, reuse the extracted manifest and skip both the in-memory zip load and the delete+unzip; otherwise stock path, writing the marker after a successful unzip. Registration (addLibraryGFiles, ResPackages, UgcItems) is untouched and still runs every open from the same manifest object shape. Marker mismatch, corrupt extracted manifest, or readOnly with missing cache all fall through to stock behavior. Gate: warm opens show lp-loadpackage-fire/official phases down, library contents identical in the tree, no missing-preview or ResPackage errors.",
   "risk": "medium",
-  "status": "trial",
+  "status": "retired",
+  "retiredReason": "Retired 2026-12-31 by owner decision: the load/import patch heap is not design authority for the new editor-flow recon. Do not revive or promote without a fresh stock baseline, DigAPet/Steal-An-Egg A/B measurements, and a gameview bundle/visual equivalence gate. Retained only as historical evidence; see docs/EDITOR-FLOW-MAP.md.",
+  "retiredDate": "2026-12-31",
   "targets": [
     {
       "selector": {

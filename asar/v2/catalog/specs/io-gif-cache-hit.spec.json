@@ -3,7 +3,9 @@
   "title": "Trial P2b: gif handler cache-hit (skip frame extraction + atlas pack when fingerprint matches)",
   "description": "The gif descriptor has no onPrepareImport and handler z() re-extracts every frame to PNG and re-packs the PVR atlas on every import (warm PVZ 2 files ~1.4-1.8s; projects with many gifs ~550ms/file). Make z() cache-aware before the extraction path: when meta.__infoMd5 (saved by every successful stock z run via t.Save) equals the current no-meta fingerprint fe.v(fullpath), and Cache/Gif/<id>/source.gif + frames/frame_0000.png exist, and Cache/Atlas/<AtlasUUID suffix>/atlas.json parses with spriteInfos, build the GFile exactly like the stock readOnly branch but with spriteNames/SpriteID taken from atlas.json (the readOnly branch loses them when no existing GFile is passed). Any doubt (missing __infoMd5, fingerprint mismatch, missing/corrupt cache) falls through to the untouched stock conversion. Cold gif conversion stays sequential (no prepare registration in this trial). Gate: warm opens show gif importSingle-slow rows gone, no pac errors, gif sprites render/animate in scene and atlas exports.",
   "risk": "medium",
-  "status": "trial",
+  "status": "retired",
+  "retiredReason": "Retired 2026-12-31 by owner decision: the load/import patch heap is not design authority for the new editor-flow recon. Do not revive or promote without a fresh stock baseline, DigAPet/Steal-An-Egg A/B measurements, and a gameview bundle/visual equivalence gate. Retained only as historical evidence; see docs/EDITOR-FLOW-MAP.md.",
+  "retiredDate": "2026-12-31",
   "targets": [
     {
       "selector": {

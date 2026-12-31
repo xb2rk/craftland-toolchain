@@ -3,7 +3,9 @@
   "title": "Trial P2a: register onPrepareImport for fab (zip read + cache extraction off the mutex)",
   "description": "The fab descriptor has onImport but no onPrepareImport, so ve()/prepass parallelism never applies: onImport T() reads the whole .fab zip and JSZip-parses Manifest.json (A()) inside _importSingleMutex on every open where the prepared result is absent, before w() can apply the promoted cache check. Add __fcFabPrep in the fab module reusing stock A()+w() (dup-UUID handling and skip preserved: any failure returns null so ve stores nothing usable and onImport re-runs stock A() itself; T() treats only truthy prepared results as ready, which is why failures must be null, not {success:false}). On cache-hit w() returns 2 and the manifest comes from the disk meta exactly as stock; on re-extract w() calls SaveCacheInfo which saves meta, so the prepared fingerprint (ve computes with-meta after prepare) matches _importSingle's meta. Registration gains onPrepareImport:__fcFabPrep. Gate: warm opens show fab importSingle-slow rows gone/shrunk, llf loop down, no duplicate-id dialogs or errors, fab objects render in scene.",
   "risk": "medium",
-  "status": "trial",
+  "status": "retired",
+  "retiredReason": "Retired 2026-12-31 by owner decision: the load/import patch heap is not design authority for the new editor-flow recon. Do not revive or promote without a fresh stock baseline, DigAPet/Steal-An-Egg A/B measurements, and a gameview bundle/visual equivalence gate. Retained only as historical evidence; see docs/EDITOR-FLOW-MAP.md.",
+  "retiredDate": "2026-12-31",
   "targets": [
     {
       "selector": {

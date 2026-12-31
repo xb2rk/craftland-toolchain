@@ -22,12 +22,14 @@ const catalogDir = join(repoRoot, "asar", "v2", "catalog");
 // Pin history (each change was exactly the named selected-spec
 // change): publish-route V||f||B label fix; editorgen-stable-ids
 // bail-out warn; ui-save-compile-guard joining the selection;
-// io-fab-cache-skip joining the selection.
+// io-fab-cache-skip joining the selection; 2026-12-31 owner
+// decision retiring the load/import io-* heap from the selection
+// pending fresh editor-flow recon (see docs/EDITOR-FLOW-MAP.md).
 // Do NOT re-add io-prepare-persist: its persisted ve() memo
 // caused intermittent mesh glitches cured only by clearing
 // Temp/ProjectCache (suspected stale prepared results in
 // prepared-memo.json).
-const V1_OLD_CANDIDATE_SHA256 = "2e4d0a58fa0ced072d0e0db80af2eaa4cce6e43440df7cb7ba3db2e90feb3121";
+const V1_OLD_CANDIDATE_SHA256 = "ac93d0423ae1a361fb77f577a4526b53d85cfa6f1d23b75fa50b0a5b5d5b6c71";
 
 function sha256File(p: string): string {
   const { readFileSync } = require("node:fs") as typeof import("node:fs");
