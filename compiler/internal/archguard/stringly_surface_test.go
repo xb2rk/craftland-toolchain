@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// TestStringlySurfacesBanned enforces Phase 8R Inc7: the stringly
-// surfaces that increment retired must not creep back —
+// TestStringlySurfacesBanned: retired stringly surfaces must
+// not creep back —
 //   - hand-copied sorted-key helpers outside contract (the one
 //     owner is contract.SortedKeys);
 //   - validate declarations keyed by space-name strings
@@ -59,7 +59,7 @@ func TestStringlySurfacesBanned(t *testing.T) {
 					continue
 				}
 				if !isContract && bannedKeyFuncs[fd.Name.Name] {
-					t.Errorf("%s: hand-copied key sorter %s; use contract.SortedKeys (the one owner, 8R Inc7)", rel, fd.Name.Name)
+					t.Errorf("%s: hand-copied key sorter %s; use contract.SortedKeys (the one owner)", rel, fd.Name.Name)
 				}
 				if fd.Body == nil {
 					continue
@@ -74,7 +74,7 @@ func TestStringlySurfacesBanned(t *testing.T) {
 						if ok && lit.Kind == token.STRING {
 							v := strings.Trim(lit.Value, "\"`")
 							if bannedCarrierNames[v] {
-								t.Errorf("%s %s: builtin carrier compared by name string %q; resolve via dialect.CarrierByName and compare handles (8R Inc7)", rel, fd.Name.Name, v)
+								t.Errorf("%s %s: builtin carrier compared by name string %q; resolve via dialect.CarrierByName and compare handles", rel, fd.Name.Name, v)
 							}
 						}
 					}
@@ -91,7 +91,7 @@ func TestStringlySurfacesBanned(t *testing.T) {
 						sel, ok := call.Fun.(*ast.SelectorExpr)
 						if ok && sel.Sel.Name == "declare" {
 							if _, isStr := call.Args[0].(*ast.BasicLit); isStr {
-								t.Errorf("%s %s: validate declare by stringly space; register by wire.Field (wire.IDSpaceOf rows, 8R Inc7)", rel, fd.Name.Name)
+								t.Errorf("%s %s: validate declare by stringly space; register by wire.Field (wire.IDSpaceOf rows)", rel, fd.Name.Name)
 							}
 						}
 						return true

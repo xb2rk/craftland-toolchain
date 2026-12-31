@@ -21,7 +21,7 @@ var idRangeOwnerDirs = map[string]string{
 	"toolchain": "snapshot seed ceiling check at the JSON parse boundary",
 }
 
-// TestIDRangeSingleOwner enforces Phase 8 D6: no comparison
+// TestIDRangeSingleOwner: no comparison
 // against dialect.IDFloor / dialect.MaxStableID outside the
 // range owners above. Scanned by AST over comparison operands
 // (including .Uint64() conversions of the constants), so

@@ -12,8 +12,8 @@ import (
 	"craftland/compiler/internal/ir"
 )
 
-// Phase 8R Inc9 dispatch exhaustiveness: emit's stmt/expr
-// Kind switches and the facts walker's payload switches must
+// Dispatch exhaustiveness: emit's stmt/expr Kind switches
+// and the facts walker's payload switches must
 // name every IR kind/payload. The scan reads case labels via
 // go/ast (the same source-scan shape as the carrier-dispatch
 // ban): adding an IR kind without a dispatch case anywhere
@@ -125,7 +125,7 @@ func TestEmitKindDispatchExhaustiveness(t *testing.T) {
 	}
 }
 
-// TestEmitIdentityOracleOnly is the Phase 8R Inc9b ratchet:
+// TestEmitIdentityOracleOnly:
 // emit production code imports neither alloc nor toolchain
 // and never touches mirror tables directly. Numeric
 // identity arrives through sema.Registry oracle methods
@@ -143,7 +143,7 @@ func TestEmitIdentityOracleOnly(t *testing.T) {
 	refs := selectorNames(t, files)
 	for name := range banned {
 		if refs[name] {
-			t.Errorf("emit references mirror table %s; use the Registry identity oracle (8R Inc9b)", name)
+			t.Errorf("emit references mirror table %s; use the Registry identity oracle", name)
 		}
 	}
 	// Import-surface half: no alloc/toolchain imports.
@@ -156,7 +156,7 @@ func TestEmitIdentityOracleOnly(t *testing.T) {
 		for _, imp := range f.Imports {
 			path := strings.Trim(imp.Path.Value, `"`)
 			if path == "craftland/compiler/internal/alloc" || path == "craftland/compiler/internal/toolchain" {
-				t.Errorf("%s imports %s; emit identity flows through sema.Registry only (8R Inc9b)", p, path)
+				t.Errorf("%s imports %s; emit identity flows through sema.Registry only", p, path)
 			}
 		}
 	}

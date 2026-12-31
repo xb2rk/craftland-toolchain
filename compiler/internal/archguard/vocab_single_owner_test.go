@@ -10,12 +10,11 @@ import (
 	"testing"
 )
 
-// TestVocabularySingleOwner is the Phase 8R Inc8 ratchet: the
-// shared language enums (operators, generic family, alias op,
-// header kind) are defined exactly once, in dialect/vocab.go.
-// frontend/ast and ir re-export them as aliases; a mirrored
-// `type X uint8` definition anywhere else is the pre-Inc8 rot
-// (assignBaseTable/familyName mirrors) returning.
+// TestVocabularySingleOwner: the shared language enums
+// (operators, generic family, alias op, header kind) are
+// defined exactly once, in dialect/vocab.go. frontend/ast and
+// ir re-export them as aliases; a mirrored `type X uint8`
+// definition anywhere else is vocabulary drift returning.
 func TestVocabularySingleOwner(t *testing.T) {
 	names := map[string]bool{
 		"BinaryOp": true, "UnaryOp": true, "AssignOp": true,
@@ -56,6 +55,6 @@ func TestVocabularySingleOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, where := range defs {
-		t.Errorf("%s redefined as uint8 enum at %v; canonical definition lives in dialect/vocab.go (Phase 8R Inc8)", name, where)
+		t.Errorf("%s redefined as uint8 enum at %v; canonical definition lives in dialect/vocab.go", name, where)
 	}
 }

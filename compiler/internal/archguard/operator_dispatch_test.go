@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// operatorDispatchAllowlist is the Phase 8R Inc6 ratchet:
+// operatorDispatchAllowlist is a ratchet:
 // direct operator dispatch (a switch case or equality
 // comparison against an ast.Op*/ir.Op*/ir.AssignOp* selector)
 // is banned in sema and emit outside the operator matrices,
@@ -21,9 +21,9 @@ import (
 // else consumes verdicts. The existence check at the end
 // forces the table to stay honest as code moves.
 var operatorDispatchAllowlist = map[string]map[string]string{
-	// The Inc6 matrices themselves.
-	"sema/operator_matrix.go": {"*": "Inc6 operator typing matrix (ordered binary/unary rows, op-family + promotion tables, compound want gate) lives here by design"},
-	"emit/operators.go":       {"*": "Inc6 operator wire matrix (opcode table, assign-base/token/vector-token/unary-shape tables, setter modes) lives here by design"},
+	// The operator matrices themselves.
+	"sema/operator_matrix.go": {"*": "operator typing matrix (ordered binary/unary rows, op-family + promotion tables, compound want gate) lives here by design"},
+	"emit/operators.go":       {"*": "operator wire matrix (opcode table, assign-base/token/vector-token/unary-shape tables, setter modes) lives here by design"},
 	// Vector ABI name tables are data keyed by ast.BinaryOp;
 	// vector binary typing rows live in sema/operator_matrix.go.
 	"sema/vector.go": {"<vars>": "VectorABI intrinsic name tables keyed by binary op (sema owns ABI names; emit consumes tokens)"},
@@ -40,7 +40,7 @@ var operatorDispatchAllowlist = map[string]map[string]string{
 }
 
 // opSelector reports whether e is an ast.Op*/ir.Op*/ir.AssignOp*
-// operator selector — the dispatch vocabulary Inc6 bans
+// operator selector — the dispatch vocabulary banned
 // outside the matrices and the lower translations.
 func opSelector(e ast.Expr) bool {
 	sel, ok := e.(*ast.SelectorExpr)
@@ -55,7 +55,7 @@ func opSelector(e ast.Expr) bool {
 	return strings.HasPrefix(name, "Op") || strings.HasPrefix(name, "AssignOp")
 }
 
-// TestOperatorMatrixSingleOwner enforces Phase 8R Inc6:
+// TestOperatorMatrixSingleOwner:
 // operator decisions (typing/promotion in sema, opcode/mode/
 // shape in emit) are made by the data tables in
 // sema/operator_matrix.go and emit/operators.go, not by
@@ -138,14 +138,14 @@ func scanOperatorNode(t *testing.T, rel, owner string, node ast.Node) {
 		case *ast.CaseClause:
 			for _, expr := range nd.List {
 				if opSelector(expr) {
-					t.Errorf("%s %s: switch case on operator %s outside the Inc6 matrices; add a table row in sema/operator_matrix.go or emit/operators.go",
+					t.Errorf("%s %s: switch case on operator %s outside the operator matrices; add a table row in sema/operator_matrix.go or emit/operators.go",
 						rel, owner, expr.(*ast.SelectorExpr).Sel.Name)
 				}
 			}
 		case *ast.BinaryExpr:
 			if nd.Op == token.EQL || nd.Op == token.NEQ {
 				if opSelector(nd.X) || opSelector(nd.Y) {
-					t.Errorf("%s %s: direct operator comparison outside the Inc6 matrices; dispatch through the tables in sema/operator_matrix.go or emit/operators.go",
+					t.Errorf("%s %s: direct operator comparison outside the operator matrices; dispatch through the tables in sema/operator_matrix.go or emit/operators.go",
 						rel, owner)
 				}
 			}
