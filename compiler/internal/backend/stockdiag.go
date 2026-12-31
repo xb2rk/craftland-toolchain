@@ -86,8 +86,11 @@ func StockErrorCode(d contract.Diagnostic) (string, bool) {
 	case sema.RuleSemaEnumDeclInvalid:
 		return "Error_EnumElementTypeMismatch", true
 	case sema.RuleSemaAssignMismatch:
-		if strings.HasPrefix(msg, "read-only") {
+		switch {
+		case strings.HasPrefix(msg, "read-only"):
 			return "Error_Readonly", true
+		case strings.HasPrefix(msg, "assignment target type not yet supported"):
+			return "Error_UnknownAssignmentTargetType", true
 		}
 		return "Error_AssignmentTypeNotMatch", true
 	case sema.RuleSemaReturnMismatch:
@@ -104,9 +107,9 @@ func StockErrorCode(d contract.Diagnostic) (string, bool) {
 		}
 	case sema.RuleSemaJumpOutsideLoop:
 		switch {
-		case strings.HasPrefix(msg, "break"):
+		case strings.HasPrefix(msg, "Break"):
 			return "Error_MisplacedBreak", true
-		case strings.HasPrefix(msg, "continue"):
+		case strings.HasPrefix(msg, "Continue"):
 			return "Error_MisplacedContinue", true
 		}
 	case sema.RuleSemaCallMode:
@@ -145,6 +148,12 @@ func StockErrorCode(d contract.Diagnostic) (string, bool) {
 			return "Error_SwitchValueRequired", true
 		case strings.HasPrefix(msg, "for-range operand is not a collection"):
 			return "Error_UnsupportedForRangeType", true
+		case strings.HasPrefix(msg, "for-index operands invalid"):
+			return "Error_NonNumericForLoop", true
+		case strings.HasPrefix(msg, "++/-- requires"):
+			return "Error_NonNumericForArithmetic", true
+		case strings.HasPrefix(msg, "compound operands invalid: arithmetic"):
+			return "Error_NonNumericForArithmetic", true
 		case strings.HasPrefix(msg, "vector literal invalid"):
 			return "Error_VectorParsingError", true
 		}

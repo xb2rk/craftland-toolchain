@@ -48,11 +48,11 @@ func (c *checker) checkStmt(s ast.Stmt) {
 		c.checkReturn(st)
 	case *ast.BreakStmt:
 		if !c.loops.JumpOK(JumpBreak) {
-			c.diag(RuleSemaJumpOutsideLoop, st.Span(), "break outside loop")
+			c.diag(RuleSemaJumpOutsideLoop, st.Span(), "Break should be used in for/while statements")
 		}
 	case *ast.ContinueStmt:
 		if !c.loops.JumpOK(JumpContinue) {
-			c.diag(RuleSemaJumpOutsideLoop, st.Span(), "continue outside loop")
+			c.diag(RuleSemaJumpOutsideLoop, st.Span(), "Continue should be used in for/while statements")
 		}
 	case *ast.VarDeclStmt:
 		c.checkVarDecl(st.Decl)
@@ -405,8 +405,26 @@ func (c *checker) targetDisplay(e ast.Expr) string {
 	return c.typeNameOf(c.valueOf(e))
 }
 
+// assignableTargetShape reports whether an assignment
+// target is a supported writable shape (identifier, member,
+// or index — parenthesized targets are NOT supported, stock
+// rejects them like literals and computed expressions).
+func assignableTargetShape(e ast.Expr) bool {
+	switch e.(type) {
+	case *ast.IdentExpr, *ast.MemberExpr, *ast.IndexExpr:
+		return true
+	}
+	return false
+}
+
 func (c *checker) checkAssign(st *ast.AssignStmt) {
 	targetT := c.checkExpr(st.Target)
+	if !assignableTargetShape(st.Target) {
+		c.checkExpr(st.Value)
+		c.diag(RuleSemaAssignMismatch, st.Span(), "assignment target type not yet supported: %s", c.typeNameOf(c.valueOf(st.Target)))
+		c.record(st, Resolved{})
+		return
+	}
 	if targetT.Valid() {
 		c.checkExprExpected(st.Value, targetT)
 	} else {
@@ -476,7 +494,15 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 	}
 	res, ok := c.reg.BinaryResultMode(op, tv, vv, true)
 	if !ok {
-		c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: '%s' on %s and %s", binaryOpText(op), c.typeNameOf(tv), c.typeNameOf(vv))
+		cat := binaryInvalidCategory(op, classifyOpnd(c.reg, tv), classifyOpnd(c.reg, vv))
+		if cat == "bitwise" {
+			// Stock folds bitwise/shift compound failures
+			// into the assignment check (result type int
+			// vs the target type).
+			c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result int, target %s", c.typeName(targetT))
+		} else {
+			c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", cat, binaryOpText(op), c.typeNameOf(tv), c.typeNameOf(vv))
+		}
 		return
 	}
 	if targetT.Valid() && !c.reg.CompatibleValue(targetT, RuntimeValue(res), AssignCompat(false)) {
@@ -514,7 +540,11 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 		keyT, elemT, keyOK = c.reg.RangeTypes(collT)
 		elemOK = keyOK
 		if !keyOK && collT.Valid() {
-			c.diag(RuleSemaOperandInvalid, st.Range.Expr.Span(), "for-range operand is not a collection: actual %s", c.typeName(collT))
+			span := st.Range.KeySpan
+			if span.StartLine == 0 {
+				span = st.Range.Expr.Span()
+			}
+			c.diag(RuleSemaOperandInvalid, span, "for-range operand is not a collection: actual %s", c.typeName(collT))
 		}
 	}
 	if st.Clause != nil {
@@ -530,7 +560,11 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 		}
 		plan, ok := c.reg.IndexPlanFor(args)
 		if !ok {
-			c.diag(RuleSemaOperandInvalid, st.Span(), "for-index operands invalid: start %s, end %s", c.typeNameOf(args[0]), c.typeNameOf(args[1]))
+			span := cl.VarSpan
+			if span.StartLine == 0 {
+				span = st.Span()
+			}
+			c.diag(RuleSemaOperandInvalid, span, "for-index operands invalid: start %s, end %s", c.typeNameOf(args[0]), c.typeNameOf(args[1]))
 		} else {
 			iterT, iterOK = plan.VarType, true
 			if plan.SynthesizedStep {
