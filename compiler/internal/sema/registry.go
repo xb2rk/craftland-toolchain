@@ -41,51 +41,24 @@ type Module struct {
 	Path   string
 }
 
-// Kind classifies a registered declaration. The set mirrors the
-// AST declaration forms and the syntax decl kinds ("type",
-// "enum", "alias", "funcpoint", "tuple", "component", "graph",
-// "func", "event", member "field"/"tuple-field"), typed instead
-// of stringly.
-type Kind uint8
+// Kind classifies a registered declaration. It is an alias
+// of the canonical dialect.DeclKind vocabulary (including
+// its String spellings); the Kind* names below are the
+// registry-side spellings of the same values.
+type Kind = dialect.DeclKind
 
 const (
-	KindType Kind = iota + 1
-	KindEnum
-	KindAlias
-	KindFuncPoint
-	KindTuple
-	KindComponent
-	KindGraph
-	KindFunc
-	KindEvent
-	KindField
+	KindType      = dialect.DeclType
+	KindEnum      = dialect.DeclEnum
+	KindAlias     = dialect.DeclAlias
+	KindFuncPoint = dialect.DeclFuncPoint
+	KindTuple     = dialect.DeclTuple
+	KindComponent = dialect.DeclComponent
+	KindGraph     = dialect.DeclGraph
+	KindFunc      = dialect.DeclFunc
+	KindEvent     = dialect.DeclEvent
+	KindField     = dialect.DeclField
 )
-
-func (k Kind) String() string {
-	switch k {
-	case KindType:
-		return "type"
-	case KindEnum:
-		return "enum"
-	case KindAlias:
-		return "alias"
-	case KindFuncPoint:
-		return "funcpoint"
-	case KindTuple:
-		return "tuple"
-	case KindComponent:
-		return "component"
-	case KindGraph:
-		return "graph"
-	case KindFunc:
-		return "func"
-	case KindEvent:
-		return "event"
-	case KindField:
-		return "field"
-	}
-	return "unknown"
-}
 
 // SymbolID is the structural identity of one declaration:
 // (origin, module, kind, owner, name). Owner qualifies members

@@ -6,24 +6,75 @@ package dialect
 // those packages re-export these types (identical types, no
 // mirror conversions); archguard bans a second definition.
 
-// HeaderKind classifies header-file declarations.
-type HeaderKind uint8
+// DeclKind is the canonical declaration vocabulary shared
+// by sema's registry symbols and the header stages. The nine
+// header forms keep their historical HeaderKind numeric
+// values; DeclField is the member-only addition. Sema's Kind
+// and ir's HeaderKind are aliases of this type, so there is
+// no second decl-kind enum to keep in sync.
+type DeclKind uint8
 
 const (
-	HeaderTuple HeaderKind = iota + 1
-	HeaderComponent
-	HeaderEnum
-	HeaderDefine
-	HeaderFuncPoint
-	HeaderFunc
-	HeaderEvent
-	HeaderDeclareGraph
-	HeaderAlias
+	DeclTuple DeclKind = iota + 1
+	DeclComponent
+	DeclEnum
+	DeclType
+	DeclFuncPoint
+	DeclFunc
+	DeclEvent
+	DeclGraph
+	DeclAlias
+	DeclField
 )
 
-// AllHeaderKinds lists every HeaderKind in declaration order:
-// the single enumeration stage handler tables prove
-// exhaustiveness against.
+// HeaderKind is the header-file subset of DeclKind. The
+// Header* spellings are retained for stage handler tables;
+// HeaderDefine is DeclType and HeaderDeclareGraph is
+// DeclGraph at the value level.
+type HeaderKind = DeclKind
+
+const (
+	HeaderTuple        = DeclTuple
+	HeaderComponent    = DeclComponent
+	HeaderEnum         = DeclEnum
+	HeaderDefine       = DeclType
+	HeaderFuncPoint    = DeclFuncPoint
+	HeaderFunc         = DeclFunc
+	HeaderEvent        = DeclEvent
+	HeaderDeclareGraph = DeclGraph
+	HeaderAlias        = DeclAlias
+)
+
+// String returns the registry spelling of a DeclKind.
+func (k DeclKind) String() string {
+	switch k {
+	case DeclType:
+		return "type"
+	case DeclEnum:
+		return "enum"
+	case DeclAlias:
+		return "alias"
+	case DeclFuncPoint:
+		return "funcpoint"
+	case DeclTuple:
+		return "tuple"
+	case DeclComponent:
+		return "component"
+	case DeclGraph:
+		return "graph"
+	case DeclFunc:
+		return "func"
+	case DeclEvent:
+		return "event"
+	case DeclField:
+		return "field"
+	}
+	return "unknown"
+}
+
+// AllHeaderKinds lists the header subset of DeclKind in
+// declaration order: the single enumeration stage handler
+// tables prove exhaustiveness against.
 func AllHeaderKinds() []HeaderKind {
 	return []HeaderKind{
 		HeaderTuple, HeaderComponent, HeaderEnum, HeaderDefine,

@@ -11,14 +11,16 @@ import (
 )
 
 // TestVocabularySingleOwner: the shared language enums
-// (operators, generic family, alias op, header kind) are
-// defined exactly once, in dialect/vocab.go. frontend/ast and
-// ir re-export them as aliases; a mirrored `type X uint8`
-// definition anywhere else is vocabulary drift returning.
+// (operators, generic family, alias op, decl/header kind)
+// are defined exactly once, in dialect/vocab.go. sema, ir,
+// and frontend/ast re-export them as aliases; a mirrored
+// `type X uint8` definition anywhere else is vocabulary
+// drift returning.
 func TestVocabularySingleOwner(t *testing.T) {
 	names := map[string]bool{
 		"BinaryOp": true, "UnaryOp": true, "AssignOp": true,
 		"GenericFamily": true, "AliasOp": true, "HeaderKind": true,
+		"DeclKind": true,
 	}
 	root := filepath.Join("..", "..")
 	defs := map[string][]string{}
