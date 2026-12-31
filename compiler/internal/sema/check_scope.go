@@ -89,7 +89,7 @@ func (c *checker) beginHeader() { c.deferOut++ }
 // which exposes earlier operands' outputs to later ones
 // (bindOperator's right operand, bindControl's read sequence);
 // the checker mirrors that by committing between operands —
-// see the BinaryExpr case in checkExprInner and the header
+// see the BinaryExpr case in checkExprValue and the header
 // sequences in checkFor/checkSwitch. Queued declarations stay
 // invisible to the operand that produced them, exactly like
 // the private overlay.

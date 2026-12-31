@@ -18,8 +18,18 @@ func (c *checker) checkExpr(e ast.Expr) TypeHandle {
 	if e == nil {
 		return TypeHandle{}
 	}
-	t := c.checkExprInner(e, nil)
-	return t
+	return c.checkExprValue(e, nil).Type
+}
+
+// checkExprFull checks one expression and returns its
+// operand value (type + form classification produced by the
+// node check itself). Operand-consuming sites use this
+// instead of reconstructing the value after the fact.
+func (c *checker) checkExprFull(e ast.Expr) CastValue {
+	if e == nil {
+		return RuntimeValue(TypeHandle{})
+	}
+	return c.checkExprValue(e, nil)
 }
 
 // checkExprExpected checks with an expected type for the
@@ -34,7 +44,19 @@ func (c *checker) checkExprExpected(e ast.Expr, expected TypeHandle) TypeHandle 
 	if !expected.Valid() {
 		return c.checkExpr(e)
 	}
-	return c.checkExprInner(e, &expected)
+	return c.checkExprValue(e, &expected).Type
+}
+
+// checkExprExpectedFull is checkExprExpected returning the
+// operand value.
+func (c *checker) checkExprExpectedFull(e ast.Expr, expected TypeHandle) CastValue {
+	if e == nil {
+		return RuntimeValue(TypeHandle{})
+	}
+	if !expected.Valid() {
+		return c.checkExprFull(e)
+	}
+	return c.checkExprValue(e, &expected)
 }
 
 func (c *checker) recordType(e ast.Expr, t TypeHandle) {
@@ -84,45 +106,51 @@ func humanConstruct(v any) string {
 	return out
 }
 
-func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
+// checkExprValue is the expression checker core: every
+// node returns its operand CastValue (type + form), produced
+// by the node's own check. Form classification mirrors the
+// former valueOf rules at production points: literals carry
+// text, enum bindings carry the item form, fresh calls carry
+// the constructor target, composite literals are composite,
+// everything else is a plain runtime value (parentheses
+// included — the inner form does not survive a paren).
+func (c *checker) checkExprValue(e ast.Expr, expected *TypeHandle) CastValue {
 	switch v := e.(type) {
 	case *ast.LiteralExpr:
 		return c.checkLiteral(v, expected)
 	case *ast.IdentExpr:
-		return c.checkIdent(v, expected)
+		return c.resolveIdentBinding(v, expected).Value
 	case *ast.EntityRefExpr:
 		t := GenericType(dialect.FamilyEntity, nil)
 		c.record(e, Resolved{Ref: NewEntityRef(v.Global), HasRef: true, Type: t, HasType: true})
-		return t
+		return RuntimeValue(t)
 	case *ast.ParenExpr:
-		t := c.checkExprInner(v.Value, expected)
+		t := c.checkExprValue(v.Value, expected).Type
 		c.recordType(v, t)
-		return t
+		return RuntimeValue(t)
 	case *ast.UnaryExpr:
-		ot := c.checkExpr(v.Value)
-		verdict := c.reg.UnaryType(v.Op, c.valueOf(v.Value))
-		_ = ot
+		ov := c.checkExprFull(v.Value)
+		verdict := c.reg.UnaryType(v.Op, ov)
 		if !verdict.OK {
-			ov := c.valueOf(v.Value)
 			if verdict.Fail != FailGeneric {
 				c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), v.Span(), "unary operand invalid: %s ('%s' on %s%s)", verdict.Fail, unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
 			} else {
 				c.diagk(RuleSemaOperandInvalid, DiagKindOperandGeneric, v.Span(), "unary operand invalid: '%s' on %s%s", unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
 			}
 			c.recordType(v, TypeHandle{})
-			return TypeHandle{}
+			return RuntimeValue(TypeHandle{})
 		}
 		c.recordType(v, verdict.Result)
-		return verdict.Result
+		return RuntimeValue(verdict.Result)
 	case *ast.BinaryExpr:
-		c.checkExpr(v.Left)
+		lv := c.checkExprFull(v.Left)
 		// bindOperator binds the right operand with
 		// bindAfter([left], right): out vars produced by the
 		// left operand are visible here (and only here — the
 		// left operand itself never sees its own outputs).
 		c.commitOutputs()
-		c.checkExpr(v.Right)
-		verdict := c.reg.BinaryType(v.Op, c.valueOf(v.Left), c.valueOf(v.Right), false)
+		rv := c.checkExprFull(v.Right)
+		verdict := c.reg.BinaryType(v.Op, lv, rv, false)
 		if !verdict.OK {
 			span := v.Span()
 			if verdict.Fail == FailBitwise {
@@ -132,21 +160,20 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 			} else if v.OpSpan.StartLine > 0 {
 				span = v.OpSpan
 			}
-			c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), span, "binary operands invalid: %s ('%s' on %s and %s)", verdict.Fail, binaryOpText(v.Op), c.typeNameOf(c.valueOf(v.Left)), c.typeNameOf(c.valueOf(v.Right)))
+			c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), span, "binary operands invalid: %s ('%s' on %s and %s)", verdict.Fail, binaryOpText(v.Op), c.typeNameOf(lv), c.typeNameOf(rv))
 			c.recordType(v, TypeHandle{})
-			return TypeHandle{}
+			return RuntimeValue(TypeHandle{})
 		}
 		c.recordType(v, verdict.Result)
-		return verdict.Result
+		return RuntimeValue(verdict.Result)
 	case *ast.CastExpr:
 		target, ok := c.resolveType(v.Type)
 		if !ok {
 			c.diag(RuleSemaTypeUnknown, v.Type.Span(), "unknown cast target type")
 		}
-		c.checkExpr(v.Value)
+		val := c.checkExprFull(v.Value)
 		res := Resolved{Type: target, HasType: target.Valid()}
 		if ok {
-			val := c.valueOf(v.Value)
 			cr := c.reg.Cast(target, val)
 			if !cr.OK {
 				reject := cr.Reject
@@ -186,7 +213,7 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 			}
 		}
 		c.record(v, res)
-		return target
+		return RuntimeValue(target)
 	case *ast.TypeofExpr:
 		// Stock treats typeof of an unresolvable BARE type
 		// name as a dynamic value (probes 2026-12-30:
@@ -202,17 +229,17 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		}
 		t := ScalarType(dialect.BuiltinTypeType)
 		c.recordType(v, t)
-		return t
+		return RuntimeValue(t)
 	case *ast.MemberExpr:
-		return c.checkMemberExpected(v, expected)
+		return c.resolveMemberValue(v, expected).Value
 	case *ast.IndexExpr:
 		objT := c.checkExpr(v.Object)
-		c.checkExpr(v.Index)
-		verdict := c.reg.IndexVerdictOf(objT, c.valueOf(v.Index))
+		keyVal := c.checkExprFull(v.Index)
+		verdict := c.reg.IndexVerdictOf(objT, keyVal)
 		switch verdict.Fail {
 		case IndexOK:
 			c.recordType(v, verdict.Elem)
-			return verdict.Elem
+			return RuntimeValue(verdict.Elem)
 		case IndexKeyNotFit:
 			// Stock folds a wrong key type into the
 			// assignment check at the bracket, in every
@@ -223,32 +250,32 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 			if span.StartLine == 0 {
 				span = v.Span()
 			}
-			c.diagk(RuleSemaAssignMismatch, DiagKindIndexKey, span, "index key does not fit expected type %s: actual %s", c.typeName(verdict.KeyType), c.typeNameOf(c.valueOf(v.Index)))
+			c.diagk(RuleSemaAssignMismatch, DiagKindIndexKey, span, "index key does not fit expected type %s: actual %s", c.typeName(verdict.KeyType), c.typeNameOf(keyVal))
 			c.recordType(v, verdict.Elem)
-			return verdict.Elem
+			return RuntimeValue(verdict.Elem)
 		default:
-			c.diagk(RuleSemaOperandInvalid, DiagKindIndexInvalid, v.Span(), "index read invalid: cannot index %s with %s", c.typeName(objT), c.typeNameOf(c.valueOf(v.Index)))
+			c.diagk(RuleSemaOperandInvalid, DiagKindIndexInvalid, v.Span(), "index read invalid: cannot index %s with %s", c.typeName(objT), c.typeNameOf(keyVal))
 			c.recordType(v, TypeHandle{})
-			return TypeHandle{}
+			return RuntimeValue(TypeHandle{})
 		}
 	case *ast.GenericPostfixExpr:
-		return c.checkGenericPostfix(v)
+		return RuntimeValue(c.checkGenericPostfix(v))
 	case *ast.CallExpr:
 		return c.checkCallNode(v, v.Callee, v.Args, CallExpression)
 	case *ast.OutVarArgExpr:
 		c.diag(RuleSemaOutArg, v.Span(), "out var %s argument outside a call", v.Name)
 		c.record(v, Resolved{})
-		return TypeHandle{}
+		return RuntimeValue(TypeHandle{})
 	case *ast.AnonFuncExpr:
-		return c.checkAnonFunc(v, expected)
+		return RuntimeValue(c.checkAnonFunc(v, expected))
 	case *ast.VectorLitExpr:
-		return c.checkVectorLit(v)
+		return compositeValue(c.checkVectorLit(v))
 	case *ast.ListLitExpr:
-		return c.checkListLit(v, expected)
+		return compositeValue(c.checkListLit(v, expected))
 	case *ast.MapLitExpr:
-		return c.checkMapLit(v, expected)
+		return RuntimeValue(c.checkMapLit(v, expected))
 	case *ast.TupleLitExpr:
-		return c.checkTupleLit(v, expected)
+		return compositeValue(c.checkTupleLit(v, expected))
 	case *ast.LocStringLitExpr:
 		textT := c.checkExpr(v.Text)
 		if textT.Valid() {
@@ -262,14 +289,22 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		}
 		t := ScalarType(dialect.BuiltinLocString)
 		c.recordType(v, t)
-		return t
+		return RuntimeValue(t)
 	case *ast.IdentLiteralExpr:
 		return c.checkIdentLiteral(v)
 	default:
 		c.diag(RuleSemaUnhandled, e.Span(), "unhandled %s", humanConstruct(e))
 		c.record(e, Resolved{})
-		return TypeHandle{}
+		return RuntimeValue(TypeHandle{})
 	}
+}
+
+// compositeValue marks a composite-literal result value
+// (vector/list/tuple literal forms are composite operands).
+func compositeValue(t TypeHandle) CastValue {
+	cv := RuntimeValue(t)
+	cv.Form.Composite = true
+	return cv
 }
 
 // isCompositeLitExpr reports whether an expression is a
@@ -284,10 +319,10 @@ func isCompositeLitExpr(e ast.Expr) bool {
 	return false
 }
 
-func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) TypeHandle {
+func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) CastValue {
 	if v.Kind == ast.LitNil {
 		c.record(v, Resolved{})
-		return TypeHandle{}
+		return NilCastValue()
 	}
 	// Stock cannot compile rune literals anywhere
 	// (Error_UncompilableValue, probes 2026-12-30: decl,
@@ -309,28 +344,29 @@ func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) TypeHan
 		}
 	}
 	c.recordType(v, t)
-	return t
+	return LiteralValue(t, v.Value)
 }
 
-// checkIdent resolves a bare identifier in bindExpectedType
-// order: frame local, enclosing-graph field, event value,
-// import-alias graph reference, function value, type name.
-func (c *checker) checkIdent(v *ast.IdentExpr, expected *TypeHandle) TypeHandle {
+// resolveIdentBinding resolves a bare identifier in
+// bindExpectedType order: frame local, enclosing-graph
+// field, event value, import-alias graph reference,
+// function value, type name. Recording stays at the steps.
+func (c *checker) resolveIdentBinding(v *ast.IdentExpr, expected *TypeHandle) binding {
 	name := v.Name
 	if lv, ok := c.lookupLocal(name); ok {
 		c.record(v, Resolved{Ref: NewLocalRef(), HasRef: true, Type: lv.typ, HasType: lv.hasType})
 		if lv.hasType {
-			return lv.typ
+			return valueBinding(NewLocalRef(), true, lv.typ)
 		}
-		return TypeHandle{}
+		return binding{Ref: NewLocalRef(), HasRef: true, Value: RuntimeValue(TypeHandle{})}
 	}
 	if c.fields != nil {
 		if fi, ok := c.fields[name]; ok {
 			c.record(v, Resolved{Ref: NewSelfFieldRef(c.graphID, name), HasRef: true, Type: fi.typ, HasType: fi.hasType})
 			if fi.hasType {
-				return fi.typ
+				return valueBinding(NewSelfFieldRef(c.graphID, name), true, fi.typ)
 			}
-			return TypeHandle{}
+			return binding{Ref: NewSelfFieldRef(c.graphID, name), HasRef: true, Value: RuntimeValue(TypeHandle{})}
 		}
 		// On-demand inference for fields not yet seeded by
 		// the sequential pre-pass (untyped siblings declared
@@ -341,50 +377,57 @@ func (c *checker) checkIdent(v *ast.IdentExpr, expected *TypeHandle) TypeHandle 
 		if c.hasGraph && c.graphs != nil {
 			if h, ok := c.graphs.FieldType(GraphTarget{Module: c.mod, Graph: c.graphID}, name); ok {
 				c.fields[name] = fieldInfo{typ: h, hasType: true}
-				c.record(v, Resolved{Ref: NewSelfFieldRef(c.graphID, name), HasRef: true, Type: h, HasType: true})
-				return h
+				b := valueBinding(NewSelfFieldRef(c.graphID, name), true, h)
+				c.record(v, b.resolved())
+				return b
 			}
 		}
 	}
 	if name == "thisEntity" || name == "globalEntity" {
 		t := GenericType(dialect.FamilyEntity, nil)
-		c.record(v, Resolved{Ref: NewEntityRef(name == "globalEntity"), HasRef: true, Type: t, HasType: true})
-		return t
+		b := valueBinding(NewEntityRef(name == "globalEntity"), true, t)
+		c.record(v, b.resolved())
+		return b
 	}
 	// Event names as values (EventID operands).
 	if target, ok := c.resolveEventValue("", name, v.Span()); ok {
 		t := ScalarType(dialect.BuiltinEventID)
-		c.record(v, Resolved{Ref: NewEventValueRef(target), HasRef: true, Type: t, HasType: true})
-		return t
+		b := valueBinding(NewEventValueRef(target), true, t)
+		c.record(v, b.resolved())
+		return b
 	}
 	// Import-alias graph reference (ScriptID operands).
 	owner := c.ownerName()
 	if tgt, typ, ok := c.reg.ResolveGraphRef(c.mod, owner, name, false); ok {
-		c.record(v, Resolved{Ref: NewGraphRef(tgt.Graph, tgt.Static), HasRef: true, Type: typ, HasType: true})
-		return typ
+		b := valueBinding(NewGraphRef(tgt.Graph, tgt.Static), true, typ)
+		c.record(v, b.resolved())
+		return b
 	}
 	// Function value among the enclosing graph's funcs.
+	// checkFuncValueIdent records the node itself.
 	if t, ok := c.checkFuncValueIdent(v, expected); ok {
-		return t
+		return binding{Type: t, Value: RuntimeValue(t)}
 	}
 	// Type names as values.
 	if h, ok := c.resolveType(ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: name}}); ok {
 		if id, isNamed := namedTarget(h); isNamed && id.Kind == KindGraph {
 			t := ScalarType(dialect.BuiltinScriptID)
-			c.record(v, Resolved{Ref: NewGraphRef(id, false), HasRef: true, Type: t, HasType: true})
-			return t
+			b := valueBinding(NewGraphRef(id, false), true, t)
+			c.record(v, b.resolved())
+			return b
 		}
 		ref, lr := c.reg.TypeNameRef(c.mod, name, v.Span(), true)
 		if lr.Status == LookupFound {
-			c.record(v, Resolved{Ref: ref, HasRef: true, Type: h, HasType: true})
-			return h
+			b := valueBinding(ref, true, h)
+			c.record(v, b.resolved())
+			return b
 		}
 		c.record(v, Resolved{Type: h, HasType: true})
-		return h
+		return binding{Type: h, Value: RuntimeValue(h)}
 	}
 	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.Span(), "unresolved name %s", name)
 	c.record(v, Resolved{})
-	return TypeHandle{}
+	return binding{Fail: bindUnresolved, Value: RuntimeValue(TypeHandle{})}
 }
 
 func (c *checker) ownerName() string {
@@ -526,8 +569,7 @@ func (c *checker) checkVectorLit(v *ast.VectorLitExpr) TypeHandle {
 	}
 	var vals []CastValue
 	for _, e := range v.Elems {
-		c.checkExpr(e)
-		vals = append(vals, c.valueOf(e))
+		vals = append(vals, c.checkExprFull(e))
 	}
 	if t.Valid() {
 		if !c.reg.VectorLiteralOK(t, vals) {
@@ -567,11 +609,10 @@ func (c *checker) checkListLit(v *ast.ListLitExpr, expected *TypeHandle) TypeHan
 	var vals []CastValue
 	for _, e := range v.Elems {
 		if elemExp != nil {
-			c.checkExprExpected(e, *elemExp)
+			vals = append(vals, c.checkExprExpectedFull(e, *elemExp))
 		} else {
-			c.checkExpr(e)
+			vals = append(vals, c.checkExprFull(e))
 		}
-		vals = append(vals, c.valueOf(e))
 	}
 	var result TypeHandle
 	if hasDeclared {
@@ -623,17 +664,18 @@ func (c *checker) checkMapLit(v *ast.MapLitExpr, expected *TypeHandle) TypeHandl
 	}
 	var entries [][2]CastValue
 	for _, it := range v.Items {
+		var kv, vv CastValue
 		if keyExp != nil {
-			c.checkExprExpected(it.Key, *keyExp)
+			kv = c.checkExprExpectedFull(it.Key, *keyExp)
 		} else {
-			c.checkExpr(it.Key)
+			kv = c.checkExprFull(it.Key)
 		}
 		if elemExp != nil {
-			c.checkExprExpected(it.Value, *elemExp)
+			vv = c.checkExprExpectedFull(it.Value, *elemExp)
 		} else {
-			c.checkExpr(it.Value)
+			vv = c.checkExprFull(it.Value)
 		}
-		entries = append(entries, [2]CastValue{c.valueOf(it.Key), c.valueOf(it.Value)})
+		entries = append(entries, [2]CastValue{kv, vv})
 	}
 	var result TypeHandle
 	if hasDeclared {
@@ -690,16 +732,17 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 				ft, hasFT = h, true
 			}
 		}
+		var fv CastValue
 		if hasFT {
-			c.checkExprExpected(f.Value, ft)
+			fv = c.checkExprExpectedFull(f.Value, ft)
 		} else {
-			c.checkExpr(f.Value)
+			fv = c.checkExprFull(f.Value)
 		}
 		if f.Name == "" {
 			c.diagk(RuleSemaOperandInvalid, DiagKindTupleField, f.Value.Span(), "tuple literal field without a name")
 			continue
 		}
-		overrides = append(overrides, NamedValue{Name: f.Name, Value: c.valueOf(f.Value)})
+		overrides = append(overrides, NamedValue{Name: f.Name, Value: fv})
 	}
 	if target.Valid() {
 		if _, ok := c.reg.TupleLiteralPlan(target, overrides); !ok {
@@ -717,23 +760,23 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 	return target
 }
 
-func (c *checker) checkIdentLiteral(v *ast.IdentLiteralExpr) TypeHandle {
+func (c *checker) checkIdentLiteral(v *ast.IdentLiteralExpr) CastValue {
 	c.checkDomainType(v.Type)
 	t, ok := c.resolveType(v.Type)
 	if !ok {
 		c.record(v, Resolved{})
-		return TypeHandle{}
+		return RuntimeValue(TypeHandle{})
 	}
 	if id, isNamed := namedTarget(t); isNamed && id.Kind == KindEnum {
 		if item, ok2 := c.resolveEnumItem(v.Type.Type.Name, v.Name, c.localShadowed(v.Type.Type.Name)); ok2 {
 			// Element-enum facts recorded in resolveEnumItem.
 			c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, v.Type.Qualifier != ""), HasRef: true, Type: t, HasType: true})
-			return t
+			return enumItemCastValue(item, t)
 		}
 		c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.Span(), "enum %s has no member %s", v.Type.Type.Name, v.Name)
 	}
 	c.recordType(v, t)
-	return t
+	return RuntimeValue(t)
 }
 
 // checkAnonFunc checks an anonymous function in a fresh frame

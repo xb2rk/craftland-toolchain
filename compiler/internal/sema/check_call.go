@@ -16,10 +16,11 @@ import (
 // then decides. Args are checked before matching so their
 // CastValues feed the pure matcher; out vars are defined only
 // for the winner, so failed candidates cannot leak locals.
-func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr, mode CallMode) TypeHandle {
+func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr, mode CallMode) CastValue {
 	diagsBeforeCallee := len(c.bag.Items())
 	cands, pkgAmbiguous := c.gatherCallees(callee)
 	gatherDiagged := len(c.bag.Items()) > diagsBeforeCallee
+	argVals := make([]CastValue, len(args))
 	for i, a := range args {
 		if _, isOut := a.(*ast.OutVarArgExpr); isOut {
 			c.record(a, Resolved{})
@@ -33,18 +34,18 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		// plain check and the winner pass below re-checks.
 		if isContextualLiteral(a) {
 			if h, ok := c.agreedParamType(cands, i, len(args), mode); ok {
-				c.checkExprExpected(a, h)
+				argVals[i] = c.checkExprExpectedFull(a, h)
 				continue
 			}
 		}
-		c.checkExpr(a)
+		argVals[i] = c.checkExprFull(a)
 	}
 	callArgs := make([]CallArg, len(args))
 	for i, a := range args {
 		if ov, isOut := a.(*ast.OutVarArgExpr); isOut {
 			callArgs[i] = CallArg{OutName: ov.Name}
 		} else {
-			callArgs[i] = CallArg{Value: c.valueOf(a)}
+			callArgs[i] = CallArg{Value: argVals[i]}
 		}
 	}
 	ctx := MatchContext{AsyncContext: c.asyncContext()}
@@ -74,13 +75,13 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			if id := calleeIdent(callee); id != nil {
 				c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, id.Span(), "unresolved name %s", id.Name)
 				c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
-				return TypeHandle{}
+				return RuntimeValue(TypeHandle{})
 			}
 			if m, isMember := callee.(*ast.MemberExpr); isMember {
 				if lib, ok := c.memberCallLibrary(m); ok {
 					c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, m.NameSpan, "unresolved member %s in library %s", m.Name, lib)
 					c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
-					return TypeHandle{}
+					return RuntimeValue(TypeHandle{})
 				}
 			}
 		}
@@ -93,7 +94,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			// The head diagnostic already says it; record
 			// the failed call without a second error.
 			c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
-			return TypeHandle{}
+			return RuntimeValue(TypeHandle{})
 		case pkgAmbiguous || mres.Status == MatchAmbiguous:
 			rule = RuleSemaCallAmbiguous
 			n := 0
@@ -122,7 +123,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		}
 		c.diagk(rule, kind, node.Span(), "%s", msg)
 		c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
-		return TypeHandle{}
+		return RuntimeValue(TypeHandle{})
 	}
 	c.platformDiag(winner.Platform, PointCall, calleeName(callee), node.Span())
 	// Contextual literal args take their type from the
@@ -159,10 +160,16 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		Ref:    NewCallRef(winner.Target, winner.HasTarget, mode, result, winner.HasResult),
 		HasRef: true, Type: result, HasType: winner.HasResult,
 	})
-	if winner.HasResult {
-		return result
+	if !winner.HasResult {
+		return RuntimeValue(TypeHandle{})
 	}
-	return TypeHandle{}
+	if winner.HasTarget {
+		// Fresh-call identity for the constructor rule.
+		return CastValue{Type: result, Form: ValueForm{
+			Kind: FormRuntime, CtorTarget: winner.Target, HasCtor: true,
+		}}
+	}
+	return RuntimeValue(result)
 }
 
 // callArityMismatch reports whether no candidate survives
