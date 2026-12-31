@@ -1,9 +1,7 @@
 package sema
 
 import (
-	"path"
 	"sort"
-	"strings"
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
@@ -20,10 +18,9 @@ import (
 // as the operand value for element-backed builtin items (
 // bindEnum witness substitution) — bare stock members carry no
 // literal, so the sequential index is never the operand.
-// resolveElementEnumValues keeps the caller-supplied-map form
-// for the facts/manifest path. Facts recording here is the
-// sema-local typed record; the facts owner merges it
-// into the manifest (never ad-hoc lists).
+// Element-backed requests are recorded by the checker as
+// typed facts; the facts owner merges them into the manifest
+// (never ad-hoc lists).
 
 // ResolvedEnumItem is one resolved enum member.
 type ResolvedEnumItem struct {
@@ -320,75 +317,6 @@ type ElementEnumRequest struct {
 // Key is the canonical "Type.Member" form.
 func (req ElementEnumRequest) Key() string { return req.Type + "." + req.Member }
 
-func validEnumIdent(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i, c := range s {
-		switch {
-		case c == '_' || ('A' <= c && c <= 'Z') || ('a' <= c && c <= 'z'):
-		case '0' <= c && c <= '9' && i > 0:
-		default:
-			return false
-		}
-	}
-	return true
-}
-
-// requiredElementEnums scans dotted chains (as collected by
-// the parser/checker per file) for implicit element-enum
-// member references: builtin enums with an [element]
-// decorator whose declared member matches, in a bare local .fcc
-// library. Results dedupe and sort by key (
-// requiredElementEnums).
-func (r *Registry) requiredElementEnums(from Module, chains []string) []ElementEnumRequest {
-	byKey := map[string]ElementEnumRequest{}
-	for _, chain := range chains {
-		dot := strings.LastIndexByte(chain, '.')
-		if dot < 1 || !validEnumIdent(chain[dot+1:]) {
-			continue
-		}
-		typePart, member := chain[:dot], chain[dot+1:]
-		res := r.Resolve(from, OriginBuiltin, KindEnum, typePart, true)
-		if res.Status != LookupFound {
-			continue
-		}
-		id := res.Symbol.ID
-		if !validEnumIdent(id.Name) {
-			continue
-		}
-		d, ok := r.declOf(id).(*ast.EnumDecl)
-		if !ok || enumElementDecorator(d) == nil {
-			continue
-		}
-		lib := id.Module
-		if !path.IsAbs(lib) || path.Base(lib) != lib || !validEnumIdent(strings.TrimSuffix(lib, ".fcc")) {
-			// Bare local library filename required.
-			if path.Dir(lib) != "." || !strings.HasSuffix(lib, ".fcc") {
-				continue
-			}
-		}
-		foundMember := false
-		for _, m := range d.Members {
-			if m.Name == member {
-				foundMember = true
-				break
-			}
-		}
-		if !foundMember {
-			continue
-		}
-		req := ElementEnumRequest{Type: id.Name, Member: member, Library: lib}
-		byKey[req.Key()] = req
-	}
-	out := make([]ElementEnumRequest, 0, len(byKey))
-	for _, req := range byKey {
-		out = append(out, req)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Key() < out[j].Key() })
-	return out
-}
-
 // ElementEnumValue is one reviewed implicit-enum value from
 // the dialect descriptor table (caller-supplied until the
 // table lands in dialect).
@@ -397,29 +325,6 @@ type ElementEnumValue struct {
 	Integer  int64
 	Str      string
 	IsString bool
-}
-
-// resolveElementEnumValues resolves requests against the
-// reviewed table, failing closed with the sorted missing
-// keys named (ResolveElementEnums, minus descriptor
-// lookup). Zero-value entries count as missing.
-func resolveElementEnumValues(reqs []ElementEnumRequest, table map[string]ElementEnumValue) (map[string]ElementEnumValue, []string) {
-	out := map[string]ElementEnumValue{}
-	var missing []string
-	for _, req := range reqs {
-		key := req.Key()
-		v, ok := table[key]
-		if !ok || (v.Integer == 0 && !v.IsString && v.Str == "" && v.Name == "") {
-			missing = append(missing, key)
-			continue
-		}
-		if v.Name == "" {
-			v.Name = req.Member
-		}
-		out[key] = v
-	}
-	sort.Strings(missing)
-	return out, missing
 }
 
 // ElementEnumRecorder collects element-enum requests at
@@ -459,19 +364,4 @@ func (rec *ElementEnumRecorder) Requests() []ElementEnumRequest {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key() < out[j].Key() })
 	return out
-}
-
-// elementEnumItem resolves an enum item and, when it is
-// element-backed, records the request as a typed fact.
-func (r *Registry) elementEnumItem(rec *ElementEnumRecorder, from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
-	got, ok := r.ResolveEnumItem(from, typeName, member, shadowed)
-	if !ok {
-		return got, false
-	}
-	if got.ElementBacked && rec != nil {
-		rec.Record(ElementEnumRequest{
-			Type: got.Enum.Name, Member: got.Name, Library: got.ElementLibrary,
-		})
-	}
-	return got, true
 }

@@ -78,10 +78,10 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		out.Payload = &ir.OutVarPayload{Name: v.Name, NameSpan: v.NameSpan, Slot: slot}
 	case *ast.UnaryExpr:
 		out.Kind = ir.ExprUnary
-		out.Payload = &ir.UnaryPayload{Op: mapUnaryOp(v.Op), Value: l.expr(v.Value)}
+		out.Payload = &ir.UnaryPayload{Op: v.Op, Value: l.expr(v.Value)}
 	case *ast.BinaryExpr:
 		out.Kind = ir.ExprBinary
-		out.Payload = &ir.BinaryPayload{Op: mapBinaryOp(v.Op), Left: l.expr(v.Left), Right: l.expr(v.Right), OpSpan: v.OpSpan}
+		out.Payload = &ir.BinaryPayload{Op: v.Op, Left: l.expr(v.Left), Right: l.expr(v.Right), OpSpan: v.OpSpan}
 	case *ast.CastExpr:
 		out.Kind = ir.ExprCast
 		p := &ir.CastPayload{Value: l.expr(v.Value), Target: l.convertBySpan(v.Type)}
@@ -395,61 +395,8 @@ func (l *lowerer) anonFunc(v *ast.AnonFuncExpr) *ir.Func {
 	return out
 }
 
-func mapUnaryOp(op ast.UnaryOp) ir.UnaryOp {
-	switch op {
-	case ast.OpPos:
-		return ir.OpPos
-	case ast.OpNeg:
-		return ir.OpNeg
-	case ast.OpNot:
-		return ir.OpNot
-	case ast.OpBitNot:
-		return ir.OpBitNot
-	}
-	return ir.OpPos
-}
-
-func mapBinaryOp(op ast.BinaryOp) ir.BinaryOp {
-	switch op {
-	case ast.OpAdd:
-		return ir.OpAdd
-	case ast.OpSub:
-		return ir.OpSub
-	case ast.OpMul:
-		return ir.OpMul
-	case ast.OpDiv:
-		return ir.OpDiv
-	case ast.OpMod:
-		return ir.OpMod
-	case ast.OpEq:
-		return ir.OpEq
-	case ast.OpNeq:
-		return ir.OpNeq
-	case ast.OpLt:
-		return ir.OpLt
-	case ast.OpLte:
-		return ir.OpLte
-	case ast.OpGt:
-		return ir.OpGt
-	case ast.OpGte:
-		return ir.OpGte
-	case ast.OpAnd:
-		return ir.OpAnd
-	case ast.OpOr:
-		return ir.OpOr
-	case ast.OpBitAnd:
-		return ir.OpBitAnd
-	case ast.OpBitOr:
-		return ir.OpBitOr
-	case ast.OpBitXor:
-		return ir.OpBitXor
-	case ast.OpShl:
-		return ir.OpShl
-	case ast.OpShr:
-		return ir.OpShr
-	}
-	return ir.OpAdd
-}
+// ast and ir operator types are aliases of the dialect
+// vocabulary, so lowering copies the operator value directly.
 
 // synthStepExpr builds the literal step expression for a
 // two-operand for-index clause from the checker's StepDelta.

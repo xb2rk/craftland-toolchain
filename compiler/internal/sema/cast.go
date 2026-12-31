@@ -146,7 +146,7 @@ var castRules = []contract.Row[castCtx, CastResult]{
 	{Rule: contract.Rule{ID: string(RuleCastEnumAccepts), Why: "builtin enum [accept T]: T nominally accepts the value (or its element type)", Source: "bind/enums.go enumAcceptsValue"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastEnumAccepts(x.reg, x.target, x.value) }},
 	{Rule: contract.Rule{ID: string(RuleCastRuntimeTarget), Why: "runtime value may be cast to a runtime-cast target shape", Source: "bind/binding_types.go runtimeCastTarget"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastRuntimeTarget(x.reg, x.target, x.value) }},
 	{Rule: contract.Rule{ID: string(RuleCastTuple), Why: "stock casts to tuples only from object or List<object>", Source: "bind/binding_types.go tupleCastAllowed"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastTuple(x.reg, x.target, x.value) }},
-	{Rule: contract.Rule{ID: string(RuleCastNil), Why: "nil casts to any valid target (default via nilCastDefault)", Source: "bind/binding_types.go bindCast nil branch"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastNil(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastNil), Why: "nil casts when the target is in the basic-literal target set", Source: "bind/binding_types.go bindCast nil branch"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastNil(x.reg, x.target, x.value) }},
 	{Rule: contract.Rule{ID: string(RuleCastLiteral), Why: "literal casts: int->int64 parsed, cross-scalar reads target zero slot, else target carrier zero slot", Source: "bind/binding_types.go bindLiteralCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastLiteral(x.reg, x.target, x.value) }},
 }
 
@@ -173,11 +173,6 @@ func (r *Registry) Cast(target TypeHandle, value CastValue) CastResult {
 	}
 	res.Rule = CastRuleID(rule.ID)
 	return res
-}
-
-// castable reports whether the cast is accepted (any rule).
-func (r *Registry) castable(target TypeHandle, value CastValue) bool {
-	return r.Cast(target, value).OK
 }
 
 // CastReject classifies why a cast was rejected when the

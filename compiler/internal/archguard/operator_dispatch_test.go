@@ -28,15 +28,12 @@ var operatorDispatchAllowlist = map[string]map[string]string{
 	// Vector ABI name tables are data keyed by ast.BinaryOp;
 	// vector binary typing rows live in sema/operator_matrix.go.
 	"sema/vector.go": {"<vars>": "VectorABI intrinsic name tables keyed by binary op (sema owns ABI names; emit consumes tokens)"},
-	// Lower only translates enum vocabulary ast->ir; it copies
-	// checker verdicts and makes no typing/operator decision.
-	"lower/expr.go": {
-		"mapUnaryOp":  "ast->ir unary vocabulary translation, no operator decision",
-		"mapBinaryOp": "ast->ir binary vocabulary translation, no operator decision",
-	},
+	// Lower copies checker verdicts and makes no
+	// typing/operator decision. ast and ir operator types are
+	// aliases of the dialect vocabulary, so no translation
+	// functions exist to exempt.
 	"lower/stmt.go": {
-		"mapAssignOp": "ast->ir assign vocabulary translation, no operator decision",
-		"stmt":        "ast AssignOpEq shape discrimination for node lowering (plain vs compound); typing decision is sema's matrix",
+		"stmt": "ast AssignOpEq shape discrimination for node lowering (plain vs compound); typing decision is sema's matrix",
 	},
 }
 

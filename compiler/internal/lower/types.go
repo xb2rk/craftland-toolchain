@@ -41,12 +41,7 @@ func unknownTypeRef() ir.TypeRef {
 // resolver. Lower runs after the allocator freeze, so this is
 // the one place resolution happens; emit/assembly only read.
 func (l *lowerer) stampIDs(out ir.TypeRef, h sema.TypeHandle) ir.TypeRef {
-	set := l.reg.TypeIDs(h)
-	out.IDs = ir.TypeIDs{
-		Storage: set.Storage, HasStorage: set.HasStorage,
-		Declared: set.Declared, HasDeclared: set.HasDeclared,
-		Return: set.Return, HasReturn: set.HasReturn,
-	}
+	out.IDs = l.reg.TypeIDs(h)
 	return out
 }
 

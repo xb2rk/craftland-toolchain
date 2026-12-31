@@ -102,7 +102,7 @@ func propertyHost(obj *ir.Expr) *ir.Expr {
 }
 
 func (b *builder) emitTupleFieldRead(fc *fnCtx, e *ir.Expr, p *ir.MemberPayload, pl *sema.TupleFieldRefPayload) *wire.Msg {
-	spec, ok := sema.CollectionABISpec(sema.FamilyList)
+	spec, ok := sema.CollectionABISpec(dialect.FamilyList)
 	if !ok {
 		b.unsupported(e.Span, "tuple read spec missing")
 		return wire.NewMsg(wire.MsgVarValue)

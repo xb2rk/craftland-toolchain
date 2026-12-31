@@ -4,14 +4,6 @@ import (
 	"craftland/compiler/internal/dialect"
 )
 
-// isKnownType reports whether h carries a resolved type that
-// can hold a default value. With handles,
-// construction is the resolution: a valid handle is known by
-// construction (scalar carriers, named decls, collections,
-// entity generics, alias and funcpoint names all resolve
-// through ResolveType or fail to invalid).
-func isKnownType(h TypeHandle) bool { return h.Valid() }
-
 // LoopIndexType reports whether h may bound a counted loop:
 // int, float, and Number only — int64 and BigFloat are
 // rejected by stock.
@@ -25,13 +17,6 @@ func LoopIndexType(h TypeHandle) bool {
 		return true
 	}
 	return false
-}
-
-// nilCastDefault returns the scalar carrier whose zero value
-// (nil as T) produces. Reference-like
-// types report false; the caller emits nil.
-func (r *Registry) nilCastDefault(h TypeHandle) (dialect.BuiltinType, bool) {
-	return r.ScalarCarrier(h)
 }
 
 // typeFits is the type-to-type core of
@@ -66,7 +51,6 @@ type CompatKind uint8
 
 const (
 	CompatAssign     CompatKind = iota // plain assign/init/tuple-field
-	CompatReturn                       // return statement (nil binds the result type)
 	CompatCallArg                      // call argument
 	CompatGraphField                   // graph-field write (plain or compound)
 )
@@ -85,17 +69,11 @@ func AssignCompat(inContainer bool) CompatCtx {
 	return CompatCtx{Kind: CompatAssign, InContainer: inContainer}
 }
 
-// ReturnCompat is the return-statement context. Stock binds a
-// nil literal against the declared result type (probe: return
-// nil accepted for int/float/bool/enum results alike), so nil
-// fits any valid result type here, unlike plain assignment.
-// NOTE (probe 2026-12-30): valued returns are not type-checked
-// against the result at all in stock, so checkReturn no longer
-// consults this context; the compat-core cell remains pinned
-// by cast tests as the [accept T] decision semantics.
-func ReturnCompat() CompatCtx {
-	return CompatCtx{Kind: CompatReturn}
-}
+// There is deliberately no return-statement compat context:
+// stock does not type-check valued returns against the
+// declared result at all (checkReturn only binds the
+// expression contextually), so a return-fit matrix would be
+// dead semantics. Nil returns bind through checkExprExpected.
 
 // CallCompat is the call-argument context (
 // callArgumentAssignable erased-collection rules apply to
@@ -169,32 +147,6 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 			}
 		}
 		return false
-	case CompatReturn:
-		if arg.Form.Kind == FormNil {
-			return want.Valid()
-		}
-		if !arg.Type.Valid() {
-			return false
-		}
-		if r.valueConstructorFits(want, arg) {
-			return true
-		}
-		// [accept T] builtin enums/defines accept T values
-		// in return position only (stock probe 2026-12-30).
-		if r.acceptsValue(want, arg) {
-			return true
-		}
-		// Stock return compatibility does not compare
-		// func-point signatures at all (probe 2026-12-30:
-		// param- and result-mismatched func values return
-		// cleanly, including plain local reads); every
-		// other write position checks the signature.
-		if _, ok := r.funcSignatureOf(want); ok {
-			if _, ok := r.funcSignatureOf(arg.Type); ok {
-				return true
-			}
-		}
-		return r.typeFits(want, arg.Type, ctx.InContainer)
 	default: // CompatAssign
 		if arg.Form.Kind == FormNil {
 			return r.NilAssignable(want)

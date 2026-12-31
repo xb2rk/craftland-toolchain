@@ -14,6 +14,7 @@ import (
 	"craftland/compiler/internal/blobstore"
 	"craftland/compiler/internal/parity"
 	"craftland/compiler/internal/session"
+	"craftland/compiler/internal/toolchain"
 )
 
 // StockRunner executes the real stock compiler. The process
@@ -490,7 +491,7 @@ func resolveStockExe(cfg Config, ownExe string) string {
 	return ""
 }
 
-// releaseDirDefault mirrors backend's release resolution for
+// releaseDirDefault follows backend's release precedence for
 // stock-exe discovery: explicit config > $CRAFTLAND_STOCK_RELEASE
 // > $CRAFTLAND_STUDIO_DIR-derived path > the wrapper's own exe
 // dir (slot installs live in the release dir at any install
@@ -506,44 +507,19 @@ func releaseDirDefault(cfg Config, exeDir string) string {
 		return env
 	}
 	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
-		return filepath.Join(studio, "resources", "LocalData", "Utilities", "UGCLanguage", "release")
+		return toolchain.ReleaseDirUnder(studio)
 	}
 	if exeDir != "" {
 		if st, err := os.Stat(filepath.Join(exeDir, "fccompile.exe")); err == nil && !st.IsDir() {
 			return exeDir
 		}
 	}
-	for _, d := range standardReleaseRoots() {
+	for _, d := range toolchain.StandardReleaseDirs() {
 		if st, err := os.Stat(filepath.Join(d, "fccompile.exe")); err == nil && !st.IsDir() {
 			return d
 		}
 	}
 	return exeDir
-}
-
-// standardReleaseRoots lists the stock release dir under each
-// standard Studio install root (per-user LocalAppData, Program
-// Files, Program Files (x86)), mirroring backend's candidates.
-func standardReleaseRoots() []string {
-	rel := filepath.Join("resources", "LocalData", "Utilities", "UGCLanguage", "release")
-	dirs := []string{}
-	seen := map[string]bool{}
-	add := func(d string) {
-		key := strings.ToLower(filepath.Clean(d))
-		if d != "" && !seen[key] {
-			seen[key] = true
-			dirs = append(dirs, d)
-		}
-	}
-	if cache, err := os.UserCacheDir(); err == nil {
-		add(filepath.Join(cache, "Programs", "Craftland Studio", rel))
-	}
-	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
-		if root := os.Getenv(env); root != "" {
-			add(filepath.Join(root, "Craftland Studio", rel))
-		}
-	}
-	return dirs
 }
 
 // projectAllowed: empty allowlist allows everything; entries

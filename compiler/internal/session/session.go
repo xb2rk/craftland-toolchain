@@ -112,21 +112,12 @@ func parseAll(files []source.File, bag *contract.Bag, workers int) []*ast.File {
 	})
 	out := make([]*ast.File, 0, len(files))
 	for i := range files {
-		mergeBag(bag, bags[i])
+		bag.Merge(bags[i])
 		if slots[i] != nil {
 			out = append(out, slots[i])
 		}
 	}
 	return out
-}
-
-func mergeBag(dst *contract.Bag, src *contract.Bag) {
-	if src == nil {
-		return
-	}
-	for _, d := range src.Items() {
-		dst.Add(d)
-	}
 }
 
 func abort(bag *contract.Bag, stage string) Result {
@@ -237,7 +228,7 @@ func (p *pipeline) front() *Result {
 	p.reg.AttachAllocator(p.al)
 	p.reg.AllocateNamedSymbols(p.al)
 	p.res = sema.CheckProgram(p.reg, project, p.req.Gate)
-	mergeBag(p.bag, p.res.Diags)
+	p.bag.Merge(p.res.Diags)
 	if p.bag.HasErrors() {
 		return p.abort("check")
 	}
@@ -245,7 +236,7 @@ func (p *pipeline) front() *Result {
 	p.al.FreezeTypes()
 	var lowerBag *contract.Bag
 	p.irFiles, lowerBag = lower.LowerProject(project, &p.res, p.reg, p.al, p.req.Workers)
-	mergeBag(p.bag, lowerBag)
+	p.bag.Merge(lowerBag)
 	// Fail closed on derived shapes lower requested but the
 	// pre-intern walk missed (D2): before this gate they fell
 	// back to storage projections silently (A-UIW).
@@ -277,10 +268,10 @@ func (p *pipeline) emit() *Result {
 		Debug: p.req.Debug,
 	}
 	p.graphRes = emit.EmitGraphs(p.irFiles, deps, p.req.Workers)
-	mergeBag(p.bag, p.graphRes.Diags)
+	p.bag.Merge(p.graphRes.Diags)
 	var asmBag *contract.Bag
 	p.asms, asmBag = emit.EmitAssemblies(p.irFiles, deps, p.req.Workers)
-	mergeBag(p.bag, asmBag)
+	p.bag.Merge(asmBag)
 	if p.bag.HasErrors() {
 		return p.abort("emit")
 	}
@@ -297,7 +288,7 @@ func (p *pipeline) emit() *Result {
 		text[id] = name
 	}
 	if _, gb := assembly.BindAssemblyGenerics(p.asms, text); gb.HasErrors() {
-		mergeBag(p.bag, gb)
+		p.bag.Merge(gb)
 		return p.abort("generics")
 	}
 
@@ -315,9 +306,9 @@ func (p *pipeline) assemble() *Result {
 		resolved[k] = sema.ElementEnumValue{Name: v.Name, Integer: v.Integer, Str: v.Str, IsString: v.IsString}
 	}
 	factsByFile, factsBag := assembly.DeriveFacts(p.irFiles, p.tables, p.res.Elements, resolved)
-	mergeBag(p.bag, factsBag)
+	p.bag.Merge(factsBag)
 	idx, idxBag := assembly.BuildIndex(p.asms, p.ed, p.tables)
-	mergeBag(p.bag, idxBag)
+	p.bag.Merge(idxBag)
 	if p.bag.HasErrors() {
 		return p.abort("facts")
 	}
@@ -334,7 +325,7 @@ func (p *pipeline) assemble() *Result {
 	})
 	rows := map[string]assembly.DependencyRow{}
 	for i, g := range graphs {
-		mergeBag(p.bag, rowBags[i])
+		p.bag.Merge(rowBags[i])
 		rows[g.Path] = rowSlots[i]
 	}
 	if p.bag.HasErrors() {
@@ -342,12 +333,12 @@ func (p *pipeline) assemble() *Result {
 	}
 
 	manifest, manBag := assembly.BuildManifest(p.irFiles, p.graphRes.Graphs, rows, factsByFile, p.ed, manifestInput(p.reg, p.tables, p.res.Elements, resolved))
-	mergeBag(p.bag, manBag)
+	p.bag.Merge(manBag)
 	if p.bag.HasErrors() {
 		return p.abort("manifest")
 	}
 	if vb := idx.ValidateRows(*manifest); vb.HasErrors() {
-		mergeBag(p.bag, vb)
+		p.bag.Merge(vb)
 		return p.abort("manifest-validate")
 	}
 
@@ -355,7 +346,7 @@ func (p *pipeline) assemble() *Result {
 	p.bundle, matBag = assembly.Materialize(assembly.BundleInput{
 		Graphs: p.graphRes.Graphs, Assemblies: p.asms, Manifest: manifest, Editor: p.ed,
 	}, p.bag)
-	mergeBag(p.bag, matBag)
+	p.bag.Merge(matBag)
 	if p.bag.HasErrors() {
 		return p.abort("materialize")
 	}
@@ -378,13 +369,13 @@ func (p *pipeline) validateMode() *Result {
 		AllocatedEnums: allocatedEnums, DerivedIDs: derivedIDs, Roles: p.roles,
 		Workers: p.req.Workers,
 	}); vb.HasErrors() {
-		mergeBag(p.bag, vb)
+		p.bag.Merge(vb)
 		return p.abort("validate")
 	}
 
 	var modeBag *contract.Bag
 	p.out, modeBag = applyMode(p.bundle, p.req.Mode, p.req.Manifest, p.graphRes.Graphs, p.ed)
-	mergeBag(p.bag, modeBag)
+	p.bag.Merge(modeBag)
 	if p.bag.HasErrors() {
 		return p.abort("mode")
 	}

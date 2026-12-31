@@ -418,15 +418,12 @@ func TestGenerationDigestSplit(t *testing.T) {
 	if g1.RawDigest == g2.RawDigest {
 		t.Fatal("raw digest must cover editor lib bytes")
 	}
-	if g1.Digest != g1.SemanticDigest {
-		t.Fatal("Digest must alias SemanticDigest")
-	}
 	g3 := toolchain.NewGenerationFull("gen", mirror, []source.File{lib}, nil, "stable:bbb", nil)
 	if g3.SemanticDigest == g1.SemanticDigest {
 		t.Fatal("different stable fingerprint must change semantic digest")
 	}
 	g4 := toolchain.NewGenerationFull("gen", mirror, []source.File{lib}, nil, "", nil)
-	if g4.Digest.IsZero() || g4.RawDigest != g4.Digest {
+	if g4.SemanticDigest.IsZero() || g4.RawDigest != g4.SemanticDigest {
 		t.Fatal("descriptor-free generation digest must be populated")
 	}
 	if err := g4.ValidatePins(); err != nil {

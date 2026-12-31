@@ -204,52 +204,6 @@ func (r *Registry) ResolveGraphRef(from Module, owner, qualifier string, shadowe
 	return GraphTarget{}, TypeHandle{}, false
 }
 
-// Selector is a project selector as written: an alias
-// qualifier, or an entity<Domain> domain with its receiver.
-type Selector struct {
-	Qualifier    string
-	Domain       *ast.DomainType
-	Receiver     CastValue
-	HasReceiver  bool
-	GlobalEntity bool
-}
-
-func (s Selector) qualifierText() string {
-	if s.Domain == nil {
-		return s.Qualifier
-	}
-	if s.Domain.Qualifier != "" {
-		return s.Domain.Qualifier + "." + s.Domain.Type.Name
-	}
-	return s.Domain.Type.Name
-}
-
-func isEntityReceiver(v CastValue) bool {
-	if c, ok := scalarCarrierOf(v.Type); ok {
-		return c == dialect.BuiltinEntity
-	}
-	p, ok := v.Type.Payload.(*GenericTypePayload)
-	return ok && v.Type.Class == TypeGeneric && p.Family == dialect.FamilyEntity
-}
-
-// resolveGraphProjection resolves a selector to its graph:
-// a receiver projects to the instance graph, no receiver to
-// the static one; a globalEntity receiver falls back to the
-// static graph when no instance graph matches (
-// graphProjection). Domain selectors require an entity
-// receiver.
-func (r *Registry) resolveGraphProjection(from Module, owner string, sel Selector, shadowed bool) (GraphTarget, bool) {
-	if sel.Domain != nil && (!sel.HasReceiver || !isEntityReceiver(sel.Receiver)) {
-		return GraphTarget{}, false
-	}
-	q := sel.qualifierText()
-	tgt, ok := r.ResolveGraphImport(from, owner, q, sel.HasReceiver, shadowed)
-	if !ok && sel.HasReceiver && sel.GlobalEntity {
-		return r.ResolveGraphImport(from, owner, q, false, shadowed)
-	}
-	return tgt, ok
-}
-
 // ProjectCandidates returns the call candidates named name in
 // the target graph, in declaration order.
 func (r *Registry) ProjectCandidates(target GraphTarget, name string) []Candidate {

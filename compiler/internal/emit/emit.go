@@ -218,9 +218,7 @@ func EmitGraphs(files []*ir.File, deps Deps, workers int) Result {
 	res := Result{Diags: &contract.Bag{}}
 	for i, f := range files {
 		if bags[i] != nil { // graph file (Bag slot set even if Msg were nil)
-			for _, d := range bags[i].Items() {
-				res.Diags.Add(d)
-			}
+			res.Diags.Merge(bags[i])
 			res.Graphs = append(res.Graphs, EmittedGraph{Path: f.Path, Msg: msgs[i]})
 		}
 	}

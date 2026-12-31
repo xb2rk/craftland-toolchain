@@ -12,8 +12,8 @@ import (
 // Generation is immutable toolchain data for one compile session:
 // the builtin mirror, library sources, and the editor tier.
 //
-// Digest always holds the semantic digest: identity over stable
-// content only. RawDigest additionally covers raw EditorGen lib
+// SemanticDigest is the identity over stable content only.
+// RawDigest additionally covers raw EditorGen lib
 // bytes (changes on every editor regeneration). Volatile
 // registration IDs must not bust identity, so the split keeps
 // them out of the semantic digest. The semantic half uses the
@@ -47,7 +47,6 @@ type Generation struct {
 	// editor snapshot is never served across sessions — see
 	// session cache.go. Empty when no editor tier.
 	EditorVolatile string
-	Digest         contract.Digest // semantic digest
 	RawDigest      contract.Digest
 	SemanticDigest contract.Digest
 }
@@ -151,7 +150,6 @@ func NewGenerationFull(id string, mirror *Mirror, libs, editorLibs []source.File
 		semParts = append(semParts, []byte("editor-semantic"), []byte(editorStable))
 		g.SemanticDigest = contract.SumParts(semParts...)
 	}
-	g.Digest = g.SemanticDigest
 	return g
 }
 

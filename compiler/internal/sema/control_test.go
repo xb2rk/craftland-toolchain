@@ -201,8 +201,8 @@ func TestOutputBufferCommitTiming(t *testing.T) {
 	}
 	// Pending outputs are not visible until committed (
 	// commitOutputs runs after header operands bind).
-	if buf.isDeclared("x") || !buf.isPending("x") {
-		t.Errorf("x must be pending-not-declared before commit")
+	if !buf.isPending("x") {
+		t.Errorf("x must be pending before commit")
 	}
 	committed := buf.Commit()
 	if len(committed) != 2 || committed[0].Name != "x" || committed[1].Name != "y" {
@@ -211,8 +211,8 @@ func TestOutputBufferCommitTiming(t *testing.T) {
 	if !committed[0].Type.Valid() {
 		t.Errorf("committed decl must carry its type: %+v", committed[0])
 	}
-	if !buf.isDeclared("x") || buf.isPending("x") {
-		t.Errorf("x must be declared-not-pending after commit")
+	if buf.isPending("x") {
+		t.Errorf("x must not be pending after commit")
 	}
 	if buf.Queue("x", intH, contract.Span{}) {
 		t.Errorf("queue of declared name must reject")

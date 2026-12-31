@@ -66,7 +66,7 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 		if v.Op != ast.AssignOpEq {
 			l.allocateModifyTemps(target)
 		}
-		return mk(ir.StmtAssign, &ir.AssignPayload{Op: mapAssignOp(v.Op), Target: target, Value: l.expr(v.Value)})
+		return mk(ir.StmtAssign, &ir.AssignPayload{Op: v.Op, Target: target, Value: l.expr(v.Value)})
 	case *ast.FuncPointAssignStmt:
 		return mk(ir.StmtFuncPointAssign, &ir.FuncPointAssignPayload{Target: l.expr(v.Target), Value: l.expr(v.Value)})
 	case *ast.SelfModifyStmt:
@@ -219,30 +219,5 @@ func (l *lowerer) forStmt(v *ast.ForStmt, mk func(ir.StmtKind, ir.StmtPayload) *
 	return mk(ir.StmtFor, p)
 }
 
-func mapAssignOp(op ast.AssignOp) ir.AssignOp {
-	switch op {
-	case ast.AssignOpEq:
-		return ir.AssignOpEq
-	case ast.AssignOpAdd:
-		return ir.AssignOpAdd
-	case ast.AssignOpSub:
-		return ir.AssignOpSub
-	case ast.AssignOpMul:
-		return ir.AssignOpMul
-	case ast.AssignOpDiv:
-		return ir.AssignOpDiv
-	case ast.AssignOpMod:
-		return ir.AssignOpMod
-	case ast.AssignOpBitAnd:
-		return ir.AssignOpBitAnd
-	case ast.AssignOpBitOr:
-		return ir.AssignOpBitOr
-	case ast.AssignOpBitXor:
-		return ir.AssignOpBitXor
-	case ast.AssignOpShl:
-		return ir.AssignOpShl
-	case ast.AssignOpShr:
-		return ir.AssignOpShr
-	}
-	return ir.AssignOpEq
-}
+// ast.AssignOp and ir.AssignOp are aliases of dialect.AssignOp,
+// so lowering copies the operator value directly.

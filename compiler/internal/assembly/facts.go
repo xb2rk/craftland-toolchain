@@ -81,8 +81,8 @@ func (d *factDeriver) diag(rule contract.RuleID, format string, args ...any) {
 // a nil resolved map skips the merge entirely (hermetic runs
 // without a reviewed table); a non-nil map means resolution was
 // attempted and every recorded request must resolve fail-closed
-// (sema.resolveElementEnumValues owns the missing-key report
-// for session; here an unresolvable request is a diag).
+// (session owns the reviewed-table join; here an
+// unresolvable request is a diag).
 func DeriveFacts(files []*ir.File, tables SymbolTables, elements *sema.ElementEnumRecorder, resolved map[string]sema.ElementEnumValue) (map[string]*GraphFacts, *contract.Bag) {
 	bag := &contract.Bag{}
 	out := map[string]*GraphFacts{}

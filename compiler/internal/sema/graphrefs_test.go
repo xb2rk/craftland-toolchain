@@ -91,9 +91,8 @@ func TestResolveGraphImport(t *testing.T) {
 	}
 }
 
-func TestResolveGraphRefAndProjection(t *testing.T) {
+func TestResolveGraphRef(t *testing.T) {
 	reg, from := graphRefsRegistry(t, nil)
-	intH := sc(dialect.BuiltinInt)
 
 	_, typ, ok := reg.ResolveGraphRef(from, "Main", "LibInst", false)
 	if !ok || !SameType(typ, sc(dialect.BuiltinScriptID)) {
@@ -102,33 +101,6 @@ func TestResolveGraphRefAndProjection(t *testing.T) {
 	_, typ, ok = reg.ResolveGraphRef(from, "Main", "LibStatic", false)
 	if !ok || !SameType(typ, sc(dialect.BuiltinStaticScriptID)) {
 		t.Fatalf("static graph ref type = %+v/%v, want StaticScriptID", typ, ok)
-	}
-	_ = intH
-
-	// Alias selector with receiver -> instance graph.
-	entityRecv := RuntimeValue(GenericType(dialect.FamilyEntity, nil))
-	sel := Selector{Qualifier: "LibInst", Receiver: entityRecv, HasReceiver: true}
-	tgt, ok := reg.resolveGraphProjection(from, "Main", sel, false)
-	if !ok || tgt.Static {
-		t.Fatalf("alias+receiver projection = %+v/%v", tgt, ok)
-	}
-	// globalEntity receiver falls back to static graph.
-	sel = Selector{Qualifier: "LibStatic", Receiver: entityRecv, HasReceiver: true, GlobalEntity: true}
-	tgt, ok = reg.resolveGraphProjection(from, "Main", sel, false)
-	if !ok || !tgt.Static {
-		t.Fatalf("globalEntity fallback = %+v/%v, want static", tgt, ok)
-	}
-	// Domain selector entity<LibInst> with entity receiver.
-	dom := ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: "LibInst"}}
-	sel = Selector{Domain: &dom, Receiver: entityRecv, HasReceiver: true}
-	tgt, ok = reg.resolveGraphProjection(from, "Main", sel, false)
-	if !ok || tgt.Graph.Name != "LibI" {
-		t.Fatalf("domain selector = %+v/%v", tgt, ok)
-	}
-	// Domain selector without entity receiver rejects.
-	sel = Selector{Domain: &dom, Receiver: rv(sc(dialect.BuiltinInt)), HasReceiver: true}
-	if _, ok := reg.resolveGraphProjection(from, "Main", sel, false); ok {
-		t.Errorf("entity<Domain> without entity receiver must reject")
 	}
 }
 

@@ -170,11 +170,11 @@ func TestCastValueConstructors(t *testing.T) {
 	reg := castFixtureRegistry(t)
 	from := reg.SourceModule("project/Types.fcc")
 	intH := resolveOK(t, reg, from, namedType("int"))
-	if !reg.castable(intH, RuntimeValue(intH)) {
-		t.Errorf("castable(int,int) must be true")
+	if !reg.Cast(intH, RuntimeValue(intH)).OK {
+		t.Errorf("cast int->int must accept")
 	}
-	if reg.castable(resolveOK(t, reg, from, namedType("Pair")), RuntimeValue(intH)) {
-		t.Errorf("castable(Pair,int) must be false")
+	if reg.Cast(resolveOK(t, reg, from, namedType("Pair")), RuntimeValue(intH)).OK {
+		t.Errorf("cast int->Pair must reject")
 	}
 	forms := map[ValueFormKind]string{
 		FormRuntime:       "runtime",
@@ -196,14 +196,15 @@ func TestCastValueConstructors(t *testing.T) {
 	_ = ast.TypeNamed // keep ast import pinned to fixture helpers
 }
 
-// TestEnumAcceptsReturnCompat pins stock [accept] semantics
+// TestEnumAcceptsCastSemantics pins stock [accept] semantics
 // (probe 2026-12-30): a builtin enum (or define) carrying
-// [accept T] accepts a T value in RETURN position only —
-// plain assignment, call args, and graph-field writes reject
-// the same value, while casts accept (existing cast arm).
+// [accept T] accepts a T value through the cast arm, while
+// plain assignment and call args reject the same value.
+// (Valued returns are not fit-checked by the checker at
+// all, so there is no return-compat matrix to pin here.)
 // The erased-Map builtin cell mirrors: element must be
 // object (key-object alone is not enough).
-func TestEnumAcceptsReturnCompat(t *testing.T) {
+func TestEnumAcceptsCastSemantics(t *testing.T) {
 	reg := castFixtureRegistry(t)
 	from := reg.SourceModule("project/Types.fcc")
 	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
@@ -212,8 +213,8 @@ func TestEnumAcceptsReturnCompat(t *testing.T) {
 	// [accept LibBase], DirectedPoint is [accept Vector3].
 	libBase := byName("LibBase")
 	wide := byName("Wide")
-	if !reg.CompatibleValue(wide, rv(libBase), ReturnCompat()) {
-		t.Errorf("return LibBase -> [accept LibBase] Wide must accept (stock)")
+	if !reg.Cast(wide, rv(libBase)).OK {
+		t.Errorf("cast LibBase -> [accept LibBase] Wide must accept (stock)")
 	}
 	if reg.CompatibleValue(wide, rv(libBase), AssignCompat(false)) {
 		t.Errorf("assign LibBase -> Wide must reject (stock)")
@@ -223,8 +224,8 @@ func TestEnumAcceptsReturnCompat(t *testing.T) {
 	}
 	vec3 := sc(dialect.BuiltinVector3)
 	directed := byName("DirectedPoint")
-	if !reg.CompatibleValue(directed, rv(vec3), ReturnCompat()) {
-		t.Errorf("return Vector3 -> [accept Vector3] define must accept (stock)")
+	if !reg.Cast(directed, rv(vec3)).OK {
+		t.Errorf("cast Vector3 -> [accept Vector3] define must accept (stock)")
 	}
 	if reg.CompatibleValue(directed, rv(vec3), AssignCompat(false)) {
 		t.Errorf("assign Vector3 -> define must reject (stock)")

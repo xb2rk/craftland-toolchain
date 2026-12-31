@@ -43,3 +43,18 @@ func (id ID) IsStock() bool { return id < 0 || (id > 0 && id <= IDFloor) }
 
 // IsReturnSentinel reports whether id is RetVoid or RetSub.
 func (id ID) IsReturnSentinel() bool { return id == RetVoid || id == RetSub }
+
+// TypeIDs is the resolved wire identity of one type: three
+// projections (storage / declared / return), each with an
+// explicit presence bit, because 0 is a valid pin (object)
+// and a missing ID must fail closed downstream, never
+// default to 0. Sema computes it, lower stamps it on IR,
+// emit and assembly only read it.
+type TypeIDs struct {
+	Storage     ID
+	HasStorage  bool
+	Declared    ID
+	HasDeclared bool
+	Return      ID
+	HasReturn   bool
+}

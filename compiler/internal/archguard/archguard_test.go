@@ -452,7 +452,6 @@ var fieldRatchet = map[string]int{
 	"sema.defaultGuard":         1,
 	"sema.TupleFieldRefPayload": 3,
 	"sema.GraphTarget":          4,
-	"sema.Selector":             5,
 	"sema.EditorGraphField":     4,
 	"sema.GraphRefPayload":      2,
 	"sema.GraphFieldRefPayload": 3,
@@ -709,9 +708,10 @@ var internalImportAllowlist = map[string][]string{
 	"backend": {"assembly", "blobstore", "contract", "sema", "session", "source", "toolchain"},
 	// studiowrap: the Studio slot adapter, outermost like
 	// backend — composes backend (compile/publish), parity
-	// (shadow compare) and blobstore (cache). Nothing internal
-	// imports it; only cmd does.
-	"studiowrap": {"backend", "blobstore", "parity", "session"},
+	// (shadow compare) and blobstore (cache). Toolchain only
+	// for the shared stock-release directory vocabulary.
+	// Nothing internal imports it; only cmd does.
+	"studiowrap": {"backend", "blobstore", "parity", "session", "toolchain"},
 }
 
 // TestImportDAGAllowlist enforces internalImportAllowlist by

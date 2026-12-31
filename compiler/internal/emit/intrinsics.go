@@ -37,7 +37,7 @@ func IntrinsicAPINames() []APIKey {
 	add("", "GetReplicationData")
 	add("", "SetReplicationData")
 	add("", "Connect")
-	for _, fam := range []sema.FamilyKind{sema.FamilyList, sema.FamilyMap} {
+	for _, fam := range []dialect.GenericFamily{dialect.FamilyList, dialect.FamilyMap} {
 		if spec, ok := sema.CollectionABISpec(fam); ok {
 			add(spec.Library, spec.Read)
 			add(spec.Library, spec.Write)

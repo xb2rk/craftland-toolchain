@@ -84,17 +84,6 @@ func literalNumber(v CastValue) (float64, bool) {
 	return 0, false
 }
 
-// literalInt64 reads the frontend-parsed int64 value. Every
-// spelling stock accepts as a for bound works (hex and
-// underscore forms included, probes I4P4/I4P5); the historical
-// base-10 re-parse rejected them.
-func literalInt64(v CastValue) (int64, bool) {
-	if v.Form.Kind != FormLiteral {
-		return 0, false
-	}
-	return v.Form.Literal.Int64()
-}
-
 // RangeTypes decomposes a for-range operand (RangeControl
 // via SourceType.Collection): List<T> iterates with an int key
 // and T values; Map<K,V> with K/V. Anything else is not a
@@ -195,11 +184,6 @@ func (b *OutputBuffer) isPending(name string) bool {
 		}
 	}
 	return false
-}
-
-// isDeclared reports whether name has been committed.
-func (b *OutputBuffer) isDeclared(name string) bool {
-	return b.declared[name]
 }
 
 // Commit flushes pending declarations in queue order and

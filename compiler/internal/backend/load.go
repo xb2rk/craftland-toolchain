@@ -141,10 +141,10 @@ func resolveRelease(flagVal string, hints []string) (string, error) {
 	}
 	candidates := []string{}
 	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
-		candidates = append(candidates, releaseDirUnder(studio))
+		candidates = append(candidates, toolchain.ReleaseDirUnder(studio))
 	}
 	candidates = append(candidates, hints...)
-	candidates = append(candidates, standardReleaseDirs()...)
+	candidates = append(candidates, toolchain.StandardReleaseDirs()...)
 	tried := []string{}
 	for _, c := range candidates {
 		if c == "" {
@@ -156,37 +156,6 @@ func resolveRelease(flagVal string, hints []string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("stock release not found (tried: %s); pass -release or set CRAFTLAND_STOCK_RELEASE", strings.Join(tried, "; "))
-}
-
-// releaseDirUnder maps a Craftland Studio install root to its
-// stock release directory.
-func releaseDirUnder(studioRoot string) string {
-	return filepath.Join(studioRoot, "resources", "LocalData", "Utilities", "UGCLanguage", "release")
-}
-
-// standardReleaseDirs lists the stock release dir under each
-// standard Studio install root: per-user (%LOCALAPPDATA%\Programs)
-// and machine-wide Program Files (both bitnesses). Existence is
-// the caller's check; this list only names the candidates.
-func standardReleaseDirs() []string {
-	dirs := []string{}
-	seen := map[string]bool{}
-	add := func(d string) {
-		key := strings.ToLower(filepath.Clean(d))
-		if d != "" && !seen[key] {
-			seen[key] = true
-			dirs = append(dirs, d)
-		}
-	}
-	if cache, err := os.UserCacheDir(); err == nil {
-		add(filepath.Join(cache, "Programs", "Craftland Studio", "resources", "LocalData", "Utilities", "UGCLanguage", "release"))
-	}
-	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
-		if root := os.Getenv(env); root != "" {
-			add(releaseDirUnder(filepath.Join(root, "Craftland Studio")))
-		}
-	}
-	return dirs
 }
 
 // hasBuiltinSymbol reports whether dir looks like a stock

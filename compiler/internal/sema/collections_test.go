@@ -22,11 +22,11 @@ func TestCollectionDecompose(t *testing.T) {
 	intH := sc(dialect.BuiltinInt)
 
 	fam, key, elem, ok := reg.Decompose(listTypeOf(intH))
-	if !ok || fam != FamilyList || !SameType(key, intH) || !SameType(elem, intH) {
+	if !ok || fam != dialect.FamilyList || !SameType(key, intH) || !SameType(elem, intH) {
 		t.Fatalf("List decompose = %v %v %v %v", fam, key, elem, ok)
 	}
 	fam, key, elem, ok = reg.Decompose(MapType(sc(dialect.BuiltinString), byName("Mood")))
-	if !ok || fam != FamilyMap || !SameType(key, sc(dialect.BuiltinString)) || !SameType(elem, byName("Mood")) {
+	if !ok || fam != dialect.FamilyMap || !SameType(key, sc(dialect.BuiltinString)) || !SameType(elem, byName("Mood")) {
 		t.Fatalf("Map decompose = %v %v %v %v", fam, key, elem, ok)
 	}
 	if _, _, _, ok := reg.Decompose(byName("Pair")); ok {
@@ -35,25 +35,24 @@ func TestCollectionDecompose(t *testing.T) {
 	if _, _, _, ok := reg.Decompose(TypeHandle{}); ok {
 		t.Errorf("invalid must not decompose")
 	}
-	if fam.String() != "map" || FamilyKind(99).String() != "unknown" {
-		t.Errorf("family spellings drifted: %q %q", fam.String(), FamilyKind(99).String())
+	if fam.String() != "Map" || dialect.GenericFamily(99).String() != "" {
+		t.Errorf("family spellings drifted: %q %q", fam.String(), dialect.GenericFamily(99).String())
 	}
 	// ABI spec table (names only; wire IDs join later).
-	spec, ok := CollectionABISpec(FamilyList)
+	spec, ok := CollectionABISpec(dialect.FamilyList)
 	if !ok || spec.Library != "List.fcc" || spec.Read != "ListGetElement" || spec.Write != "ListSetElement" {
 		t.Errorf("List spec = %+v/%v", spec, ok)
 	}
-	spec, ok = CollectionABISpec(FamilyMap)
+	spec, ok = CollectionABISpec(dialect.FamilyMap)
 	if !ok || spec.Library != "Map.fcc" || spec.Read != "MapGetValue" || spec.Write != "SetElement" {
 		t.Errorf("Map spec = %+v/%v", spec, ok)
 	}
 }
 
-func TestIndexReadWrite(t *testing.T) {
+func TestIndexVerdicts(t *testing.T) {
 	reg, from := derivedFixture(t)
 	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
-	i, s, f := sc(dialect.BuiltinInt), sc(dialect.BuiltinString), sc(dialect.BuiltinFloat)
-	obj := sc(dialect.BuiltinObject)
+	i, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinString)
 
 	read := func(base TypeHandle, key CastValue) IndexVerdict {
 		return reg.IndexVerdictOf(base, key)
@@ -77,36 +76,16 @@ func TestIndexReadWrite(t *testing.T) {
 		t.Errorf("tuple index = %+v, want not-a-collection", got)
 	}
 
-	if !reg.indexWriteOK(listTypeOf(i), rv(i), rv(i)) {
-		t.Errorf("List<int>[int]=int must accept")
-	}
-	if reg.indexWriteOK(listTypeOf(i), rv(i), rv(f)) {
-		t.Errorf("List<int>[int]=float must reject")
-	}
-	if !reg.indexWriteOK(listTypeOf(obj), rv(i), rv(s)) {
-		t.Errorf("List<object>[int]=string must accept (object rule)")
-	}
-	if reg.indexWriteOK(MapType(i, i), rv(s), rv(i)) {
-		t.Errorf("Map<int,int>[string] key must reject")
-	}
-	// string-rule quirk: a string key type accepts any typed
-	// key operand (assignmentCompatibleAt string branch).
-	if !reg.indexWriteOK(MapType(s, i), rv(i), rv(i)) {
-		t.Errorf("Map<string,int>[int] key accepted by string rule, want accept")
-	}
 	// Nil keys bind per key assignability (stock probe
 	// 2026-12-30): string keys accept nil, int keys reject.
+	// Indexed writes themselves are judged by the checker
+	// (key verdict + element fit), pinned by the compound
+	// verdict matrix; there is no separate write helper.
 	if got := reg.IndexVerdictOf(MapType(s, i), NilCastValue()); got.Fail != IndexOK {
 		t.Errorf("Map<string,int>[nil] read = %+v, want accept", got)
 	}
 	if got := reg.IndexVerdictOf(MapType(i, s), NilCastValue()); got.Fail != IndexKeyNotFit {
 		t.Errorf("Map<int,string>[nil] read = %+v, want key-not-fit", got)
-	}
-	if !reg.indexWriteOK(MapType(s, i), NilCastValue(), rv(i)) {
-		t.Errorf("Map<string,int>[nil]=int must accept")
-	}
-	if reg.indexWriteOK(MapType(i, i), NilCastValue(), rv(i)) {
-		t.Errorf("Map<int,int>[nil] write must reject")
 	}
 }
 
@@ -233,19 +212,16 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 		t.Errorf("List<int> += nil must reject")
 	}
 
-	// Temp capture: runtime base/key operands capture once;
-	// literals, enum items, and nil do not (capture).
-	if !needsTempCapture(rv(i)) {
+	// Temp capture is the checker's AST shape rule: runtime
+	// base/key operands capture once, literal operands do not.
+	if !needsTempShape(&ast.IdentExpr{Name: "xs"}) {
 		t.Errorf("runtime operand must capture")
 	}
-	if needsTempCapture(LiteralValue(i, ast.ParseLiteralValue(dialect.LitInt, "3", false))) {
+	if needsTempShape(&ast.LiteralExpr{}) {
 		t.Errorf("literal must not capture")
 	}
-	if needsTempCapture(NilCastValue()) {
-		t.Errorf("nil must not capture")
-	}
-	if needsTempCapture(EnumItemValue(i, 0, false, false, false)) {
-		t.Errorf("enum item must not capture")
+	if needsTempShape(&ast.IdentLiteralExpr{}) {
+		t.Errorf("ident literal must not capture")
 	}
 }
 

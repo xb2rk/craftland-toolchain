@@ -172,7 +172,7 @@ func (b *builder) emitVectorAxisAssign(fc *fnCtx, span contract.Span, target *ir
 }
 
 func (b *builder) emitTupleFieldAssign(fc *fnCtx, span contract.Span, target *ir.Expr, p *ir.MemberPayload, pl *sema.TupleFieldRefPayload, op ir.AssignOp, value *ir.Expr, compound bool) []*wire.Msg {
-	spec, _ := sema.CollectionABISpec(sema.FamilyList)
+	spec, _ := sema.CollectionABISpec(dialect.FamilyList)
 	id, ok := b.apiID(spec.Library, spec.Write)
 	if !ok {
 		b.diag(RuleEmitMissingID, span, "tuple write API %s unresolved", spec.Write)
@@ -327,10 +327,10 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 	fam, ok := familyOf(p.Object.Type)
 	if !ok {
 		if sym, symOK := p.Object.Type.NamedSymbol(); symOK && sym.Kind == sema.KindTuple {
-			fam = sema.FamilyList
+			fam = dialect.FamilyList
 		} else if sym, symOK := p.Object.Type.NamedSymbol(); symOK {
 			if _, isTuple := b.tupleFields[sym]; isTuple {
-				fam = sema.FamilyList
+				fam = dialect.FamilyList
 			} else {
 				b.unsupported(span, "assign compound index on non-collection")
 				return nil

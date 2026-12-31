@@ -45,7 +45,7 @@ func TestFactsOf(t *testing.T) {
 	}
 
 	fl := reg.FactsOf(listTypeOf(strH))
-	if !fl.IsCollection || fl.Family != FamilyList || !SameType(fl.KeyType, intH) || !SameType(fl.ElemType, strH) {
+	if !fl.IsCollection || fl.Family != dialect.FamilyList || !SameType(fl.KeyType, intH) || !SameType(fl.ElemType, strH) {
 		t.Errorf("List<string> facts = %+v", fl)
 	}
 	if fl.ExactOK || fl.ScalarOrEnum {

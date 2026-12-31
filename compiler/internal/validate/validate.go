@@ -176,11 +176,7 @@ func inventoryGraphs(files map[string][]byte, manifest assembly.ScriptManifest, 
 	})
 	graphsByID := map[string]*wire.Msg{}
 	for i, gid := range inventoryGids {
-		if b := decodeBags[i]; b != nil {
-			for _, d := range b.Items() {
-				bag.Add(d)
-			}
-		}
+		bag.Merge(decodeBags[i])
 		if decoded[i] != nil {
 			graphsByID[gid] = decoded[i]
 		}
@@ -276,11 +272,7 @@ func (t *symbolTables) checkScriptDepend(files map[string][]byte, manifest assem
 	})
 	allowedProps := map[string]map[dialect.ID]bool{}
 	for i, gid := range depGids {
-		if b := depBags[i]; b != nil {
-			for _, d := range b.Items() {
-				bag.Add(d)
-			}
-		}
+		bag.Merge(depBags[i])
 		if allowedSlots[i] != nil {
 			allowedProps[gid] = allowedSlots[i]
 		}
@@ -309,9 +301,7 @@ func (t *symbolTables) checkAllGraphs(graphsByID map[string]*wire.Msg, manifest 
 		graphBags[i] = b
 	})
 	for _, b := range graphBags {
-		for _, d := range b.Items() {
-			bag.Add(d)
-		}
+		bag.Merge(b)
 	}
 }
 

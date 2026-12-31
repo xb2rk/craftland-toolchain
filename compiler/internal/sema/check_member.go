@@ -37,16 +37,10 @@ func memberRulesList() []contract.Row[memberCtx, TypeHandle] {
 	}
 }
 
-// checkMember resolves a member expression through the ordered
-// rule table. Unresolved members are diagnostics, never a
-// silent unknown type (the corpus-gate fallback deliberately
-// not taken).
-func (c *checker) checkMember(v *ast.MemberExpr) TypeHandle {
-	return c.checkMemberExpected(v, nil)
-}
-
-// checkMemberExpected is checkMember with the write-site
-// expected type threaded to the func-value rules.
+// checkMemberExpected resolves a member expression through
+// the ordered rule table, with the write-site expected type
+// threaded to the func-value rules. Unresolved members are
+// diagnostics, never a silent unknown type.
 func (c *checker) checkMemberExpected(v *ast.MemberExpr, expected *TypeHandle) TypeHandle {
 	if t, _, handled := contract.RunOrdered(memberCtx{c: c, v: v, expected: expected}, memberRulesList()); handled {
 		return t

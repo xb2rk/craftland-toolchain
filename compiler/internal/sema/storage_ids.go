@@ -7,26 +7,10 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// TypeIDSet is the resolved wire identity of one type handle:
-// the three projections the later stages consume, each with an
-// explicit presence bit (0 is a valid pin — object — so a
-// missing ID must never be guessed from the zero value).
-//
-// - Storage: the storageTypeIDFor projection used at
-// graph call sites (erased collections, enum element pins).
-// - Declared: the identity lower recorded as SymbolID (the
-// allocated/derived/wire-joined ID of the declaration
-// itself), used by assembly property/manifest typing.
-// - Return: the returnTypeID projection (Property and
-// enum results carry their own IDs, not storage).
-type TypeIDSet struct {
-	Storage     dialect.ID
-	HasStorage  bool
-	Declared    dialect.ID
-	HasDeclared bool
-	Return      dialect.ID
-	HasReturn   bool
-}
+// TypeIDs resolves one handle to dialect.TypeIDs: Storage
+// (storageTypeIDFor projection), Declared (allocated/derived/
+// wire-joined identity), and Return (Property/enum results
+// carry their own IDs, not storage).
 
 // storageCtx is the per-question input of storage resolution.
 type storageCtx struct {
@@ -150,8 +134,8 @@ const (
 // TypeIDs resolves the storage/declared/return wire IDs of one
 // checked handle. Emit and assembly consume the stamped set
 // from IR; they never re-resolve names or kinds.
-func (r *Registry) TypeIDs(h TypeHandle) TypeIDSet {
-	var out TypeIDSet
+func (r *Registry) TypeIDs(h TypeHandle) dialect.TypeIDs {
+	var out dialect.TypeIDs
 	if id, ok := r.declaredID(h); ok {
 		out.Declared, out.HasDeclared = id, true
 	}
@@ -240,7 +224,7 @@ func (r *Registry) declaredOfNamed(h TypeHandle) (dialect.ID, bool) {
 type returnCtx struct {
 	reg *Registry
 	h   TypeHandle
-	set TypeIDSet
+	set dialect.TypeIDs
 }
 
 // returnRules is the ordered return-ID decision list (D2): the
@@ -301,7 +285,7 @@ var returnRules = []contract.Row[returnCtx, dialect.ID]{
 // storage projection: Property results carry the Property ID,
 // project enum results their declared ID, stock enum results
 // their wire ID, inline func results their derived ID.
-func (r *Registry) returnID(h TypeHandle, set TypeIDSet) (dialect.ID, bool) {
+func (r *Registry) returnID(h TypeHandle, set dialect.TypeIDs) (dialect.ID, bool) {
 	id, _, ok := contract.RunOrdered(returnCtx{reg: r, h: h, set: set}, returnRules)
 	return id, ok
 }

@@ -148,20 +148,6 @@ func TestScalarCarrierEnumInference(t *testing.T) {
 	}
 }
 
-func TestNilCastDefault(t *testing.T) {
-	reg := typeFixtureRegistry(t)
-	from := typeModule(t, reg)
-	// (nil as Mood) defaults to the string zero of its carrier chain.
-	mood := resolveOK(t, reg, from, namedType("Mood"))
-	if got, ok := reg.nilCastDefault(mood); !ok || got != dialect.BuiltinString {
-		t.Errorf("nilCastDefault(Mood) = %v/%v, want string", got, ok)
-	}
-	view := resolveOK(t, reg, from, namedType("View"))
-	if _, ok := reg.nilCastDefault(view); ok {
-		t.Errorf("nilCastDefault(View) must be absent (nil)")
-	}
-}
-
 // Translated from TestLoopIndexTypes.
 func TestLoopIndexType(t *testing.T) {
 	reg := typeFixtureRegistry(t)
@@ -286,15 +272,9 @@ func TestAssignableSameMirrorBuiltin(t *testing.T) {
 	}
 }
 
-func TestIsKnownTypeAndFuncEquivalence(t *testing.T) {
+func TestFuncEquivalence(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	from := typeModule(t, reg)
-	if !isKnownType(resolveOK(t, reg, from, namedType("int"))) {
-		t.Errorf("int handle must be known")
-	}
-	if isKnownType(TypeHandle{}) {
-		t.Errorf("invalid handle must not be known")
-	}
 
 	// Named funcpoint vs inline signature: equivalent iff
 	// async, per-param (type,out), and result all match.

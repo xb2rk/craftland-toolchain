@@ -131,6 +131,19 @@ func (b *Bag) Warningf(rule RuleID, phase Phase, span Span, format string, args 
 	b.Add(Diagnostic{Rule: rule, Severity: SeverityWarning, Phase: phase, Span: span, Message: fmt.Sprintf(format, args...)})
 }
 
+// Merge adds every diagnostic from other, in its insertion
+// order, applying the same exact dedupe as Add. A nil source
+// merges nothing. This is the one merge loop for parallel
+// stage bags; callers merge per-index bags in canonical order.
+func (b *Bag) Merge(other *Bag) {
+	if b == nil || other == nil {
+		return
+	}
+	for _, d := range other.items {
+		b.Add(d)
+	}
+}
+
 // Items returns a defensive copy of the collected diagnostics in
 // first-insertion order, or nil when the bag is nil or empty.
 func (b *Bag) Items() []Diagnostic {

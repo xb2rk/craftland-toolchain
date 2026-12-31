@@ -44,7 +44,7 @@ type TypeFacts struct {
 	ScalarOrEnum bool // exact scalar or enum-typed
 
 	IsCollection bool
-	Family       FamilyKind
+	Family       dialect.GenericFamily
 	KeyType      TypeHandle
 	ElemType     TypeHandle
 }

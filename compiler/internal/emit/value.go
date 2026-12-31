@@ -278,16 +278,16 @@ func (b *builder) emitIndexValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	return funcVal(m)
 }
 
-func familyOf(t ir.TypeRef) (sema.FamilyKind, bool) {
+func familyOf(t ir.TypeRef) (dialect.GenericFamily, bool) {
 	if gp, ok := t.Payload.(*ir.GenericPayload); ok {
 		switch gp.Family {
 		case ir.FamilyList:
-			return sema.FamilyList, true
+			return dialect.FamilyList, true
 		case ir.FamilyMap:
-			return sema.FamilyMap, true
+			return dialect.FamilyMap, true
 		}
 	}
-	return sema.FamilyNone, false
+	return dialect.FamilyNone, false
 }
 
 func (b *builder) emitVectorValue(fc *fnCtx, e *ir.Expr) *wire.Msg {

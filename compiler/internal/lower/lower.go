@@ -93,11 +93,7 @@ func LowerProject(files []*ast.File, res *sema.CheckResult, reg *sema.Registry, 
 	})
 	var out []*ir.File
 	for i := range files {
-		if b := bags[i]; b != nil {
-			for _, d := range b.Items() {
-				bag.Add(d)
-			}
-		}
+		bag.Merge(bags[i])
 		if slots[i] != nil {
 			out = append(out, slots[i])
 		}

@@ -12,24 +12,9 @@ import (
 // etc.) join with the mirror metadata work; the erased ABI
 // shapes below are the names/signatures emit will key on.
 
-// FamilyKind classifies a collection family.
-type FamilyKind uint8
-
-const (
-	FamilyNone FamilyKind = iota
-	FamilyList
-	FamilyMap
-)
-
-func (k FamilyKind) String() string {
-	switch k {
-	case FamilyList:
-		return "list"
-	case FamilyMap:
-		return "map"
-	}
-	return "unknown"
-}
+// Collection families use the canonical dialect.GenericFamily
+// vocabulary (FamilyList/FamilyMap); there is no sema-local
+// second enum for the same concept.
 
 // CollectionABI is the erased ABI shape of one family:
 // library file and read/write intrinsic names (
@@ -43,14 +28,14 @@ type CollectionABI struct {
 }
 
 // CollectionABISpec returns the ABI spec for a family, if any.
-func CollectionABISpec(f FamilyKind) (CollectionABI, bool) {
+func CollectionABISpec(f dialect.GenericFamily) (CollectionABI, bool) {
 	switch f {
-	case FamilyList:
+	case dialect.FamilyList:
 		return CollectionABI{
 			Library: "List.fcc", Read: "ListGetElement",
 			Write: "ListSetElement", Erased: "List<object>",
 		}, true
-	case FamilyMap:
+	case dialect.FamilyMap:
 		return CollectionABI{
 			Library: "Map.fcc", Read: "MapGetValue",
 			Write: "SetElement", Erased: "Map<object, object>",
@@ -62,18 +47,18 @@ func CollectionABISpec(f FamilyKind) (CollectionABI, bool) {
 // Decompose splits a collection handle into family, key type,
 // and element type. List keys are always int (
 // SourceType.Collection convention).
-func (r *Registry) Decompose(h TypeHandle) (FamilyKind, TypeHandle, TypeHandle, bool) {
+func (r *Registry) Decompose(h TypeHandle) (dialect.GenericFamily, TypeHandle, TypeHandle, bool) {
 	switch p := h.Payload.(type) {
 	case *ListTypePayload:
 		if h.Class == TypeList {
-			return FamilyList, ScalarType(dialect.BuiltinInt), p.Elem, true
+			return dialect.FamilyList, ScalarType(dialect.BuiltinInt), p.Elem, true
 		}
 	case *MapTypePayload:
 		if h.Class == TypeMap {
-			return FamilyMap, p.Key, p.Elem, true
+			return dialect.FamilyMap, p.Key, p.Elem, true
 		}
 	}
-	return FamilyNone, TypeHandle{}, TypeHandle{}, false
+	return dialect.FamilyNone, TypeHandle{}, TypeHandle{}, false
 }
 
 // IndexFail classifies an index-read verdict.
@@ -114,18 +99,9 @@ func (r *Registry) IndexVerdictOf(base TypeHandle, key CastValue) IndexVerdict {
 	return IndexVerdict{Elem: elem, KeyType: keyType, Fail: IndexOK}
 }
 
-// indexWriteOK reports whether writing value at key is legal:
-// key assignable to the key type and value assignable to the
-// element type.
-func (r *Registry) indexWriteOK(base TypeHandle, key, value CastValue) bool {
-	_, keyType, elem, ok := r.Decompose(base)
-	if !ok || (!key.Type.Valid() && key.Form.Kind != FormNil) ||
-		(!value.Type.Valid() && value.Form.Kind != FormNil) {
-		return false
-	}
-	return r.CompatibleValue(keyType, key, AssignCompat(false)) &&
-		r.CompatibleValue(elem, value, AssignCompat(false))
-}
+// Indexed writes are judged by the checker: the key through
+// IndexVerdictOf, the value/result through CompatibleValue
+// and TypeCompound. There is no separate index-write helper.
 
 // ConstructorFits reports whether target is the stock-library
 // New constructor (declared in List.fcc/Map.fcc, which live in
@@ -159,14 +135,14 @@ func (r *Registry) ListLiteralResult(expected TypeHandle, items []CastValue) (Ty
 	if !expected.Valid() {
 		return TypeHandle{}, false
 	}
-	if fam, _, _, ok := r.Decompose(expected); ok && fam == FamilyMap && len(items) == 0 {
+	if fam, _, _, ok := r.Decompose(expected); ok && fam == dialect.FamilyMap && len(items) == 0 {
 		return expected, true
 	}
 	if c, ok := scalarCarrierOf(expected); ok && c == dialect.BuiltinObject {
 		expected = ListType(expected)
 	}
 	fam, _, elem, ok := r.Decompose(expected)
-	if !ok || fam != FamilyList {
+	if !ok || fam != dialect.FamilyList {
 		return TypeHandle{}, false
 	}
 	for _, it := range items {
@@ -181,7 +157,7 @@ func (r *Registry) ListLiteralResult(expected TypeHandle, items []CastValue) (Ty
 // type: every key/value pair must be assignable pairwise.
 func (r *Registry) MapLiteralResult(expected TypeHandle, entries [][2]CastValue) (TypeHandle, bool) {
 	fam, keyType, elem, ok := r.Decompose(expected)
-	if !ok || fam != FamilyMap {
+	if !ok || fam != dialect.FamilyMap {
 		return TypeHandle{}, false
 	}
 	for _, e := range entries {
@@ -199,15 +175,6 @@ func (r *Registry) MapLiteralResult(expected TypeHandle, entries [][2]CastValue)
 // (compound.go, SiteIndexed): key fit, compound-mode binary
 // typing and result re-fit are its ordered rows.
 
-// needsTempCapture reports whether an indexed-update address
-// operand (base or key) must be captured into a temp slot
-// before the update (capture: literals, enum items, and
-// nil are used as-is; everything else captures once). Slot
-// allocation itself belongs to the checker/frame family.
-func needsTempCapture(v CastValue) bool {
-	switch v.Form.Kind {
-	case FormLiteral, FormNil, FormEnumValue:
-		return false
-	}
-	return true
-}
+// Indexed temp capture is decided by the checker's
+// needsTempShape on AST operands and stamped as TempCapture;
+// there is no CastValue-form duplicate of that rule here.

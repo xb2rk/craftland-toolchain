@@ -47,9 +47,7 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, workers int, bag 
 		slots[i] = decoded{msg: m, bag: b}
 	})
 	for i, name := range names {
-		for _, d := range slots[i].bag.Items() {
-			bag.Add(d)
-		}
+		bag.Merge(slots[i].bag)
 		m := slots[i].msg
 		if m == nil {
 			continue

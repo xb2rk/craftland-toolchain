@@ -72,7 +72,6 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 		"isEntityType":   "entity-carrier identity predicate",
 	},
 	"sema/collections.go":  {"ListLiteralResult": "object-element expectation shape for list literals"},
-	"sema/graph_import.go": {"isEntityReceiver": "entity-carrier identity predicate for graph receivers"},
 	"sema/storage_ids.go":  {"*": "storageRules table owns storage/derived ID projection; its carrier checks are storage decisions"},
 	"sema/type_resolve.go": {"scalarByName": "generic family spelling -> handle construction in type resolution"},
 }

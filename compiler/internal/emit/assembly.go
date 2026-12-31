@@ -55,11 +55,7 @@ func EmitAssemblies(files []*ir.File, deps Deps, workers int) ([]EmittedAssembly
 	bag := &contract.Bag{}
 	var out []EmittedAssembly
 	for i, f := range files {
-		if bags[i] != nil {
-			for _, d := range bags[i].Items() {
-				bag.Add(d)
-			}
-		}
+		bag.Merge(bags[i])
 		if msgs[i] != nil {
 			out = append(out, EmittedAssembly{Path: f.Path, Msg: msgs[i]})
 		}

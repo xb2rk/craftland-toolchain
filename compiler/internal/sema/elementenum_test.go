@@ -221,66 +221,22 @@ func TestResolveEnumItemImplicitTableValues(t *testing.T) {
 	}
 }
 
-func TestRequiredElementEnums(t *testing.T) {
-	reg, from := enumRegistry(t)
-	reqs := reg.requiredElementEnums(from, []string{
-		"VFXType.FrozenGrenade",
-		"VFXType.Sparkle",
-		"VFXType.FrozenGrenade", // dup dedupes
-		"NoElement.Plain",       // no element decorator: skip
-		"VFXType.Missing",       // not a declared member: skip
-		"NotAnEnum.X",
-		"nodot",
-		"VFXType.bad-ident",
-	})
-	if len(reqs) != 2 {
-		t.Fatalf("requests = %+v, want 2", reqs)
+func TestElementEnumRecorder(t *testing.T) {
+	rec := NewElementEnumRecorder()
+	rec.Record(ElementEnumRequest{Type: "VFXType", Member: "Sparkle", Library: "Lib.fcc"})
+	rec.Record(ElementEnumRequest{Type: "VFXType", Member: "Sparkle", Library: "Lib.fcc"}) // dup dedupes
+	rec.Record(ElementEnumRequest{Type: "VFXType", Member: "FrozenGrenade", Library: "Lib.fcc"})
+
+	order := rec.Order()
+	if len(order) != 2 || order[0].Key() != "VFXType.Sparkle" || order[1].Key() != "VFXType.FrozenGrenade" {
+		t.Fatalf("encounter order = %+v, want [Sparkle FrozenGrenade]", order)
 	}
-	if reqs[0].Key() != "VFXType.FrozenGrenade" || reqs[1].Key() != "VFXType.Sparkle" {
-		t.Errorf("sorted keys = %q %q", reqs[0].Key(), reqs[1].Key())
+	reqs := rec.Requests()
+	if len(reqs) != 2 || reqs[0].Key() != "VFXType.FrozenGrenade" || reqs[1].Key() != "VFXType.Sparkle" {
+		t.Fatalf("sorted requests = %+v, want [FrozenGrenade Sparkle]", reqs)
 	}
 	if reqs[0].Library != "Lib.fcc" {
 		t.Errorf("library = %q, want Lib.fcc", reqs[0].Library)
-	}
-}
-
-func TestResolveElementEnumValues(t *testing.T) {
-	reg, from := enumRegistry(t)
-	reqs := reg.requiredElementEnums(from, []string{"VFXType.FrozenGrenade", "VFXType.Sparkle"})
-	vals := map[string]ElementEnumValue{
-		"VFXType.FrozenGrenade": {Integer: 42},
-	}
-	out, missing := resolveElementEnumValues(reqs, vals)
-	if len(missing) != 1 || missing[0] != "VFXType.Sparkle" {
-		t.Fatalf("missing = %v, want [VFXType.Sparkle]", missing)
-	}
-	if out["VFXType.FrozenGrenade"].Integer != 42 || out["VFXType.FrozenGrenade"].Name != "FrozenGrenade" {
-		t.Errorf("resolved = %+v", out["VFXType.FrozenGrenade"])
-	}
-	// Zero-value entries count as missing.
-	out2, missing2 := resolveElementEnumValues(reqs, map[string]ElementEnumValue{
-		"VFXType.FrozenGrenade": {},
-		"VFXType.Sparkle":       {Str: "s", IsString: true},
-	})
-	if len(missing2) != 1 || missing2[0] != "VFXType.FrozenGrenade" {
-		t.Errorf("zero-value missing = %v out=%+v", missing2, out2)
-	}
-}
-
-func TestElementEnumRecorder(t *testing.T) {
-	reg, from := enumRegistry(t)
-	rec := NewElementEnumRecorder()
-	got, ok := reg.elementEnumItem(rec, from, "VFXType", "Sparkle", false)
-	if !ok || !got.ElementBacked {
-		t.Fatalf("recorded item = %+v/%v", got, ok)
-	}
-	// Non-element enum does not record.
-	if _, ok := reg.elementEnumItem(rec, from, "Mood", "Calm", false); !ok {
-		t.Fatalf("Mood.Calm must resolve")
-	}
-	reqs := rec.Requests()
-	if len(reqs) != 1 || reqs[0].Key() != "VFXType.Sparkle" {
-		t.Fatalf("recorded requests = %+v, want only VFXType.Sparkle", reqs)
 	}
 }
 

@@ -98,18 +98,11 @@ type NamedTypePayload struct {
 
 func (*NamedTypePayload) isTypePayload() {}
 
-// TypeIDs is the stamped wire identity of a TypeRef: the three
-// projections (storage / declared / return) with explicit
-// presence bits, because 0 is a valid pin (object) and a
-// missing ID must fail closed downstream, never default to 0.
-type TypeIDs struct {
-	Storage     dialect.ID
-	HasStorage  bool
-	Declared    dialect.ID
-	HasDeclared bool
-	Return      dialect.ID
-	HasReturn   bool
-}
+// TypeIDs is the stamped wire identity of a TypeRef. The
+// single definition lives in dialect (sema computes it,
+// lower stamps it, emit/assembly read it); this alias keeps
+// the ir-local spelling used throughout the IR surface.
+type TypeIDs = dialect.TypeIDs
 
 // TypePayload is sealed to this package; consumers type-switch
 // exhaustively on Class/Payload pairs.

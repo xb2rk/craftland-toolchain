@@ -52,7 +52,7 @@ func TestVectorArityAndLiteral(t *testing.T) {
 	}
 }
 
-func TestVectorAxisAndWrite(t *testing.T) {
+func TestVectorAxisType(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	v2 := sc(dialect.BuiltinVector2)
 	v3 := sc(dialect.BuiltinVector3)
@@ -73,17 +73,17 @@ func TestVectorAxisAndWrite(t *testing.T) {
 		t.Errorf("int has no axes")
 	}
 
-	if !reg.vectorAxisWriteOK(v3, dialect.VectorAxisX, rv(sc(dialect.BuiltinInt)), ast.OpAdd, true) {
-		t.Errorf("Vector3.X += int must accept")
+	// Axis writes judge against the axis type (float) through
+	// the generic assign/compound cores.
+	axisT, _ := reg.VectorAxisType(v3, dialect.VectorAxisX)
+	if v := reg.TypeCompound(CompoundInput{Op: ast.OpAdd, Site: SiteValue, Target: RuntimeValue(axisT), TargetType: axisT, Value: rv(sc(dialect.BuiltinInt))}); !v.OK {
+		t.Errorf("Vector3.X += int must accept, got %+v", v)
 	}
-	if !reg.vectorAxisWriteOK(v3, dialect.VectorAxisX, rv(flt), ast.OpAdd, false) {
+	if !reg.CompatibleValue(axisT, rv(flt), AssignCompat(false)) {
 		t.Errorf("Vector3.X = float must accept")
 	}
-	if reg.vectorAxisWriteOK(v3, dialect.VectorAxisX, rv(sc(dialect.BuiltinString)), ast.OpAdd, false) {
+	if reg.CompatibleValue(axisT, rv(sc(dialect.BuiltinString)), AssignCompat(false)) {
 		t.Errorf("Vector3.X = string must reject")
-	}
-	if reg.vectorAxisWriteOK(q, dialect.VectorAxisX, rv(flt), ast.OpAdd, false) {
-		t.Errorf("Quaternion axis write must reject")
 	}
 }
 
