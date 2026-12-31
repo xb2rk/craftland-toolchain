@@ -192,7 +192,6 @@ const (
 	DiagKindMustReturn  contract.DiagKind = "must_return"
 	DiagKindAsyncReturn contract.DiagKind = "async_return"
 	DiagKindVoidReturn  contract.DiagKind = "void_return"
-	DiagKindReturnOther contract.DiagKind = "return_other"
 
 	// RuleSemaJumpOutsideLoop shapes.
 	DiagKindBreak    contract.DiagKind = "break"
