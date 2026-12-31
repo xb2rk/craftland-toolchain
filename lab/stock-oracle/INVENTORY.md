@@ -1,0 +1,102 @@
+# Stock binary inventory vs candidate (2026-12-31)
+
+Method: REA/Ghidra analysis of the extension `fccompile.exe`
+(sha256 `dac143c3…`, the build pinned by `expected/pins.json`)
+plus targeted stock probes. The release-dir build
+(`43a28fbc…`, 8.7 MB) is string-obfuscated (gap sections with
+~8.0 entropy, no plaintext templates) but behaviorally identical
+in every probe run this session; all static analysis below is
+against the extension build.
+
+## Diagnostic code inventory
+
+- Extension binary contains **100** unique `Error_*` tokens
+  (4 are concatenation artefacts of Go string blobs:
+  `Error_ErrorCode`, `Error_ErrorCodeData`, `Error_ErrorEntry`,
+  `Error_ErrorSeverity` and two mega- concatenations that are
+  enum-name blobs, not codes).
+- `lab/oracle/catalog.json` lists 94 codes, all present in the
+  binary (catalog is a subset).
+- Candidate `backend/stockdiag.go` maps **41** codes; no mapped
+  code is absent from the binary (no dead mappings).
+- Unmapped codes fall back to stock in the fcwrap slot by
+  design (stockdiag fallback), and render generically in the
+  dev CLI. Unmapped real codes by theme (probe-to-map queue):
+  alias solve/coexist, tuple field/type errors, UnableDetermine
+  local/property type, Unknown arithmetic/comparison/logic/
+  assignment-op/func-caller types, Partial duplicate/type
+  mismatch, Package alias duplicate/circular/not-exist,
+  SymbolIdentifier duplicate/undefined, DomainPassedAsValue,
+  DotAccessError, QuaternionLiteralsWithVariable,
+  RefFcgInFcc, UserAPIInFCC (project .fcc callable decls —
+  same fork family as nominal define registration),
+  CallUndefAPI/Event, ModifyScriptEvent/Func,
+  BranchStatement* (parser), CompileSyntaxError /
+  PrecompileSyntaxError, InvalidIdentifier, NotAGraph(*),
+  ErrorCodeGraphKeyword* (editor-internal, ignore).
+- `NameSpaceInvoke` warning template exists only in the
+  catalog, not in either binary (no emitter in current stock).
+- `SanitizeAgentMarker` (FCCompileEvent.go) only sanitizes a
+  telemetry marker string (rune filter `[A-Za-z0-9_-]`, `.`→`-`,
+  capped) — no compiler-semantics analog needed.
+- `CompileSchedule` (PushFile2Schedule/_IsCyclic/_TopologicalSort)
+  is stock's file compile ordering; candidate analog is
+  `sema.TopoOrder`.
+
+## Subsystem map (stock owner → candidate owner)
+
+Stock compiles via ANTLR walker listener types sharing
+`FCBaseCompiler`: `FCPrecompiler` (identifier caches/symbol
+locations), `FCPreprocessing` (pre-pass), `FCCompiler` (main pass,
+~490 methods mostly Exit/Enter rule hooks). Expression lowering
+is fused into binding via `ParseExpr2*ValueData` helpers and
+`Gen*Caller`/`Mock*Value` builders.
+
+| Stock owner group | Candidate owner |
+| --- | --- |
+| TypeTreeNode family (Alias/Component/Entity/Enum/FuncPoint/Generic/Tuple/Virtual) | sema TypeHandle payloads + FactsOf |
+| AliasCompilerHelper (PushOP/PushOrType/_MergeAlias) | sema aliasAccepts/aliasLeafHandle |
+| CallStack/CallStackLayer | checker scopes (check_scope.go) |
+| CodeBlockCompilerHelper + ProcessControl* | lower + emit stmt/control |
+| FuncCaller family (API/FuncPoint/Global/Local) | emit/call.go |
+| ValueData*/Mock*Value/Gen*ValueData | emit carrier_behavior + literal |
+| AssemblyData/Symbol caches/FCCFileInfo | toolchain Mirror + sema Registry indexes |
+| GenScriptManifest/ScriptDependItem | assembly manifest/index |
+| FCErrorListener | frontend parser diagnostics |
+| CompileSchedule (topo/cycle) | sema TopoOrder |
+| CheckCustomDecorator (5 call sites: enum member, component member ×2, script field, func call) | sema warn_deprecated.go at mirrored sites |
+| CheckFuncCallExprValid (ParamIsOut etc.) | sema check_call*.go (out-interning is intentional-delta, see FEATURE-MATRIX) |
+| (*FCCompiler).ExitFuncDecl (MissingReturn) | checkFuncDecl syntactic return scan |
+| GenCustomUID | alloc StableID (candidate deterministic; stock outputs are not run-to-run byte-stable) |
+
+## Gaps found by this audit (all fixed and pinned)
+
+- Decorated func/async members in graph bodies did not parse.
+- [deprecated]/[preview] use-site warnings were swallowed
+  (no producers); now emitted at the five stock sites.
+- Required parameter after a defaulted one was accepted.
+- Defaults in anon funcs / funcpoint types were accepted
+  (stock: Error_NotSupportFeature).
+- Out parameters never assigned anywhere in the body were
+  accepted (Error_OutParamMissAssignment presence rule).
+- Async mode failures collapsed into generic call_none
+  (now AsyncCallFuncWithNotAsync / FuncDefMissAsync).
+- MissingReturn conflated with MustReturnValue (split;
+  ReturnMissing sweep case now exact).
+- Indirect calls through index/member func values failed
+  emit (now InvokeFunctionValue like stock).
+- Binary/unary operand errors cascaded after unresolved
+  operands already diagnosed.
+
+## Remaining systematic work
+
+1. Map remaining `Error_*` codes by theme above, each with a
+   stock probe pinning trigger + span before adding the
+   (Rule,Kind) producer alignment.
+2. Combinatorial differential generator (type × source-form ×
+   context axes) over the lab seed pipeline to replace
+   hand-written probe batches.
+3. Full `fcg_parser/src` procedure diff (17103 procedures in
+   binary incl. ANTLR/proto generated; compiler-logic subset
+   ~600 names + ~105 big-four logic methods) — spot-traced
+   here; exhaustive paging deferred until a subsystem needs it.
