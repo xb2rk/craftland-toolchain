@@ -1,6 +1,7 @@
 package sema
 
 import (
+	"strings"
 	"testing"
 
 	"craftland/compiler/internal/contract"
@@ -26,6 +27,20 @@ func FuzzCheckNoPanic(f *testing.F) {
 		"static graph G { func Run() { for k, v in m { break } } }",
 		"enum E { A = 1 B } static graph G { func Run() E { return E.A } }",
 		"static graph G { func Run() { x += y[\"k\"].Field } }",
+		// Adversarial shapes: encoding edges, deep (but
+		// bounded) nesting, giant literals, broken escapes,
+		// cast chains, nested anon funcs.
+		"\ufeffstatic graph G {\r\n  func Run() int {\r\n    return 1\r\n  }\r\n}\r\n",
+		"// comment \u00e9\u4e2d\u6587 \U0001f600\nstatic graph G { func Run() { var caf\u00e9 int = 1 } }",
+		"static graph G { func Run() { var s string = \"bad \\q \\x escape\" } }",
+		"static graph G { func Run() { var s string = `unterminated raw",
+		"static graph G { func Run(x int) { var y = x as int as float as string as object } }",
+		"static graph G { func Run() { var f = func(a int) func(int) int { return func(b int) int { return a + b } } } }",
+		"static graph G { func Run() { var x int = " + strings.Repeat("9", 500) + " } }",
+		"static graph G { func Run() int { return " + strings.Repeat("(", 150) + "1" + strings.Repeat(")", 150) + " } }",
+		"static graph G { func Run() { var x = a" + strings.Repeat(".b", 200) + " } }",
+		"static graph G { func Run() { var x = - - - -x } }",
+		"static graph G { func Run() { switch { case true: fallthrough case false: } } }",
 	}
 	for _, s := range seeds {
 		f.Add([]byte(s))

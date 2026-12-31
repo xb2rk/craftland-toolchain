@@ -348,6 +348,33 @@
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() object {\n    var v = Map<int, int>{\"k\": 1}\n    return v\n  }\n}\n",
       "errors": 1,
       "span": "Assets/Main.fcg:4:26"
+    },
+    {
+      "id": "notnull-define-nil-var",
+      "expect": "reject",
+      "lib": "[notnull]\ndefine NNStr : string\n",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() {\n    var x Lib.NNStr = nil\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "nullable-define-nil-var",
+      "expect": "accept",
+      "lib": "define NUStr : string\n",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() {\n    var x Lib.NUStr = nil\n  }\n}\n"
+    },
+    {
+      "id": "string-nil-var",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() {\n    var x string = nil\n  }\n}\n"
+    },
+    {
+      "id": "notnull-define-nil-default",
+      "expect": "reject",
+      "lib": "[notnull]\ndefine NNStr : string\n",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(x Lib.NNStr = nil) {\n\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:25"
     }
   ]
 }
