@@ -149,6 +149,79 @@ func TestRenderStockDiagnosticsFiltersAbortAndSorts(t *testing.T) {
 	}
 }
 
+func TestRenderSyntaxDiagnosticsPlainStockShape(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "proj")
+	d := stockDiagSpan(contract.RuleFrontendParseError,
+		"expected call, assignment, or ++/-- statement, got - \"-\"",
+		"Assets/Graph.fcg", 287, 27)
+	d.Phase = contract.PhaseFrontend
+	const boundary = "-----------boundary-----------"
+	got, ok := backend.RenderStockDiagnostics([]contract.Diagnostic{d}, dir, boundary)
+	if !ok {
+		t.Fatal("syntax render not ok")
+	}
+	loc := filepath.ToSlash(filepath.Join(dir, "Assets", "Graph.fcg"))
+	want := "expected call, assignment, or ++/-- statement, got - \"-\"\n\t" + loc + ":287:26\n" + boundary + "\n"
+	if got != want {
+		t.Fatalf("render =\n%q\nwant\n%q", got, want)
+	}
+	if !backend.IsSyntaxDiagnostic(d) {
+		t.Fatal("IsSyntaxDiagnostic false for parse error")
+	}
+}
+
+func TestRenderForAssetsRejectsLibraryPaths(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "proj")
+	assetsAbs := filepath.Join(dir, "Assets")
+	lib := stockDiagSpan(contract.RuleFrontendParseError, "expected expression, got - \"-\"", "EditorGenLib.fcc", 1, 1)
+	lib.Phase = contract.PhaseFrontend
+	if got, ok := backend.RenderStockDiagnosticsForAssets([]contract.Diagnostic{lib}, dir, "", assetsAbs); ok {
+		t.Fatalf("lib-path syntax diag rendered %q, want fallback", got)
+	}
+	user := stockDiagSpan(contract.RuleFrontendParseError, "expected expression, got - \"-\"", "Assets/Graph.fcg", 1, 1)
+	user.Phase = contract.PhaseFrontend
+	if _, ok := backend.RenderStockDiagnosticsForAssets([]contract.Diagnostic{user}, dir, "", assetsAbs); !ok {
+		t.Fatal("user Assets syntax diag not renderable")
+	}
+	// Without the assets restriction the same lib diag renders
+	// (legacy behaviour for non-slot callers).
+	if _, ok := backend.RenderStockDiagnostics([]contract.Diagnostic{lib}, dir, ""); !ok {
+		t.Fatal("unrestricted render should accept lib diag")
+	}
+}
+
+func TestRenderDiagnosticRecordsUnmappedClickable(t *testing.T) {
+	dir := t.TempDir()
+	d := stockDiagSpan(contract.RuleID("validate.invalid"), "validate: bad thing", "Assets/Graph.fcg", 3, 2)
+	const boundary = "-----------boundary-----------"
+	got := backend.RenderDiagnosticRecords([]contract.Diagnostic{d}, dir, boundary, 0)
+	loc := filepath.ToSlash(filepath.Join(dir, "Assets", "Graph.fcg"))
+	want := "fcwrap: validate.invalid: validate: bad thing\n\t" + loc + ":3:1\n" + boundary + "\n"
+	if got != want {
+		t.Fatalf("records =\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestRenderSyntaxDiagnosticsCollapsesCascadePerFile(t *testing.T) {
+	dir := t.TempDir()
+	first := stockDiagSpan(contract.RuleFrontendParseError, "expected expression, got > \">\"", "Assets/Graph.fcg", 4, 31)
+	first.Phase = contract.PhaseFrontend
+	cascade := stockDiagSpan(contract.RuleFrontendParseError, "expected call, assignment, or ++/-- statement, got EOS \"\\n\"", "Assets/Graph.fcg", 4, 55)
+	cascade.Phase = contract.PhaseFrontend
+	other := stockDiagSpan(contract.RuleFrontendLexError, "unterminated string literal", "Assets/Other.fcg", 2, 3)
+	other.Phase = contract.PhaseFrontend
+	got, ok := backend.RenderStockDiagnostics([]contract.Diagnostic{cascade, other, first}, dir, "")
+	if !ok {
+		t.Fatal("render not ok")
+	}
+	if strings.Contains(got, "expected call, assignment") {
+		t.Fatalf("cascade duplicate leaked: %q", got)
+	}
+	if !strings.Contains(got, "expected expression") || !strings.Contains(got, "unterminated string literal") {
+		t.Fatalf("render missing first-per-file syntax errors: %q", got)
+	}
+}
+
 func TestRenderStockDiagnosticsWarning(t *testing.T) {
 	dir := t.TempDir()
 	d := stockDiagSpan(sema.RuleSemaAssignMismatch, "variable has a shadow", "Assets/Graph.fcg", 4, 3)

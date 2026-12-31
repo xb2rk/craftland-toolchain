@@ -31,7 +31,10 @@ import (
 // mappable. Anything else (internal validate/assembly
 // invariants, unemitted rules, span-less diagnostics) stays
 // unmapped so callers can fall back to stock instead of
-// printing a guess.
+// printing a guess. Frontend syntax diagnostics are the one
+// exception: stock prints them as plain ANTLR-style messages
+// with no bracketed code, so they render plain (our message,
+// stock shape) and are renderable when spanned.
 
 // IsSyntheticAbortDiagnostic reports the session stage-abort
 // marker diag. It exists so a failed bag still says which
@@ -143,24 +146,21 @@ func StockErrorCode(d contract.Diagnostic) (string, bool) {
 	return "", false
 }
 
-// RenderStockDiagnostics renders diags in stock shape. dir
-// anchors relative span paths (the compile cwd); boundary is
-// the editor's -bnd token, emitted on its own line after
-// every record when non-empty. Returns false when any error
-// diagnostic is unmappable or lacks a spanned location —
-// the caller must fall back (stock) rather than print a
-// partial or guessed rendering. Warnings render with the
-// "Warning: " prefix the editor reclassifies, span optional.
-func RenderStockDiagnostics(diags []contract.Diagnostic, dir, boundary string) (string, bool) {
+// IsSyntaxDiagnostic reports a frontend lex/parse error.
+// Stock prints these as plain messages (ANTLR wording) with
+// no bracketed code; they render the same way here with our
+// (clearer) message text.
+func IsSyntaxDiagnostic(d contract.Diagnostic) bool {
+	return d.Rule == contract.RuleFrontendParseError || d.Rule == contract.RuleFrontendLexError
+}
+
+func sortedShownDiagnostics(diags []contract.Diagnostic) []contract.Diagnostic {
 	shown := make([]contract.Diagnostic, 0, len(diags))
 	for _, d := range diags {
 		if IsSyntheticAbortDiagnostic(d) {
 			continue
 		}
 		shown = append(shown, d)
-	}
-	if len(shown) == 0 {
-		return "", false
 	}
 	slices.SortFunc(shown, func(a, b contract.Diagnostic) int {
 		return cmp.Or(
@@ -171,16 +171,76 @@ func RenderStockDiagnostics(diags []contract.Diagnostic, dir, boundary string) (
 			cmp.Compare(a.Message, b.Message),
 		)
 	})
+	return shown
+}
+
+// RenderStockDiagnostics renders diags in stock shape without
+// a project-assets restriction. See
+// RenderStockDiagnosticsForAssets.
+func RenderStockDiagnostics(diags []contract.Diagnostic, dir, boundary string) (string, bool) {
+	return RenderStockDiagnosticsForAssets(diags, dir, boundary, "")
+}
+
+// RenderStockDiagnosticsForAssets renders diags in stock
+// shape. dir anchors relative span paths (the compile cwd);
+// boundary is the editor's -bnd token, emitted on its own
+// line after every record when non-empty. When assetsAbs is
+// non-empty, every spanned diagnostic must live under that
+// directory: errors in builtin/editor library files point at
+// gaps in our own frontend, not at user code, so the caller
+// falls back to stock for those. Returns false when any
+// error diagnostic is unmappable (and not syntax), unspanned,
+// or outside the assets dir — the caller must fall back
+// (stock) rather than print a partial or guessed rendering.
+// Warnings render with the "Warning: " prefix the editor
+// reclassifies, span optional.
+func RenderStockDiagnosticsForAssets(diags []contract.Diagnostic, dir, boundary, assetsAbs string) (string, bool) {
+	shown := sortedShownDiagnostics(diags)
+	if len(shown) == 0 {
+		return "", false
+	}
+	assetsSlash := ""
+	if assetsAbs != "" {
+		if abs, err := filepath.Abs(assetsAbs); err == nil {
+			assetsAbs = abs
+		}
+		assetsSlash = filepath.ToSlash(assetsAbs)
+	}
 	var sb strings.Builder
+	syntaxSeen := map[string]bool{}
 	for _, d := range shown {
-		loc, spanned := stockLocation(d, dir)
+		loc, spanned := StockLocation(d, dir)
+		if assetsSlash != "" && spanned {
+			if p, ok := locationAbsPath(d, dir); !ok || !pathUnderDir(p, assetsSlash) {
+				return "", false
+			}
+		}
+		if IsSyntaxDiagnostic(d) && d.Severity == contract.SeverityError {
+			// Parser recovery cascades: one typo often
+			// yields several syntax diagnostics in the same
+			// file (stock prints one). Keep only the first
+			// per file in rendered output; fixing it and
+			// recompiling surfaces any independent rest.
+			if p, ok := locationAbsPath(d, dir); ok {
+				if syntaxSeen[p] {
+					continue
+				}
+				syntaxSeen[p] = true
+			}
+		}
 		var rec string
-		if d.Severity == contract.SeverityWarning {
+		switch {
+		case d.Severity == contract.SeverityWarning:
 			rec = "Warning: " + d.Message
 			if spanned {
 				rec += "\n\t" + loc
 			}
-		} else {
+		case IsSyntaxDiagnostic(d):
+			if !spanned {
+				return "", false
+			}
+			rec = d.Message + "\n\t" + loc
+		default:
 			code, ok := StockErrorCode(d)
 			if !ok || !spanned {
 				return "", false
@@ -197,11 +257,60 @@ func RenderStockDiagnostics(diags []contract.Diagnostic, dir, boundary string) (
 	return sb.String(), true
 }
 
-// stockLocation renders the absolute slash path:line:col
-// line stock prints (0-based col). spanned is false when the
-// diagnostic carries no usable source position.
-func stockLocation(d contract.Diagnostic, dir string) (string, bool) {
-	if d.Span.Path == "" || d.Span.StartLine <= 0 {
+// RenderDiagnosticRecords renders diagnostics for the
+// fallback path (stock will also run): mapped and syntax
+// diagnostics in stock shape, everything else as
+// "fcwrap: <rule>: <message>", each record ending with the
+// tabbed location line when spanned so the editor log panel
+// makes it double-clickable, followed by the boundary token
+// when given. Synthetic abort markers never render. A
+// positive limit caps the records with a trailing
+// "... and N more diagnostic(s)" line.
+func RenderDiagnosticRecords(diags []contract.Diagnostic, dir, boundary string, limit int) string {
+	shown := sortedShownDiagnostics(diags)
+	total := len(shown)
+	if limit > 0 && total > limit {
+		shown = shown[:limit]
+	}
+	var sb strings.Builder
+	writeRec := func(rec string) {
+		sb.WriteString(rec)
+		sb.WriteString("\n")
+		if boundary != "" {
+			sb.WriteString(boundary)
+			sb.WriteString("\n")
+		}
+	}
+	for _, d := range shown {
+		loc, spanned := StockLocation(d, dir)
+		var rec string
+		switch {
+		case d.Severity == contract.SeverityWarning:
+			rec = "Warning: " + d.Message
+		case IsSyntaxDiagnostic(d):
+			rec = d.Message
+		default:
+			if code, ok := StockErrorCode(d); ok && spanned {
+				rec = "[" + code + "] " + d.Message
+			} else {
+				rec = fmt.Sprintf("fcwrap: %s: %s", d.Rule, d.Message)
+			}
+		}
+		if spanned {
+			rec += "\n\t" + loc
+		}
+		writeRec(rec)
+	}
+	if total > len(shown) {
+		writeRec(fmt.Sprintf("fcwrap: ... and %d more diagnostic(s)", total-len(shown)))
+	}
+	return sb.String()
+}
+
+// locationAbsPath absolutizes a diagnostic's span path
+// against dir. ok is false when the span carries no path.
+func locationAbsPath(d contract.Diagnostic, dir string) (string, bool) {
+	if d.Span.Path == "" {
 		return "", false
 	}
 	p := d.Span.Path
@@ -215,9 +324,31 @@ func stockLocation(d contract.Diagnostic, dir string) (string, bool) {
 	if abs, err := filepath.Abs(p); err == nil {
 		p = abs
 	}
+	return filepath.ToSlash(p), true
+}
+
+func pathUnderDir(absSlashPath, dirSlash string) bool {
+	rel, err := filepath.Rel(filepath.FromSlash(dirSlash), filepath.FromSlash(absSlashPath))
+	if err != nil {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// StockLocation renders the absolute slash path:line:col
+// line stock prints (0-based col). spanned is false when the
+// diagnostic carries no usable source position.
+func StockLocation(d contract.Diagnostic, dir string) (string, bool) {
+	if d.Span.StartLine <= 0 {
+		return "", false
+	}
+	p, ok := locationAbsPath(d, dir)
+	if !ok {
+		return "", false
+	}
 	col := d.Span.StartCol - 1
 	if col < 0 {
 		col = 0
 	}
-	return fmt.Sprintf("%s:%d:%d", filepath.ToSlash(p), d.Span.StartLine, col), true
+	return fmt.Sprintf("%s:%d:%d", p, d.Span.StartLine, col), true
 }

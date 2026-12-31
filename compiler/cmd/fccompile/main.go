@@ -23,7 +23,6 @@ import (
 
 	"craftland/compiler/internal/backend"
 	"craftland/compiler/internal/blobstore"
-	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/session"
 	"craftland/compiler/internal/studiowrap"
 )
@@ -224,25 +223,20 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 		Cache:    cacheStore,
 		Debug:    debugMode,
 	})
+	cwd, _ := os.Getwd()
+	assetsAbs, _ := filepath.Abs(assetsDir)
 	if cerr != nil {
 		if errors.Is(cerr, backend.ErrCompileFailed) {
-			cwd, _ := os.Getwd()
-			if rendered, ok := backend.RenderStockDiagnostics(vb.Diagnostics, cwd, ""); ok {
+			if rendered, ok := backend.RenderStockDiagnosticsForAssets(vb.Diagnostics, cwd, "", assetsAbs); ok {
 				fmt.Fprint(stderr, rendered)
 			} else {
-				for _, d := range vb.Diagnostics {
-					if backend.IsSyntheticAbortDiagnostic(d) {
-						continue
-					}
-					fmt.Fprintf(stderr, "%s\n", formatDiagnostic(d))
-				}
+				fmt.Fprint(stderr, backend.RenderDiagnosticRecords(vb.Diagnostics, cwd, "", 0))
 			}
 			return errCompileFailed
 		}
 		return cerr
 	}
-	cwd, _ := os.Getwd()
-	if rendered, ok := backend.RenderStockDiagnostics(vb.Diagnostics, cwd, ""); ok {
+	if rendered, ok := backend.RenderStockDiagnosticsForAssets(vb.Diagnostics, cwd, "", assetsAbs); ok {
 		fmt.Fprint(stderr, rendered)
 	}
 
@@ -259,17 +253,6 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 	}
 	fmt.Fprintf(stdout, "fccompile: wrote %d files to %s\n", len(vb.Files), outDir)
 	return nil
-}
-
-// formatDiagnostic renders one diagnostic with its source
-// location when the span carries one (path:line:col prefix,
-// stock-style), so a bare rule+message line never has to be
-// chased back to a file by hand.
-func formatDiagnostic(d contract.Diagnostic) string {
-	if d.Span.StartLine > 0 && d.Span.Path != "" {
-		return fmt.Sprintf("%s:%d:%d: %s: %s", d.Span.Path, d.Span.StartLine, d.Span.StartCol, d.Rule, d.Message)
-	}
-	return fmt.Sprintf("%s: %s", d.Rule, d.Message)
 }
 
 // runCache is the cache administration CLI:

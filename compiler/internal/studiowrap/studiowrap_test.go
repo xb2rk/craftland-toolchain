@@ -343,13 +343,19 @@ func TestEditorModeCompilesAndPublishes(t *testing.T) {
 	}
 }
 
-func TestEditorFailureFallsBackToStock(t *testing.T) {
+func TestEditorSyntaxFailureSkipsStockFallback(t *testing.T) {
 	bad := []source.File{{Path: "Assets/Bad.fcg", Bytes: []byte("static graph Bad { func Broken( }")}}
 	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, bad)
 	stock := &fakeStock{code: 0}
-	code, _ := runWrap(e, stock, e.stockArgs())
-	if code != 0 || stock.calls != 1 {
-		t.Fatalf("fallback: code=%d stock=%d, want stock rescue", code, stock.calls)
+	code, stderr := runWrap(e, stock, e.stockArgs())
+	if code != 1 || stock.calls != 0 {
+		t.Fatalf("syntax failure: code=%d stock=%d, want 1/0 (reported in stock shape, no stock rerun)", code, stock.calls)
+	}
+	if !strings.Contains(stderr.String(), "Assets/Bad.fcg:1:") {
+		t.Fatalf("stderr missing spanned syntax record: %q", stderr.String())
+	}
+	if strings.Contains(stderr.String(), "falling back to stock") {
+		t.Fatalf("stderr carries fallback noise: %q", stderr.String())
 	}
 }
 
@@ -658,6 +664,68 @@ func TestEditorMappedFailureSkipsStockFallback(t *testing.T) {
 	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
 	if len(evs) != 1 || evs[0].Status != "compile-failed" || evs[0].Exit != 1 {
 		t.Fatalf("telemetry = %+v, want one compile-failed exit 1", evs)
+	}
+}
+
+// TestEditorLibSyntaxFailureFallsBackToStock: a syntax error
+// in a builtin/editor library file (bare filename span, not
+// under the project Assets) is our frontend's gap, not a
+// user typo — the wrapper still rescues via stock, quietly
+// (fallback reason in telemetry only).
+func TestEditorLibSyntaxFailureFallsBackToStock(t *testing.T) {
+	e := newTestEnv(t, `{"mode":"serve","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	stock := &fakeStock{code: 0}
+	hooks := Hooks{
+		Stock:      stock,
+		LoadInputs: func(backend.LoadOptions) (backend.PreparedInputs, error) { return fakeInputs(e.files), nil },
+		Compile: func(backend.PreparedInputs, backend.CompileOptions) (backend.VerifiedBundle, error) {
+			return backend.VerifiedBundle{Diagnostics: []contract.Diagnostic{
+				{
+					Rule:     contract.RuleFrontendParseError,
+					Severity: contract.SeverityError,
+					Phase:    contract.PhaseFrontend,
+					Span:     contract.Span{Path: "EditorGenLib.fcc", StartLine: 12, StartCol: 3},
+					Message:  "expected expression, got - \"-\"",
+				},
+			}}, fmt.Errorf("%w: 1 error(s)", backend.ErrCompileFailed)
+		},
+	}
+	const boundary = "-----------boundary-----------"
+	args := append(e.stockArgs(), "-bnd", boundary)
+	var stderr bytes.Buffer
+	code := run(args, e.ownExe, e.root, io.Discard, &stderr, hooks)
+	if code != 0 || stock.calls != 1 {
+		t.Fatalf("code=%d stock=%d, want stock rescue 0/1", code, stock.calls)
+	}
+	if !strings.Contains(stderr.String(), "expected expression") || !strings.Contains(stderr.String(), "EditorGenLib.fcc:12:2") {
+		t.Fatalf("stderr missing clickable fallback record: %q", stderr.String())
+	}
+	if strings.Contains(stderr.String(), "falling back to stock") {
+		t.Fatalf("fallback reason leaked to panel noise: %q", stderr.String())
+	}
+}
+
+// TestEditorCompilePanicFallsBackToStock: a panic in our
+// compile is recovered and rescued by stock instead of
+// crashing the slot spawn.
+func TestEditorCompilePanicFallsBackToStock(t *testing.T) {
+	e := newTestEnv(t, `{"mode":"serve","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	stock := &fakeStock{code: 0}
+	hooks := Hooks{
+		Stock:      stock,
+		LoadInputs: func(backend.LoadOptions) (backend.PreparedInputs, error) { return fakeInputs(e.files), nil },
+		Compile: func(backend.PreparedInputs, backend.CompileOptions) (backend.VerifiedBundle, error) {
+			panic("boom in checker")
+		},
+	}
+	var stderr bytes.Buffer
+	code := run(e.stockArgs(), e.ownExe, e.root, io.Discard, &stderr, hooks)
+	if code != 0 || stock.calls != 1 {
+		t.Fatalf("code=%d stock=%d, want stock rescue 0/1 after panic", code, stock.calls)
+	}
+	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
+	if len(evs) != 1 || evs[0].Status != "stock-fallback" || !strings.Contains(evs[0].Reason, "panic during compile") {
+		t.Fatalf("telemetry = %+v, want stock-fallback with panic reason", evs)
 	}
 }
 

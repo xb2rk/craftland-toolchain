@@ -189,9 +189,9 @@ func run(args []string, ownExe, cwd string, stdout, stderr io.Writer, hooks Hook
 	}
 
 	if cfg.Mode == ModeShadow {
-		return runShadow(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, loadOpts, compileOpts, parsed.values["-bnd"])
+		return runShadow(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, assetsAbs, loadOpts, compileOpts, parsed.values["-bnd"])
 	}
-	return runEditor(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, loadOpts, compileOpts, parsed.values["-bnd"])
+	return runEditor(cfg, &event, finish, warn, hooks, stockExe, cleaned, cwd, stdout, stderr, outAbs, assetsAbs, loadOpts, compileOpts, parsed.values["-bnd"])
 }
 
 // route is the pure kind×mode routing decision:
@@ -239,17 +239,39 @@ func modeStockReason(mode string) string {
 	}
 }
 
+// compileSafe runs the backend compile, converting a panic
+// into an ordinary failure so the slot can fall back to
+// stock instead of crashing the editor spawn.
+func compileSafe(hooks Hooks, in backend.PreparedInputs, opts backend.CompileOptions) (vb backend.VerifiedBundle, cerr error) {
+	defer func() {
+		if r := recover(); r != nil {
+			vb = backend.VerifiedBundle{}
+			cerr = fmt.Errorf("panic during compile: %v", r)
+		}
+	}()
+	return hooks.Compile(in, opts)
+}
+
 // runEditor compiles with our backend and publishes into the
-// slot output. A diagnostic failure whose every error maps
-// to a stock code with a source span is reported in stock
-// shape and exits 1 without a stock recompile; any other
-// failure falls back to stock (with telemetry): an editor
-// build must never be worse than stock.
+// slot output. A diagnostic failure whose every error is
+// renderable in stock shape (mapped sema errors and syntax
+// errors), spanned, and located in the project's Assets is
+// reported in stock shape and exits 1 without a stock
+// recompile; any other failure falls back to stock (reason
+// recorded in telemetry only, never as panel noise): an
+// editor build must never be worse than stock.
 func runEditor(cfg Config, event *telemetryEvent, finish func(string, string, int) int, warn func(string, ...any),
-	hooks Hooks, stockExe string, cleaned []string, cwd string, stdout, stderr io.Writer, outAbs string,
+	hooks Hooks, stockExe string, cleaned []string, cwd string, stdout, stderr io.Writer, outAbs, assetsAbs string,
 	loadOpts backend.LoadOptions, compileOpts backend.CompileOptions, boundary string) int {
+	note := func(format string, args ...any) {
+		msg := fmt.Sprintf(format, args...)
+		if event.Warning != "" {
+			event.Warning += "; "
+		}
+		event.Warning += msg
+	}
 	fallback := func(reason string) int {
-		warn("%s: falling back to stock", reason)
+		note("%s: falling back to stock", reason)
 		if stockExe == "" {
 			return finish("error", reason+":stock-not-found", 1)
 		}
@@ -262,23 +284,26 @@ func runEditor(cfg Config, event *telemetryEvent, finish func(string, string, in
 	}
 	event.Sources = in.SourceCount
 	start := time.Now()
-	vb, cerr := hooks.Compile(in, compileOpts)
+	vb, cerr := compileSafe(hooks, in, compileOpts)
 	event.EmitMS = time.Since(start).Milliseconds()
 	recordCompileOutcome(cfg, event, vb)
 	if cerr != nil {
-		// When every error diagnostic maps to a stock code
-		// and carries a source span, ours can report the
-		// failure exactly like stock (and the editor log
-		// panel makes each record double-clickable) — a
-		// stock recompile would only repeat the same errors
-		// at full cost. Anything else keeps the rescue path.
+		// When every error diagnostic is renderable in
+		// stock shape (mapped code or syntax message) with
+		// a span inside the project Assets, ours reports
+		// the failure exactly like stock (and the editor
+		// log panel makes each record double-clickable) —
+		// a stock recompile would only repeat the same
+		// errors at full cost. Anything else (load, publish,
+		// internal invariants, library-file errors, panic)
+		// keeps the rescue path.
 		if errors.Is(cerr, backend.ErrCompileFailed) {
-			if rendered, ok := backend.RenderStockDiagnostics(vb.Diagnostics, cwd, boundary); ok {
+			if rendered, ok := backend.RenderStockDiagnosticsForAssets(vb.Diagnostics, cwd, boundary, assetsAbs); ok {
 				fmt.Fprint(stderr, rendered)
 				return finish("compile-failed", "editor-compile-failed", 1)
 			}
 		}
-		printDiagnostics(stderr, vb)
+		printDiagnostics(stderr, vb, cwd, boundary)
 		return fallback("editor-compile-failed:" + cerr.Error())
 	}
 	if err := backend.Publish(outAbs, vb); err != nil {
@@ -291,7 +316,7 @@ func runEditor(cfg Config, event *telemetryEvent, finish func(string, string, in
 // then compiles the same inputs aside and compares canonically.
 // Exit code is always stock's: shadow never changes an outcome.
 func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, int) int, warn func(string, ...any),
-	hooks Hooks, stockExe string, cleaned []string, cwd string, stdout, stderr io.Writer, outAbs string,
+	hooks Hooks, stockExe string, cleaned []string, cwd string, stdout, stderr io.Writer, outAbs, assetsAbs string,
 	loadOpts backend.LoadOptions, compileOpts backend.CompileOptions, boundary string) int {
 	if stockExe == "" {
 		fmt.Fprintf(stderr, "fcwrap: stock compiler not found (shadow needs stock)\n")
@@ -312,14 +337,14 @@ func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, in
 	}
 	event.Sources = in.SourceCount
 	start = time.Now()
-	vb, cerr := hooks.Compile(in, compileOpts)
+	vb, cerr := compileSafe(hooks, in, compileOpts)
 	event.EmitMS = time.Since(start).Milliseconds()
 	recordCompileOutcome(cfg, event, vb)
 	if cerr != nil {
-		if rendered, ok := backend.RenderStockDiagnostics(vb.Diagnostics, cwd, boundary); ok {
+		if rendered, ok := backend.RenderStockDiagnosticsForAssets(vb.Diagnostics, cwd, boundary, assetsAbs); ok {
 			fmt.Fprint(stderr, rendered)
 		} else {
-			printDiagnostics(stderr, vb)
+			printDiagnostics(stderr, vb, cwd, boundary)
 		}
 		warn("shadow compile: %v", cerr)
 		event.Shadow = "emitter-failed"
@@ -343,28 +368,15 @@ func runShadow(cfg Config, event *telemetryEvent, finish func(string, string, in
 }
 
 // printDiagnostics surfaces compile diagnostics on stderr
-// (rule + message, capped) before a stock fallback: telemetry
-// only counts them, so without this the editor output would
-// show the fallback without ever showing why ours failed.
-// The synthetic stage-abort marker is internal bookkeeping,
-// never printed.
-func printDiagnostics(stderr io.Writer, vb backend.VerifiedBundle) {
-	shown := 0
-	for _, d := range vb.Diagnostics {
-		if backend.IsSyntheticAbortDiagnostic(d) {
-			continue
-		}
-		if shown >= 16 {
-			fmt.Fprintf(stderr, "fcwrap: ... and %d more diagnostic(s)\n", len(vb.Diagnostics)-shown)
-			return
-		}
-		shown++
-		loc := ""
-		if d.Span.StartLine > 0 && d.Span.Path != "" {
-			loc = fmt.Sprintf("%s:%d:%d: ", d.Span.Path, d.Span.StartLine, d.Span.StartCol)
-		}
-		fmt.Fprintf(stderr, "fcwrap: %s%s: %s\n", loc, d.Rule, d.Message)
-	}
+// before a stock fallback: telemetry only counts them, so
+// without this the editor output would show the fallback
+// without ever showing why ours failed. Records use the
+// stock two-line shape (ending in the tabbed
+// path:line:col line plus the boundary token) so the editor
+// log panel makes them double-clickable exactly like stock
+// records, whether or not they map to a stock code.
+func printDiagnostics(stderr io.Writer, vb backend.VerifiedBundle, cwd, boundary string) {
+	fmt.Fprint(stderr, backend.RenderDiagnosticRecords(vb.Diagnostics, cwd, boundary, 16))
 }
 
 // recordCompileOutcome stamps the pairing telemetry from one
