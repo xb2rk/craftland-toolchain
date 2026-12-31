@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"craftland/compiler/internal/backend"
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
+	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
 )
@@ -614,6 +616,48 @@ func TestEditorCompileFailurePrintsDiagnostics(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "test/rule") || !strings.Contains(stderr.String(), "boom diag") {
 		t.Fatalf("stderr missing diagnostics before fallback: %q", stderr.String())
+	}
+}
+
+// TestEditorMappedFailureSkipsStockFallback: when every error
+// diagnostic maps to a stock code and carries a span, the
+// wrapper reports in stock shape (bracketed code + tabbed
+// path:line:col + boundary token) and exits 1 WITHOUT running
+// stock again.
+func TestEditorMappedFailureSkipsStockFallback(t *testing.T) {
+	e := newTestEnv(t, `{"mode":"serve","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
+	stock := &fakeStock{}
+	hooks := Hooks{
+		Stock:      stock,
+		LoadInputs: func(backend.LoadOptions) (backend.PreparedInputs, error) { return fakeInputs(e.files), nil },
+		Compile: func(backend.PreparedInputs, backend.CompileOptions) (backend.VerifiedBundle, error) {
+			return backend.VerifiedBundle{Diagnostics: []contract.Diagnostic{
+				{
+					Rule:     sema.RuleSemaPlatform,
+					Severity: contract.SeverityError,
+					Phase:    contract.PhaseSema,
+					Span:     contract.Span{Path: "Assets/Graph.fcg", StartLine: 6, StartCol: 5},
+					Message:  "Cannot access a client-only API, event or property from a server script: SetMaterialProperty",
+				},
+			}}, fmt.Errorf("%w: 1 error(s)", backend.ErrCompileFailed)
+		},
+	}
+	const boundary = "-----------boundary-----------"
+	args := append(e.stockArgs(), "-bnd", boundary)
+	var stderr bytes.Buffer
+	code := run(args, e.ownExe, e.root, io.Discard, &stderr, hooks)
+	if code != 1 || stock.calls != 0 {
+		t.Fatalf("code=%d stock=%d, want 1/0 (mapped failure, no stock rerun)", code, stock.calls)
+	}
+	loc := filepath.ToSlash(filepath.Join(e.root, "Assets", "Graph.fcg"))
+	want := "[Error_CallNonServerMetaWithServer] Cannot access a client-only API, event or property from a server script: SetMaterialProperty\n\t" + loc + ":6:4\n" + boundary + "\n"
+	if stderr.String() != want {
+		t.Fatalf("stderr =\n%q\nwant\n%q", stderr.String(), want)
+	}
+	// Telemetry records the no-fallback outcome.
+	evs := telemetryEvents(t, filepath.Join(e.root, "..", "telemetry.jsonl"))
+	if len(evs) != 1 || evs[0].Status != "compile-failed" || evs[0].Exit != 1 {
+		t.Fatalf("telemetry = %+v, want one compile-failed exit 1", evs)
 	}
 }
 

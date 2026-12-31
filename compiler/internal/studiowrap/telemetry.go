@@ -10,6 +10,7 @@ import (
 // telemetryEvent is one JSONL record per wrapper invocation.
 // Status values: ok (editor compile published), equal/diff
 // (shadow comparison verdict), stock-failed, emitter-failed,
+// compile-failed (our diagnostics reported, exit 1),
 // stock-direct (delegated), error.
 type telemetryEvent struct {
 	Time string `json:"time"`

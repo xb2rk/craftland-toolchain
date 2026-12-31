@@ -226,12 +226,24 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 	})
 	if cerr != nil {
 		if errors.Is(cerr, backend.ErrCompileFailed) {
-			for _, d := range vb.Diagnostics {
-				fmt.Fprintf(stderr, "%s\n", formatDiagnostic(d))
+			cwd, _ := os.Getwd()
+			if rendered, ok := backend.RenderStockDiagnostics(vb.Diagnostics, cwd, ""); ok {
+				fmt.Fprint(stderr, rendered)
+			} else {
+				for _, d := range vb.Diagnostics {
+					if backend.IsSyntheticAbortDiagnostic(d) {
+						continue
+					}
+					fmt.Fprintf(stderr, "%s\n", formatDiagnostic(d))
+				}
 			}
 			return errCompileFailed
 		}
 		return cerr
+	}
+	cwd, _ := os.Getwd()
+	if rendered, ok := backend.RenderStockDiagnostics(vb.Diagnostics, cwd, ""); ok {
+		fmt.Fprint(stderr, rendered)
 	}
 
 	absOut, err := filepath.Abs(outDir)
