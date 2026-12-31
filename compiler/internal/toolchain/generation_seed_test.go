@@ -7,10 +7,10 @@ import (
 	"craftland/compiler/internal/toolchain"
 )
 
-// SeedEff/Reserved are generation data (Audit-1 D0): the seed is
+// SeedEff/Reserved are generation data: the seed is
 // the editor UIDSeed raised to the dialect floor, and the reserved
 // set is the snapshot's reserved IDs handed to the allocator
-// verbatim (previously dropped at the session wiring).
+// verbatim.
 func TestGenerationSeedAndReserved(t *testing.T) {
 	gen := toolchain.NewGenerationFull("t", nil, nil, nil, "", nil)
 	if got := gen.SeedEff(); got != dialect.IDFloor {

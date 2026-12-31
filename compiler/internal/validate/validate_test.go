@@ -1,15 +1,12 @@
 package validate_test
 
-// Fixture map (V1 internal/validate/validate_test.go ->
-// this file): TestValidBundlePassesIndependentValidator and
-// the negative controls port 1:1 in shape — owner PropID
-// mismatch, unresolved event, unresolved return type,
-// missing graph-link dependency, unknown wire field,
-// missing graph blob, unknown top-level file. Proof/identity/
-// file-tamper controls are NOT ported: the new contract has
-// no Proof/Identity types yet (Phase 9 backend row), and
-// asserting them here would invent the surface. Parallel
-// determinism becomes bag determinism (sequential validator).
+// Fixtures: TestValidBundlePassesIndependentValidator and the
+// negative controls — owner PropID mismatch, unresolved event,
+// unresolved return type, missing graph-link dependency,
+// unknown wire field, missing graph blob, unknown top-level
+// file. Proof/identity/file-tamper controls live with backend,
+// which owns the Proof/Identity types. Parallel determinism
+// becomes bag determinism (sequential validator).
 
 import (
 	"encoding/json"
@@ -180,7 +177,7 @@ func cloneFiles(in map[string][]byte) map[string][]byte {
 }
 
 // TestMirrorMergeResolvesStockRefs pins the builtin mirror
-// declaration merge (V1 validate Context tables): stock
+// declaration merge (stock mirror tables): stock
 // component/prop/enum references resolve from the mirror even
 // though no builtin assembly is in the bundle, and allocated
 // editor enum IDs (negative snapshot enums allocated locally

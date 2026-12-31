@@ -8,10 +8,10 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// sema-cast red tests. Semantics: V1 bind/binding_types.go
-// bindCast (drift audit 15.14), GRAMMAR §8.6 syntax. Corpus
+// sema-cast tests. Semantics: bind/binding_types.go
+// bindCast, GRAMMAR §8.6 syntax. Corpus
 // anchors: corpus/nilcast (nil casts), fixtures/carrier-
-// identity/reject/CastWidth (enum item as int64 rejected by V1
+// identity/reject/CastWidth (enum item as int64 rejected by
 // sema — the type-level cast here must also reject when the
 // enum storage carrier is string, see false positives).
 
@@ -66,8 +66,7 @@ func TestCastMatrix(t *testing.T) {
 
 		{"entity object->entity<View>", entityOf(view), obj, runtimeForm(), true, RuleCastEntity, 0, false},
 		{"entity runtime int->entity<View>", entityOf(view), scalar(dialect.BuiltinInt), runtimeForm(), true, RuleCastEntity, 0, false},
-		// Stock rejects enum items cast to entity views
-		// (matrix probe 2026-12-30; V1 entityCast accepted).
+		// Stock rejects enum items cast to entity views.
 		{"entity enum item->entity<View>", entityOf(view), mood,
 			ValueForm{Kind: FormEnumValue, EnumIsString: true}, false, "", 0, false},
 		{"entity runtime object->bare entity", GenericType(dialect.FamilyEntity, nil), obj, runtimeForm(), true, RuleCastEntity, 0, false},
@@ -79,9 +78,9 @@ func TestCastMatrix(t *testing.T) {
 		{"runtime var->BigFloat scalar", scalar(dialect.BuiltinBigFloat), scalar(dialect.BuiltinString), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
 		{"runtime var->alias", byName("ScoreText"), scalar(dialect.BuiltinInt), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
 		{"runtime var->List", listOf(scalar(dialect.BuiltinInt)), scalar(dialect.BuiltinString), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
-		// Builtin define targets are runtime-cast targets in V1
+		// Builtin define targets are runtime-cast targets in
 		// (sameBuiltinType(t,t) via mirror pin): object/string
-		// runtime values cast to e.g. UUID (define : object).
+		// runtime values cast to e.g. UUID (define: object).
 		{"runtime object->builtin define", byName("LibBase"), obj, runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
 		{"runtime string->builtin define", byName("LibBase"), scalar(dialect.BuiltinString), runtimeForm(), true, RuleCastRuntimeTarget, 0, false},
 
@@ -105,7 +104,7 @@ func TestCastMatrix(t *testing.T) {
 			litForm("9999999999999999999999"), true, RuleCastLiteral, dialect.BuiltinInt64, true},
 		{"literal hex int->int64 keeps", scalar(dialect.BuiltinInt64), scalar(dialect.BuiltinInt),
 			litForm("0x1F"), true, RuleCastLiteral, 0, false},
-		// Phase 8R Inc5 probe-pinned cells (I5P1-I5P15, S009_cast):
+		// probe-pinned cells (I5P1-I5P15, S009_cast):
 		// same-carrier literal casts are accepted by cast-declared
 		// above cast-literal and keep their value.
 		{"literal int->int keeps", scalar(dialect.BuiltinInt), scalar(dialect.BuiltinInt),
@@ -202,7 +201,7 @@ func TestCastValueConstructors(t *testing.T) {
 // [accept T] accepts a T value in RETURN position only —
 // plain assignment, call args, and graph-field writes reject
 // the same value, while casts accept (existing cast arm).
-// The erased-Map builtin cell mirrors V1: element must be
+// The erased-Map builtin cell mirrors: element must be
 // object (key-object alone is not enough).
 func TestEnumAcceptsReturnCompat(t *testing.T) {
 	reg := castFixtureRegistry(t)

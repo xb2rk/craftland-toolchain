@@ -2,7 +2,7 @@ package sema
 
 // Editor graph fields: snapshot registration identity joined
 // with the declared property type from the editor declare
-// graph at Build (editor_join.go, V1 bindEditorGraphField);
+// graph at Build;
 // lookups here are pure hits on the joined table.
 
 // EditorGraphField is one resolved editor graph field identity
@@ -17,8 +17,7 @@ type EditorGraphField struct {
 
 // EditorGraphFieldByTarget resolves a field by its
 // declare-graph symbol identity: checker member refs and emit
-// carry the target, so no alias spelling is ever re-derived
-// (V1 pairs snapshot registration with the declaration).
+// carry the target, so no alias spelling is ever re-derived.
 func (r *Registry) EditorGraphFieldByTarget(target SymbolID, field string) (EditorGraphField, TypeHandle, bool) {
 	g, ok := r.editorGraphs[target]
 	if !ok {

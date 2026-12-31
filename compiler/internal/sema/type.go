@@ -41,7 +41,7 @@ func (c TypeClass) String() string {
 
 // TypeHandle is a resolved type identity: class + sealed
 // payload, mirroring Ref's envelope discipline. There is no
-// row of kind-selected fields (the V3 TypeInfo god-struct); a
+// row of kind-selected fields; a
 // new type shape is a new payload struct.
 type TypeHandle struct {
 	Class   TypeClass
@@ -52,7 +52,7 @@ type TypeHandle struct {
 type TypePayload interface{ isTypePayload() }
 
 // ScalarTypePayload is a dialect builtin carrier type (int,
-// string, Color, object, ...).
+// string, Color, object,...).
 type ScalarTypePayload struct{ Carrier dialect.BuiltinType }
 
 func (*ScalarTypePayload) isTypePayload() {}
@@ -60,7 +60,7 @@ func (*ScalarTypePayload) isTypePayload() {}
 // NamedTypePayload is a declaration-named type: define, enum,
 // tuple, component, alias, or funcpoint, identified by its
 // registry SymbolID. Alias names stay named (expansion happens
-// in assignability, V1 sameSourceType semantics); funcpoint
+// in assignability, sameSourceType semantics); funcpoint
 // names stay named (their derived identity differs from an
 // inline signature's).
 type NamedTypePayload struct{ Target SymbolID }
@@ -78,7 +78,7 @@ type MapTypePayload struct{ Key, Elem TypeHandle }
 func (*MapTypePayload) isTypePayload() {}
 
 // ParamType is one function parameter in a signature type:
-// its type identity plus the out flag (identity-relevant, V1
+// its type identity plus the out flag (identity-relevant,
 // sameFunctionParameters).
 type ParamType struct {
 	Type TypeHandle
@@ -198,7 +198,7 @@ func GenericType(family dialect.GenericFamily, args []TypeHandle) TypeHandle {
 	return TypeHandle{Class: TypeGeneric, Payload: &GenericTypePayload{Family: family, Args: as}}
 }
 
-// SameType is strict structural identity (V1 sameSourceType
+// SameType is strict structural identity (sameSourceType
 // over resolved handles): scalars by carrier, named types by
 // SymbolID, collections element-wise, function signatures by
 // async + per-parameter (type, out) + result. An alias name is

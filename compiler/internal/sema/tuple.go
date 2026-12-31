@@ -5,12 +5,12 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// Tuple typing ports V1 bind/tuple_fields.go (audit 15.20)
+// Tuple typing ports bind/tuple_fields.go
 // over handles: field reads by declaration slot (the tuple
 // List ABI the checker/lower will use), literal plans with
 // duplicate/unknown override rejection and per-field default
 // binding guarded against recursion. Field types resolve from
-// the tuple declaration's module, as V1 resolves them against
+// the tuple declaration's module, as resolves them against
 // the declaration file.
 
 // tupleDeclOf returns the TupleDecl for a named tuple handle.
@@ -32,7 +32,7 @@ func (r *Registry) resolveFieldType(from Module, f ast.FieldDecl) (TypeHandle, b
 
 // TupleFieldType resolves one tuple field by name: its type
 // and declaration slot (index among declared fields). Duplicate
-// declared names and untyped fields reject, as in V1.
+// declared names and untyped fields reject, as in.
 func (r *Registry) TupleFieldType(base TypeHandle, name string) (TypeHandle, int, bool) {
 	d, target, ok := r.tupleDeclOf(base)
 	if !ok {
@@ -130,7 +130,7 @@ func (r *Registry) TupleLiteralPlan(target TypeHandle, overrides []NamedValue) (
 
 // defaultGuard tracks tuple declarations whose defaults are
 // currently being bound, rejecting recursive re-entry for the
-// same declaration (V1 TupleDefaults map). The checker enters
+// same declaration. The checker enters
 // around default binding and leaves afterwards; distinct
 // tuples may nest.
 type defaultGuard struct {

@@ -7,13 +7,13 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// sema-operators red tests. Semantics: V1 bind/operators.go
-// (audit 15.2) — exact-scalar operand checks (enum-typed
+// sema-operators tests. Semantics: bind/operators.go
+// — exact-scalar operand checks (enum-typed
 // operands do NOT unwrap for arithmetic/bitwise), canOrder via
-// scalar-carrier chain, compound mode allowing int64. V3
-// check_expr.go divergences adopted only where V1 is silent
-// (unary + treated like -); V3's stricter `!` and its `~`
-// acceptance are NOT taken (V1: `!` unrestricted, `~` unbound).
+// scalar-carrier chain, compound mode allowing int64.
+// check_expr.go divergences adopted only where is silent
+// (unary + treated like -); the stricter `!` and its `~`
+// acceptance are NOT taken.
 
 func opFixture(t *testing.T) (*Registry, Module) {
 	t.Helper()
@@ -69,7 +69,7 @@ func TestUnaryResult(t *testing.T) {
 			}
 		}
 	}
-	// Nil operand: `!` still types bool per V1 bindOperand flow.
+	// Nil operand: `!` still types bool per bindOperand flow.
 	got, ok := reg.UnaryResult(ast.OpNot, NilCastValue())
 	if !ok || !SameType(got, sc(dialect.BuiltinBool)) {
 		t.Errorf("not nil = %+v/%v, want bool/true", got, ok)
@@ -206,7 +206,7 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 	}
 }
 
-// TestGraphFieldCompoundGate pins the Inc6 compoundWantOK move:
+// TestGraphFieldCompoundGate pins the compoundWantOK move:
 // the graph-field compound gate verdicts are unchanged after
 // moving from assign.go's switch into the operator matrix —
 // including the string-want restriction for non-string args

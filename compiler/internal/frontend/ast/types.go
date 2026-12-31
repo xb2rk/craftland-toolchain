@@ -87,7 +87,7 @@ type Param struct {
 
 func (p Param) Span() contract.Span { return p.Span_ }
 
-// AliasExpr is an alias right-hand side (GRAMMAR §9.4, V1 aliasStmt):
+// AliasExpr is an alias right-hand side (GRAMMAR §9.4):
 // domain types combined with `|` and `&`, parentheses allowed.
 type AliasExpr interface {
 	Node

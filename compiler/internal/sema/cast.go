@@ -24,7 +24,7 @@ const (
 )
 
 // ValueFormKind classifies how the cast operand was produced.
-// V1's bindCast branches on operand shape all over (literal
+// the bindCast branches on operand shape all over (literal
 // text, Enum payload, IsNil, HasRuntimeValue); the checker
 // families classify once at operand construction and cast
 // rules switch on this typed form instead.
@@ -57,12 +57,12 @@ func (k ValueFormKind) String() string {
 
 // ValueForm is the operand-shape facts cast rules need beyond
 // the operand's type. Only the fields for Kind are meaningful
-// (Literal for FormLiteral — the frontend-parsed typed value,
-// Phase 8R Increment 4; Enum* for FormEnumValue;
+// (Literal for FormLiteral — the frontend-parsed typed value;
+// Enum* for FormEnumValue;
 // CtorTarget/HasCtor for a FormRuntime operand that is a fresh
 // stock-library collection-constructor call (List.fcc/Map.fcc
-// New, any alias spelling; V1 value.Call.Target) —
-// unlike V3's Ref god-struct this is a small input descriptor
+// New, any alias spelling; value.Call.Target) —
+// unlike the Ref god-struct this is a small input descriptor
 // constructed by sema itself, never a stored node payload.
 type ValueForm struct {
 	Kind         ValueFormKind
@@ -95,7 +95,7 @@ func RuntimeValue(h TypeHandle) CastValue {
 }
 
 // LiteralValue classifies a literal operand with its typed
-// value (parsed once by the frontend, Phase 8R Increment 4).
+// value.
 func LiteralValue(h TypeHandle, v dialect.LiteralValue) CastValue {
 	return CastValue{Type: h, Form: ValueForm{Kind: FormLiteral, Literal: v}}
 }
@@ -117,7 +117,7 @@ func EnumItemValue(h TypeHandle, base dialect.BuiltinType, hasBase, isString, ed
 
 // CastResult is the cast decision. When HasLiteralZero is set,
 // the literal reads the zero slot of LiteralZero instead of
-// its written text (V1 bindLiteralCast carrier-slot rule);
+// its written text;
 // otherwise a literal operand keeps its text.
 type CastResult struct {
 	OK             bool
@@ -135,7 +135,7 @@ type castCtx struct {
 }
 
 // castRules is the ordered acceptance matrix on the shared
-// contract runner. The order is V1 bindCast's check order;
+// contract runner. The order is bindCast's check order;
 // reordering rows changes which rule a legal cast reports, so
 // tests pin rule IDs.
 var castRules = []contract.Row[castCtx, CastResult]{
@@ -152,7 +152,7 @@ var castRules = []contract.Row[castCtx, CastResult]{
 
 // Cast decides whether value may be cast to target, reporting
 // the first accepting rule in table order. The editor-snapshot
-// enum rule of V1 (editorEnumCast, needs JSON-only editor enum
+// enum rule of (editorEnumCast, needs JSON-only editor enum
 // storage) is not represented: editor enums declared in parsed
 // files resolve through the registry and are covered by the
 // declared/enum-scalar rules; snapshot-only enums join with
@@ -205,7 +205,7 @@ func basicLitTargetOK(r *Registry, target TypeHandle) bool {
 		// name does not resolve at program level in
 		// either compiler, so program verdicts are
 		// unaffected; internally constructed Int64
-		// targets keep the V1 zero-slot semantics.
+		// targets keep the zero-slot semantics.
 		return true
 	}
 	return false
@@ -250,7 +250,7 @@ func (r *Registry) enumElementHandle(h TypeHandle) (TypeHandle, bool) {
 	return r.enumBaseHandle(d, moduleOf(p.Target))
 }
 
-// enumStorageCarrier is V1 enumScalar: only int/string storage.
+// enumStorageCarrier is enumScalar: only int/string storage.
 func (r *Registry) enumStorageCarrier(h TypeHandle) (dialect.BuiltinType, bool) {
 	elem, ok := r.enumElementHandle(h)
 	if !ok {
@@ -383,7 +383,7 @@ func ruleCastEnumAccepts(r *Registry, target TypeHandle, value CastValue) (CastR
 // acceptsValue reports whether a builtin named decl (enum or
 // define) carrying [accept T] decorators accepts arg: T
 // nominally accepts the arg type, or the arg enum's element
-// type (V1 enumAcceptsValue). Stock probe 2026-12-30 gates
+// type. Stock probe 2026-12-30 gates
 // this to return position outside casts: plain assignment,
 // call args, and graph-field writes reject the same value.
 func (r *Registry) acceptsValue(target TypeHandle, arg CastValue) bool {
@@ -421,11 +421,11 @@ func (r *Registry) acceptsValue(target TypeHandle, arg CastValue) bool {
 	return false
 }
 
-// runtimeCastTarget mirrors V1 runtimeCastTarget over handles:
-// scalar carriers (any dialect row — V1's mirror self-check),
+// runtimeCastTarget mirrors runtimeCastTarget over handles:
+// scalar carriers,
 // List/Map, inline funcs, named alias/enum/funcpoint types, and
-// builtin define types (V1 sameBuiltinType(t,t) via mirror pin:
-// any builtin-tier define, e.g. UUID : object, is a runtime
+// builtin define types (sameBuiltinType(t,t) via mirror pin:
+// any builtin-tier define, e.g. UUID: object, is a runtime
 // target). Project defines, tuples, components, and entity
 // generics are not runtime targets (entity reaches cast via
 // RuleCastEntity).

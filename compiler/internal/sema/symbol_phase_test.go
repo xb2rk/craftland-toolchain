@@ -9,7 +9,7 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// T6 red tests: file topo order (V1 alloc.topoOrder semantics,
+// tests: file topo order (alloc.topoOrder semantics,
 // over registry-resolved imports) and decl-level bulk named
 // allocation in that order. Derived-type interning from
 // signatures lands with the sema-derived-types family.

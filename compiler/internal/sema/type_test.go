@@ -9,9 +9,9 @@ import (
 	"craftland/compiler/internal/toolchain"
 )
 
-// sema-type-assign red tests. Semantics: V1 bind/type_model.go +
-// bind/source_types.go (drift audit 15.12, 15.22), translated
-// from string types to typed handles. V1's own
+// sema-type-assign tests. Semantics: bind/type_model.go +
+// bind/source_types.go, translated
+// from string types to typed handles. the own
 // compiler/type_model_test.go cases (enum carrier inference by
 // member literal kind; LoopIndexType accept/reject sets) are
 // translated in TestScalarCarrierEnumInference and
@@ -19,7 +19,7 @@ import (
 
 func typeFixtureRegistry(t *testing.T) *Registry {
 	t.Helper()
-	// package dir: internal/sema -> compiler root is ../..
+	// package dir: internal/sema -> compiler root is../..
 	root := filepath.Join("..", "..", "testdata", "corpus_v1", "sema-type-assign")
 	project := parseFixtureAt(t, root, "project/Types.fcc")
 	builtin := parseFixtureAt(t, root, "builtin/Lib.fcc")
@@ -109,7 +109,7 @@ func TestSameType(t *testing.T) {
 	}
 }
 
-// Translated from V1 TestEnumCarrierInference: member literal
+// Translated from TestEnumCarrierInference: member literal
 // kinds infer the enum base (int / string / Color) when no
 // [element] decorator declares it.
 func TestScalarCarrierEnumInference(t *testing.T) {
@@ -162,7 +162,7 @@ func TestNilCastDefault(t *testing.T) {
 	}
 }
 
-// Translated from V1 TestLoopIndexTypes.
+// Translated from TestLoopIndexTypes.
 func TestLoopIndexType(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	from := typeModule(t, reg)
@@ -244,8 +244,8 @@ func TestAssignableMatrix(t *testing.T) {
 // (deprecated alias names in stock libraries: CustomHudWidgetID/
 // CustomUIWidgetID = 325, PlayerUISwitchType/DefaultUIType =
 // 247, CommonUISwitchValue/ThreeStatusSwitch = 268 in
-// BuiltinSymbol.json; fresh stock probes P2/P4 of Increment 0
-// accept both directions). V1 sameBuiltinType (bind/
+// BuiltinSymbol.json; fresh stock probes P2/P4 of
+// accept both directions). sameBuiltinType (bind/
 // source_types.go). Without a mirror join the names stay
 // distinct, and type/enum ID spaces never cross.
 func TestAssignableSameMirrorBuiltin(t *testing.T) {
@@ -274,7 +274,7 @@ func TestAssignableSameMirrorBuiltin(t *testing.T) {
 		t.Errorf("cast across same-mirror enum pair must accept, got %+v", res)
 	}
 	// Cross-space guard: a type and an enum never unify even at
-	// the same numeric ID (separate mirror spaces, V1
+	// the same numeric ID (separate mirror spaces,
 	// sameBuiltinType separated the TypesByName/EnumsByName arms).
 	reg2 := typeFixtureRegistry(t)
 	reg2.AttachMirror(&toolchain.Mirror{
@@ -337,7 +337,7 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	if !fitsType(reg, mapOf("int", "string"), mapOf("int", "string"), false) {
 		t.Errorf("identical maps must assign")
 	}
-	// V1 quirk (preserved): the string rule recurses into
+	// quirk (preserved): the string rule recurses into
 	// container elements, so int elements fit a string element
 	// type; the reverse direction is rejected.
 	if !fitsType(reg, mapOf("int", "string"), mapOf("int", "int"), false) {
@@ -390,7 +390,7 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	if fitsType(reg2, resolveOK(t, reg2, from2, namedType("Mixed")), intH, false) {
 		t.Errorf("int & string alias must reject int")
 	}
-	// V1 assignmentCompatibleAtMode checks typ=="string" before
+	// assignmentCompatibleAtMode checks typ=="string" before
 	// alias-on-actual expansion: a binary-alias actual flows to
 	// string (stock shapes: StringOrLocString -> Content string).
 	strH := resolveOK(t, reg2, from2, namedType("string"))
@@ -404,13 +404,13 @@ func TestMapEntityAndAliasIntersection(t *testing.T) {
 	}
 }
 
-// TestBareEntityResolution pins the Phase 7 stock probe
+// TestBareEntityResolution pins the stock probe
 // (fresh fccompile.exe OB56 runs, 2026-12-29): bare `entity`
 // resolves in every type position (param/return/var/tuple
 // field/collection element), carries dialect pin 240, accepts
-// entity<Comp> actuals (V1 canAssign rootEntityType rule) but
+// entity<Comp> actuals but
 // not the reverse, and nil assigns to bare entity, entity<Comp>
-// and collections (V1 operandAssignable entity/collection nil
+// and collections (operandAssignable entity/collection nil
 // rule, stock probe var-nils accepted).
 func TestBareEntityResolution(t *testing.T) {
 	reg := typeFixtureRegistry(t)
@@ -501,7 +501,7 @@ func TestNilAssignable(t *testing.T) {
 	}{
 		{"Type", true},
 		{"Color", true},
-		{"object", true}, // V1 canAssign object rule fires for nil operands
+		{"object", true}, // canAssign object rule fires for nil operands
 		{"string", true}, // stock probe: string accepts nil (var/assign/return)
 		{"int", false},
 		{"StrictScore", false}, // [notnull]

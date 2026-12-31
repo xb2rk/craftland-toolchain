@@ -8,8 +8,8 @@ import (
 )
 
 // TestAllHeaderKinds pins the complete header-kind list: every
-// stage's handler table is proven exhaustive against this list
-// (Phase 8R Inc3). Adding a kind means extending this list AND
+// stage's handler table is proven exhaustive against this list.
+// Adding a kind means extending this list AND
 // every stage table in the same commit, or the stage tests and
 // archguard go red.
 func TestAllHeaderKinds(t *testing.T) {
@@ -38,9 +38,9 @@ func TestAllHeaderKinds(t *testing.T) {
 	}
 }
 
-// TestHeaderEnvelopeIDsAreDialectID pins the Phase 8R Inc3
-// conversion: header/graph/event envelope IDs are domain IDs
-// (dialect.ID), converted to uint64 only at the wire boundary.
+// TestHeaderEnvelopeIDsAreDialectID: header/graph/event envelope
+// IDs are domain IDs (dialect.ID), converted to uint64 only at the
+// wire boundary.
 func TestHeaderEnvelopeIDsAreDialectID(t *testing.T) {
 	var id dialect.ID = 424242
 	h := ir.HeaderDecl{SymbolID: id, HasSymbol: true}

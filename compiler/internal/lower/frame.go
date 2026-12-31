@@ -1,15 +1,14 @@
 package lower
 
 // frame allocates local slots for one function activation.
-// Slot numbering recycles on scope pop (V1 bindBlockFrom: the
-// saved next-slot is restored, sibling blocks reuse indices),
-// matching the stock numbering emit expects. Params occupy the
+// Slot numbering recycles on scope pop: the saved next-slot is
+// restored, sibling blocks reuse indices, matching the stock
+// numbering emit expects. Params occupy the
 // root scope starting at slot 0; bodies push a child scope.
 //
 // An anonymous function gets a child frame whose numbering
-// starts at the enclosing frame's next slot (V1 bindAnonymous
-// passes c.NextSlot as firstSlot; V3 startSlot mirrors it) and
-// whose lookup falls through to the enclosing frame, so
+// starts at the enclosing frame's next slot and whose lookup
+// falls through to the enclosing frame, so
 // captured variables keep their enclosing slot numbers while
 // the anon frame's own declarations never disturb the
 // enclosing numbering.

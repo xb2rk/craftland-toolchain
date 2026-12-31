@@ -5,7 +5,7 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// Collection typing ports V1 bind/collection_ir.go (audit
+// Collection typing ports bind/collection_ir.go (audit
 // 15.4) over handles: decomposition, index read/write
 // assignability, constructor fits against the builtin List/Map
 // libraries, literal element checks, and indexed compound
@@ -33,7 +33,7 @@ func (k FamilyKind) String() string {
 }
 
 // CollectionABI is the erased ABI shape of one family:
-// library file and read/write intrinsic names (V1
+// library file and read/write intrinsic names (
 // CollectionAPIs). Wire IDs are resolved from the mirror by
 // emit-side joins, not here.
 type CollectionABI struct {
@@ -61,7 +61,7 @@ func CollectionABISpec(f FamilyKind) (CollectionABI, bool) {
 }
 
 // Decompose splits a collection handle into family, key type,
-// and element type. List keys are always int (V1
+// and element type. List keys are always int (
 // SourceType.Collection convention).
 func (r *Registry) Decompose(h TypeHandle) (FamilyKind, TypeHandle, TypeHandle, bool) {
 	switch p := h.Payload.(type) {
@@ -78,8 +78,7 @@ func (r *Registry) Decompose(h TypeHandle) (FamilyKind, TypeHandle, TypeHandle, 
 }
 
 // IndexReadType types a collection index read: the base must
-// decompose and the key must be assignable to the key type
-// (V1 bindCollectionRead with bindAfterType + compatibility).
+// decompose and the key must be assignable to the key type.
 func (r *Registry) IndexReadType(base TypeHandle, key CastValue) (TypeHandle, bool) {
 	_, keyType, elem, ok := r.Decompose(base)
 	if !ok || (!key.Type.Valid() && key.Form.Kind != FormNil) {
@@ -107,7 +106,7 @@ func (r *Registry) indexWriteOK(base TypeHandle, key, value CastValue) bool {
 // ConstructorFits reports whether target is the stock-library
 // New constructor (declared in List.fcc/Map.fcc, which live in
 // the builtin tier) supplying an untyped container for typ's
-// family (V1 collectionConstructorFits).
+// family.
 func (r *Registry) ConstructorFits(typ TypeHandle, target SymbolID) bool {
 	fam, _, _, ok := r.Decompose(typ)
 	if !ok || target.Origin != OriginBuiltin || target.Kind != KindFunc || target.Name != "New" {
@@ -118,8 +117,8 @@ func (r *Registry) ConstructorFits(typ TypeHandle, target SymbolID) bool {
 }
 
 // valueConstructorFits reports whether arg is a fresh
-// stock-library New() call (any import-alias spelling) whose
-// untyped container fits want (V1
+// stock-library New call (any import-alias spelling) whose
+// untyped container fits want (
 // assignmentCompatibleAtMode's collectionConstructorFits arm).
 func (r *Registry) valueConstructorFits(want TypeHandle, arg CastValue) bool {
 	if !arg.Form.HasCtor {
@@ -131,7 +130,7 @@ func (r *Registry) valueConstructorFits(want TypeHandle, arg CastValue) bool {
 // ListLiteralResult types a list literal against an expected
 // type. With no explicit list type, expected object becomes
 // List<object>; empty braces against a Map expected type are
-// accepted as that Map (V1 bindCollectionLiteral quirk).
+// accepted as that Map.
 func (r *Registry) ListLiteralResult(expected TypeHandle, items []CastValue) (TypeHandle, bool) {
 	if !expected.Valid() {
 		return TypeHandle{}, false
@@ -172,8 +171,7 @@ func (r *Registry) MapLiteralResult(expected TypeHandle, entries [][2]CastValue)
 	return expected, true
 }
 
-// IndexedCompoundOK types an indexed compound update
-// (`base[key] op= value`, V1 bindIndexedUpdate): key and the
+// IndexedCompoundOK types an indexed compound update: key and the
 // incoming value must fit, the compound operation computes in
 // compound mode (int64 arithmetic allowed), and the result
 // must fit the element type again.
@@ -196,7 +194,7 @@ func (r *Registry) IndexedCompoundOK(base TypeHandle, key, value CastValue, op a
 
 // needsTempCapture reports whether an indexed-update address
 // operand (base or key) must be captured into a temp slot
-// before the update (V1 capture(): literals, enum items, and
+// before the update (capture: literals, enum items, and
 // nil are used as-is; everything else captures once). Slot
 // allocation itself belongs to the checker/frame family.
 func needsTempCapture(v CastValue) bool {

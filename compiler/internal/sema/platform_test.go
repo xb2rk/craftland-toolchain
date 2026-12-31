@@ -10,8 +10,8 @@ import (
 	"craftland/compiler/internal/source"
 )
 
-// sema-platform red tests. Semantics: V1 bind/graph.go
-// checkPlatform + syntax declarationPlatform (audit 15.34):
+// sema-platform tests. Semantics: bind/graph.go
+// checkPlatform + syntax declarationPlatform:
 // gate applies at call, listener, builtin property, and
 // replication points; codes are context-named and shared.
 
@@ -211,12 +211,12 @@ func TestPlatformGateMatrix(t *testing.T) {
 	}
 }
 
-// TestCheckerPropertyPlatformFieldLevel pins Phase 7 stock
+// TestCheckerPropertyPlatformFieldLevel pins stock
 // probes: a [platform_client] FIELD rejects from a server
 // graph (Error_CallNonServerMetaWithServer), while a
 // [platform_client] COMPONENT decorator alone does not
 // restrict its plain fields (probe accepted). Property
-// platform comes from the field declaration (V1
+// platform comes from the field declaration (
 // syntax/indexbuild declarationPlatform on the field node),
 // never the component decorator.
 func TestCheckerPropertyPlatformFieldLevel(t *testing.T) {

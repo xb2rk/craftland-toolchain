@@ -68,8 +68,7 @@ const (
 )
 
 // AllExprKinds lists every ExprKind in declaration order: the
-// exhaustiveness surface emit's expr dispatch proves against
-// (Phase 8R Inc9 archguard scan).
+// exhaustiveness surface emit's expr dispatch proves against.
 func AllExprKinds() []ExprKind {
 	return []ExprKind{
 		ExprLiteral, ExprIdent, ExprMember, ExprCall, ExprEntityRef,
@@ -181,10 +180,10 @@ type MemberPayload struct {
 	NameSpan contract.Span
 	DotSpan  contract.Span
 
-	// D3/D5 stamps (lower): numeric/registration identity emit
-	// and facts previously resolved through the Registry oracle
-	// at encode time. Grouped by stamp family (Phase 10 tour
-	// T6); a nil group means lower did not stamp that family.
+	// Stamps set by lower: numeric/registration identity and facts
+	// emit/annotation reads verbatim instead of re-resolving at encode
+	// time. Grouped by stamp family; a nil group means lower did not
+	// stamp that family.
 	Prop     *PropStamp
 	Receiver *ReceiverStamp
 	Editor   *EditorStamp
@@ -248,8 +247,8 @@ func (*BinaryPayload) isExprPayload() {}
 type CastPayload struct {
 	Value  *Expr
 	Target TypeRef
-	// LitAction is the sema-stamped literal-cast verdict
-	//, present iff the operand is a literal;
+	// LitAction is the sema-stamped literal-cast verdict, present iff
+	// the operand is a literal;
 	// emit executes it verbatim and never re-derives cast
 	// behavior. Non-literal casts carry no stamp.
 	LitAction    dialect.CastLitAction

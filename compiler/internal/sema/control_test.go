@@ -11,9 +11,9 @@ import (
 	"craftland/compiler/internal/source"
 )
 
-// sema-control red tests. Semantics: V1 bind/control.go +
-// body_ir.go commitOutputs/jump gating (audit 15.3). Conditions
-// are permissive in V1's binder (no bool restriction — V3's
+// sema-control tests. Semantics: bind/control.go +
+// body_ir.go commitOutputs/jump gating. Conditions
+// are permissive in the binder (no bool restriction — the
 // checkCond restriction is a recorded divergence, like `!`).
 
 func TestConditionOK(t *testing.T) {
@@ -64,7 +64,7 @@ func TestIndexPlanFor(t *testing.T) {
 	if !ok || plan.StepLiteral != -1 {
 		t.Errorf("descending literals step = %+v/%v, want -1", plan, ok)
 	}
-	// Equal bounds synthesize +1 (V1: a > b is false).
+	// Equal bounds synthesize +1.
 	plan, ok = reg.IndexPlanFor([]CastValue{litArg(i, "5"), litArg(i, "5")})
 	if !ok || plan.StepLiteral != 1 {
 		t.Errorf("equal bounds step = %+v/%v, want +1", plan, ok)
@@ -74,7 +74,7 @@ func TestIndexPlanFor(t *testing.T) {
 	if !ok || plan.StepLiteral != 1 {
 		t.Errorf("negative bounds = %+v/%v, want step +1", plan, ok)
 	}
-	// Stock probes I4P4/I4P5 (Phase 8R Inc4): hex and
+	// Stock probes I4P4/I4P5: hex and
 	// underscore bounds are accepted, with the same typed
 	// values the frontend parses for expression literals.
 	plan, ok = reg.IndexPlanFor([]CastValue{litArg(i, "0x0"), litArg(i, "0x10")})
@@ -199,7 +199,7 @@ func TestOutputBufferCommitTiming(t *testing.T) {
 	if buf.Queue("x", intH, contract.Span{}) {
 		t.Errorf("duplicate pending queue must reject")
 	}
-	// Pending outputs are not visible until committed (V1
+	// Pending outputs are not visible until committed (
 	// commitOutputs runs after header operands bind).
 	if buf.isDeclared("x") || !buf.isPending("x") {
 		t.Errorf("x must be pending-not-declared before commit")

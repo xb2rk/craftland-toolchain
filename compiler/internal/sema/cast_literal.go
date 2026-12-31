@@ -9,11 +9,11 @@ import (
 // decides whether a literal cast accepts and whether the
 // literal reads its target's zero slot (this table, body of the
 // cast-literal outer rule in cast.go); emit encodes the verdict
-// (emit/carrier_behavior.go). Rows keep the pre-Inc5
+// (emit/carrier_behavior.go). Rows keep the earlier
 // ruleCastLiteral verdicts; same-carrier pairs never reach here
 // (cast-declared above accepts first; probes S009/I5P15 keep
 // the value), so the cross row names only truly-cross pairs.
-// Truth: stock probes I5P1–I5P15 + S009_cast (census Inc5);
+// Truth: stock probes I5P1–I5P15 + S009_cast;
 // BigFloat-cast panic and string->object divergence recorded
 // there, unchanged here.
 
@@ -100,10 +100,10 @@ func ruleCastLiteral(r *Registry, target TypeHandle, value CastValue) (CastResul
 // literalCarrier in check.go — dialect facts, one owner.)
 
 // litCastAction derives the stamped emit action for one
-// literal cast from the cast verdict (Phase 8R Inc9b: sema
+// literal cast from the cast verdict (: sema
 // stamps, emit executes — the emit-side castLit tables this
 // replaces re-derived the same matrix). Semantics replicate
-// the pre-Inc9 emit dispatch exactly: same-carrier numeric
+// the earlier emit dispatch exactly: same-carrier numeric
 // literals keep their value (probes I5P8/S009, I5P15), other
 // numeric literals read the target zero slot when the cast
 // verdict says so and the target has a carrier row,

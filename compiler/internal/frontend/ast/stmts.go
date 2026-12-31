@@ -134,7 +134,7 @@ func (*CallStmt) node()                 {}
 func (*CallStmt) stmt()                 {}
 
 // ExprStmt is a bare expression statement that is not call/assign/self form.
-// The parser flags it with a diagnostic (V1 exprStatement error path) but
+// The parser flags it with a diagnostic but
 // keeps the node for recovery.
 type ExprStmt struct {
 	Expr  Expr

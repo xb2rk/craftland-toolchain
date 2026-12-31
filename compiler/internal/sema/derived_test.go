@@ -10,8 +10,8 @@ import (
 	"craftland/compiler/internal/toolchain"
 )
 
-// sema-derived-types red tests. Semantics: V1 bind/typid.go +
-// bind/types.go FindTypeShape (audit 15.32, 15.33) over typed
+// sema-derived-types tests. Semantics: bind/typid.go +
+// bind/types.go FindTypeShape over typed
 // handles; allocator mechanics already landed in alloc
 // (InternType/FreezeTypes fail-closed).
 
@@ -35,9 +35,9 @@ func funcHandle(t *testing.T, reg *Registry, from Module, async bool, params []a
 	return resolveOK(t, reg, from, dt)
 }
 
-// TestReceiverReturnID pins the entity receiver return IDs
-// (Phase 8 C3): one interned ID per kind per generation,
-// gated on an editor snapshot (V1 runtimeEntity); without an
+// TestReceiverReturnID pins the entity receiver return IDs: one interned
+// ID per kind per generation,
+// gated on an editor snapshot; without an
 // editor the registry stamps nothing.
 func TestReceiverReturnID(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
@@ -84,7 +84,7 @@ func TestDerivedKeyShapes(t *testing.T) {
 	}{
 		{"list int", listTypeOf(intH), `List["int"]`},
 		{"map string,int", MapType(strH, intH), `Map["string","int"]`},
-		// V1-faithful: json.Marshal HTML-escapes <> in nested keys.
+		// json.Marshal HTML-escapes <> in nested keys.
 		{"nested list", listTypeOf(listTypeOf(intH)), `List["List\u003cint,int\u003e"]`},
 		{"list of named enum", listTypeOf(byName("Mood")), `List["enum:project/Types.fcc:Mood"]`},
 	}
@@ -277,7 +277,7 @@ func TestDerivedTypeIDFailClosed(t *testing.T) {
 	}
 	// Entity generics (graph-refs increment): a graph argument
 	// interns runtime:entity:… (covered in graphrefs_test.go);
-	// any other argument falls back to its own ID (V1 rule).
+	// any other argument falls back to its own ID.
 	ent := GenericType(dialect.FamilyEntity, []TypeHandle{byName("View")})
 	viewID := byName("View").Payload.(*NamedTypePayload).Target
 	wantView, _ := al.TypeID(viewID.String())
@@ -357,8 +357,8 @@ func TestDerivedBareEntityNumeric(t *testing.T) {
 	}
 }
 
-// TestDerivedAllObjectCollapse pins the erased-family collapse
-// (V1 typid.go AssemblyGenericFamily): List<object> and
+// TestDerivedAllObjectCollapse pins the erased-family collapse:
+// List<object> and
 // Map<object,object> resolve to the pinned family IDs and are
 // never interned, even before the freeze.
 func TestDerivedAllObjectCollapse(t *testing.T) {

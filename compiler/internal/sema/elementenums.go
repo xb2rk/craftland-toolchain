@@ -9,20 +9,20 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// Enum member resolution ports V1 bind/enums.go bindEnum and
-// bind/element_enums.go (audit 15.23) over handles: member
+// Enum member resolution ports bind/enums.go bindEnum and
+// bind/element_enums.go over handles: member
 // decode validity (one carrier class, duplicate names reject),
 // element-backed implicit builtin enums collected as typed
 // requests, and reviewed values resolved fail-closed. The
 // reviewed implicit-enum table lives in dialect
 // (dialect.ImplicitEnumValues) and is attached by session via
 // AttachImplicitEnums; ResolveEnumItem stamps the table value
-// as the operand value for element-backed builtin items (V1
+// as the operand value for element-backed builtin items (
 // bindEnum witness substitution) — bare stock members carry no
 // literal, so the sequential index is never the operand.
 // resolveElementEnumValues keeps the caller-supplied-map form
 // for the facts/manifest path. Facts recording here is the
-// sema-local typed record; the Phase 5 facts owner merges it
+// sema-local typed record; the facts owner merges it
 // into the manifest (never ad-hoc lists).
 
 // ResolvedEnumItem is one resolved enum member.
@@ -32,8 +32,7 @@ type ResolvedEnumItem struct {
 	Base TypeHandle
 	// Value is the member's typed literal value: the frontend
 	// parse for explicit literals, the running sequential
-	// value for bare members. Emit encodes from it directly
-	// (Phase 8R Increment 4 — no text round-trip).
+	// value for bare members. Emit encodes from it directly.
 	Value          dialect.LiteralValue
 	ElementBacked  bool
 	ElementLibrary string
@@ -238,11 +237,11 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 	if enumElementDecorator(d) != nil && id.Origin == OriginBuiltin {
 		out.ElementBacked = true
 		out.ElementLibrary = id.Module
-		// V1 bindEnum witness substitution: the operand value
+		// bindEnum witness substitution: the operand value
 		// of an element-backed builtin item is the reviewed
 		// implicit value, not the sequential index the bare
 		// member decodes to. With a table attached a missing
-		// or zero-value key fails closed (V1
+		// or zero-value key fails closed (
 		// ResolveElementEnums), never silently sequential.
 		if r.implicitEnums != nil {
 			v, ok := r.implicitEnums[id.Name+"."+member]
@@ -264,7 +263,7 @@ func (r *Registry) AttachImplicitEnums(table map[string]dialect.ImplicitEnumValu
 }
 
 // resolveEnumItem is the checker entry point: editor-generated
-// enums bind through the EditorGen snapshot first (V1
+// enums bind through the EditorGen snapshot first (
 // bindEditorEnum, tried before bindEnum in binding.go), then
 // the registry's project/builtin binding.
 func (c *checker) resolveEnumItem(typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
@@ -272,8 +271,7 @@ func (c *checker) resolveEnumItem(typeName, member string, shadowed bool) (Resol
 	if !ok {
 		item, ok = c.reg.ResolveEnumItem(c.mod, typeName, member, shadowed)
 	}
-	// Record builtin element-backed requests as typed facts
-	// (Phase 8 C7: the manifest merge consumes the recorder).
+	// Record builtin element-backed requests as typed facts.
 	// Editor-enum items are deliberately NOT recorded: stock
 	// manifests carry only builtin implicit element enums
 	// (whole-project harvests: ItemIDType/CameraType/
@@ -290,7 +288,7 @@ func (c *checker) resolveEnumItem(typeName, member string, shadowed bool) (Resol
 // elementTypeIsDefine reports whether a builtin enum's
 // [element T] target is a defined (named) type rather than a
 // carrier scalar such as Type. Stock registers only
-// define-element enums in the manifest (Phase 8 C7
+// define-element enums in the manifest (C7
 // harvests: ItemID/AssetConfigID/EffectID are defines,
 // BuiltInUIType's [element Type] is excluded on every
 // project that references it).
@@ -312,7 +310,7 @@ func (r *Registry) elementTypeIsDefine(enum SymbolID) bool {
 }
 
 // ElementEnumRequest is one implicit builtin element-enum
-// member referenced by source (V1 elementEnumRequest).
+// member referenced by source.
 type ElementEnumRequest struct {
 	Type    string
 	Member  string
@@ -340,8 +338,8 @@ func validEnumIdent(s string) bool {
 // requiredElementEnums scans dotted chains (as collected by
 // the parser/checker per file) for implicit element-enum
 // member references: builtin enums with an [element]
-// decorator whose declared member matches, in a bare local
-// .fcc library. Results dedupe and sort by key (V1
+// decorator whose declared member matches, in a bare local .fcc
+// library. Results dedupe and sort by key (
 // requiredElementEnums).
 func (r *Registry) requiredElementEnums(from Module, chains []string) []ElementEnumRequest {
 	byKey := map[string]ElementEnumRequest{}
@@ -403,7 +401,7 @@ type ElementEnumValue struct {
 
 // resolveElementEnumValues resolves requests against the
 // reviewed table, failing closed with the sorted missing
-// keys named (V1 ResolveElementEnums, minus descriptor
+// keys named (ResolveElementEnums, minus descriptor
 // lookup). Zero-value entries count as missing.
 func resolveElementEnumValues(reqs []ElementEnumRequest, table map[string]ElementEnumValue) (map[string]ElementEnumValue, []string) {
 	out := map[string]ElementEnumValue{}
@@ -426,7 +424,7 @@ func resolveElementEnumValues(reqs []ElementEnumRequest, table map[string]Elemen
 
 // ElementEnumRecorder collects element-enum requests at
 // resolve points as typed facts (deduped, sorted on read).
-// The Phase 5 facts owner merges these into the manifest;
+// The facts owner merges these into the manifest;
 // no ad-hoc lists are kept elsewhere.
 type ElementEnumRecorder struct {
 	seen  map[string]ElementEnumRequest
@@ -447,7 +445,7 @@ func (rec *ElementEnumRecorder) Record(req ElementEnumRequest) {
 }
 
 // Order returns the recorded requests in first-encounter
-// order (the order manifest values are emitted in, Phase 8
+// order (the order manifest values are emitted in,
 // C7: stock lists element values in encounter order).
 func (rec *ElementEnumRecorder) Order() []ElementEnumRequest {
 	return append([]ElementEnumRequest(nil), rec.order...)

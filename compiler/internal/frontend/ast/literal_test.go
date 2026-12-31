@@ -7,8 +7,8 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// Phase 8R Increment 4 truth table for the single literal
-// parse. Expectations come from fresh stock probes
+// Truth table for the single literal parse. Expectations come
+// from fresh stock probes
 // (lab/stock-oracle fixtures I4P1-I4P22, 2026-12-29) decoded
 // from stock OB56 output; probe IDs referenced per group.
 

@@ -13,9 +13,9 @@ import (
 	"craftland/compiler/internal/toolchain"
 )
 
-// sema-graph-refs red tests. Semantics: V1 bind/project_calls.go
+// sema-graph-refs tests. Semantics: bind/project_calls.go
 // graphImport/graphProjection/bindGraphField +
-// bind/editor_graphs.go (audit 15.1, 15.27).
+// bind/editor_graphs.go.
 
 func graphFile(path, gname string, static bool, body ...ast.Decl) *ast.File {
 	return &ast.File{Path: path, Graph: &ast.GraphDecl{Name: gname, Static: static, Body: body}}
@@ -70,11 +70,11 @@ func TestResolveGraphImport(t *testing.T) {
 	if !ok || tgt.Static || tgt.Graph.Name != "LibI" {
 		t.Fatalf("instance target = %+v/%v", tgt, ok)
 	}
-	// Part-import (Ident set) never resolves as graph import (V1).
+	// Part-import (Ident set) never resolves as graph import.
 	if _, ok := reg.ResolveGraphImport(from, "Main", "Helper", false, false); ok {
 		t.Errorf("part-import qualifier must reject")
 	}
-	// Shadowed local wins over static resolution (V1 value check).
+	// Shadowed local wins over static resolution.
 	if _, ok := reg.ResolveGraphImport(from, "Main", "LibStatic", false, true); ok {
 		t.Errorf("shadowed qualifier must reject for static")
 	}
@@ -185,8 +185,8 @@ func TestEditorGraphFieldByTarget(t *testing.T) {
 // (`import AnimResRegister as AnimRes from "EditorGenLib.fcc"`;
 // RT.Speed in plantsvspet census): the alias head resolves to
 // the editor graph symbol and the member mints a graph-field
-// ref the emit editor-operand path consumes. V1
-// bindEditorGraphField (audit 15.27).
+// ref the emit editor-operand path consumes.
+// bindEditorGraphField.
 func TestCheckerEditorPartImportMember(t *testing.T) {
 	ed := &toolchain.EditorSnapshot{Graphs: map[string]toolchain.EditorGraph{
 		"EditorLib.fcc\x00RuntimeGraph": {ID: "g-rt", FieldIDs: map[string]string{"Speed": "f-speed"}},

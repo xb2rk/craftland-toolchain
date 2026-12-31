@@ -6,7 +6,7 @@ import (
 )
 
 // Diagnostic rules emitted by the checker. Declared here beside
-// the checker that emits them (contract.RuleID stays Phase 1-2
+// the checker that emits them (contract.RuleID stays -2
 // vocabulary); parity maps these to stock error codes later.
 const (
 	RuleSemaUnresolvedName        contract.RuleID = "sema.unresolved_name"
@@ -49,7 +49,7 @@ type checker struct {
 	scopes   []map[string]localVar
 	loops    *LoopState
 	rets     []retCtx
-	// outputs + deferOut implement V1 commitOutputs timing:
+	// outputs + deferOut implement commitOutputs timing:
 	// while deferOut > 0 (checking a control header), out-var
 	// declarations queue instead of defining; endHeader commits
 	// them into the current scope before the body is checked.
@@ -61,7 +61,7 @@ type checker struct {
 }
 
 // CheckProgram walks already-parsed files once and records a
-// Resolved verdict per node. It consumes the Phase 3 pure cores
+// Resolved verdict per node. It consumes the pure cores
 // (cast/call/operators/control/collections/vector/tuple/graph
 // refs/element-enums/platform) and owns only the traversal:
 // scopes, expected-type propagation, candidate gathering, and

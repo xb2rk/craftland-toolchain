@@ -40,7 +40,7 @@ type LookupResult struct {
 // SourceModule returns the module identity of a file path,
 // preferring Project, then Editor, then Builtin when the same
 // path exists in several origins. Unknown paths fall back to a
-// Project module with that path (V1 sourceModule semantics).
+// Project module with that path.
 func (r *Registry) SourceModule(p string) Module {
 	for _, origin := range [3]Origin{OriginProject, OriginEditor, OriginBuiltin} {
 		if m := (Module{Origin: origin, Path: p}); r.modules[m] {
@@ -109,7 +109,7 @@ func (r *Registry) importCount(from, target Module, qualifier, name string) int 
 // QualifiedImport returns the module bound to qualifier for
 // name, or the zero Module when the alias is missing or
 // duplicated. The alias count includes imports whose Ident does
-// not match name (V1 qualifiedImport): a duplicated alias is
+// not match name: a duplicated alias is
 // ambiguous even if only one of them could provide the name.
 func (r *Registry) QualifiedImport(from Module, qualifier, name string) Module {
 	var target Module
@@ -143,7 +143,7 @@ func (r *Registry) Visible(from, target Module, qualifier, name string) bool {
 // name ("Alias.Name" or "Name") in origin, as visible from the
 // from module. When nothing visible exists and prelude is set
 // with an unqualified name, a unique same-kind declaration in
-// origin is the fallback (the V1 External prelude rule; callers
+// origin is the fallback (the External prelude rule; callers
 // choose per origin/kind — the registry keeps no name table).
 // More than one candidate in either tier is Ambiguous.
 func (r *Registry) Resolve(from Module, origin Origin, kind Kind, qualified string, prelude bool) LookupResult {
@@ -215,7 +215,7 @@ func unquoteImportPath(raw string) string {
 }
 
 // localImportPath resolves a project-local import target
-// against the importing file (V1 localImportPath): a leading
+// against the importing file: a leading
 // "./Assets/" is stripped and taken as project-root relative,
 // absolute targets never resolve, and the cleaned result must
 // stay inside the project (no ".." escape).

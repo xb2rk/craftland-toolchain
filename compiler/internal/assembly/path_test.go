@@ -7,11 +7,11 @@ import (
 	"craftland/compiler/internal/toolchain"
 )
 
-// TestDisplayPathPinsV1Rule pins the V1 prefix rule exactly:
-// "./" + file when already Assets/..., else "./Assets/" + file
-// (audit 15.34; V3's unconditional ./Assets prefix is the drift
-// this row exists to kill).
-func TestDisplayPathPinsV1Rule(t *testing.T) {
+// TestDisplayPathPinsConditionalPrefix pins the conditional
+// prefix rule: "./" + file when already Assets/..., else
+// "./Assets/" + file (conditional prefix only — unconditional
+// ./Assets breaks display-path/BlobID identity).
+func TestDisplayPathPinsConditionalPrefix(t *testing.T) {
 	cases := map[string]string{
 		"Assets/Main.fcg":      "./Assets/Main.fcg",
 		"Main.fcg":             "./Assets/Main.fcg",
@@ -28,7 +28,7 @@ func TestDisplayPathPinsV1Rule(t *testing.T) {
 
 // TestBlobIDRoundTrip pins the editor BlobID formula
 // base64(prefix || displayPath) and its inverse, plus the
-// fail-closed validation of V1 loader/editor.go BlobID.
+// fail-closed validation (non-local/backslash paths rejected).
 func TestBlobIDRoundTrip(t *testing.T) {
 	id, err := assembly.BlobID([]byte("ABC"), "Assets/Main.fcg")
 	if err != nil {
@@ -49,7 +49,7 @@ func TestBlobIDRoundTrip(t *testing.T) {
 }
 
 // TestBlobIDStockVector pins the stock-observed S002 blob name
-// (V3 manifest_test golden) byte-exactly in both directions:
+// byte-exactly in both directions:
 // BlobID(prefix, source) reproduces the stock name, and
 // BlobSourcePath recovers the display path from it.
 func TestBlobIDStockVector(t *testing.T) {
@@ -75,7 +75,7 @@ func TestBlobIDStockVector(t *testing.T) {
 
 // TestGraphIDEditorAndSynthetic pins both graph-ID forms: the
 // editor BlobID when a snapshot exists, else the synthetic
-// own:// registration ID (V1 bind/graph.go CandidateGraphID).
+// own:// registration ID.
 func TestGraphIDEditorAndSynthetic(t *testing.T) {
 	ed := &toolchain.EditorSnapshot{Prefix: []byte("ABC")}
 	blob, err := assembly.BlobID([]byte("ABC"), "Main.fcg")

@@ -22,11 +22,11 @@ type attempt struct {
 }
 
 // attemptMatrix is the single ordered table for named lookups.
-// prelude=true => allow unimported unique same-origin fallback (V1
+// prelude=true => allow unimported unique same-origin fallback (
 // nullableDeclaration / External prelude rule).
 var attemptMatrix = []attempt{
 	// Type-name resolution.
-	// V1 bind/types.go namedTypeID (project) + nullableDeclaration origin loop (editor/builtin).
+	// bind/types.go namedTypeID (project) + nullableDeclaration origin loop (editor/builtin).
 	{contract.Rule{ID: "attempt-type-project-type", Why: "project type names first", Source: "V1 bind/types.go namedTypeID"}, ResolveTypeName, OriginProject, KindType, false},
 	{contract.Rule{ID: "attempt-type-project-enum", Why: "project enum names next", Source: "V1 bind/types.go namedTypeID"}, ResolveTypeName, OriginProject, KindEnum, false},
 	{contract.Rule{ID: "attempt-type-project-tuple", Why: "project tuple names next", Source: "V1 bind/types.go namedTypeID"}, ResolveTypeName, OriginProject, KindTuple, false},
@@ -44,15 +44,15 @@ var attemptMatrix = []attempt{
 	{contract.Rule{ID: "attempt-type-builtin-alias", Why: "builtin alias names with prelude fallback", Source: "V1 bind/aliases.go builtin alias prelude"}, ResolveTypeName, OriginBuiltin, KindAlias, true},
 
 	// Enum decl/member resolution.
-	// V1 bind/enums.go bindEnum: project-visible, builtin
+	// bind/enums.go bindEnum: project-visible, builtin
 	// External(...,false); editor tier between them is the
-	// declared-value editor-enum path (Phase 8: positive-ID
-	// editor enums carry literals in the .fcc while the
+	// declared-value editor-enum path (: positive-ID
+	// editor enums carry literals in the.fcc while the
 	// snapshot Items stay empty). Bare editor members never
 	// bind from decl alone — ResolveEnumItem requires a
 	// literal value for editor-origin decls; snapshot values
 	// join separately (ResolveEditorEnumItem, tried first by
-	// the checker per V1 bindEditorEnum order).
+	// the checker per bindEditorEnum order).
 	{contract.Rule{ID: "attempt-enumdecl-project-enum", Why: "project-visible enum decls first", Source: "V1 bind/enums.go bindEnum"}, ResolveEnumDecl, OriginProject, KindEnum, false},
 	{contract.Rule{ID: "attempt-enumdecl-editor-enum", Why: "declared-value editor enums only (see ResolveEnumItem)", Source: "V1 bind/enums.go bindEnum"}, ResolveEnumDecl, OriginEditor, KindEnum, true},
 	{contract.Rule{ID: "attempt-enumdecl-builtin-enum", Why: "builtin enum: External(...,false)", Source: "V1 bind/enums.go bindEnum"}, ResolveEnumDecl, OriginBuiltin, KindEnum, false},

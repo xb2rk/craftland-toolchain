@@ -9,7 +9,7 @@
 // archguard no-resolve test bans the sema resolution entry
 // points here. Its only computations are mechanical: frame
 // slot numbering (source traversal order, recycled on scope
-// exit as in V1 bindBlockFrom), numeric ID lookup through the
+// exit: the saved next-slot is restored on pop), numeric ID lookup through the
 // frozen allocator, and default-argument padding from the
 // winning declaration's AST signature.
 //

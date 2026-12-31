@@ -6,7 +6,7 @@ import (
 )
 
 // isKnownType reports whether h carries a resolved type that
-// can hold a default value (V1 isKnownType). With handles,
+// can hold a default value. With handles,
 // construction is the resolution: a valid handle is known by
 // construction (scalar carriers, named decls, collections,
 // entity generics, alias and funcpoint names all resolve
@@ -15,7 +15,7 @@ func isKnownType(h TypeHandle) bool { return h.Valid() }
 
 // LoopIndexType reports whether h may bound a counted loop:
 // int, float, and Number only — int64 and BigFloat are
-// rejected by stock (V1 type_model.go).
+// rejected by stock.
 func LoopIndexType(h TypeHandle) bool {
 	p, ok := h.Payload.(*ScalarTypePayload)
 	if !ok || h.Class != TypeScalar {
@@ -29,34 +29,34 @@ func LoopIndexType(h TypeHandle) bool {
 }
 
 // nilCastDefault returns the scalar carrier whose zero value
-// (nil as T) produces (V1 nilCastDefault). Reference-like
+// (nil as T) produces. Reference-like
 // types report false; the caller emits nil.
 func (r *Registry) nilCastDefault(h TypeHandle) (dialect.BuiltinType, bool) {
 	return r.ScalarCarrier(h)
 }
 
-// typeFits is the type-to-type core of V1
+// typeFits is the type-to-type core of
 // assignmentCompatibleAtMode (bind/source_types.go), reached
 // only through CompatibleValue:
 //
-//   - strict identity (SameType);
-//   - alias expansion on the want side (V1 aliasAccepts,
-//     any/all over the alias expression tree);
-//   - function signature equivalence for funcpoint/inline
-//     mixes (V1 sameFunctionType);
-//   - the strict ID-pair conversions by dialect pin
-//     (BigFloat 69 accepts int/int64/float outside containers,
-//     float and int64 accept int, int accepts Type,
-//     ScriptID accepts StaticScriptID);
-//   - string accepts any valid actual (V1 operand branch);
-//   - enum values flow to their storage carrier (V1
-//     enumScalar branch) and to their [element] type;
-//   - nominal inheritance through define parents (V1
-//     nominalAssignable);
-//   - entity-view relations (root entity, [combine] bases);
-//   - collection element assignability, recursed with
-//     inContainer=true so the BigFloat pair is blocked inside
-//     List/Map (V1 collectionAssignable).
+// - strict identity (SameType);
+// - alias expansion on the want side (aliasAccepts,
+// any/all over the alias expression tree);
+// - function signature equivalence for funcpoint/inline
+// mixes;
+// - the strict ID-pair conversions by dialect pin
+// (BigFloat 69 accepts int/int64/float outside containers,
+// float and int64 accept int, int accepts Type,
+// ScriptID accepts StaticScriptID);
+// - string accepts any valid actual;
+// - enum values flow to their storage carrier (
+// enumScalar branch) and to their [element] type;
+// - nominal inheritance through define parents (
+// nominalAssignable);
+// - entity-view relations (root entity, [combine] bases);
+// - collection element assignability, recursed with
+// inContainer=true so the BigFloat pair is blocked inside
+// List/Map.
 func (r *Registry) typeFits(want, actual TypeHandle, inContainer bool) bool {
 	return r.assignable(want, actual, inContainer, false, map[SymbolID]bool{})
 }
@@ -100,7 +100,7 @@ func ReturnCompat() CompatCtx {
 	return CompatCtx{Kind: CompatReturn}
 }
 
-// CallCompat is the call-argument context (V1
+// CallCompat is the call-argument context (
 // callArgumentAssignable erased-collection rules apply to
 // builtin candidates).
 func CallCompat(builtin bool) CompatCtx {

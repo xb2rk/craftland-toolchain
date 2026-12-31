@@ -115,14 +115,12 @@ const (
 
 // AllHeaderKinds lists every HeaderKind in declaration order:
 // the single enumeration stage handler tables prove
-// exhaustiveness against (Phase 8R Inc3/Inc8).
+// exhaustiveness against.
 func AllHeaderKinds() []HeaderKind { return dialect.AllHeaderKinds() }
 
 // HeaderDecl is one lowered header declaration: a small envelope
 // (kind + identity + span) plus a sealed payload selected by Kind.
-// (V3 carried every header field on one struct behind the Kind;
-// the payload split is the anti-bloat correction: adding a header
-// kind adds a payload struct, never envelope fields.)
+// Adding a header kind adds a payload struct, never envelope fields.
 type HeaderDecl struct {
 	Kind      HeaderKind
 	Name      string
@@ -130,9 +128,9 @@ type HeaderDecl struct {
 	Span      contract.Span
 	SymbolID  dialect.ID
 	HasSymbol bool
-	// Symbol is the sema identity of the declaration (Phase
-	// 8R Inc8): lower stamps it so emit never recovers
-	// identity from the numeric ID via a reverse map.
+	// Symbol is the sema identity of the declaration: lower stamps
+	// it so emit never recovers identity from the numeric ID via a
+	// reverse map.
 	Symbol  sema.SymbolID
 	Module  string
 	Payload HeaderPayload

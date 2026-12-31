@@ -41,7 +41,7 @@ func TestRuleTablesProvenance(t *testing.T) {
 		t.Errorf("attemptsFor(ResolveEnumDecl) = %d rows, want 3", got)
 	}
 
-	// Header-check rows (Phase 8R Inc3): same provenance shape,
+	// Header-check rows: same provenance shape,
 	// and the kind-name list is pinned in dispatcher order —
 	// adding an ast header decl kind updates this list, the
 	// table, and ir.AllHeaderKinds in the same commit.
@@ -53,7 +53,7 @@ func TestRuleTablesProvenance(t *testing.T) {
 	}
 	checkRules(t, "headerCheckRows", headerIDs, headerRules)
 
-	// Literal-cast rows (Phase 8R Inc5): same provenance shape;
+	// Literal-cast rows: same provenance shape;
 	// row order/verdicts are pinned behaviourally by TestCast.
 	litCastIDs := make([]string, 0, len(litCastRows))
 	for _, r := range litCastRows {
@@ -61,7 +61,7 @@ func TestRuleTablesProvenance(t *testing.T) {
 	}
 	checkRules(t, "litCastRows", litCastIDs, rulesOf(litCastRows))
 
-	// Operator rows (Phase 8R Inc6): same provenance shape;
+	// Operator rows: same provenance shape;
 	// row order/verdicts are pinned behaviourally by
 	// TestUnaryResult/TestBinaryResult*/TestVectorBinaryResult.
 	binIDs := make([]string, 0, len(binaryOpRows))

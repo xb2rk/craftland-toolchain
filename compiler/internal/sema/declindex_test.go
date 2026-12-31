@@ -6,7 +6,7 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// TestDeclOfIndex pins the declOf index (Inc3-perf): before
+// TestDeclOfIndex pins the declOf index: before
 // the index is built declOf falls back to the linear scan;
 // after buildDeclIndex, lookups are map hits preserving the
 // scan's first-match-wins semantics for duplicate IDs.

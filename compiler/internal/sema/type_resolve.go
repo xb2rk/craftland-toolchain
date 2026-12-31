@@ -10,17 +10,17 @@ import (
 // or ambiguous name, malformed generic arity); the handle is
 // then invalid and callers diagnose at their own rule site.
 //
-// Named resolution order (V1 namedTypeID for project decls,
+// Named resolution order (namedTypeID for project decls,
 // then the nullableDeclaration origin loop for editor/builtin):
 // dialect carrier spellings win for unqualified scalar names;
 // declarations are tried project-visible first, then editor,
-// then builtin, in the V1 kind order (type, enum, tuple,
+// then builtin, in the kind order (type, enum, tuple,
 // alias, component, funcpoint) intersected per origin below.
 // Alias and funcpoint names stay Named handles — expansion and
 // signature equivalence are assignability rules, not identity.
 // ResolveTypeFull is ResolveType plus the checker-context
 // fallbacks for bare graph names in type positions: alias-
-// to-module graph resolution first (V1 graphImport: the
+// to-module graph resolution first (graphImport: the
 // alias need not equal the graph name), then a direct
 // KindGraph lookup per origin. Checker type positions must
 // use this entry (single owner for the fallback semantics);
@@ -67,7 +67,7 @@ func scalarByName(name string) (TypeHandle, bool) {
 		// Generic families have no scalar identity.
 		return TypeHandle{}, false
 	case dialect.BuiltinEntity:
-		// Bare entity is the empty entity generic (Phase 7
+		// Bare entity is the empty entity generic (
 		// stock probe: it resolves in every type position and
 		// carries dialect pin 240; #38 item 4 decided against
 		// ScalarType(BuiltinEntity) because the empty generic
@@ -258,10 +258,9 @@ func (r *Registry) declOf(id SymbolID) ast.Node {
 }
 
 // ScalarCarrier follows enum bases, alias targets (single-leaf),
-// and nominal parents until a scalar carrier is reached
-// (V1 scalarCarrier). It reports false for reference-like
+// and nominal parents until a scalar carrier is reached. It reports false for reference-like
 // types (collections, functions, tuples, components). Alias
-// expansion here is a recorded handle-level delta: V1's
+// expansion here is a recorded handle-level delta: the
 // string-level walk did not expand alias names.
 func (r *Registry) ScalarCarrier(h TypeHandle) (dialect.BuiltinType, bool) {
 	seen := map[SymbolID]bool{}
@@ -308,9 +307,9 @@ func (r *Registry) ScalarCarrier(h TypeHandle) (dialect.BuiltinType, bool) {
 
 // enumBaseHandle resolves an enum's storage base: the
 // [element T] decorator when present, else the carrier
-// inferred from the first member's literal kind (V1
+// inferred from the first member's literal kind (
 // carrier.EnumBaseName inference, translated cases in
-// TestScalarCarrierEnumInference), else int (V1: an enum
+// TestScalarCarrierEnumInference), else int (: an enum
 // without an explicit carrier is int-backed).
 func (r *Registry) enumBaseHandle(d *ast.EnumDecl, from Module) (TypeHandle, bool) {
 	for _, dec := range d.Decorators {
@@ -368,9 +367,8 @@ func (r *Registry) aliasLeafHandle(d *ast.AliasDecl, from Module) (TypeHandle, b
 }
 
 // nominalParentHandle returns the nominal parent of a named
-// define/enum type: a KindType decl's declared domain type
-// (V1 nominalParents' project branch). The builtin mirror
-// NominalBases join is deferred with wire-ID joins.
+// define/enum type: a KindType decl's declared domain type. The builtin
+// mirror NominalBases join is deferred with wire-ID joins.
 func (r *Registry) nominalParentHandle(h TypeHandle) (TypeHandle, bool) {
 	p, ok := h.Payload.(*NamedTypePayload)
 	if !ok || p.Target.Kind != KindType {

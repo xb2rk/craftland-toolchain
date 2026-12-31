@@ -43,7 +43,7 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 	c.graph = g
 	c.fields = map[string]fieldInfo{}
 	// Platform context is the enclosing graph's decorator
-	// platform (V1 bindGraph platform): call/property points
+	// platform: call/property points
 	// inside check against it. Restored on exit (graphs nest
 	// only via on-demand field inference, which mirrors this).
 	savedGate := c.gate
@@ -212,7 +212,7 @@ func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
 	for _, p := range sig.Params {
 		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan)
 	}
-	// V1 bindFunctionBody: async context follows function signature.
+	// bindFunctionBody: async context follows function signature.
 	c.rets = append(c.rets, retCtx{result: sig.Result, hasResult: sig.HasResult, async: sig.Async})
 	savedLoops := c.loops
 	c.loops = &LoopState{}
@@ -259,8 +259,8 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 			}
 		}
 		if hdr.hasTarget {
-			// Listener→header binding verdict for lower
-			// (V1 listenerID): lower copies the target and
+			// Listener→header binding verdict for lower: lower copies the
+			// target and
 			// joins its allocated/mirror ID, never resolving
 			// the header itself.
 			c.record(ev, Resolved{Ref: NewEventValueRef(hdr.target), HasRef: true})
@@ -281,7 +281,7 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		}
 		c.defineLocalChecked(p.Name, h, ok, p.NameSpan)
 	}
-	// V1 bindFunctionBody(listener): event handler body is async context.
+	// bindFunctionBody(listener): event handler body is async context.
 	c.rets = append(c.rets, retCtx{async: true})
 	savedLoops := c.loops
 	c.loops = &LoopState{}

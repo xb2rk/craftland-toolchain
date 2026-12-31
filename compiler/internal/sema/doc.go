@@ -9,19 +9,19 @@
 // (project, builtin libraries, editor tier) and resolves import
 // visibility, qualified names, ambiguity, and the per-callsite
 // prelude fallback. Semantics follow GRAMMAR §3.3 (import forms)
-// and the frozen V1 bind/declarations.go (drift audit 15.13),
+// and the frozen bind/declarations.go,
 // which remain the oracle where GRAMMAR is silent; the typed
-// SymbolID/Symbol shape follows archived V3 sema/registry.go.
+// SymbolID/Symbol shape follows archived sema/registry.go.
 //
 // Deliberate boundaries of this increment:
-//   - Enum members are not yet indexed as symbols; they land
-//     with the element-enum facts family (ast.EnumMember carries
-//     no Node identity yet).
-//   - Symbols carry no wire IDs: mirror/editor numeric joins
-//     belong to the member/call families that consume them.
-//   - The registry performs no I/O. CheckProgram (check.go)
-//     walks parsed files and records one Resolved verdict per
-//     node in an immutable side table; it allocates no IDs
-//     (session freezes after checking) and member resolution
-//     lives in the ordered rule table in check_member.go.
+// - Enum members are not yet indexed as symbols; they land
+// with the element-enum facts family (ast.EnumMember carries
+// no Node identity yet).
+// - Symbols carry no wire IDs: mirror/editor numeric joins
+// belong to the member/call families that consume them.
+// - The registry performs no I/O. CheckProgram (check.go)
+// walks parsed files and records one Resolved verdict per
+// node in an immutable side table; it allocates no IDs
+// (session freezes after checking) and member resolution
+// lives in the ordered rule table in check_member.go.
 package sema

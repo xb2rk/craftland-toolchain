@@ -127,7 +127,7 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 
 // allocateModifyTemps reserves frame slots for the $modify
 // capture temporaries of a compound indexed/tuple assignment,
-// mirroring V1 bindIndexedUpdate: address operands lower (and
+// in this order: address operands lower (and
 // commit their out-vars) first, captures allocate next, then
 // the value lowers. The checker's TempCapture fact uses the
 // same syntactic shape rule; slot allocation itself is the
@@ -155,7 +155,7 @@ func (l *lowerer) allocateModifyTemps(target *ir.Expr) {
 
 // varDecl lowers a local declaration: the initializer lowers
 // (and commits its out-vars) before this variable's slot is
-// declared (V1 bindLocal order).
+// declared (initializer first).
 func (l *lowerer) varDecl(v *ast.VarDeclStmt) *ir.Stmt {
 	d := v.Decl
 	p := &ir.VarDeclPayload{Name: d.Name, NameSpan: d.NameSpan, Slot: -1}

@@ -14,16 +14,16 @@ import (
 //
 // Digest always holds the semantic digest: identity over stable
 // content only. RawDigest additionally covers raw EditorGen lib
-// bytes (audit; changes on every editor regeneration). This
-// split is the V1/V2 lesson of DEBT-009: volatile registration
-// IDs must not bust identity. The semantic half uses the
+// bytes (changes on every editor regeneration). Volatile
+// registration IDs must not bust identity, so the split keeps
+// them out of the semantic digest. The semantic half uses the
 // snapshot's canonical digest (registration suffixes normalized,
 // everything else strict — see EditorSnapshot.SemanticDigest);
 // the raw half keeps the strict snapshot digest.
 //
-// There is deliberately no dialect.Descriptor field (V3 carried
-// one): the dialect carrier table is global immutable vocabulary,
-// not per-generation data. If a future OB line needs multiple
+// There is deliberately no dialect.Descriptor field: the dialect
+// carrier table is global immutable vocabulary, not
+// per-generation data. If a future OB line needs multiple
 // descriptor generations, that is a recorded redesign, not a
 // silent field addition (see the archguard field ratchet).
 type Generation struct {
@@ -55,8 +55,8 @@ type Generation struct {
 // SeedEff is the allocator seed for this generation: the editor
 // snapshot UIDSeed raised to the dialect floor, or the floor alone
 // without an editor tier. Session passes it to the allocator
-// verbatim; no other layer recomputes the seed (Audit-1 D0: the
-// seed is generation data, like V1 Context.Symbol.Seed).
+// verbatim; no other layer recomputes the seed — the seed is
+// generation data.
 func (g *Generation) SeedEff() dialect.ID {
 	if g == nil || g.Editor == nil {
 		return dialect.IDFloor

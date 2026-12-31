@@ -6,7 +6,7 @@ import (
 	"craftland/compiler/internal/contract"
 )
 
-// T5 red tests for the sealed Ref union: envelope + payload per
+// tests for the sealed Ref union: envelope + payload per
 // kind, no god-struct. Only kinds a producer actually mints in
 // this increment exist (RefTypeName via the registry helper);
 // later families add kind+payload+handler together.
@@ -64,7 +64,7 @@ func TestRefKindStringForms(t *testing.T) {
 }
 
 // The registry helper resolves a type-position name through
-// the visible project declarations in V1 namedTypeID kind
+// the visible project declarations in namedTypeID kind
 // order (type, enum, tuple, alias, component, funcpoint);
 // ambiguity in any kind stops the search instead of falling
 // through to a later kind.

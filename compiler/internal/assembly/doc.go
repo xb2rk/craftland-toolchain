@@ -10,16 +10,15 @@
 //   - What a graph depends on: GraphFacts (facts.go) merged
 //     with the wire visit in graphRow (dependency.go). No wire
 //     int scans without a schema ID-space or an operand role,
-//     and no name/stem heuristics anywhere (the V3 session
-//     P0-A drift this package replaces).
+//     and no name/stem heuristics anywhere: a number is a
+//     dependency only under a schema ID-space or operand role.
 //   - Whether generic assembly declarations agree: generics.go.
 //   - How the bundle reaches disk: bundle.go (staged temp +
-//     swap + unique backup, transplanted from V3 session).
+//     swap + unique backup).
 //
-// Facts are numeric (allocator IDs) like V1's alloc.Facts, but
-// derived here from IR Ref payloads after the freeze — sema
-// resolves once, lower copies, emit encodes, assembly reads.
-// The element-enum recorder merge is program-wide (the recorder
-// carries no per-file attribution): drift vs V1 recorded in
-// FEATURE-MATRIX facts-index-graphrow.
+// Facts are numeric (allocator IDs) derived here from IR Ref
+// payloads after the freeze — sema resolves once, lower copies,
+// emit encodes, assembly reads. The element-enum recorder merge
+// is program-wide (the recorder carries no per-file
+// attribution); recorded in FEATURE-MATRIX facts-index-graphrow.
 package assembly

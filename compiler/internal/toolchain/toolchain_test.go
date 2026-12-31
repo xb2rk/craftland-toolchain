@@ -41,7 +41,7 @@ func TestParseMirrorFixture(t *testing.T) {
 		t.Fatalf("Game Mode = %d, want 20", got)
 	}
 	// ...while the global view reads ambiguous as present-0 and
-	// drops the conflicting member values (V1 sentinel semantics).
+	// drops the conflicting member values (sentinel semantics).
 	if id, ok := m.EnumsByName["Mode"]; !ok || id != 0 {
 		t.Fatalf("EnumsByName[Mode] = %d,%v, want present 0 (ambiguous)", id, ok)
 	}
@@ -278,7 +278,7 @@ func TestEditorFingerprintStableAcrossVolatileIDs(t *testing.T) {
 }
 
 // p11IdentityDoc builds a minimal EditorGenSymbol document varying
-// the three identity-relevant axes probed in Phase 11.4: the Res
+// the three identity-relevant axes: the Res
 // registration suffix (session-random in stock), a positive ERes
 // enum ID (graph-map random domain, stabilized app.asar-side), and
 // a plain enum item value (producer-carried semantics).
@@ -435,7 +435,7 @@ func TestGenerationDigestSplit(t *testing.T) {
 }
 
 // TestMirrorRejectsUnnamedEntries pins fail-closed parsing for
-// mirror entries without names (V1 loader semantics): an unnamed
+// mirror entries without names: an unnamed
 // component/enum/API/event is a hard error, never a skipped row.
 func TestMirrorRejectsUnnamedEntries(t *testing.T) {
 	cases := map[string]string{
@@ -455,7 +455,7 @@ func TestMirrorRejectsUnnamedEntries(t *testing.T) {
 
 // TestMirrorAmbiguousAPIDropped: the same API name declared twice
 // in one file with different IDs is dropped from the per-file
-// table (V1 loader semantics), while agreeing duplicates keep
+// table, while agreeing duplicates keep
 // their ID.
 func TestMirrorAmbiguousAPIDropped(t *testing.T) {
 	doc := `{"FileSpaces":[{"Path":"A.fcc","Symbol":{"APIs":[{"ID":1,"Name":"Clash"},{"ID":2,"Name":"Clash"},{"ID":3,"Name":"Fine"},{"ID":3,"Name":"Fine"}]}}]}`
@@ -485,10 +485,10 @@ func TestEditorSnapshotNegativeEnumItems(t *testing.T) {
 	}
 }
 
-// TestEditorSnapshotNegativeComponentIDs pins the Phase 8R Inc7
-// ID decision: editor component/prop IDs are dialect.ID (signed),
-// so a stock-style negative local ID decodes instead of failing
-// the whole snapshot (the old bare uint64 fields did exactly that).
+// TestEditorSnapshotNegativeComponentIDs pins the ID decision:
+// editor component/prop IDs are dialect.ID (signed), so a
+// stock-style negative local ID decodes instead of failing
+// the whole snapshot (unsigned fields cannot represent it).
 func TestEditorSnapshotNegativeComponentIDs(t *testing.T) {
 	doc := `{"NameSpace":{"Name":"QUJD","UIDSeed":1},"FileSpaces":[
 		{"Path":"A.fcc","Symbol":{"Components":[
@@ -539,10 +539,9 @@ func TestEditorFingerprintGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	const (
-		// Stable re-pinned 2026-12-30 (Phase 11.4): enum Items now
-		// key on Value instead of the missing ID field, so plain
-		// enum value changes enter the fingerprint. One-time L3
-		// bust; correctness fix, not shape churn.
+		// Enum Items key on Value instead of the missing ID
+		// field, so plain enum value changes enter the
+		// fingerprint.
 		wantStable     = "stable:618beaf06a2d5ab269e05e5727293cca272bea4d473fa1ac658b1c381431eade"
 		wantGeneration = "generation:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 	)
@@ -554,8 +553,8 @@ func TestEditorFingerprintGolden(t *testing.T) {
 	}
 }
 
-// TestRealStockMirror is the Phase 1 exit gate against the real
-// OB56 release on this machine: parse the stock
+// TestRealStockMirror checks against the real OB56 release on
+// this machine: parse the stock
 // BuiltinSymbol.json and prove every dialect pin matches.
 // Skipped when the release is not present (set
 // CRAFTLAND_COMPILER_RELEASE to override the default location).

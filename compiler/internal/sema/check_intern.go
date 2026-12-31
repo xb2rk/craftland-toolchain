@@ -38,7 +38,7 @@ func (r *Registry) InternDerivedTypes(res *CheckResult) {
 	// Receiver singleton return IDs pre-intern here, in the
 	// symbol phase, so lower's post-freeze lookups hit (the
 	// bare-entity handles themselves never intern). No editor
-	// snapshot: ReceiverReturnID is a no-op (Phase 8 C3).
+	// snapshot: ReceiverReturnID is a no-op.
 	r.ReceiverReturnID(false)
 	r.ReceiverReturnID(true)
 	seen := map[TypeHandle]bool{}
@@ -70,7 +70,7 @@ func (r *Registry) InternDerivedTypes(res *CheckResult) {
 	}
 	// Span order visitation (deterministic intern order):
 	// spans are materialized once per node — recomputing
-	// Span() inside the sort comparator dominated the
+	// Span inside the sort comparator dominated the
 	// profile (650ms cum on PVZ).
 	type spannedNode struct {
 		node ast.Node

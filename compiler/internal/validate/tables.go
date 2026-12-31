@@ -78,8 +78,8 @@ func newSymbolTables(ed *toolchain.EditorSnapshot) *symbolTables {
 	return t
 }
 
-// spaceHandler is one validate registration row (Phase 8R
-// Inc7): declarations register by the wire field that carries
+// spaceHandler is one validate registration row:
+// declarations register by the wire field that carries
 // them, and the row asserts wire.IDSpaceOf(field) == space at
 // init, so a schema reclassification fails loudly instead of
 // silently landing declarations in the wrong table. The label

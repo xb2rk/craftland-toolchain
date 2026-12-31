@@ -10,8 +10,8 @@ import (
 	"craftland/compiler/internal/source"
 )
 
-// sema-tuple-fields red tests. Semantics: V1 bind/tuple_fields.go
-// (audit 15.20): field by declaration slot (List ABI), literal
+// sema-tuple-fields tests. Semantics: field by declaration slot (List ABI),
+// literal
 // overrides with duplicate/unknown rejection, recursive default
 // binding guarded per tuple declaration.
 
@@ -57,14 +57,14 @@ func TestTupleFieldType(t *testing.T) {
 		t.Errorf("enum base must reject")
 	}
 
-	// Duplicate declared field name rejects (V1 ir.Typ already set).
+	// Duplicate declared field name rejects.
 	reg2, from2 := tupleInlineRegistry(t, tupleDecl("Dup",
 		field("A", "int", nil), field("A", "string", nil)))
 	dup := resolveOK(t, reg2, from2, namedType("Dup"))
 	if _, _, ok := reg2.TupleFieldType(dup, "A"); ok {
 		t.Errorf("duplicate field declaration must reject")
 	}
-	// Untyped field rejects (V1 m.TypeText == "").
+	// Untyped field rejects.
 	reg3, from3 := tupleInlineRegistry(t, tupleDecl("Loose",
 		ast.FieldDecl{Name: "X"}))
 	loose := resolveOK(t, reg3, from3, namedType("Loose"))
@@ -111,7 +111,7 @@ func TestTupleLiteralPlan(t *testing.T) {
 
 	// nil override accepted for nullable (alias) field; field
 	// without declared default has HasDefault=false. A plain
-	// string field is NOT nullable (V1 nullableDeclaration).
+	// string field is NOT nullable.
 	reg2, from2 := tupleInlineRegistry(t,
 		&ast.AliasDecl{Name: "Text", Type: &ast.AliasTypeExpr{Type: namedType("string")}},
 		tupleDecl("Wrap",

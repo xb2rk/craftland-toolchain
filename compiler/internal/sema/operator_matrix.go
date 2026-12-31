@@ -16,14 +16,14 @@ import (
 // belongs to sema, so the matrix lives here; emit owns the
 // opcode/return-carrier side (emit/operators.go).
 //
-// Semantics port V1 bind/operators.go (audit 15.2) +
-// bindVectorOperator (audit 15.25), re-pinned against fresh stock
-// probes I6P01-I6P60 and S005/S007/S008/S010 (census Inc6). Three
+// Semantics port bind/operators.go +
+// bindVectorOperator, re-pinned against fresh stock
+// probes I6P01-I6P60 and S005/S007/S008/S010. Three
 // cells diverge from stock and keep candidate behaviour there
 // (recorded in the census): vector division, compound
 // float += int64, compound on vector locals (candidate rejects
 // at emit setter mode). Row order is load-bearing and preserves
-// the pre-Inc6 precedence exactly: vector ABI first (falling
+// the earlier precedence exactly: vector ABI first (falling
 // through on failure), then either-side string concat, then the
 // scalar op families.
 
@@ -119,7 +119,7 @@ func classifyOpnd(r *Registry, v CastValue) opndClass {
 			c.orderOK = true
 		}
 	}
-	// canOrder chain (V1): anything not already orderable and
+	// canOrder chain: anything not already orderable and
 	// not nil may still order via its scalar-carrier chain.
 	if !c.orderOK && !c.nilForm {
 		if carrier, ok := r.ScalarCarrier(v.Type); ok && orderCarriers[carrier] {
@@ -159,7 +159,7 @@ type binOpCtx struct {
 	allowInt64 bool
 }
 
-// vectorBinaryTry is the body of the op-vector-abi row: V1
+// vectorBinaryTry is the body of the op-vector-abi row:
 // bindVectorOperator over the ABI name tables in vector.go.
 // `*` scales by a number scalar on either side; `+`/`-`/`*`
 // between same-carrier vectors use the intrinsic. Quaternion
@@ -386,8 +386,7 @@ func isCompoundAssign(op ast.AssignOp) bool {
 // under + is admitted (stock probe 2026-12-30: self, alias,
 // and postfix graph-field string += all compile to
 // Get+Connect+Set shapes; BinaryResultMode still gates the
-// argument to string). The gate moved into the matrix in
-// Inc6.
+// argument to string). The gate lives in the matrix.
 func compoundWantOK(op ast.BinaryOp, want TypeHandle) bool {
 	c, ok := scalarCarrierOf(want)
 	if !ok {

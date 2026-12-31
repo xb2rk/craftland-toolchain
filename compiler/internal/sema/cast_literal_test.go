@@ -6,8 +6,8 @@ import (
 	"craftland/compiler/internal/dialect"
 )
 
-// TestLitCastAction pins the Phase 8R Inc9b stamped verdicts
-// against the Inc5 probe matrix rows (I5P1-I5P15/S009): sema
+// TestLitCastAction pins the stamped verdicts
+// against the probe matrix rows (I5P1-I5P15/S009): sema
 // owns the action now; emit only executes it.
 func TestLitCastAction(t *testing.T) {
 	r := &Registry{}

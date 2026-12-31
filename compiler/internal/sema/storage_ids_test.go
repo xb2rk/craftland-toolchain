@@ -18,7 +18,7 @@ func pinOf(t *testing.T, c dialect.BuiltinType) dialect.ID {
 }
 
 // TestTypeIDsStorageProjections pins the storage/declared/
-// return projections of the Inc2 resolver against the old
+// return projections of the resolver against the old
 // emit decision list, especially where rows overlap: enum
 // element pin beats the wire join for storage, but the wire
 // ID wins for the return projection of a stock enum.
@@ -151,10 +151,10 @@ func TestTypeIDsStorageProjections(t *testing.T) {
 }
 
 // TestTypeIDsEntityReturn pins the entity<T> return
-// projection (Phase 8 C5, D2 identity join): with an editor
+// projection: with an editor
 // snapshot, entity<Entity> carries the thisEntity receiver ID
 // and entity<ProjectComp> an interned derived ID; without an
-// editor the storage projection stands (V1 gates both on its
+// editor the storage projection stands (gates both on its
 // editor tier). Fixtures use the matrix registry so builtin
 // Entity is mirror-joined exactly as in production (the old
 // fabricated-symbol fixture relied on the pre-D2 name switch).

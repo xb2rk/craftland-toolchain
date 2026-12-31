@@ -74,7 +74,7 @@ func (r *Registry) AliasChildID(site string) dialect.ID {
 // APIID resolves a stock API ID by (library, name) through
 // the retained mirror: exact module, then basename, then
 // the unique-across-files reading. This is the single
-// mirror-API lookup owner (moved from emit apiID in Inc9b).
+// mirror-API lookup owner.
 func (r *Registry) APIID(module, name string) (dialect.ID, bool) {
 	if r.mirror == nil || name == "" {
 		return 0, false
@@ -91,7 +91,7 @@ func (r *Registry) APIID(module, name string) (dialect.ID, bool) {
 
 // EventIDByName resolves a stock event ID by bare name
 // through the retained mirror (moved from emit eventIDFor
-// in Inc9b).
+// in).
 func (r *Registry) EventIDByName(name string) (dialect.ID, bool) {
 	if r.mirror == nil || name == "" {
 		return 0, false

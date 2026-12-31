@@ -32,7 +32,7 @@ type MirrorProp struct {
 // BuiltinSymbol.json. It is immutable after Load/Parse returns;
 // callers must not mutate the maps.
 //
-// Merge semantics mirror V1's loader exactly: type IDs are
+// Merge semantics: type IDs are
 // first-file-wins; an enum name declared with different IDs in
 // different files reads back as 0 in the global view (ambiguous
 // sentinel) while per-file maps keep both; a duplicate component
@@ -42,7 +42,7 @@ type Mirror struct {
 	TypesByName map[string]dialect.ID
 	EnumsByName map[string]dialect.ID
 	// EnumItems maps enum name -> member name -> typed literal
-	// value (decoded once at this edge, Phase 8R Inc7). It is a
+	// value (decoded once at this edge). It is a
 	// global view and is cleared when the same enum name has
 	// conflicting definitions across files.
 	EnumItems map[string]map[string]EditorEnumValue
@@ -56,7 +56,7 @@ type Mirror struct {
 
 // Mirror JSON doc types (BuiltinSymbol.json decode edge).
 // Named so each section's table building is its own function
-// (Phase 10 tour T3: decode once, then per-section builders).
+// (decode once, then per-section builders).
 type mirrorPropDoc struct {
 	Name string     `json:"Name"`
 	ID   dialect.ID `json:"ID"`
@@ -264,7 +264,7 @@ func (m *Mirror) TypeID(name string) (dialect.ID, bool) {
 }
 
 // EnumID returns the builtin enum ID for name. A present 0 means
-// the name is ambiguous across library files (V1 sentinel), not
+// the name is ambiguous across library files (sentinel), not
 // ID zero.
 func (m *Mirror) EnumID(name string) (dialect.ID, bool) {
 	if m == nil {
@@ -312,7 +312,7 @@ func (m *Mirror) Digest() contract.Digest {
 			v := members[k]
 			text := strconv.FormatInt(v.Integer, 10)
 			if v.IsString {
-				// Digest keeps the pre-Inc7 byte shape for
+				// Digest keeps the canonical byte shape for
 				// string items: the JSON-quoted text.
 				if b, err := json.Marshal(v.Str); err == nil {
 					text = string(b)

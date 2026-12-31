@@ -11,14 +11,14 @@ import (
 
 // registrationIDPrefix marks editor registration IDs that the
 // editor rerandomizes per session; NormalizeSymbolBytes rewrites
-// every such suffix to a constant so fingerprints compare across
-// sessions (V1 generation.NormalizeSymbolBytes semantics).
+// every such suffix to a constant so fingerprints compare
+// across sessions.
 const registrationIDPrefix = "EDITOR_GEN_RESOURCE_REGISTERATION_ID"
 
 // memberCollectionDesc is one entry-level member array of the
 // fingerprint entry: its JSON section name and the raw accessor
-// (Phase 8R Inc7 descriptor table — before, a hand switch mapped
-// names to fields and a separate list named the same sections).
+// (descriptor table: the single owner mapping section names to
+// field accessors).
 type memberCollectionDesc struct {
 	name string
 	raw  func(*editorFingerprintEntry) json.RawMessage
@@ -26,7 +26,7 @@ type memberCollectionDesc struct {
 
 // memberCollections are the entry-level member arrays whose
 // (collection, Name, ID) triples enter the stable projection for
-// non-ERes entries (V1 symbolMemberCollections).
+// non-ERes entries.
 var memberCollections = []memberCollectionDesc{
 	{"Props", func(e *editorFingerprintEntry) json.RawMessage { return e.Props }},
 	{"Funcs", func(e *editorFingerprintEntry) json.RawMessage { return e.Funcs }},
@@ -182,9 +182,8 @@ func sortSymParts[T any](parts []T) {
 func isEResName(name string) bool { return len(name) >= 4 && name[:4] == "ERes" }
 
 // isVolatileSymbolName marks generation-volatile editor symbols.
-// The exact "Res" graph name is a faithful port of V1
-// generation/symbolparts.go isVolatileName: ERes* entries and the
-// Res graph are re-randomized per regeneration.
+// The exact "Res" graph name matters: ERes* entries and the
+// Res graph are re-randomized per regeneration in stock.
 func isVolatileSymbolName(name string) bool {
 	return isEResName(name) || name == "Res"
 }
@@ -251,8 +250,8 @@ type symStableProj struct {
 }
 
 // EditorFingerprintParts splits EditorGenSymbol.json into a stable
-// projection hash and a volatile generation token (V1
-// SymbolFingerprintParts semantics): ERes* entries contribute only
+// projection hash and a volatile generation token: ERes*
+// entries contribute only
 // sorted member name/value pairs to the stable half, volatile
 // entry IDs go to the token half, everything else contributes
 // (name, ID, member triples) to the stable half.
@@ -322,7 +321,7 @@ func EditorFingerprintParts(data []byte) (stable, generation string, err error) 
 							// Enum Items carry their semantics in
 							// Value, not ID; keying the triple on ID
 							// alone made the stable projection blind
-							// to plain-enum value changes (11.4 probe).
+							// to plain-enum value changes.
 							idStr := mm.idString()
 							if coll.name == "Items" {
 								idStr = rawJSONValueString(mm.Value)

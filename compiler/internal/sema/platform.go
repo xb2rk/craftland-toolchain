@@ -2,15 +2,15 @@ package sema
 
 import "craftland/compiler/internal/frontend/ast"
 
-// Platform enforcement ports V1 bind/graph.go checkPlatform
-// (audit 15.34) as one gate used at every check point the
+// Platform enforcement ports bind/graph.go checkPlatform
+// as one gate used at every check point the
 // checker families reach: calls, listener binding, and
 // property access (project, editor, and builtin properties —
-// V1's bindProperty/bindEditorProperty/bindBuiltinProperty
+// the bindProperty/bindEditorProperty/bindBuiltinProperty
 // sites, all in the property-read path for reads and writes
-// alike; there is no distinct replication point in V1, its
+// alike; there is no distinct replication point in, its
 // replication.go checkPlatform sites are those property
-// binds). Diagnostics keep V1's context-named codes
+// binds). Diagnostics keep the context-named codes
 // verbatim. Enforcement itself is armed by the editor
 // contract (EditorContract.EnforcePlatform in toolchain);
 // session constructs the gate per graph context.
@@ -42,7 +42,7 @@ func (p Platform) String() string {
 }
 
 // PlatformFromDecorators derives a declaration's platform
-// from its decorators (V1 declarationPlatform): exactly one
+// from its decorators: exactly one
 // of [platform_client]/[platform_server] restricts; both or
 // neither means unrestricted.
 func PlatformFromDecorators(decs []ast.Decorator) Platform {
@@ -99,7 +99,7 @@ func GraphPlatform(decs []ast.Decorator) Platform {
 }
 
 // PlatformPoint names one enforcement site. The set mirrors
-// V1's checkPlatform call sites; checker families pass the
+// the checkPlatform call sites; checker families pass the
 // point they are checking at.
 type PlatformPoint string
 

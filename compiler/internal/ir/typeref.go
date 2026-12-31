@@ -39,8 +39,8 @@ const (
 	AliasAnd = dialect.AliasAnd
 )
 
-// TypeRef is the IR form of a resolved type (Phase 8R Inc8:
-// one source of truth for identity). The envelope carries the
+// TypeRef is the IR form of a resolved type: the single source
+// of truth for type identity. The envelope carries the
 // class, carrier facts, and the stamped wire projections;
 // shape AND named identity live on the sealed Payload selected
 // by Class (Named -> NamedTypePayload, Generic ->
@@ -54,8 +54,8 @@ const (
 // projections resolved by sema and stamped by lower after the
 // freeze: emit and assembly read them verbatim
 // and never re-resolve names. IR never re-resolves names:
-// lower copies these fields from sema verbatim. The pre-Inc8
-// envelope SymbolID duplicated IDs.Declared; it is gone.
+// lower copies these fields from sema verbatim. IDs.Declared is
+// the only declared-identity projection; do not duplicate it.
 type TypeRef struct {
 	Class        TypeClass
 	Carrier      dialect.BuiltinType

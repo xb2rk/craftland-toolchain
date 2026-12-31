@@ -7,7 +7,7 @@ import (
 )
 
 // headerCheckCtx is the per-declaration input of sema's
-// header-check table (Phase 8R Inc3, keyed in Inc9): each Try
+// header-check table: each Try
 // asserts ctx.d to its own ast decl type. Rows key on
 // dialect.HeaderKind via ast.DeclKindOf — the same enum
 // ir/lower/emit key on — so archguard compares the three

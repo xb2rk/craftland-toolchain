@@ -570,8 +570,7 @@ func TestLowerHeaderKinds(t *testing.T) {
 }
 
 // TestLowerAnonCaptureSlot: an anonymous function frame starts
-// numbering at the enclosing frame's next slot (V1
-// bindAnonymous firstSlot). Stock rejects enclosing-local
+// numbering at the enclosing frame's next slot. Stock rejects enclosing-local
 // capture inside anon bodies (probe 2026-12-30), so the
 // fixture body uses only its own param.
 func TestLowerAnonCaptureSlot(t *testing.T) {
@@ -749,7 +748,7 @@ func TestLowerDerivedAndHeaders(t *testing.T) {
 	}
 }
 
-// TestLowerEntityRefs pins V3 semantics in IR: both entity
+// TestLowerEntityRefs pins entity-ref semantics in IR: both entity
 // refs carry RefEntityRef with only Global differing, type is
 // the bare entity generic, and <View> postfix retargets.
 func TestLowerEntityRefs(t *testing.T) {

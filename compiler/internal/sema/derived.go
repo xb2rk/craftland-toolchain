@@ -12,11 +12,11 @@ import (
 // Derived shapes are the anonymous type identities that have no
 // declaration: collection instantiations and inline function
 // signatures. They intern through alloc.InternType under keys
-// shaped like V1's FindTypeShape keys (bind/types.go, audit
+// shaped like the FindTypeShape keys (bind/types.go, audit
 // 15.32/15.33), rebuilt over typed handles instead of cleaned
 // spellings: parts of a shape key are type *identities*, so two
 // modules naming the same local type cannot collide, and there
-// is no bare-name fallback anywhere (V1 baseTypeIDOf audit
+// is no bare-name fallback anywhere (baseTypeIDOf audit
 // A-06 rule, kept).
 //
 // Scope of this increment: List/Map (nested) and func shapes
@@ -63,7 +63,7 @@ func jsonStrings(parts []string) string {
 }
 
 // FuncClassKey returns the derived func-class key for an inline
-// signature or a named funcpoint (V1 FunctionResultClass):
+// signature or a named funcpoint:
 // named funcpoints key by declaration site; inline signatures
 // key by structural JSON identity (async, per-parameter type
 // identities, result identity — parameter names excluded).
@@ -88,7 +88,7 @@ type signatureJSON struct {
 }
 
 func (r *Registry) signatureIdentity(p *FuncTypePayload) string {
-	var params []string // nil when empty: JSON null, as V1
+	var params []string // nil when empty: JSON null identity
 	for _, param := range p.Params {
 		params = append(params, r.typeIdentity(param.Type))
 	}
@@ -100,12 +100,12 @@ func (r *Registry) signatureIdentity(p *FuncTypePayload) string {
 	return string(b)
 }
 
-// typeIdentity is the typed counterpart of V1 sourceTypeIdentity:
+// typeIdentity is the typed counterpart of sourceTypeIdentity:
 // scalars by carrier spelling, named types by kind:module:name,
 // collections structural, funcs by signature JSON. Out flags are
 // not part of a single type's identity (they distinguish
 // signatures at the FuncTypePayload level, where sameParams
-// already compares them) — matching V1, whose per-parameter
+// already compares them) — matching, whose per-parameter
 // identity strings also omit the out flag.
 func (r *Registry) typeIdentity(h TypeHandle) string {
 	switch p := h.Payload.(type) {
@@ -185,7 +185,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle) (dialect.ID, bool) {
 		}
 		return 0, false
 	case *ListTypePayload:
-		// All-object collapse (V1 typid.go): erased families
+		// All-object collapse: erased families
 		// carry the pinned assembly family ID, never an
 		// interned derived entry.
 		if isObjectScalar(p.Elem) {
@@ -223,7 +223,7 @@ func (r *Registry) DerivedTypeID(h TypeHandle) (dialect.ID, bool) {
 		}
 		if len(p.Args) == 0 {
 			// Bare entity: dialect pin 240, never interned
-			// (Phase 7 stock probe, #38 item 1).
+			// (stock probe, #38 item 1).
 			row, ok := dialect.CarrierOf(dialect.BuiltinEntity)
 			if !ok || !row.HasPin {
 				return 0, false
@@ -237,14 +237,14 @@ func (r *Registry) DerivedTypeID(h TypeHandle) (dialect.ID, bool) {
 			id := r.alloc.InternType(entityDerivedKey(arg.Target.Module, arg.Target.Name), alloc.DerivedEntity, nil)
 			return id, id != 0
 		}
-		// V1 falls back to the inner type's own ID.
+		// falls back to the inner type's own ID.
 		return r.DerivedTypeID(p.Args[0])
 	}
 	return 0, false
 }
 
 // entityDerivedKey is the single intern key shape for
-// component-qualified entity derived types (Phase 8 D1:
+// component-qualified entity derived types (D1:
 // DerivedTypeID for entity<Graph> and entityReturnID for
 // entity<ProjectComp> must intern identically).
 func entityDerivedKey(module, name string) string {
@@ -252,14 +252,14 @@ func entityDerivedKey(module, name string) string {
 }
 
 // entityWireKey is the intern key shape for builtin/editor
-// components keyed by their joined wire ID (V1
+// components keyed by their joined wire ID (
 // entityReturnBinding fallback branch).
 func entityWireKey(id dialect.ID) string {
 	return "runtime:entity:" + strconv.FormatInt(int64(id), 10)
 }
 
 // receiverReturnKey is the intern key shape of the two
-// entity singleton receivers (V1 runtimeEntity).
+// entity singleton receivers.
 func receiverReturnKey(global bool) string {
 	if global {
 		return "runtime:globalEntity"
@@ -269,7 +269,7 @@ func receiverReturnKey(global bool) string {
 
 // ReceiverReturnID interns the wire return ID of one entity
 // singleton receiver (thisEntity / globalEntity). Stock
-// carries one such ID per kind per generation (V1
+// carries one such ID per kind per generation (
 // runtimeEntity interns "runtime:"+name, gated on its editor
 // tier; archived bind/project_calls.go). The semantic type of
 // both receivers stays the bare entity generic; only the

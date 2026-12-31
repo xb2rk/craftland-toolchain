@@ -12,13 +12,13 @@ import (
 // explicit presence bit (0 is a valid pin — object — so a
 // missing ID must never be guessed from the zero value).
 //
-//   - Storage: the V1 storageTypeIDFor projection used at
-//     graph call sites (erased collections, enum element pins).
-//   - Declared: the identity lower recorded as SymbolID (the
-//     allocated/derived/wire-joined ID of the declaration
-//     itself), used by assembly property/manifest typing.
-//   - Return: the V1 returnTypeID projection (Property and
-//     enum results carry their own IDs, not storage).
+// - Storage: the storageTypeIDFor projection used at
+// graph call sites (erased collections, enum element pins).
+// - Declared: the identity lower recorded as SymbolID (the
+// allocated/derived/wire-joined ID of the declaration
+// itself), used by assembly property/manifest typing.
+// - Return: the returnTypeID projection (Property and
+// enum results carry their own IDs, not storage).
 type TypeIDSet struct {
 	Storage     dialect.ID
 	HasStorage  bool
@@ -35,7 +35,7 @@ type storageCtx struct {
 }
 
 // storageRules is the ordered storage decision list, ported
-// from emit's storageTypeIDOK (V1 storageTypeIDFor) onto the
+// from emit's storageTypeIDOK onto the
 // shared contract runner. Row order is semantics: where
 // payloads overlap (enum element pin before the generic named
 // fallthrough, funcpoint derived before allocated lookup) the
@@ -244,7 +244,7 @@ type returnCtx struct {
 }
 
 // returnRules is the ordered return-ID decision list (D2): the
-// V1 returnTypeID overrides on top of the storage projection.
+// returnTypeID overrides on top of the storage projection.
 // Row order is semantics where shapes overlap (project enum
 // declared before stock-enum wire join; entity derived before
 // the storage fallback).
@@ -297,7 +297,7 @@ var returnRules = []contract.Row[returnCtx, dialect.ID]{
 	}},
 }
 
-// returnID applies the V1 returnTypeID overrides on top of the
+// returnID applies the returnTypeID overrides on top of the
 // storage projection: Property results carry the Property ID,
 // project enum results their declared ID, stock enum results
 // their wire ID, inline func results their derived ID.
@@ -331,14 +331,14 @@ func (x storageCtx) entityStorageID(p *GenericTypePayload) (dialect.ID, bool) {
 }
 
 // entityReturnID resolves the ReturnType projection of an
-// entity<T> result (V1 entityReturnBinding + internType in
+// entity<T> result (entityReturnBinding + internType in
 // returnTypeID, archived bind/entity_return.go): stock
 // interns a derived entity ID per component instead of
 // reusing the storage projection. Builtin Entity/Global
 // reuse the receiver singletons; project components key by
 // module#name; other builtin/editor components key by their
 // joined wire ID. Bare entity and non-component arguments
-// fall through to storage like V1.
+// fall through to storage like.
 func (r *Registry) entityReturnID(p *GenericTypePayload) (dialect.ID, bool) {
 	if r.alloc == nil {
 		return 0, false
@@ -355,9 +355,9 @@ func (r *Registry) entityReturnID(p *GenericTypePayload) (dialect.ID, bool) {
 // projection (see entityReturnID for the rule). The two
 // receiver singletons are recognized by joined wire identity —
 // the mirror IDs of the canonical Entity/Global components —
-// not by name spelling (D2: V1's post-join name switch replaced
+// not by name spelling (D2: the post-join name switch replaced
 // with identity comparison; a join miss now fails closed like
-// V1's id==0 branch instead of keying by name alone).
+// the id==0 branch instead of keying by name alone).
 func (r *Registry) entityReturnKey(p *GenericTypePayload) (string, bool) {
 	if len(p.Args) != 1 {
 		return "", false
@@ -387,7 +387,7 @@ func (r *Registry) entityReturnKey(p *GenericTypePayload) (string, bool) {
 }
 
 // ReturnClassKey is the semantic class name of a result type
-// for parity witness binding (Phase 8 D2, after V1
+// for parity witness binding (D2, after
 // entityReturnClass / FunctionResultClass): derived entity
 // and inline-func results key by their intern key; plain
 // results have no class. Entity classes are editor-gated,

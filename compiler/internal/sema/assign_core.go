@@ -9,7 +9,7 @@ import (
 // assignCtx is the per-question input of the assignable rule
 // table: the two handles plus the recursion guards.
 // noStringRule suppresses the want==string row. Alias leaf
-// evaluation passes it set: V1 aliasAccepts checks leaves with
+// evaluation passes it set: aliasAccepts checks leaves with
 // operandAssignable, which has no string rule, while direct
 // assignment (and container element checks, which recurse
 // through assignmentCompatibleAtMode) do apply it.
@@ -21,8 +21,7 @@ type assignCtx struct {
 	seen         map[SymbolID]bool
 }
 
-// assignableRules is the ordered assignability decision table
-// (Phase 10.6; formerly one sequential if-chain in assignable).
+// assignableRules is the ordered assignability decision table.
 // Order is semantics: the first deciding row wins, and rows
 // whose Try reports a decision return their result even when
 // false (the alias cycle guards and the func-signature row are
@@ -233,7 +232,7 @@ func (r *Registry) assignable(want, actual TypeHandle, inContainer, noStringRule
 
 // aliasAcceptsTypes evaluates an alias expression against the
 // actual type: leaves recurse through assignable, "|" is any,
-// "&" is all (V1 aliasAccepts accepts()).
+// "&" is all (aliasAccepts accepts).
 func (r *Registry) aliasAcceptsTypes(d *ast.AliasDecl, from Module, expr ast.AliasExpr, actual TypeHandle, inContainer, noStringRule bool, seen map[SymbolID]bool) bool {
 	switch e := expr.(type) {
 	case *ast.AliasParenExpr:

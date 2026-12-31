@@ -10,7 +10,7 @@ import (
 	"craftland/compiler/internal/source"
 )
 
-// sema-call-candidates red tests. Semantics: V1 bind/binding_calls.go
+// sema-call-candidates tests. Semantics: bind/binding_calls.go
 // bindCall + acceptCallMode (unique-match-or-fail, trailing
 // default fill, out-flag pairing), bind/source_types.go
 // bindFunctionValue disambiguation. Default params are the
@@ -69,7 +69,7 @@ func TestMatchCallUniqueness(t *testing.T) {
 		t.Fatalf("two matches = %+v, want Ambiguous", res)
 	}
 	// First rejects, second accepts: second wins. (A string
-	// param would also accept the int argument under V1's
+	// param would also accept the int argument under the
 	// string rule and make this ambiguous — by design there.)
 	res = reg.MatchCall([]Candidate{
 		mkCand([]CallParam{cp(ScalarType(dialect.BuiltinBool))}, false, intH),
@@ -131,7 +131,7 @@ func TestMatchCallDefaultsAndOut(t *testing.T) {
 	if res.Status != MatchNone {
 		t.Fatalf("value arg to out param = %+v, want None", res)
 	}
-	// Duplicate out-var names never match (V1 validCallOutputs).
+	// Duplicate out-var names never match.
 	res = reg.MatchCall([]Candidate{{Params: []CallParam{cpOut(intH), cpOut(intH)}}},
 		[]CallArg{outArg("x"), outArg("x")}, plain, ctx)
 	if res.Status != MatchNone {
@@ -238,7 +238,7 @@ func TestMatchCallArgSpecialCases(t *testing.T) {
 		t.Errorf("builtin List<object> <- tuple = %+v, want Found", res)
 	}
 	plainCand := mkCand([]CallParam{cp(listTypeOf(objH))}, false, intH)
-	// V1 canAssign object rule reaches container elements, so a
+	// canAssign object rule reaches container elements, so a
 	// plain List<object> param also accepts List<int>; the
 	// builtin-only distinction is the tuple case below.
 	res = reg.MatchCall([]Candidate{plainCand},
@@ -290,7 +290,7 @@ func TestVisibleBuiltinCandidates(t *testing.T) {
 	inLib2 := Candidate{Module: "Lib2.fcc"}
 	inOther := Candidate{Module: "Other.fcc"}
 
-	// Single candidate passes through untouched (V1 quirk).
+	// Single candidate passes through untouched.
 	vis, amb := reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inOther})
 	if amb || len(vis) != 1 {
 		t.Fatalf("single passthrough = %v/%v, want 1/false", vis, amb)
@@ -301,7 +301,7 @@ func TestVisibleBuiltinCandidates(t *testing.T) {
 		t.Fatalf("same-module pair = %d/%v, want 2/false", len(vis), amb)
 	}
 	// Two imported modules exporting the name: package-ambiguous
-	// before arguments are even considered (V1 rule).
+	// before arguments are even considered.
 	vis, amb = reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inLib, inLib2})
 	if !amb || len(vis) != 0 {
 		t.Fatalf("two modules = %d/%v, want 0/true", len(vis), amb)
@@ -434,7 +434,7 @@ func TestRefCallPayload(t *testing.T) {
 // against the sole remaining candidate. Same-name overloads
 // are stock-rejected at declaration and same-module builtin
 // duplicates do not exist in BuiltinSymbol, so this pins the
-// V1 bindAfterType filter over hand-built candidates.
+// bindAfterType filter over hand-built candidates.
 func TestAgreedParamTypeViabilityFilter(t *testing.T) {
 	c := &checker{}
 	intH := sc(dialect.BuiltinInt)

@@ -104,7 +104,7 @@ func (c *checker) checkStmt(s ast.Stmt) {
 }
 
 // needsTempShape reports whether an indexed-compound operand
-// must be captured into a temp (V1 bindIndexedUpdate / V3
+// must be captured into a temp (bindIndexedUpdate /
 // allocateModifyTemps shape rule).
 func needsTempShape(e ast.Expr) bool {
 	switch e.(type) {
@@ -318,7 +318,7 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 			}
 		}
 	}
-	// Declare AFTER the initializer runs (V1 bindLocal order:
+	// Declare AFTER the initializer runs (bindLocal order:
 	// bindExpectedType first, declareTypedSlot last), so a
 	// same-named initializer reads the OUTER variable being
 	// shadowed — `var rewardType ItemType = rewardType[key]`
@@ -433,7 +433,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		return
 	}
 	// Indexed compound update: element rule + temp capture.
-	// Capture fact mirrors the syntactic V1/V3 shape rule
+	// Capture fact mirrors the syntactic shape rule
 	// (lower allocates $modify slots per operand by the same
 	// shapes): an operand needs a temp unless it is a literal
 	// or ident-literal that can be re-read cheaply.
@@ -478,7 +478,7 @@ func (c *checker) checkCond(e ast.Expr) {
 func (c *checker) checkFor(st *ast.ForStmt) {
 	// Header operands check in the ENCLOSING scope: their
 	// out-var outputs commit there and stay visible after
-	// the loop (stock probe 2026-12-30; V1 commitOutputs
+	// the loop (stock probe 2026-12-30; commitOutputs
 	// before bindLoopBody). Only the loop variables
 	// (iter/key/value) are scoped to the body.
 	c.beginHeader()
@@ -487,7 +487,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 	var keyOK, elemOK, iterOK bool
 	if st.Range != nil {
 		collT := c.checkExpr(st.Range.Expr)
-		c.commitOutputs() // later header operands see earlier outputs (V1 bindAfter)
+		c.commitOutputs() // later header operands see earlier outputs
 		keyT, elemT, keyOK = c.reg.RangeTypes(collT)
 		elemOK = keyOK
 		if !keyOK && collT.Valid() {

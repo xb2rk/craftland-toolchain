@@ -18,7 +18,7 @@ func (r *Registry) ComponentEntries(name string) []Symbol {
 }
 
 // SameComponent reports cross-tier component identity: same kind
-// and name, regardless of origin or module (V1 compares component
+// and name, regardless of origin or module (compares component
 // names / Alloc.Types keys).
 func SameComponent(a, b SymbolID) bool {
 	return a.Kind == KindComponent && b.Kind == KindComponent && a.Name == b.Name
@@ -102,7 +102,7 @@ func (r *Registry) fieldPlatformIn(owner SymbolID, name string) (Platform, bool)
 
 // ComponentBases returns the [combine …] bases of a component
 // name across origins, precomputed at Build (stock identity is
-// by name across tiers; V1 BS.ComponentBases).
+// by name across tiers; BS.ComponentBases).
 func (r *Registry) ComponentBases(name string) []TypeHandle {
 	return r.compBases[name]
 }

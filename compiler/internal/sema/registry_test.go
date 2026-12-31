@@ -11,8 +11,8 @@ import (
 	"craftland/compiler/internal/source"
 )
 
-// T0 red fixture for sema-registry (Phase 3 increment 1). The
-// scenarios pin V1 declarations.go semantics (drift audit 15.13)
+// fixture for sema-registry. The
+// scenarios pin declarations.go semantics
 // against the on-disk corpus layout: project/ + builtin/ +
 // editor/ under testdata/corpus_v1/sema-registry. Builtin and
 // editor module paths are bare library filenames, matching how
@@ -20,7 +20,7 @@ import (
 
 func parseFixture(t *testing.T, paths ...string) []*ast.File {
 	t.Helper()
-	// package dir: internal/sema -> compiler root is ../..
+	// package dir: internal/sema -> compiler root is../..
 	return parseFixtureAt(t, filepath.Join("..", "..", "testdata", "corpus_v1", "sema-registry"), paths...)
 }
 
@@ -72,7 +72,7 @@ func buildFixtureRegistry(t *testing.T) *Registry {
 
 // Import resolution: project-local paths join the importing
 // file's directory; library basenames resolve editor-before-
-// builtin; ../.. escapes stay unresolved (zero Module).
+// builtin;../.. escapes stay unresolved (zero Module).
 func TestRegistryImportResolution(t *testing.T) {
 	reg := buildFixtureRegistry(t)
 	main := reg.SourceModule("project/Main.fcg")
@@ -161,7 +161,7 @@ func TestRegistryResolveAmbiguity(t *testing.T) {
 	}
 }
 
-// Prelude is a per-call fallback (V1 External call sites), not a
+// Prelude is a per-call fallback, not a
 // name table: an unimported builtin enum resolves only when the
 // caller allows prelude, and never through a qualifier.
 func TestRegistryPreludeFallback(t *testing.T) {
@@ -290,7 +290,7 @@ func TestRegistryStringForms(t *testing.T) {
 }
 
 // Inline AST scenarios for branches the fixture files cannot
-// express: absolute and ./Assets/ import targets, unquoted raw
+// express: absolute and./Assets/ import targets, unquoted raw
 // paths, declare-graph members, nil/unknown decls, unknown
 // source-module fallback.
 func TestRegistryImportPathEdges(t *testing.T) {
@@ -419,7 +419,7 @@ static graph G {
 	}
 }
 
-// Probe (Phase 8 census): GetChildByName(thisEntity<Entity>)
+// Probe: GetChildByName(thisEntity<Entity>)
 // must bind against a builtin entity<Entity> signature.
 func TestProbeGetChildByName(t *testing.T) {
 	bag := &contract.Bag{}
@@ -456,12 +456,11 @@ graph G {
 	}
 }
 
-// TestEntityComponentBases pins V1 entityComponentAssignable
-// (replication.go) + canAssign rootEntityType (binding_types.go
-// :122,128): [combine Base] components assign to their base
+// TestEntityComponentBases pins entityComponentAssignable and
+// canAssign rootEntityType: [combine Base] components assign to their base
 // entity view transitively, entity<Entity> is the root view
 // accepting every component view, and the reverse directions
-// reject. Census driver (Phase 8): GetChildByName takes
+// reject. Census driver: GetChildByName takes
 // entity<Entity> while callers pass entity<UIWidget…>.
 func TestEntityComponentBases(t *testing.T) {
 	bag := &contract.Bag{}
@@ -549,13 +548,13 @@ graph G {
 	}
 }
 
-// TestEntityGraphAliasArg pins V1 graphImport in type
+// TestEntityGraphAliasArg pins graphImport in type
 // position: entity<Alias> / postfix e<Alias> where Alias is
 // an import alias whose graph name differs from the alias
 // (census shape: import "../UI/Server_HudManager.fcg" as
-// HudManager; player<HudManager>.Ping()). The graph resolves
+// HudManager; player<HudManager>.Ping). The graph resolves
 // through the alias to its module, instance tried before
-// static (V1 typid entityInnerSource loop).
+// static.
 func TestEntityGraphAliasArg(t *testing.T) {
 	bag := &contract.Bag{}
 	parse := func(id int, path, src string) *ast.File {
@@ -574,7 +573,7 @@ graph HudImpl {
 `)
 	// Stock probe 2026-12-30: entity<GraphAlias> as a type
 	// is TypeUndefined (param included); only the postfix
-	// selector p<HudManager>.Ping() on a bare entity binds.
+	// selector p<HudManager>.Ping on a bare entity binds.
 	main := parse(2, "Assets/Main.fcg", `
 import "./Server_HudManager.fcg" as HudManager
 
@@ -806,12 +805,12 @@ partial component Player {
 }
 
 // TestPhase8ClusterBatch pins four census-rooted behaviors:
-// event listeners are async contexts (V1 bindFunctionBody
+// event listeners are async contexts (bindFunctionBody
 // listener async=true: wait + plain async calls bind), a
 // headed tuple literal keeps its head type when the expected
 // type is a non-tuple (object param), nil writes to graph
 // fields, and nil binds to an object parameter.
-func TestPhase8ClusterBatch(t *testing.T) {
+func TestRegistryClusterBatch(t *testing.T) {
 	bag := &contract.Bag{}
 	parse := func(id int, path, src string) *ast.File {
 		f := parser.ParseFile(source.File{ID: contract.FileID(id), Path: path, Bytes: []byte(src)}, bag)

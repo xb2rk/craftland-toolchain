@@ -105,7 +105,7 @@ func TestEntityReturnClassMatrix(t *testing.T) {
 	}
 
 	// Without an editor tier the whole entity-return projection
-	// is gated off (V1), even for project components.
+	// is gated off, even for project components.
 	noEd, _ := entityMatrixRegistry(t, false)
 	key, ok := noEd.ReturnClassKey(entityOf(targetHandle(t, noEd, "Widget", OriginProject)))
 	if ok || key != "" {

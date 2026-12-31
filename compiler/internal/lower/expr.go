@@ -21,8 +21,8 @@ var refRequiredKinds = map[ir.ExprKind]bool{
 }
 
 // expr lowers one expression, copying its checker verdict.
-// Parentheses are transparent (the inner verdict rides the
-// inner node, as in V3 lower).
+// Parentheses are transparent: the inner verdict rides the
+// inner node.
 func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 	if e == nil {
 		return nil
@@ -111,7 +111,7 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		// checked verdict type is a map, reclassify to the
 		// empty map literal — stock encodes IsMap there, and
 		// an IsList value in a map field reads back as a nil
-		// map at runtime (V1 localDefault type-directed path).
+		// map at runtime (type-directed default path).
 		if len(v.Elems) == 0 && v.Type == nil && rv.HasType && isMapTypeHandle(rv.Type) {
 			out.Kind = ir.ExprMapLit
 			et := l.convertType(rv.Type, e.Span())

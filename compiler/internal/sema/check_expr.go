@@ -21,7 +21,7 @@ func (c *checker) checkExpr(e ast.Expr) TypeHandle {
 }
 
 // checkExprExpected checks with an expected type for the
-// contextual forms (V1 bindExpectedType): bare list/map/tuple
+// contextual forms: bare list/map/tuple
 // literals take their type from expected, int/float literals
 // promote to BigFloat under a BigFloat expectation, anon funcs
 // take their result from the expected func type.
@@ -66,7 +66,7 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		return res
 	case *ast.BinaryExpr:
 		c.checkExpr(v.Left)
-		// V1 bindOperator binds the right operand with
+		// bindOperator binds the right operand with
 		// bindAfter([left], right): out vars produced by the
 		// left operand are visible here (and only here — the
 		// left operand itself never sees its own outputs).
@@ -197,7 +197,7 @@ func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) TypeHan
 	}
 	carrier := literalCarrier(v.Kind)
 	t := ScalarType(carrier)
-	// V1 bindExpectedType: an int/float literal under a
+	// bindExpectedType: an int/float literal under a
 	// BigFloat expectation classifies as BigFloat.
 	if expected != nil && expected.Valid() {
 		if car, ok := c.reg.ScalarCarrier(*expected); ok && car == dialect.BuiltinBigFloat {
@@ -210,7 +210,7 @@ func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) TypeHan
 	return t
 }
 
-// checkIdent resolves a bare identifier in V1 bindExpectedType
+// checkIdent resolves a bare identifier in bindExpectedType
 // order: frame local, enclosing-graph field, event value,
 // import-alias graph reference, function value, type name.
 func (c *checker) checkIdent(v *ast.IdentExpr, expected *TypeHandle) TypeHandle {
@@ -314,7 +314,7 @@ func (c *checker) resolveEventValue(qualifier, name string, span contract.Span) 
 }
 
 // checkFuncValueIdent resolves a bare function name as a value
-// among the enclosing graph's funcs (V1 bindFunctionValue),
+// among the enclosing graph's funcs,
 // disambiguating by expected type when given.
 func (c *checker) checkFuncValueIdent(v *ast.IdentExpr, expected *TypeHandle) (TypeHandle, bool) {
 	if !c.hasGraph {
@@ -369,7 +369,7 @@ func candToFuncPayload(cand Candidate) FuncTypePayload {
 // or same-module graph name wins over a same-named prelude
 // type (stock probe P9: thisEntity<Bag> reads the aliased
 // graph's fields even though a builtin component Bag exists;
-// V1 typid.go entityInnerSource graphImport loop). Plain type
+// typid.go entityInnerSource graphImport loop). Plain type
 // resolution is the fallback for component/tuple arguments.
 func (c *checker) resolvePostfixArg(a ast.DomainType) (TypeHandle, bool) {
 	if h, ok := c.reg.resolveGraphTypeArg(c.mod, a); ok {
@@ -400,7 +400,7 @@ func (c *checker) checkGenericPostfix(v *ast.GenericPostfixExpr) TypeHandle {
 			return t
 		}
 		if !objT.Valid() {
-			// Unknown receiver: V3/V1 both still denote the
+			// Unknown receiver: both still denote the
 			// entity view of the argument (expr<Arg> form).
 			t := GenericType(dialect.FamilyEntity, argTypes)
 			c.recordType(v, t)
@@ -657,7 +657,7 @@ func (c *checker) checkAnonFunc(v *ast.AnonFuncExpr, expected *TypeHandle) TypeH
 	for _, p := range sig.Params {
 		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan)
 	}
-	// V1 bindFunctionBody: anon func async follows signature.
+	// bindFunctionBody: anon func async follows signature.
 	c.rets = append(c.rets, retCtx{result: r.Result, hasResult: r.HasResult, async: sig.Async})
 	if v.Body != nil {
 		c.checkBlockShared(v.Body)

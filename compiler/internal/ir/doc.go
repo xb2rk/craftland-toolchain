@@ -8,8 +8,8 @@
 //
 // Self-containment is enforced by archguard: this package imports
 // contract, dialect, and sema (for the Ref envelope only) — never
-// frontend/ast (stricter than V3, whose IR embedded ast enums and
-// sema god-structs). The operator/literal/family vocabularies
+// frontend/ast, so IR stays independent of AST enums and sema
+// payloads. The operator/literal/family vocabularies
 // below therefore mirror the AST's deliberately: same names, same
 // declaration order, so the frontend->sema->lower mapping stays
 // mechanical while the types remain independent (an AST change

@@ -14,8 +14,7 @@ import (
 )
 
 // Diagnostic rules emitted by lower. Declared beside the
-// package that emits them (contract.RuleID stays Phase 1-2
-// vocabulary).
+// package that emits them; contract.RuleID is shared vocabulary.
 const (
 	RuleLowerMissingEntry  contract.RuleID = "lower.missing_entry"
 	RuleLowerMissingRef    contract.RuleID = "lower.missing_ref"
@@ -309,7 +308,7 @@ func (l *lowerer) eventListener(ev *ast.EventListenerDecl) ir.EventListener {
 		out.Name = ev.Segments[len(ev.Segments)-1]
 	}
 	// Listener→header binding is a checker verdict on the
-	// listener node (V1 listenerID order); lower only joins
+	// listener node; lower only joins
 	// the target's allocated/stock wire ID. No verdict means
 	// no visible header: emit falls back to the mirror table.
 	if rv, ok := l.res.ByNode[ev]; ok && rv.HasRef && rv.Ref.Kind == sema.RefEventValue {

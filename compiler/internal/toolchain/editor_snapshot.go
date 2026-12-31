@@ -45,7 +45,7 @@ type EditorEnumValue struct {
 // UnmarshalJSON decodes one enum literal at the JSON edge
 // : a JSON string becomes Str, a JSON integer
 // becomes Integer, anything else (null, float, bool, composite)
-// leaves Has=false — the same shapes the old hand parser dropped.
+// leaves Has=false.
 func (v *EditorEnumValue) UnmarshalJSON(data []byte) error {
 	*v = EditorEnumValue{}
 	s := strings.TrimSpace(string(data))
@@ -348,9 +348,8 @@ func (e *EditorSnapshot) digest(canonical bool) contract.Digest {
 }
 
 // Editor snapshot JSON doc types (decode edge). Named so each
-// file space's table building is its own method (Phase 10 tour
-// T3); field names/tags preserve the previous anonymous decode
-// exactly.
+// file space's table building is its own method; field
+// names/tags are the wire contract.
 type editorPropDoc struct {
 	ID   dialect.ID
 	Name string
@@ -569,7 +568,7 @@ func (e *EditorSnapshot) addSpace(f editorSpaceDoc) error {
 // addType registers one declared type ID, failing closed on
 // invalid or conflicting declarations. Positive type IDs join
 // the reserved set so the allocator never mints a colliding
-// project ID (V1 loader addType invariant); negative (local)
+// project ID; negative (local)
 // enum IDs live below the allocation floor and stay unreserved.
 func (e *EditorSnapshot) addType(name string, id dialect.ID) error {
 	if id == 0 || name == "" {

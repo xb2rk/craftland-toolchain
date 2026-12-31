@@ -20,7 +20,7 @@ type memberCtx struct {
 }
 
 // memberRulesList is the ordered table of member resolution on
-// the shared contract runner, in V1
+// the shared contract runner, in
 // bindExpectedType/bindProperty order. A row reports handled
 // when it owns the member (even when it diagnoses); the first
 // handling row wins. The table is built per call: a package
@@ -39,7 +39,7 @@ func memberRulesList() []contract.Row[memberCtx, TypeHandle] {
 
 // checkMember resolves a member expression through the ordered
 // rule table. Unresolved members are diagnostics, never a
-// silent unknown type (V3's corpus-gate fallback deliberately
+// silent unknown type (the corpus-gate fallback deliberately
 // not taken).
 func (c *checker) checkMember(v *ast.MemberExpr) TypeHandle {
 	return c.checkMemberExpected(v, nil)
@@ -126,7 +126,7 @@ func (c *checker) ruleMemberImportAlias(v *ast.MemberExpr, expected *TypeHandle)
 // back to the Build-time snapshot join (Pattern C). A missing
 // member diagnoses here ("graph %s has no member") rather than
 // falling through to later rules that would misread the alias
-// as a type head. V1 bindEditorGraphField (audit 15.27).
+// as a type head. bindEditorGraphField.
 func (c *checker) ruleMemberEditorPartImport(v *ast.MemberExpr, expected *TypeHandle) (TypeHandle, bool) {
 	id, ok := v.Object.(*ast.IdentExpr)
 	if !ok || c.localShadowed(id.Name) {
@@ -233,7 +233,7 @@ func (c *checker) enumMember(v *ast.MemberExpr, typeName string, enumType TypeHa
 		return TypeHandle{}, true
 	}
 	// Element-enum facts are recorded centrally in
-	// resolveEnumItem (Phase 8 C7); no local record here.
+	// resolveEnumItem; no local record here.
 	c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, qualified), HasRef: true, Type: enumType, HasType: true})
 	return enumType, true
 }

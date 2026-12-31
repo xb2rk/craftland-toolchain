@@ -1,9 +1,8 @@
 package validate
 
 // Symbol-table resolution predicates shared by the checks
-// in validate.go/graph.go (Phase 8R Inc10 split of the old
-// resolve.go; tables in tables.go, loading in load.go,
-// wire walking in wirewalk.go).
+// in validate.go/graph.go (tables in tables.go, loading in
+// load.go, wire walking in wirewalk.go).
 
 import (
 	"strings"
@@ -32,7 +31,7 @@ func (t *symbolTables) resolvesEnum(id dialect.ID) bool {
 // resolvesEvent: sentinels (unset 0, return sentinels via the
 // named predicate, negative stock IDs) always resolve; otherwise
 // the event must be declared in an assembly or by the editor
-// snapshot (V1 StableOperand).
+// snapshot.
 func (t *symbolTables) resolvesEvent(id dialect.ID) bool {
 	if id == 0 || id.IsReturnSentinel() || id < 0 {
 		return true
@@ -41,7 +40,7 @@ func (t *symbolTables) resolvesEvent(id dialect.ID) bool {
 }
 
 // resolvesTypeLike admits type, enum, alias (already in types)
-// and scalar pin IDs — signature positions (V1 gm maps).
+// and scalar pin IDs — signature positions.
 func (t *symbolTables) resolvesTypeLike(id dialect.ID) bool {
 	return t.resolvesType(id) || t.resolvesEnum(id) || t.scalarPins[id] || t.derived[id]
 }
@@ -61,7 +60,8 @@ var callerKindCodes = func() map[dialect.ID]bool {
 
 // resolvesCallerType reports whether a FuncCaller.Type value
 // is legitimate: a harvested API ID, a pinned opcode code
-// (caller-kind tags 55/56/1011-1015 et al. in V1's table), or
+// (caller-kind tags 55/56/1011-1015 et al. in the dialect
+// opcode table), or
 // a declared type ID (named func-point types). Declared
 // funcs/functions carrying an allocated type slot are
 // covered by the declared-type arm via resolvesTypeLike.

@@ -10,12 +10,12 @@ import (
 )
 
 // DisplayPath is the single canonical display spelling of a
-// source-relative path (V1 bind/graph.go displayPath, audit
-// 15.34): "./" + file when file already starts with "Assets/",
-// else "./Assets/" + file. Every artifact spelling (graph IDs,
-// OriginalScriptPath, position strings, manifest values) goes
-// through this function; V3's unconditional ./Assets prefix was
-// the drift.
+// source-relative path: "./" + file when file already starts
+// with "Assets/", else "./Assets/" + file (conditional prefix
+// only — unconditional ./Assets breaks display-path/BlobID
+// identity; pinned by TestDisplayPathPinsConditionalPrefix).
+// Every artifact spelling (graph IDs, OriginalScriptPath,
+// position strings, manifest values) goes through this function.
 func DisplayPath(path string) string {
 	if strings.HasPrefix(path, "Assets/") {
 		return "./" + path
@@ -27,8 +27,8 @@ func DisplayPath(path string) string {
 func DisplayPathFunc() func(string) string { return DisplayPath }
 
 // BlobSourcePath decodes a blob/graph name back to its display
-// path (V1 generation/manifest.go BlobSourcePath): the name is
-// base64(prefix || displayPath) with an optional .fccb suffix.
+// path: the name is base64(prefix || displayPath) with an
+// optional .fccb suffix.
 func BlobSourcePath(name string) string {
 	s := strings.TrimSuffix(name, ".fccb")
 	for len(s)%4 != 0 {
@@ -46,9 +46,9 @@ func BlobSourcePath(name string) string {
 }
 
 // BlobID computes the editor blob/graph name for a source path:
-// base64(prefix || displayPath), fail-closed exactly as V1
-// loader/editor.go BlobID (local path, no backslash, and the
-// result must be a single local path segment that round-trips).
+// base64(prefix || displayPath), fail-closed (local path, no
+// backslash, and the result must be a single local path segment
+// that round-trips).
 func BlobID(prefix []byte, path string) (string, error) {
 	if !filepath.IsLocal(path) || strings.Contains(path, "\\") || path == "." {
 		return "", fmt.Errorf("assembly: non-local source path %q", path)
@@ -71,9 +71,9 @@ func EditorBlobID(ed *toolchain.EditorSnapshot, path string) (string, error) {
 
 // GraphID returns the graph's registration ID: the editor
 // BlobID when a snapshot is present, else the synthetic
-// own:// registration derived from the display path (V1
-// bind/graph.go CandidateGraphID). The synthetic form is the
-// hermetic-generation spelling; production generations carry
+// own:// registration derived from the display path. The
+// synthetic form is the hermetic-generation spelling;
+// production generations carry
 // an editor snapshot and always take the BlobID branch.
 func GraphID(ed *toolchain.EditorSnapshot, path string) (string, error) {
 	if ed != nil {

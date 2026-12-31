@@ -29,7 +29,7 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, workers int, bag 
 	// scan are per-file independent. Table building below stays
 	// sequential in sorted-name order because declare/owner
 	// conflicts are first-wins, so tables and diagnostics are
-	// identical to the fully sequential load (Phase 10 tour T10).
+	// identical to the fully sequential load.
 	type decoded struct {
 		msg *wire.Msg
 		bag *contract.Bag
@@ -139,8 +139,8 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, workers int, bag 
 }
 
 // mergeEditor declares editor component/enum/event types into
-// the tables (V1 editor merge; positive IDs only, conflicts
-// are errors). Runs after assembly load so assembly-vs-editor
+// the tables (positive IDs only, conflicts are errors). Runs
+// after assembly load so assembly-vs-editor
 // conflicts surface.
 func (t *symbolTables) mergeEditor(ed *toolchain.EditorSnapshot, fail failFunc) {
 	if ed == nil {
@@ -169,7 +169,7 @@ func (t *symbolTables) mergeEditor(ed *toolchain.EditorSnapshot, fail failFunc) 
 }
 
 // mergeMirror declares builtin stock symbols from the mirror
-// tables (V1 generation.Context): types, enums, components
+// tables: types, enums, components
 // with their (signed native) properties, and events. The
 // mirror is trusted stock data: alias names sharing an ID
 // within it (and bundle declarations loaded first) win
@@ -243,7 +243,7 @@ func (t *symbolTables) mergeEditorProps(ed *toolchain.EditorSnapshot) {
 
 // validateAliases checks alias relation shape, reference
 // resolution, cycles, and that every anonymous alias is
-// reached from a named one (V1 validateAliases).
+// reached from a named one.
 func (t *symbolTables) validateAliases(fail failFunc) {
 	visited, active := map[dialect.ID]bool{}, map[dialect.ID]bool{}
 	var visit func(dialect.ID)

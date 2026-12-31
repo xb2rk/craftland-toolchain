@@ -6,15 +6,15 @@ import (
 )
 
 // NilAssignable reports whether nil may be assigned to a
-// target of type want (V1 nullableDeclaration): string, Type,
+// target of type want: string, Type,
 // Color, and object carriers, aliases, function types,
 // tuples, and components are nullable; a define type is
 // nullable unless declared [notnull]; enums and numeric/bool
 // scalars are not.
-// Phase 7 stock probe adds: entity generics (bare and <T>)
-// and List/Map collections accept nil (V1 operandAssignable
+// stock probe adds: entity generics (bare and <T>)
+// and List/Map collections accept nil (operandAssignable
 // isEntity/collection nil branch). The object carrier also
-// accepts nil: V1 canAssign's object rule fires before the
+// accepts nil: canAssign's object rule fires before the
 // nullable check (want=="object" wins even for nil operands).
 func (r *Registry) NilAssignable(want TypeHandle) bool {
 	if !want.Valid() {
@@ -43,8 +43,8 @@ func (r *Registry) NilAssignable(want TypeHandle) bool {
 	case *MapTypePayload:
 		return want.Class == TypeMap
 	case *GenericTypePayload:
-		// Entity views (bare and <T>) accept nil (V1
-		// operandAssignable isEntity branch; Phase 7 stock
+		// Entity views (bare and <T>) accept nil (
+		// operandAssignable isEntity branch; stock
 		// probe accepted var v entity<LevelObject> = nil).
 		return want.Class == TypeGeneric && p.Family == dialect.FamilyEntity
 	}
@@ -61,10 +61,10 @@ func entityViewArg(h TypeHandle) (TypeHandle, bool) {
 	return p.Args[0], true
 }
 
-// isRootEntityView reports the entity<Entity> handle: V1
+// isRootEntityView reports the entity<Entity> handle:
 // rootEntityType's second form. Typed spelling of the text
 // rule: an entity view whose single argument is the component
-// named Entity (any origin — V1 compared type text).
+// named Entity.
 func isRootEntityView(h TypeHandle) bool {
 	arg, ok := entityViewArg(h)
 	if !ok {
@@ -74,12 +74,12 @@ func isRootEntityView(h TypeHandle) bool {
 	return ok && p.Target.Kind == KindComponent && p.Target.Name == "Entity"
 }
 
-// entityViewAssignable ports V1 entityComponentAssignable
+// entityViewAssignable ports entityComponentAssignable
 // (bind/replication.go) + the root branch of canAssign
 // (bind/binding_types.go): want entity<Base> accepts actual
 // entity<Comp> when Comp combines Base, transitively, over
 // [combine …] decorators collected from every split part of
-// Comp in every origin (V1 BS.ComponentBases accumulation).
+// Comp in every origin.
 func (r *Registry) entityViewAssignable(want, actual TypeHandle) bool {
 	if !isEntityGeneric(want) || !isEntityGeneric(actual) {
 		return false

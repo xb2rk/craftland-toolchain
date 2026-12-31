@@ -12,7 +12,7 @@ import (
 // Origin classifies the module a declaration came from. The
 // declaration order is not precedence: import basename
 // resolution prefers Editor over Builtin, and SourceModule
-// prefers Project over Editor over Builtin (V1 semantics).
+// prefers Project over Editor over Builtin.
 type Origin uint8
 
 const (
@@ -42,7 +42,7 @@ type Module struct {
 }
 
 // Kind classifies a registered declaration. The set mirrors the
-// AST declaration forms and the V1 syntax decl kinds ("type",
+// AST declaration forms and the syntax decl kinds ("type",
 // "enum", "alias", "funcpoint", "tuple", "component", "graph",
 // "func", "event", member "field"/"tuple-field"), typed instead
 // of stringly.
@@ -103,7 +103,7 @@ type SymbolID struct {
 
 // String renders the canonical identity form
 // origin/module/kind/[owner.]name. Allocator identity keys for
-// named symbols are built from this form (Phase 3 alloc part 2),
+// named symbols are built from this form,
 // so the format is part of the ID contract, not display text.
 func (id SymbolID) String() string {
 	s := id.Origin.String() + "/" + id.Module + "/" + id.Kind.String() + "/"
@@ -130,7 +130,7 @@ type Entry struct {
 
 // ResolvedImport is one import with its resolved target module.
 // Module is the zero Module when the target does not resolve
-// (absolute path, ../ escape, or unknown file); the raw import
+// (absolute path,../ escape, or unknown file); the raw import
 // is kept so callers can diagnose with the import's span.
 type ResolvedImport struct {
 	Module Module
@@ -153,7 +153,7 @@ type Registry struct {
 	entries map[declKey][]int
 	symbols []Symbol
 	// declIndex maps a symbol ID to its first index in
-	// symbols, built once at the end of Build (Inc3-perf).
+	// symbols, built once at the end of Build.
 	// Nil means not built (hand-assembled registries in
 	// tests); declOf then falls back to the linear scan.
 	declIndex map[SymbolID]int
@@ -189,7 +189,7 @@ type Registry struct {
 	// the mirror) itself.
 	alloc *alloc.Allocator
 	// hasEditor records whether Build saw an editor snapshot;
-	// receiver return stamping is editor-gated (Phase 8 C3).
+	// receiver return stamping is editor-gated.
 	hasEditor bool
 	// implicitEnums is the reviewed builtin element-enum value
 	// table retained by AttachImplicitEnums; nil means no table

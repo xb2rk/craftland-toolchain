@@ -12,7 +12,7 @@ import (
 // verbatim; emit switches on RefKind and never re-resolves
 // names (one resolve, one encode).
 //
-// Kinds are added one family at a time (ROADMAP Phase 3): a new
+// Kinds are added one family at a time: a new
 // kind lands together with its payload struct, constructor,
 // Validate case, and tests. Declaring a kind without a payload
 // is not allowed — an empty placeholder would silently pass
@@ -73,7 +73,7 @@ func (k RefKind) String() string {
 // Ref is the sealed resolution envelope carried through IR:
 // kind + payload, nothing else. Per-kind facts (spans, targets,
 // decoded literals) live in the payload struct for that kind.
-// This replaces the V3 god-struct, where 25 fields sat behind a
+// This replaces the god-struct, where 25 fields sat behind a
 // "only the fields for Kind are meaningful" comment — unchecked
 // by the compiler and the root of the drift documented in
 // engram refactor-v1/anti-bloat.
@@ -391,7 +391,7 @@ func NewVectorAxisRef(carrier dialect.BuiltinType, axis dialect.VectorAxis) Ref 
 	return Ref{Kind: RefVectorAxis, Payload: &VectorAxisRefPayload{Carrier: carrier, Axis: axis}}
 }
 
-// typeNameKindOrder is the V1 namedTypeID lookup order for
+// typeNameKindOrder is the namedTypeID lookup order for
 // visible project declarations (resource.go). It is an ordered
 // rule, not a detail: a name declared as both an enum and a
 // component resolves to the earlier kind.

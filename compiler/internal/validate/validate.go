@@ -31,17 +31,15 @@ const (
 // run. Files is the materialized bundle tree (assembly.Bundle
 // .Files shape). Editor may be nil (hermetic bundles validate
 // against assembly-declared tables only). Roles maps a
-// FuncCaller opcode code to the operand-role profile (V1
-// generation registry); nil skips caller-role checks, exactly
-// as V1 skipped signature checks without a Context.
+// FuncCaller opcode code to the operand-role profile; nil
+// skips caller-role checks.
 type Options struct {
 	Files  map[string][]byte
 	Editor *toolchain.EditorSnapshot
 	// Mirror is the stock builtin mirror (BuiltinSymbol.json
 	// tables): builtin assemblies are not part of the bundle,
 	// so stock type/enum/component/prop/event references
-	// resolve from these declarations, exactly like V1's
-	// generation.Context tables.
+	// resolve from these declarations.
 	Mirror *toolchain.Mirror
 	// AllocatedEnums maps locally allocated editor enum IDs
 	// (negative snapshot enums allocated by the session
@@ -52,8 +50,7 @@ type Options struct {
 	// to their structural keys. Stock declares no assembly
 	// entry for func-class derived IDs either (probe P8:
 	// signature-class IDs appear only in caller ReturnType),
-	// so they resolve from this table, exactly like V1's
-	// generation.Context derived tables.
+	// so they resolve from this table.
 	DerivedIDs map[dialect.ID]string
 	Roles      map[uint64]assembly.OperandRole
 	// Workers caps the per-graph fan-out pools; 0 selects
@@ -132,8 +129,8 @@ func inventoryGraphs(files map[string][]byte, manifest assembly.ScriptManifest, 
 	// Graph inventory: every declared graph must exist, decode,
 	// carry its own ID, and bind to its manifest path. Decoding
 	// is independent per graph (files/manifest read-only), so it
-	// fans out on the pool into per-index slots (Phase 9.3,
-	// second wave); diagnostics and the graphsByID table rebuild
+	// fans out on the pool into per-index slots; diagnostics
+	// and the graphsByID table rebuild
 	// in sorted-gid order below.
 	inventoryGids := contract.SortedKeys(manifest.GraphID2Path)
 	decoded := make([]*wire.Msg, len(inventoryGids))
@@ -207,7 +204,7 @@ func (t *symbolTables) checkScriptDepend(files map[string][]byte, manifest assem
 	// belong to their declared owner.
 	// Dependency rows check independently per gid (symbol
 	// tables/files read-only; the allowed set is built locally),
-	// so this loop fans out the same way (Phase 9.3 wave 2).
+	// so this loop fans out the same way.
 	depGids := contract.SortedKeys(manifest.ScriptDepend)
 	allowedSlots := make([]map[dialect.ID]bool, len(depGids))
 	depBags := make([]*contract.Bag, len(depGids))
@@ -298,8 +295,8 @@ func (t *symbolTables) checkAllGraphs(graphsByID map[string]*wire.Msg, manifest 
 	// Per-graph semantic checks (signatures, rule events,
 	// caller roles, cross-graph links). checkGraph only reads
 	// the symbol tables/manifest/members, so graphs check in
-	// parallel with per-index Bags merged in sorted-gid order
-	//: diagnostics identical for any worker count.
+	// parallel with per-index Bags merged in sorted-gid order: diagnostics
+	// identical for any worker count.
 	members := graphMembersOf(graphsByID)
 	gids := contract.SortedKeys(graphsByID)
 	graphBags := make([]*contract.Bag, len(gids))

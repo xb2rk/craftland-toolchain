@@ -11,8 +11,8 @@ import (
 	"craftland/compiler/internal/source"
 )
 
-// sema-collections red tests. Semantics: V1 bind/collection_ir.go
-// (audit 15.4) over handles: decompose, index read/write
+// sema-collections tests. Semantics: bind/collection_ir.go
+// over handles: decompose, index read/write
 // assignability, constructor fits, literal element checks,
 // indexed compound updates (int64 allowed) + temp capture rule.
 
@@ -86,7 +86,7 @@ func TestIndexReadWrite(t *testing.T) {
 	if reg.indexWriteOK(MapType(i, i), rv(s), rv(i)) {
 		t.Errorf("Map<int,int>[string] key must reject")
 	}
-	// V1 string-rule quirk: a string key type accepts any typed
+	// string-rule quirk: a string key type accepts any typed
 	// key operand (assignmentCompatibleAt string branch).
 	if !reg.indexWriteOK(MapType(s, i), rv(i), rv(i)) {
 		t.Errorf("Map<string,int>[int] key accepted by V1 string rule, want accept")
@@ -127,9 +127,9 @@ func TestConstructorFits(t *testing.T) {
 	if reg.ConstructorFits(listTypeOf(i), src) {
 		t.Errorf("source candidate must not fit")
 	}
-	// CompatibleValue: a fresh List.New() call (List<object>
+	// CompatibleValue: a fresh List.New call (List<object>
 	// result) fits any List<T> target; a plain List<object>
-	// runtime value does not (V1 collectionConstructorFits).
+	// runtime value does not.
 	o := sc(dialect.BuiltinObject)
 	fresh := CastValue{Type: ListType(o),
 		Form: ValueForm{Kind: FormRuntime, CtorTarget: newList, HasCtor: true}}
@@ -168,7 +168,7 @@ func TestCollectionLiterals(t *testing.T) {
 	if !ok || !SameType(got, listTypeOf(o)) {
 		t.Errorf("object-expected literal = %+v/%v, want List<object>", got, ok)
 	}
-	// Empty braces in Map context use the Map type (V1 quirk).
+	// Empty braces in Map context use the Map type.
 	got, ok = reg.ListLiteralResult(MapType(s, i), nil)
 	if !ok || !SameType(got, MapType(s, i)) {
 		t.Errorf("empty braces in Map context = %+v/%v", got, ok)
@@ -223,7 +223,7 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 	}
 
 	// Temp capture: runtime base/key operands capture once;
-	// literals, enum items, and nil do not (V1 capture()).
+	// literals, enum items, and nil do not (capture).
 	if !needsTempCapture(rv(i)) {
 		t.Errorf("runtime operand must capture")
 	}
@@ -239,13 +239,12 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 }
 
 // TestCheckerStockLibraryConstructorAlias pins the stock
-// List.fcc/Map.fcc New() constructor rule under arbitrary
-// import alias spellings (V1 collectionConstructorFits is
+// List.fcc/Map.fcc New constructor rule under arbitrary
+// import alias spellings (collectionConstructorFits is
 // identity-based on the resolved library file, never on the
 // alias text): ListLib.New fits List<int>, MapLib.New fits
 // Map<string,int>. A project-tier lookalike List.fcc New must
-// not fit, and bare List.New without any import must not bind
-// (V1 qualifiedImport is alias-only).
+// not fit, and bare List.New without any import must not bind.
 func TestCheckerStockLibraryConstructorAlias(t *testing.T) {
 	builtinList := `
 func New(length int, capacity int) List<object>
@@ -285,7 +284,7 @@ static graph G {
 		t.Fatalf("alias-spelled stock New() must fit typed targets; diags=%v", res.Diags.Items())
 	}
 
-	// Bare List.New with no import of List.fcc: V1 qualified
+	// Bare List.New with no import of List.fcc: qualified
 	// import is alias-only, so the call must not bind.
 	bare := parse("Assets/B.fcg", `
 static graph B {
@@ -459,7 +458,7 @@ graph Main {
 	}
 }
 
-// TestCheckerVarDeclInitializerSeesOuterShadowing pins V1
+// TestCheckerVarDeclInitializerSeesOuterShadowing pins
 // bindLocal order (bind initializer first, declare the slot
 // after): a typed local whose name shadows an OUTER
 // collection reads the OUTER variable in its own initializer

@@ -7,8 +7,8 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// sema-vector red tests. Semantics: V1 bind/vector_expr.go
-// (audit 15.25) — Vector2/Vector3 intrinsic ABI (Math.fcc names
+// sema-vector tests. Semantics: bind/vector_expr.go
+// — Vector2/Vector3 intrinsic ABI (Math.fcc names
 // pinned, wire IDs deferred), Quaternion literal-only (no axis
 // ABI, no binary ops).
 
@@ -115,7 +115,7 @@ func TestVectorBinaryResult(t *testing.T) {
 		{"V3*string rejected", ast.OpMul, v3, s, TypeHandle{}, false},
 		{"V3==V3 equality", ast.OpEq, v3, v3, sc(dialect.BuiltinBool), true},
 		{"V3==int equality any-pair", ast.OpEq, v3, i, sc(dialect.BuiltinBool), true},
-		// V1 fallthrough quirk: vector attempt fails, then the
+		// fallthrough quirk: vector attempt fails, then the
 		// scalar string-concat rule fires.
 		{"V3+string concat fallthrough", ast.OpAdd, v3, s, s, true},
 	}

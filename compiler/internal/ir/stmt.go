@@ -44,8 +44,7 @@ const (
 )
 
 // AllStmtKinds lists every StmtKind in declaration order: the
-// exhaustiveness surface emit's stmt dispatch proves against
-// (Phase 8R Inc9 archguard scan).
+// exhaustiveness surface emit's stmt dispatch proves against.
 func AllStmtKinds() []StmtKind {
 	return []StmtKind{
 		StmtBlock, StmtExpr, StmtCall, StmtVarDecl, StmtAssign,
@@ -116,7 +115,7 @@ type ExprStmtPayload struct{ Expr *Expr }
 func (*ExprStmtPayload) isStmtPayload() {}
 
 // CallStmtPayload is a call statement (plain, wait, or start;
-// the mode arrives with the Phase 3 Ref slot on the call Expr).
+// the mode arrives with the Ref slot on the call Expr).
 type CallStmtPayload struct{ Call *Expr }
 
 func (*CallStmtPayload) isStmtPayload() {}

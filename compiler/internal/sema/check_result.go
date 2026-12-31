@@ -22,8 +22,8 @@ type Resolved struct {
 	TempCapture  bool
 	StepDelta    int64
 	HasStepDelta bool
-	// LitCast is the stamped literal-cast action (Phase 8R
-	// Inc9b), present only on cast nodes whose operand is a
+	// LitCast is the stamped literal-cast action (
+	//), present only on cast nodes whose operand is a
 	// literal; lower copies it into ir.CastPayload verbatim.
 	LitCast    dialect.CastLitAction
 	HasLitCast bool
@@ -52,7 +52,7 @@ type ResolvedSig struct {
 
 // ResolvedField is one field declaration's resolved type:
 // declared, or inferred from its initializer during the graph
-// pre-pass (V1 bindGraphFields order).
+// pre-pass.
 type ResolvedField struct {
 	Type    TypeHandle
 	HasType bool

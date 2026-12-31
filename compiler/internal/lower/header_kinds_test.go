@@ -9,7 +9,7 @@ import (
 
 // TestHeaderKindsCoverAllIRKinds pins lower's header handler
 // table against ir.AllHeaderKinds: a new HeaderKind without a
-// lower row fails here (Phase 8R Inc3 exhaustiveness).
+// lower row fails here.
 func TestHeaderKindsCoverAllIRKinds(t *testing.T) {
 	got := lower.HeaderKinds()
 	want := ir.AllHeaderKinds()

@@ -8,7 +8,7 @@ import (
 )
 
 // checkCallNode binds one call (expression or statement form).
-// Candidate sources are gathered in V1 callCandidates order
+// Candidate sources are gathered in callCandidates order
 // (func-typed value, own-graph funcs, visible builtin package,
 // visible headers, qualified graph projections); MatchCall
 // then decides. Args are checked before matching so their
@@ -168,7 +168,7 @@ func calleeName(e ast.Expr) string {
 
 // gatherCallees returns the candidate set for a callee shape
 // and whether the builtin package rule made the name ambiguous
-// before argument checks (V1 visibleBuiltinCalls).
+// before argument checks.
 func (c *checker) gatherCallees(callee ast.Expr) ([]Candidate, bool) {
 	switch cal := callee.(type) {
 	case *ast.IdentExpr:
@@ -207,7 +207,7 @@ func (c *checker) gatherCallees(callee ast.Expr) ([]Candidate, bool) {
 }
 
 func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
-	// Func-typed local/field first (V1 indirect calls).
+	// Func-typed local/field first.
 	if _, isLocal := c.lookupLocal(id.Name); isLocal {
 		t := c.checkExpr(id)
 		return c.candFromValueType(t), false
@@ -218,7 +218,7 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 			return c.candFromValueType(t), false
 		}
 	}
-	// Own-graph funcs shadow everything (V1 callCandidates
+	// Own-graph funcs shadow everything (callCandidates
 	// local branch).
 	if c.hasGraph {
 		var own []Candidate
@@ -260,7 +260,7 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 		}
 	}
 	// Builtin mirror package (single-candidate passthrough is
-	// inside VisibleBuiltinCandidates, per V1).
+	// inside VisibleBuiltinCandidates, per).
 	var builtin []Candidate
 	for _, e := range c.reg.Entries(KindFunc, id.Name) {
 		if moduleOf(e.Symbol.ID).Origin != OriginBuiltin {
@@ -377,7 +377,7 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 		}
 		// Stock-library qualified calls (e.g. ListLib.New where
 		// ListLib aliases List.fcc): alias resolution has one
-		// owner, Registry.QualifiedImport (V1 qualifiedImport,
+		// owner, Registry.QualifiedImport (qualifiedImport,
 		// incl. part imports). The resolved builtin-tier
 		// module — never the alias spelling — decides candidacy.
 		if qmod := c.reg.QualifiedImport(c.mod, id.Name, m.Name); qmod.Origin == OriginBuiltin {

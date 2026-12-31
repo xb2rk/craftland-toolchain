@@ -11,7 +11,7 @@ import (
 	"craftland/compiler/internal/toolchain"
 )
 
-// sema-element-enum red tests. Semantics: V1 bind/enums.go
+// sema-element-enum tests. Semantics: bind/enums.go
 // bindEnum + bind/element_enums.go required/resolve (audit
 // 15.23): member decode validity (single carrier class,
 // duplicate names reject), element-backed requests collected
@@ -69,7 +69,7 @@ func enumRegistry(t *testing.T) (*Registry, Module) {
 		enumDecl("Mixed", "",
 			enumMember("A", `"a"`, ast.LitString),
 			enumMember("B", "1", ast.LitInt)),
-		// Bare members (no literals): V1 EnumCarrierKind skips
+		// Bare members (no literals): EnumCarrierKind skips
 		// empty InitText and defaults the carrier to int.
 		enumDecl("BareProto", "",
 			ast.EnumMember{Name: "None"},
@@ -130,14 +130,14 @@ func TestResolveEnumItem(t *testing.T) {
 	if n, nok := got.Value.Int64(); got.Value.Kind != dialect.LitInt || !nok || n != 1 {
 		t.Errorf("bare-member value = %+v, want sequential int 1", got.Value)
 	}
-	// Shadowed head name rejects (V1 bindEnum local shadow).
+	// Shadowed head name rejects.
 	if _, ok := reg.ResolveEnumItem(from, "Mood", "Calm", true); ok {
 		t.Errorf("shadowed enum head must reject")
 	}
 	// Builtin enum with prelude=false in bindEnum path: project
 	// enum first; builtin resolves when visible via fallback in
 	// ResolveEnumItem's builtin attempt (prelude=false there is
-	// V1 bindEnum's External(...,false) after visibleDecl fails).
+	// bindEnum's External(...,false) after visibleDecl fails).
 	got, ok = reg.ResolveEnumItem(from, "VFXType", "Sparkle", false)
 	if !ok || got.ElementBacked != true {
 		t.Errorf("builtin VFXType.Sparkle = %+v/%v, want element-backed", got, ok)
@@ -145,7 +145,7 @@ func TestResolveEnumItem(t *testing.T) {
 }
 
 // TestResolveEnumItemImplicitTableValues pins the operand-value
-// half of V1 bindEnum: for builtin element-backed enums the
+// half of bindEnum: for builtin element-backed enums the
 // recorded operand value is the reviewed implicit value from
 // the dialect table (stock StdLibrary emits bare members whose
 // values live in the item/element table), NOT the sequential
@@ -204,7 +204,7 @@ func TestResolveEnumItemImplicitTableValues(t *testing.T) {
 	if !ok || got.Value.Kind != dialect.LitString || got.Value.StrVal() != "WS_BETA" {
 		t.Errorf("FxStringID.Beta = %+v/%v, want string WS_BETA", got, ok)
 	}
-	// Table attached but member missing: fail closed (V1
+	// Table attached but member missing: fail closed (
 	// ResolveElementEnums error analogue), never sequential.
 	if _, ok := reg.ResolveEnumItem(from, "ItemIDType", "Kar98K", false); ok {
 		t.Errorf("Kar98K missing from attached table must fail closed")
@@ -257,7 +257,7 @@ func TestResolveElementEnumValues(t *testing.T) {
 	if out["VFXType.FrozenGrenade"].Integer != 42 || out["VFXType.FrozenGrenade"].Name != "FrozenGrenade" {
 		t.Errorf("resolved = %+v", out["VFXType.FrozenGrenade"])
 	}
-	// Zero-value entries count as missing (V1 rule).
+	// Zero-value entries count as missing.
 	out2, missing2 := resolveElementEnumValues(reqs, map[string]ElementEnumValue{
 		"VFXType.FrozenGrenade": {},
 		"VFXType.Sparkle":       {Str: "s", IsString: true},
@@ -284,11 +284,11 @@ func TestElementEnumRecorder(t *testing.T) {
 	}
 }
 
-// TestCheckerEditorEnumValue pins V1 bindEditorEnum: an
+// TestCheckerEditorEnumValue pins bindEditorEnum: an
 // editor-generated enum member (bare members in EditorGenLib,
 // values only in EditorGenSymbol.json) resolves through the
 // snapshot, ahead of project/builtin binding, unless a project
-// enum of the same name is visible (V1 Alloc.Types guard).
+// enum of the same name is visible.
 func TestCheckerEditorEnumValue(t *testing.T) {
 	editorSrc := `
 [element string]
@@ -392,7 +392,7 @@ static graph G {
 	}
 }
 
-// TestEditorEnumElementAssignability pins V1
+// TestEditorEnumElementAssignability pins
 // declarationValueAssignable's element branch: an editor enum
 // value assigns to its [element T] define type (census shape:
 // EResUIDailyLoginUI —[element CustomUIWidgetID]—>
@@ -547,7 +547,7 @@ graph Main {
 // as literals in EditorGenLib.fcc, e.g. PVZ EResKeySprite
 // UNKNOWN = "UNKNOWN"). Snapshot binding misses, so the
 // registry must resolve the editor declaration itself —
-// project, then editor, then builtin (V1 enumElementType).
+// project, then editor, then builtin.
 func TestEditorEnumDeclaredValues(t *testing.T) {
 	editorSrc := `
 enum EResKeySprite {

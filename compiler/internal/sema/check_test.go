@@ -381,12 +381,12 @@ func TestCheckerInvalidFixtureDiags(t *testing.T) {
 	}
 }
 
-// TestCheckerEntityRefsV3 pins the user-ruled V3 semantics:
+// TestCheckerEntityRefsV3 pins the user-ruled semantics:
 // thisEntity/globalEntity are bare-entity typed singletons
 // distinguished only by RefEntityRef.Global; the component
 // view comes from the explicit <T> postfix, never from the
-// bare reference itself (V1's entity<Entity> Typ is not used).
-func TestCheckerEntityRefsV3(t *testing.T) {
+// bare reference itself.
+func TestCheckerEntityRefs(t *testing.T) {
 	reg, project, main := buildCheckerFixture(t)
 	res := CheckProgram(reg, project, PlatformGate{})
 	if res.Diags.HasErrors() {
@@ -549,7 +549,7 @@ func TestCheckerSigsRecorded(t *testing.T) {
 	}
 }
 
-// TestCheckerOutVarHeaderCommitTiming pins V1 bindAfter
+// TestCheckerOutVarHeaderCommitTiming pins bindAfter
 // commit timing (bind/operators.go bindOperator binds the
 // right operand with bindAfter([left], right);
 // bind/control.go commits header outputs before the body):

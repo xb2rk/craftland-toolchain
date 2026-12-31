@@ -6,7 +6,7 @@ import (
 )
 
 // CallMode is the invocation shape of a call site, mirroring
-// V1's irpkg.CallMode acceptance rules (acceptCallMode).
+// the irpkg.CallMode acceptance rules (acceptCallMode).
 type CallMode uint8
 
 const (
@@ -33,7 +33,7 @@ func (m CallMode) String() string {
 // CallParam is one resolved parameter of a callable candidate.
 // HasDefault marks a basicLit default (the OB56 default-param
 // shape, GRAMMAR §6.3); candidate builders set it only for
-// literal defaults, matching V1's bindCall fill rule that a
+// literal defaults, matching the bindCall fill rule that a
 // default must bind as a literal or nil.
 type CallParam struct {
 	Type       TypeHandle
@@ -63,7 +63,7 @@ type Candidate struct {
 // the winning candidate's param type becomes the variable's
 // type, assigned by the checker after matching — this is also
 // why failed candidates cannot leak out-var declarations: Match
-// is pure and mutates nothing, replacing V1's temporary-scope
+// is pure and mutates nothing, replacing the temporary-scope
 // overlay with construction order).
 type CallArg struct {
 	Value   CastValue
@@ -76,7 +76,7 @@ type MatchContext struct {
 }
 
 // MatchStatus is a MatchCall outcome. Ambiguous is a failure
-// outcome (V1 returns false on the second match), kept
+// outcome, kept
 // distinct so diagnostics can say "ambiguous" instead of the
 // misleading "no candidate".
 type MatchStatus uint8
@@ -106,20 +106,20 @@ type MatchResult struct {
 }
 
 // MatchCall binds args to exactly one candidate, following
-// V1 bindCall's acceptance order:
+// bindCall's acceptance order:
 //
-//  1. duplicate out-var names never match;
-//  2. candidates are filtered by arity (params >= args) and
-//     call-mode acceptance (acceptCallMode);
-//  3. missing trailing parameters fill only from non-out
-//     defaults, in order;
-//  4. every parameter must have a resolved type, out flags
-//     must pair exactly, and value arguments must satisfy
-//     callArgumentAssignable;
-//  5. the first matching candidate wins unless a second also
-//     matches, which is Ambiguous (never first-wins).
+// 1. duplicate out-var names never match;
+// 2. candidates are filtered by arity (params >= args) and
+// call-mode acceptance (acceptCallMode);
+// 3. missing trailing parameters fill only from non-out
+// defaults, in order;
+// 4. every parameter must have a resolved type, out flags
+// must pair exactly, and value arguments must satisfy
+// callArgumentAssignable;
+// 5. the first matching candidate wins unless a second also
+// matches, which is Ambiguous (never first-wins).
 //
-// Expected-type re-binding of unbound arguments (V1
+// Expected-type re-binding of unbound arguments (
 // bindAfterType) and platform checks belong to the expression
 // checker families that construct the resolved args; this
 // function is the pure matching core they share.
@@ -166,7 +166,7 @@ func (r *Registry) MatchCall(cands []Candidate, args []CallArg, mode CallMode, c
 				ok = false
 				break
 			}
-			// V1 callArgumentAssignable: erased builtin
+			// callArgumentAssignable: erased builtin
 			// collections, func-signature equivalence, and
 			// nil-to-nullable ride the call-arg context.
 			if !p.Out && !r.CompatibleValue(p.Type, a.Value, CallCompat(c.Builtin)) {
@@ -218,8 +218,8 @@ func isNamedKind(h TypeHandle, k Kind) bool {
 // VisibleBuiltinCandidates filters builtin candidates to the
 // caller's imported modules. Package resolution precedes
 // argument checks: two imported modules exporting the name is
-// ambiguous-package even if the arguments fit only one (V1
-// visibleBuiltinCalls). The V1 single-candidate passthrough
+// ambiguous-package even if the arguments fit only one (
+// visibleBuiltinCalls). The single-candidate passthrough
 // (len < 2 returned untouched) is preserved.
 func (r *Registry) VisibleBuiltinCandidates(from Module, name string, cands []Candidate) (visible []Candidate, ambiguousPackage bool) {
 	if len(cands) < 2 {
@@ -244,7 +244,7 @@ func (r *Registry) VisibleBuiltinCandidates(from Module, name string, cands []Ca
 // funcpoint). Parameter/result types resolve from the
 // declaration's module; HasDefault is set only for basicLit
 // defaults (GRAMMAR §6.3), so non-literal defaults fail to
-// fill during matching, as in V1.
+// fill during matching, as in.
 func (r *Registry) CandidateFromDecl(target SymbolID) (Candidate, bool) {
 	from := moduleOf(target)
 	var sig ast.Signature
@@ -297,7 +297,7 @@ func isBasicLitDefault(e ast.Expr) bool {
 
 // FuncValueCandidate is one named function usable as a value,
 // with its graph-local slot (index among the graph's funcs in
-// declaration order, V1 bindFunctionValue).
+// declaration order, bindFunctionValue).
 type FuncValueCandidate struct {
 	Slot int
 	Sig  FuncTypePayload
@@ -306,8 +306,7 @@ type FuncValueCandidate struct {
 // DisambiguateFuncValue selects the overload for a function
 // value: with an expected type, candidates whose signatures
 // are equivalent compete; without one, the name alone must be
-// unique. Zero matches is None, more than one is Ambiguous
-// (V1 returns false in both cases; we keep them distinct).
+// unique. Zero matches is None, more than one is Ambiguous.
 // Exception (stock probe 2026-12-30): a single candidate binds
 // even when its signature differs from the expected type —
 // stock binds the unique func value and lets the write-site

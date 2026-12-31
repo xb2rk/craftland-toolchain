@@ -7,8 +7,8 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// Graph reference resolution ports V1 bind/project_calls.go
-// (audit 15.1) and bind/editor_graphs.go (15.27) over the
+// Graph reference resolution ports bind/project_calls.go
+// and bind/editor_graphs.go (15.27) over the
 // registry: qualifier imports to graph declarations with
 // instance/static projection, alias and entity<Domain>
 // selectors, and project call candidates. Field typing lives
@@ -26,8 +26,7 @@ type GraphTarget struct {
 
 // graphInModule returns the first graph declaration in mod
 // (index order) matching the static/instance projection:
-// instance wants a non-static graph, static wants a static one
-// (V1 graphImport's IsStatic != instance test).
+// instance wants a non-static graph, static wants a static one.
 func (r *Registry) graphInModule(mod Module, instance bool) (SymbolID, bool) {
 	if r.graphFirst != nil {
 		id, ok := r.graphFirst[graphFirstKey{mod: mod, instance: instance}]
@@ -50,12 +49,12 @@ func (r *Registry) graphInModule(mod Module, instance bool) (SymbolID, bool) {
 }
 
 // ResolveGraphImport resolves a qualifier to a graph in the
-// target module. Rules (V1 graphImport): empty qualifier
+// target module. Rules: empty qualifier
 // fails; a shadowed local qualifier fails for static lookups;
 // the owner graph itself resolves in-file; otherwise the
 // qualifier must be the alias of exactly one library import
 // (part imports with Ident set never qualify) whose target is
-// a project .fcg file.
+// a project.fcg file.
 func (r *Registry) ResolveGraphImport(from Module, owner, qualifier string, instance, shadowed bool) (GraphTarget, bool) {
 	if qualifier == "" {
 		return GraphTarget{}, false
@@ -97,7 +96,7 @@ func (r *Registry) ResolveGraphImport(from Module, owner, qualifier string, inst
 // ResolvePartImportGraph resolves a qualifier bound by exactly
 // one part import (`import Name as Alias from "Lib.fcc"`, alias
 // defaulting to Name) to the declare graph it names in an
-// editor-tier module (V1 bindEditorGraphField): duplicated
+// editor-tier module: duplicated
 // aliases and project/builtin part imports never resolve here —
 // library imports own the project-graph path
 // (ResolveGraphImport) instead.
@@ -173,8 +172,8 @@ func (r *Registry) graphNamed(mod Module, name string, instance bool) (SymbolID,
 
 // resolveGraphTypeArg resolves a graph name in entity-argument
 // position (entity<Graph>, postfix e<Graph>): the graph in the
-// same module, or through an import alias to a project .fcg —
-// instance tried before static (V1 typid.go entityInnerSource
+// same module, or through an import alias to a project.fcg —
+// instance tried before static (typid.go entityInnerSource
 // graphImport loop). The alias need not equal the graph name.
 func (r *Registry) resolveGraphTypeArg(from Module, dt ast.DomainType) (TypeHandle, bool) {
 	if dt.Qualifier != "" || dt.Type.Kind != ast.TypeNamed {
@@ -192,8 +191,8 @@ func (r *Registry) resolveGraphTypeArg(from Module, dt ast.DomainType) (TypeHand
 	return TypeHandle{}, false
 }
 
-// ResolveGraphRef resolves a bare graph name as a value
-// (V1 bindGraphRef): instance graphs type as ScriptID, static
+// ResolveGraphRef resolves a bare graph name as a value: instance
+// graphs type as ScriptID, static
 // graphs as StaticScriptID; instance is tried first.
 func (r *Registry) ResolveGraphRef(from Module, owner, qualifier string, shadowed bool) (GraphTarget, TypeHandle, bool) {
 	if tgt, ok := r.ResolveGraphImport(from, owner, qualifier, true, shadowed); ok {
@@ -236,7 +235,7 @@ func isEntityReceiver(v CastValue) bool {
 // resolveGraphProjection resolves a selector to its graph:
 // a receiver projects to the instance graph, no receiver to
 // the static one; a globalEntity receiver falls back to the
-// static graph when no instance graph matches (V1
+// static graph when no instance graph matches (
 // graphProjection). Domain selectors require an entity
 // receiver.
 func (r *Registry) resolveGraphProjection(from Module, owner string, sel Selector, shadowed bool) (GraphTarget, bool) {

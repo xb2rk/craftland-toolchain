@@ -2,8 +2,7 @@ package validate
 
 // Per-graph semantic checks: signature type resolution, rule
 // events, caller operand roles, cross-graph links, and
-// force-export consistency (V1 internal/validate graph.go +
-// the checkGraph closure in validate.go).
+// force-export consistency.
 
 import (
 	"fmt"
@@ -37,9 +36,8 @@ func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest assembly.Scr
 	row := manifest.ScriptDepend[gid]
 
 	// One generic caller walk runs both signature-type and
-	// cross-graph link checks per caller (Phase 10.3: previously
-	// two identical schema traversals). The diagnostic set is
-	// unchanged; within a graph, signature/link diagnostics now
+	// cross-graph link checks per caller. The diagnostic set is
+	// unchanged; within a graph, signature/link diagnostics
 	// interleave in walk order instead of grouping by check.
 	_ = walkCallers(g, func(f *wire.Msg) error {
 		t.checkCallerSignature(f, rel, fail)
@@ -71,7 +69,7 @@ func (t *symbolTables) checkGraph(gid string, g *wire.Msg, manifest assembly.Scr
 
 // checkCallerSignature verifies every type ID carried by one
 // caller (its own Type, return, params, def-param infos)
-// resolves (V1 generation validateGraphSignatures).
+// resolves.
 func (t *symbolTables) checkCallerSignature(f *wire.Msg, rel string, fail failFunc) {
 	if raw, ok := f.GetVar(wire.FuncCaller_Type); ok {
 		id := dialect.IDFromUint64(raw)
@@ -150,8 +148,8 @@ func (t *symbolTables) checkGraphLink(f *wire.Msg, gid, rel string, manifest ass
 
 // validateExternalGraphLink pins an editor-registered graph
 // field read: GetGraphField whose receiver is the parameterless
-// Invoke GetGlobalEntity (V1 validateExternalGraphLink, with
-// the snapshot's FieldIDs values as the field set).
+// Invoke GetGlobalEntity, with the snapshot's FieldIDs
+// values as the field set.
 func validateExternalGraphLink(f *wire.Msg, ext toolchain.EditorGraph, fieldID string, op uint64) error {
 	if op != opGetGraphField {
 		return fmt.Errorf("invalid external graph field reference")

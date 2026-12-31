@@ -5,12 +5,12 @@ import (
 	"craftland/compiler/internal/frontend/ast"
 )
 
-// Vector typing ports V1 bind/vector_expr.go (audit 15.25):
+// Vector typing ports bind/vector_expr.go:
 // Vector2/Vector3 are grammar intrinsics backed by Math.fcc
 // ABI functions (names pinned here; wire IDs join with mirror
 // metadata). Quaternion has a literal form (arity 4) but no
 // axis or binary ABI. Operands are exact scalar carriers —
-// V1 checks spellings (numberType), so enum-typed components
+// checks spellings (numberType), so enum-typed components
 // reject like in operators.
 
 // VectorABI is the intrinsic spec of one vector carrier.
@@ -111,7 +111,7 @@ func (r *Registry) VectorArity(h TypeHandle) (int, bool) {
 	return 0, false
 }
 
-// numberScalar reports the V1 numberType set over exact scalar
+// numberScalar reports the numberType set over exact scalar
 // carriers: int, float, Number (no int64, no BigFloat).
 func numberScalar(h TypeHandle) bool {
 	c, ok := scalarCarrierOf(h)
@@ -157,7 +157,7 @@ func (r *Registry) VectorAxisType(base TypeHandle, axis dialect.VectorAxis) (Typ
 // vectorAxisWriteOK reports whether writing value to an axis
 // is legal: supported axis, numeric value, and — for compound
 // assignments — the float binary operation must typecheck
-// (V1 bindVectorWrite reads current axis value, computes,
+// (bindVectorWrite reads current axis value, computes,
 // writes back).
 func (r *Registry) vectorAxisWriteOK(base TypeHandle, axis dialect.VectorAxis, value CastValue, op ast.BinaryOp, compound bool) bool {
 	if _, ok := r.VectorAxisType(base, axis); !ok {

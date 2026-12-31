@@ -5,8 +5,8 @@ import (
 	"craftland/compiler/internal/dialect"
 )
 
-// Control typing ports V1 bind/control.go + body_ir.go
-// (audit 15.3) as pure decision cores over resolved operands.
+// Control typing ports bind/control.go + body_ir.go
+// as pure decision cores over resolved operands.
 // The statement checker that will consume these (declaring
 // loop variables in child scopes, binding bodies) is built by
 // later increments; the decisions themselves — condition
@@ -14,8 +14,8 @@ import (
 // jump gating, output commit timing — are pinned here.
 
 // ConditionOK reports whether an operand may head an if/while
-// condition. V1's binder imposes no type restriction (any
-// successfully bound operand arms a branch); V3's
+// condition. the binder imposes no type restriction (any
+// successfully bound operand arms a branch); the
 // bool/int/float restriction is a recorded divergence pending
 // a stock probe, following the `!` precedent in operators.
 func (r *Registry) ConditionOK(v CastValue) bool {
@@ -30,12 +30,12 @@ type IndexPlan struct {
 }
 
 // IndexPlanFor validates for-index operands (start, end[, step])
-// and plans the loop variable: always int (V1 IndexControl adds
+// and plans the loop variable: always int (IndexControl adds
 // the variable before reading args), every operand must satisfy
 // LoopIndexType. With two operands both must be numeric
 // literals (float bounds legal, probes 2026-12-30) and the
 // step is synthesized (+1, or -1 when start > end) exactly
-// as V1 derives it; with three, the step operand
+// as derives it; with three, the step operand
 // is used as written (its type is args[2]'s, checked here).
 func (r *Registry) IndexPlanFor(args []CastValue) (IndexPlan, bool) {
 	if len(args) != 2 && len(args) != 3 {
@@ -95,7 +95,7 @@ func literalInt64(v CastValue) (int64, bool) {
 	return v.Form.Literal.Int64()
 }
 
-// RangeTypes decomposes a for-range operand (V1 RangeControl
+// RangeTypes decomposes a for-range operand (RangeControl
 // via SourceType.Collection): List<T> iterates with an int key
 // and T values; Map<K,V> with K/V. Anything else is not a
 // range collection. Delegates to Decompose (collections.go) so
@@ -142,7 +142,7 @@ func (s *LoopState) Exit() {
 }
 
 // JumpOK reports whether a break/continue is legal at the
-// current depth (V1: LoopDepth != 0, else jump-outside-loop).
+// current depth.
 func (s *LoopState) JumpOK(kind JumpKind) bool {
 	return s.Depth != 0
 }
@@ -154,14 +154,14 @@ type OutputDecl struct {
 	Span contract.Span
 }
 
-// OutputBuffer models V1 commitOutputs timing: out-var
+// OutputBuffer models commitOutputs timing: out-var
 // declarations produced by header operands (conditions, loop
 // bounds) become visible only when the checker commits them.
-// Commits happen between successive operands (V1 bindAfter:
+// Commits happen between successive operands (bindAfter:
 // a right operand sees the left operand's outputs) and at
 // header end before the body — never to the producing operand
 // itself. Duplicate names (pending or declared) reject,
-// mirroring V1 validCallOutputs.
+// mirroring validCallOutputs.
 type OutputBuffer struct {
 	pending  []OutputDecl
 	declared map[string]bool
@@ -219,7 +219,7 @@ func (b *OutputBuffer) Commit() []OutputDecl {
 // resolved operands. Semantics beyond that — fallthrough,
 // duplicate cases, default placement, dispatch typing — are
 // explicitly unpinned in GRAMMAR and absent from both archived
-// binders (V1: unsupported-statement); they must not be
+// binders; they must not be
 // guessed here. Invented neither permissive nor strict rules
 // beyond operand resolution.
 func SwitchOperandsOK(subject CastValue, cases []CastValue) bool {

@@ -8,10 +8,9 @@ import (
 
 // TopoOrder returns the project modules in import-topological
 // order: dependencies before dependents. Ties and cycles break
-// by sorted slash-path, as a pure function of the registry
-// (V1 alloc.topoOrder semantics, drift audit 15.18), but over
-// this registry's resolved imports — the single import resolver
-// — instead of V1 alloc's separate basename fallback. Builtin
+// by sorted slash-path, computed over this registry's resolved
+// imports (the single import resolver)
+// — instead of alloc's separate basename fallback. Builtin
 // and editor modules never appear: their IDs come from the
 // mirror/editor tables, not from allocation.
 func (r *Registry) TopoOrder() []Module {
@@ -58,7 +57,7 @@ func (r *Registry) TopoOrder() []Module {
 }
 
 // namedSpace maps a top-level declaration kind to its
-// allocation space (V1 AllocateWithEditor kind switch). Graphs
+// allocation space. Graphs
 // allocate nothing (names live in the registration string
 // space); functions allocate nothing here (their runtime IDs
 // are derived keys owned by the derived-types family).
@@ -78,7 +77,7 @@ func namedSpace(k Kind) (alloc.Space, bool) {
 // component/tuple fields allocated in SpaceProp immediately
 // after their owner. Identities are SymbolID strings — never
 // bare names, so same-named declarations in different modules
-// receive different IDs (the recorded supersession of V1's
+// receive different IDs (the recorded supersession of the
 // bare-name keys; see the alloc-ids matrix row).
 //
 // This is the decl-level half of the symbol phase. Derived
@@ -117,7 +116,7 @@ func (r *Registry) AllocateNamedSymbols(al *alloc.Allocator) {
 	}
 	// Editor-tier locals (negative-ID snapshot enums and any
 	// part without a joined stock ID) allocate locally above
-	// the effective seed, exactly like V1's AllocateWithEditor
+	// the effective seed, exactly like the AllocateWithEditor
 	// pass over the editor index: positive stock IDs come
 	// from the join and are skipped. Builtin parts are never
 	// allocated (mirror-owned).

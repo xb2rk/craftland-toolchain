@@ -153,7 +153,7 @@ func (r *Registry) editorEnumJoinBase(d *ast.EnumDecl, from Module, members map[
 
 // ResolveEditorEnumItem resolves an editor enum member from
 // the Build-time join. A visible project enum of the same
-// name wins (V1 Alloc.Types guard).
+// name wins.
 func (r *Registry) ResolveEditorEnumItem(from Module, typeName, member string, shadowed bool) (ResolvedEnumItem, bool) {
 	if shadowed {
 		return ResolvedEnumItem{}, false
