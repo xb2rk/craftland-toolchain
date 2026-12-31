@@ -89,19 +89,17 @@ type anonFuncEntry struct {
 }
 
 // fnCtx is emit's per-function frame tracker. IR carries the
-// authoritative slot numbers; nextSlot only verifies
-// declaration order and allocates $modify temps. declScopes
-// tracks declaration position strings by local name (local
-// reads encode [slot, declPos]).
+// authoritative slot numbers and declPos anchors (stamped
+// DeclSpan on ident payloads); nextSlot only verifies
+// declaration order and allocates $modify temps.
 type fnCtx struct {
-	b          *builder
-	graph      *ir.Graph
-	module     string
-	graphName  string
-	fields     map[string]string
-	nextSlot   int
-	slotBase   int
-	declScopes []map[string]string
+	b         *builder
+	graph     *ir.Graph
+	module    string
+	graphName string
+	fields    map[string]string
+	nextSlot  int
+	slotBase  int
 	// tupleDefaultDepth counts nested tuple-default expansions
 	// on this context path; the sema recursive-default check
 	// is primary, this bound is the emit backstop so a missed
@@ -117,35 +115,7 @@ func newFnCtx(b *builder, g *ir.Graph, module string, fields map[string]string, 
 	return &fnCtx{
 		b: b, graph: g, module: module, graphName: graphName,
 		fields: fields, nextSlot: paramStart, slotBase: paramStart,
-		declScopes: []map[string]string{{}},
 	}
-}
-
-func (fc *fnCtx) pushScope() {
-	fc.declScopes = append(fc.declScopes, map[string]string{})
-}
-
-func (fc *fnCtx) popScope() {
-	fc.declScopes = fc.declScopes[:len(fc.declScopes)-1]
-}
-
-// declareLocal records a declaration (verified against the
-// IR slot) in the innermost scope.
-func (fc *fnCtx) declareLocal(name, pos string, irSlot int, span contract.Span) {
-	fc.declareChecked(name, irSlot, span)
-	if len(fc.declScopes) == 0 {
-		fc.declScopes = append(fc.declScopes, map[string]string{})
-	}
-	fc.declScopes[len(fc.declScopes)-1][name] = pos
-}
-
-func (fc *fnCtx) lookupDecl(name string) (string, bool) {
-	for i := len(fc.declScopes) - 1; i >= 0; i-- {
-		if p, ok := fc.declScopes[i][name]; ok {
-			return p, true
-		}
-	}
-	return "", false
 }
 
 type builder struct {

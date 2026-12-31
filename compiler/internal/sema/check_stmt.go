@@ -396,9 +396,9 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	// unaffected: their bodies check in fresh scopes that never
 	// see enclosing locals.
 	if hasDeclared {
-		c.defineLocalChecked(decl.Name, declared, true, decl.NameSpan)
+		c.defineLocalChecked(decl.Name, declared, true, decl.NameSpan, decl.NameSpan)
 	} else {
-		c.defineLocalChecked(decl.Name, initT, initT.Valid(), decl.NameSpan)
+		c.defineLocalChecked(decl.Name, initT, initT.Valid(), decl.NameSpan, decl.NameSpan)
 	}
 }
 
@@ -642,11 +642,11 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 	c.endHeader()
 	c.pushScope()
 	if st.Range != nil {
-		c.defineLocalChecked(st.Range.Key, keyT, keyOK, st.Range.KeySpan)
-		c.defineLocalChecked(st.Range.Value, elemT, elemOK, st.Range.ValSpan)
+		c.defineLocalChecked(st.Range.Key, keyT, keyOK, st.Range.KeySpan, st.Range.KeySpan)
+		c.defineLocalChecked(st.Range.Value, elemT, elemOK, st.Range.ValSpan, st.Range.ValSpan)
 	}
 	if st.Clause != nil {
-		c.defineLocalChecked(st.Clause.Var, iterT, iterOK, st.Clause.VarSpan)
+		c.defineLocalChecked(st.Clause.Var, iterT, iterOK, st.Clause.VarSpan, st.Clause.VarSpan)
 	}
 	c.loops.Enter()
 	c.checkBlockShared(st.Body)

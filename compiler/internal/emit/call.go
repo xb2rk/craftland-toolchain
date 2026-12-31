@@ -98,9 +98,8 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 		}
 		if callee.Kind == ir.ExprIdent {
 			if ip, ok := callee.Payload.(*ir.IdentPayload); ok {
-				_, isLocal := fc.lookupDecl(ip.Name)
 				_, isField := fc.fields[ip.Name]
-				if isLocal || isField || ip.LocalSlot >= 0 {
+				if isField || ip.LocalSlot >= 0 {
 					op = b.opcode(dialect.OpInvokeFunctionValue, span)
 					if hasCallRef && cp.Mode == sema.CallStart {
 						op = b.opcode(dialect.OpStartFunctionValue, span)
@@ -178,7 +177,7 @@ func (b *builder) declareOutVar(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	if pos == "" {
 		pos = b.posString(e.Span)
 	}
-	fc.declareLocal(p.Name, pos, p.Slot, p.NameSpan)
+	fc.declareChecked(p.Name, p.Slot, p.NameSpan)
 	return wire.VarValueString(pos)
 }
 

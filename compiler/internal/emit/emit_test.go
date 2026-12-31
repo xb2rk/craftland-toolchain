@@ -208,6 +208,9 @@ func TestEmitEnvelopeAndParams(t *testing.T) {
 func TestEmitOutParamDeclPosAnchor(t *testing.T) {
 	intT := intType()
 	read := identE("v", 0, sema.Ref{}, intT, sp(5, 3))
+	// IR contract: lower stamps the out-keyword anchor from
+	// the checker ref (the param Span, sp(3,12)).
+	read.Payload.(*ir.IdentPayload).DeclSpan = sp(3, 12)
 	fn := ir.Func{
 		Name: "F", NameSpan: sp(3, 6), Span: sp(3, 1),
 		Params: []ir.Param{

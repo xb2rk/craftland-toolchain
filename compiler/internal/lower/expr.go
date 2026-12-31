@@ -54,7 +54,13 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 				slot = s
 			}
 		}
-		out.Payload = &ir.IdentPayload{Name: v.Name, LocalSlot: slot}
+		ip := &ir.IdentPayload{Name: v.Name, LocalSlot: slot}
+		if rv.HasRef && rv.Ref.Kind == sema.RefLocal {
+			if pl, ok := rv.Ref.Payload.(*sema.LocalRefPayload); ok {
+				ip.DeclSpan = pl.DeclSpan
+			}
+		}
+		out.Payload = ip
 	case *ast.EntityRefExpr:
 		out.Kind = ir.ExprEntityRef
 	case *ast.MemberExpr:

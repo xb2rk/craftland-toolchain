@@ -291,16 +291,21 @@ func NewTypeNameRef(target SymbolID, span contract.Span) Ref {
 // LocalRefPayload is an identifier bound to a frame local
 // (parameter, var decl, out var, loop binder). The slot number
 // is lower's to assign from its own frame — the checker records
-// resolution, not numbering — so the payload carries no data.
-type LocalRefPayload struct{}
+// resolution, not numbering. DeclSpan is the declaration
+// anchor emit renders as the wire declPos (name token, or the
+// `out` keyword for out params); zero for span-less defines.
+type LocalRefPayload struct {
+	DeclSpan contract.Span
+}
 
 func (*LocalRefPayload) isRefPayload() {}
 
 var _ RefPayload = (*LocalRefPayload)(nil)
 
-// NewLocalRef binds a frame-local identifier.
-func NewLocalRef() Ref {
-	return Ref{Kind: RefLocal, Payload: &LocalRefPayload{}}
+// NewLocalRef binds a frame-local identifier declared at
+// declSpan.
+func NewLocalRef(declSpan contract.Span) Ref {
+	return Ref{Kind: RefLocal, Payload: &LocalRefPayload{DeclSpan: declSpan}}
 }
 
 // SelfFieldRefPayload is a bare field of the enclosing graph

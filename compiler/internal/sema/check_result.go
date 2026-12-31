@@ -32,9 +32,13 @@ type Resolved struct {
 }
 
 // ResolvedParam is one resolved signature parameter.
+// DeclSpan is the wire declPos anchor for locals bound to
+// this parameter: the name token, or the `out` keyword span
+// for out params (stock anchor rule).
 type ResolvedParam struct {
 	Name       string
 	NameSpan   contract.Span
+	DeclSpan   contract.Span
 	Type       TypeHandle
 	HasType    bool
 	Out        bool

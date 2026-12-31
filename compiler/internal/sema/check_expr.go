@@ -350,11 +350,11 @@ func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) CastVal
 func (c *checker) resolveIdentBinding(v *ast.IdentExpr, expected *TypeHandle) binding {
 	name := v.Name
 	if lv, ok := c.lookupLocal(name); ok {
-		c.record(v, Resolved{Ref: NewLocalRef(), HasRef: true, Type: lv.typ, HasType: lv.hasType})
+		c.record(v, Resolved{Ref: NewLocalRef(lv.declSpan), HasRef: true, Type: lv.typ, HasType: lv.hasType})
 		if lv.hasType {
-			return valueBinding(NewLocalRef(), true, lv.typ)
+			return valueBinding(NewLocalRef(lv.declSpan), true, lv.typ)
 		}
-		return binding{Ref: NewLocalRef(), HasRef: true, Value: RuntimeValue(TypeHandle{})}
+		return binding{Ref: NewLocalRef(lv.declSpan), HasRef: true, Value: RuntimeValue(TypeHandle{})}
 	}
 	if c.fields != nil {
 		if fi, ok := c.fields[name]; ok {
@@ -798,7 +798,7 @@ func (c *checker) checkAnonFunc(v *ast.AnonFuncExpr, expected *TypeHandle) TypeH
 	c.scopes = nil
 	c.pushScope()
 	for _, p := range sig.Params {
-		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan)
+		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan, p.DeclSpan)
 	}
 	// bindFunctionBody: anon func async follows signature.
 	c.rets = append(c.rets, retCtx{result: r.Result, hasResult: r.HasResult, async: sig.Async})

@@ -47,7 +47,15 @@ func emitFuncBody(t *testing.T, fn ir.Func, deps emit.Deps, extraFiles ...*ir.Fi
 }
 
 func localIdent(name string, slot int, typ ir.TypeRef, span contract.Span) *ir.Expr {
-	return identE(name, slot, sema.NewLocalRef(), typ, span)
+	return identE(name, slot, sema.NewLocalRef(contract.Span{}), typ, span)
+}
+
+// localIdentDecl is localIdent with the stamped declaration
+// anchor lower copies from the checker ref.
+func localIdentDecl(name string, slot int, typ ir.TypeRef, span, declSpan contract.Span) *ir.Expr {
+	e := localIdent(name, slot, typ, span)
+	e.Payload.(*ir.IdentPayload).DeclSpan = declSpan
+	return e
 }
 
 func retStmt(v *ir.Expr, span contract.Span) *ir.Stmt {
@@ -206,16 +214,16 @@ func TestEmitAssignShapes(t *testing.T) {
 		},
 		Body: &ir.Block{Span: sp(2, 22), Stmts: []*ir.Stmt{
 			{Kind: ir.StmtAssign, Span: sp(3, 3), Payload: &ir.AssignPayload{
-				Op: ir.AssignOpEq, Target: localIdent("x", 0, intT, sp(3, 3)),
+				Op: ir.AssignOpEq, Target: localIdentDecl("x", 0, intT, sp(3, 3), sp(2, 10)),
 				Value: litExpr(dialect.LitInt, "5", intT, sp(3, 8))}},
 			{Kind: ir.StmtAssign, Span: sp(4, 3), Payload: &ir.AssignPayload{
-				Op: ir.AssignOpAdd, Target: localIdent("x", 0, intT, sp(4, 3)),
+				Op: ir.AssignOpAdd, Target: localIdentDecl("x", 0, intT, sp(4, 3), sp(2, 10)),
 				Value: litExpr(dialect.LitInt, "2", intT, sp(4, 8))}},
 			{Kind: ir.StmtAssign, Span: sp(5, 3), Payload: &ir.AssignPayload{
 				Op: ir.AssignOpAdd, Target: localIdent("s", 1, strT, sp(5, 3)),
 				Value: litExpr(dialect.LitString, `"y"`, strT, sp(5, 8))}},
 			{Kind: ir.StmtSelfModify, Span: sp(6, 3), Payload: &ir.SelfModifyPayload{
-				Target: localIdent("x", 0, intT, sp(6, 3)), Inc: true}},
+				Target: localIdentDecl("x", 0, intT, sp(6, 3), sp(2, 10)), Inc: true}},
 		}},
 	}
 	subs, bag := emitFuncBody(t, fn, deps)

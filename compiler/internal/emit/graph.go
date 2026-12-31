@@ -161,7 +161,7 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 		// The recorded declPos uses the same anchor as the
 		// param key: stock SetLocalVarByIndex/GetLocalVar
 		// operands for out params sit on the out keyword.
-		fc.declareLocal(p.Name, pPos, p.Slot, p.NameSpan)
+		fc.declareChecked(p.Name, p.Slot, p.NameSpan)
 		def := wire.NewMsg(wire.MsgFuncDefParam)
 		tid, tidOK := b.storageTypeIDOK(p.Type)
 		if tidOK && tid != 0 {

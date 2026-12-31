@@ -122,10 +122,7 @@ func (b *builder) emitIdentValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p := e.Payload.(*ir.IdentPayload)
 	name := p.Name
 	if p.LocalSlot >= 0 {
-		declPos, ok := fc.lookupDecl(name)
-		if !ok {
-			declPos = ""
-		}
+		declPos := b.posString(p.DeclSpan)
 		m := callerMsg(b.posString(e.Span), dialect.OpGetLocalVarByIndex.CallerName(), b.opcode(dialect.OpGetLocalVarByIndex, e.Span),
 			[]*wire.Msg{wire.VarValueInt(int64(p.LocalSlot)), wire.VarValueString(declPos)}, nil)
 		return funcVal(m)

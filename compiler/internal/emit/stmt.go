@@ -18,17 +18,15 @@ func (b *builder) emitStmts(fc *fnCtx, block *ir.Block) []*wire.Msg {
 	return out
 }
 
-// emitScoped emits statements in a child decl scope with the
-// slot tracker restored afterwards (sibling blocks reuse slot
-// numbering, mirroring lower's frame recycling).
+// emitScoped emits statements with the slot tracker restored
+// afterwards (sibling blocks reuse slot numbering, mirroring
+// lower's frame recycling).
 func (b *builder) emitScoped(fc *fnCtx, stmts []*ir.Stmt) []*wire.Msg {
 	saved := fc.nextSlot
-	fc.pushScope()
 	out := make([]*wire.Msg, 0, len(stmts))
 	for _, s := range stmts {
 		out = append(out, b.emitStmt(fc, s)...)
 	}
-	fc.popScope()
 	fc.nextSlot = saved
 	return out
 }
@@ -138,7 +136,7 @@ func (b *builder) emitVarDecl(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 	if p.Init != nil {
 		init = b.emitValueExpr(fc, p.Init)
 	}
-	fc.declareLocal(p.Name, pos, p.Slot, p.NameSpan)
+	fc.declareChecked(p.Name, p.Slot, p.NameSpan)
 	typeInfo := wire.BoxedInt64Value(0)
 	if tid, ok := b.storageTypeIDOK(slotType); ok {
 		if tid != 0 {
@@ -218,7 +216,7 @@ func (b *builder) emitSwitch(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 	if slot < 0 {
 		slot = fc.nextSlot
 	}
-	fc.declareLocal("$switch", pos, slot, s.Span)
+	fc.declareChecked("$switch", slot, s.Span)
 	typeInfo := wire.BoxedInt64Value(0)
 	if tid, ok := b.storageTypeIDOK(p.Subject.Type); ok && tid != 0 {
 		typeInfo = wire.BoxedInt64Value(tid)
@@ -267,7 +265,6 @@ func (b *builder) emitFor(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 		r := p.Range
 		iter := b.emitValueExpr(fc, r.Collection)
 		saved := fc.nextSlot
-		fc.pushScope()
 		kPos := b.posString(r.KeySpan)
 		if kPos == "" {
 			kPos = b.posString(s.Span)
@@ -277,13 +274,12 @@ func (b *builder) emitFor(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 			vPos = b.posString(s.Span)
 		}
 		if r.Key != "" {
-			fc.declareLocal(r.Key, kPos, r.KeySlot, r.KeySpan)
+			fc.declareChecked(r.Key, r.KeySlot, r.KeySpan)
 		}
 		if r.Value != "" {
-			fc.declareLocal(r.Value, vPos, r.ValueSlot, r.ValSpan)
+			fc.declareChecked(r.Value, r.ValueSlot, r.ValSpan)
 		}
 		body := b.emitStmts(fc, p.Body)
-		fc.popScope()
 		fc.nextSlot = saved
 		return b.statementCallerByOp(s.Span, dialect.OpProcessCtlForRange,
 			[]*wire.Msg{wire.VarValueString(kPos), wire.VarValueString(vPos), iter}, body)
@@ -306,20 +302,17 @@ func (b *builder) emitFor(fc *fnCtx, s *ir.Stmt) *wire.Msg {
 		step = b.emitValueExpr(fc, cl.Step)
 	}
 	saved := fc.nextSlot
-	fc.pushScope()
 	iPos := b.posString(cl.VarSpan)
 	if iPos == "" {
 		iPos = b.posString(s.Span)
 	}
-	fc.declareLocal(cl.Var, iPos, cl.IterSlot, cl.VarSpan)
+	fc.declareChecked(cl.Var, cl.IterSlot, cl.VarSpan)
 	if cl.Step == nil {
 		b.unsupported(s.Span, "numeric-for implicit step needs lower synthesis")
-		fc.popScope()
 		fc.nextSlot = saved
 		return nil
 	}
 	body := b.emitStmts(fc, p.Body)
-	fc.popScope()
 	fc.nextSlot = saved
 	return b.statementCallerByOp(s.Span, dialect.OpProcessCtlForIndex,
 		[]*wire.Msg{wire.VarValueString(iPos), start, end, step}, body)

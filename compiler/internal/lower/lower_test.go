@@ -685,7 +685,7 @@ func TestLowerFailClosed(t *testing.T) {
 	p2 := runPipeline(t, func(res *sema.CheckResult) {
 		for n, rv := range res.ByNode {
 			if lit, isLit := n.(*ast.LiteralExpr); isLit && lit.Kind == ast.LitInt && rv.HasType {
-				rv.Ref = sema.NewLocalRef()
+				rv.Ref = sema.NewLocalRef(contract.Span{})
 				rv.HasRef = true
 				res.ByNode[n] = rv
 				return

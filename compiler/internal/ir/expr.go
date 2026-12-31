@@ -169,6 +169,10 @@ func (*LiteralPayload) isExprPayload() {}
 type IdentPayload struct {
 	Name      string
 	LocalSlot int
+	// DeclSpan is the declaration anchor for RefLocal
+	// idents, stamped by lower from the checker ref; emit
+	// renders it as the wire declPos.
+	DeclSpan contract.Span
 }
 
 func (*IdentPayload) isExprPayload() {}

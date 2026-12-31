@@ -91,7 +91,7 @@ func (b *builder) emitIdentAssign(fc *fnCtx, span contract.Span, target *ir.Expr
 		if !ok {
 			return nil
 		}
-		declPos, _ := fc.lookupDecl(name)
+		declPos := b.posString(p.DeclSpan)
 		return one(b.statementCallerByOp(span, dialect.OpSetLocalVarByIndex,
 			[]*wire.Msg{wire.VarValueInt(int64(p.LocalSlot)), rhs, wire.VarValueInt(mode), wire.VarValueString(declPos)}, nil))
 	}
@@ -375,7 +375,7 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 		init := b.emitValueExpr(fc, e)
 		slot := fc.nextSlot
 		pos := b.posString(span) + ":$modify:" + strconv.Itoa(slot-fc.slotBase)
-		fc.declareLocal("$modify", pos, -1, span)
+		fc.declareChecked("$modify", -1, span)
 		typeInfo := wire.BoxedInt64Value(0)
 		if tid, tok := b.storageTypeIDOK(typ); tok && tid != 0 {
 			typeInfo = wire.BoxedInt64Value(tid)

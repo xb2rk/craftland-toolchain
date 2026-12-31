@@ -239,7 +239,7 @@ func TestEmitCallShapes(t *testing.T) {
 		t.Errorf("builtin name = %q", name)
 	}
 	// Indirect func-value call -> 55 plain, 56 start.
-	calleeIndirect := identE("inc", 0, sema.NewLocalRef(), ft, sp(4, 3))
+	calleeIndirect := identE("inc", 0, sema.NewLocalRef(contract.Span{}), ft, sp(4, 3))
 	v, bag = emitFieldInit(t, mkCall(calleeIndirect, sema.SymbolID{}, false, sema.CallPlain), intT, deps)
 	if bag.HasErrors() {
 		t.Fatalf("indirect diags: %v", bag.Items())
@@ -250,7 +250,7 @@ func TestEmitCallShapes(t *testing.T) {
 	if name := callerOf(t, v).GetString(wire.FuncCaller_Name); name != "Invoke Func()int" {
 		t.Errorf("indirect name = %q", name)
 	}
-	calleeIndirect2 := identE("inc", 0, sema.NewLocalRef(), ft, sp(4, 3))
+	calleeIndirect2 := identE("inc", 0, sema.NewLocalRef(contract.Span{}), ft, sp(4, 3))
 	v, _ = emitFieldInit(t, mkCall(calleeIndirect2, sema.SymbolID{}, false, sema.CallStart), intT, deps)
 	if code := callOp(t, v); code != 56 {
 		t.Errorf("indirect start opcode = %d, want 56", code)
@@ -281,7 +281,7 @@ func TestEmitMemberReads(t *testing.T) {
 		t.Errorf("graphfield params = %+v", params)
 	}
 	// Property instance read via postfix host.
-	subject := identE("subject", 0, sema.NewLocalRef(), scalar(dialect.BuiltinEntity), sp(4, 3))
+	subject := identE("subject", 0, sema.NewLocalRef(contract.Span{}), scalar(dialect.BuiltinEntity), sp(4, 3))
 	postfix := &ir.Expr{
 		Kind: ir.ExprGenericPostfix, Span: sp(4, 3), Type: intT, HasType: true,
 		Payload: &ir.GenericPostfixPayload{Object: subject, Args: []ir.TypeRef{{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Name: "View"}}}},
@@ -319,7 +319,7 @@ func TestEmitMemberReads(t *testing.T) {
 		t.Errorf("static property = %d,%v want 5555", pv, ok)
 	}
 	// Tuple field read via List ABI at slot.
-	base := identE("p", 0, sema.NewLocalRef(), intT, sp(4, 3))
+	base := identE("p", 0, sema.NewLocalRef(contract.Span{}), intT, sp(4, 3))
 	tf := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
 		Ref:     sema.NewTupleFieldRef(viewCompID, "Low", 2),
@@ -340,7 +340,7 @@ func TestEmitMemberReads(t *testing.T) {
 		t.Errorf("tuple slot = %d, want 2", sv)
 	}
 	// Vector axis read.
-	vec := identE("v", 0, sema.NewLocalRef(), scalar(dialect.BuiltinVector3), sp(4, 3))
+	vec := identE("v", 0, sema.NewLocalRef(contract.Span{}), scalar(dialect.BuiltinVector3), sp(4, 3))
 	axis := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), Type: scalar(dialect.BuiltinFloat), HasType: true,
 		Ref:     sema.NewVectorAxisRef(dialect.BuiltinVector3, dialect.VectorAxisX),
@@ -412,7 +412,7 @@ func TestEmitValueKinds(t *testing.T) {
 	intT := intType()
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	// Index read: pos keys on bracket span.
-	base := identE("nums", 0, sema.NewLocalRef(), ir.TypeRef{
+	base := identE("nums", 0, sema.NewLocalRef(contract.Span{}), ir.TypeRef{
 		Class:   ir.TypeGeneric,
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
 	}, sp(4, 3))
@@ -551,7 +551,7 @@ func TestEmitValueKinds(t *testing.T) {
 	vecDyn := &ir.Expr{
 		Kind: ir.ExprVectorLit, Span: sp(4, 3), Type: scalar(dialect.BuiltinVector3), HasType: true,
 		Payload: &ir.VectorPayload{Head: "Vector3", Carrier: dialect.BuiltinVector3, Elems: []*ir.Expr{
-			identE("x", 0, sema.NewLocalRef(), scalar(dialect.BuiltinFloat), sp(4, 12)),
+			identE("x", 0, sema.NewLocalRef(contract.Span{}), scalar(dialect.BuiltinFloat), sp(4, 12)),
 			litExpr(dialect.LitFloat, "2.0", scalar(dialect.BuiltinFloat), sp(4, 17)),
 			litExpr(dialect.LitFloat, "3.0", scalar(dialect.BuiltinFloat), sp(4, 22)),
 		}},
@@ -736,7 +736,10 @@ func TestEmitEntityCallerStampedReturnType(t *testing.T) {
 func TestEmitLocalReadAndOutVar(t *testing.T) {
 	intT := intType()
 	ft := funcTypeOf(nil, &intT)
-	subject := identE("x", 0, sema.NewLocalRef(), intT, sp(3, 12))
+	subject := identE("x", 0, sema.NewLocalRef(contract.Span{}), intT, sp(3, 12))
+	// IR contract: lower stamps the declaration anchor from
+	// the checker ref (here the param name token sp(2,10)).
+	subject.Payload.(*ir.IdentPayload).DeclSpan = sp(2, 10)
 	files := []*ir.File{{
 		Path: "Assets/Main.fcg", Kind: ir.GraphFileKind,
 		Graph: &ir.Graph{

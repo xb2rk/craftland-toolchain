@@ -3,8 +3,9 @@ package sema
 import "craftland/compiler/internal/contract"
 
 type localVar struct {
-	typ     TypeHandle
-	hasType bool
+	typ      TypeHandle
+	hasType  bool
+	declSpan contract.Span
 }
 
 type retCtx struct {
@@ -41,7 +42,7 @@ func (c *checker) defineLocal(name string, typ TypeHandle, hasType bool) {
 // parameter all reject, while a nested block may shadow an
 // outer name freely). The later declaration still wins so
 // checking can continue past the error.
-func (c *checker) defineLocalChecked(name string, typ TypeHandle, hasType bool, span contract.Span) {
+func (c *checker) defineLocalChecked(name string, typ TypeHandle, hasType bool, span, declSpan contract.Span) {
 	if name == "" || len(c.scopes) == 0 {
 		return
 	}
@@ -49,7 +50,7 @@ func (c *checker) defineLocalChecked(name string, typ TypeHandle, hasType bool, 
 	if _, dup := cur[name]; dup {
 		c.diag(RuleSemaDuplicate, span, "duplicate local %s in the same scope", name)
 	}
-	cur[name] = localVar{typ: typ, hasType: hasType}
+	cur[name] = localVar{typ: typ, hasType: hasType, declSpan: declSpan}
 }
 
 // defineOutLocal declares one winning call's `out var` argument.
@@ -77,7 +78,7 @@ func (c *checker) defineOutLocal(name string, typ TypeHandle, hasType bool, span
 		// a same-scope collision (sibling-scope reuse of an
 		// out-var name stays legal).
 	}
-	c.defineLocalChecked(name, typ, hasType, span)
+	c.defineLocalChecked(name, typ, hasType, span, span)
 }
 
 // beginHeader opens a deferral window for out-var declarations
@@ -89,7 +90,7 @@ func (c *checker) beginHeader() { c.deferOut++ }
 // which exposes earlier operands' outputs to later ones
 // (bindOperator's right operand, bindControl's read sequence);
 // the checker mirrors that by committing between operands —
-// see the BinaryExpr case in checkExprValue and the header
+// see the BinaryExpr case in checkExprBinding and the header
 // sequences in checkFor/checkSwitch. Queued declarations stay
 // invisible to the operand that produced them, exactly like
 // the private overlay.
@@ -101,7 +102,7 @@ func (c *checker) commitOutputs() {
 		// Checked define: a queued out-var colliding with a
 		// local (or an earlier committed out-var) in the
 		// scope it lands in rejects (stock probes 2026-12-30).
-		c.defineLocalChecked(decl.Name, decl.Type, decl.Type.Valid(), decl.Span)
+		c.defineLocalChecked(decl.Name, decl.Type, decl.Type.Valid(), decl.Span, decl.Span)
 	}
 }
 

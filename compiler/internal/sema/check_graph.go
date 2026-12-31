@@ -212,7 +212,7 @@ func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
 	c.res.Sigs[fn] = sig
 	c.pushScope()
 	for _, p := range sig.Params {
-		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan)
+		c.defineLocalChecked(p.Name, p.Type, p.HasType, p.NameSpan, p.DeclSpan)
 	}
 	// bindFunctionBody: async context follows function signature.
 	c.rets = append(c.rets, retCtx{result: sig.Result, hasResult: sig.HasResult, async: sig.Async})
@@ -282,7 +282,7 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		if !ok {
 			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown event param type %s", p.Type.Type.Name)
 		}
-		c.defineLocalChecked(p.Name, h, ok, p.NameSpan)
+		c.defineLocalChecked(p.Name, h, ok, p.NameSpan, p.NameSpan)
 	}
 	// bindFunctionBody(listener): event handler body is async context.
 	c.rets = append(c.rets, retCtx{async: true})
@@ -348,6 +348,15 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 	}
 	for _, p := range sig.Params {
 		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, Out: p.Out}
+		// DeclPos anchor: out params sit on the `out`
+		// keyword (the param node's span starts there),
+		// everything else on the name token.
+		rp.DeclSpan = p.NameSpan
+		if p.Out {
+			if sp := p.Span(); sp.Path != "" && sp.StartLine > 0 {
+				rp.DeclSpan = sp
+			}
+		}
 		h, ok := c.resolveType(p.Type)
 		if !ok {
 			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown parameter type %s", p.Type.Type.Name)
