@@ -856,6 +856,32 @@
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph Q {\n  func F() int { return 3 }\n}\nstatic graph P {\n  func Run() int { return 0 }\n}\n",
       "errors": 1
+    },
+    {
+      "id": "fp-two-maps-out-and-plain",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  M1 Map<int, func(n int, out var r int) bool> = {1: F1}\n  M2 Map<int, func(a int) bool> = {1: FA}\n  func F1(n int, out var r int) bool { r = n\n    return true }\n  func FA(a int) bool { return a > 0 }\n  func Run() int { return 0 }\n}\n"
+    },
+    {
+      "id": "fp-two-maps-enum-keys",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  M1 Map<int, func(n int, out var r int) bool> = {Lib.Kind.A: F1}\n  M2 Map<int, func(a int) bool> = {Lib.Kind.B: FA}\n  func F1(n int, out var r int) bool { r = n\n    return true }\n  func FA(a int) bool { return a > 0 }\n  func Run() int { return 0 }\n}\n",
+      "lib": "enum Kind {\n  A\n  B\n}\n"
+    },
+    {
+      "id": "fp-two-maps-out-type-diff",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  M1 Map<int, func(n int, out var r int) bool> = {1: F1}\n  M2 Map<int, func(n int, out var r string) bool> = {1: F2}\n  func F1(n int, out var r int) bool { r = n\n    return true }\n  func F2(n int, out var r string) bool { r = \"x\"\n    return true }\n  func Run() int { return 0 }\n}\n"
+    },
+    {
+      "id": "fp-map-call-through-inline",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  M1 Map<int, func(n int, out var r int) bool> = {1: F1}\n  M2 Map<int, func(a int) bool> = {1: FA}\n  func F1(n int, out var r int) bool { r = n\n    return true }\n  func FA(a int) bool { return a > 0 }\n  func Run() int {\n    var f = M2[1]\n    if f(3) {\n      return 1\n    }\n    return 0\n  }\n}\n"
+    },
+    {
+      "id": "fp-unnamed-param-type",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  M Map<int, func(int, out var int) bool> = {1: F1}\n  func F1(n int, out var r int) bool { r = n\n    return true }\n  func Run() int { return 0 }\n}\n"
     }
   ]
 }
