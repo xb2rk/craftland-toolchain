@@ -45,7 +45,8 @@
       "file": "modules/gif-prepare-trial.js",
       "contexts": ["renderer"],
       "options": {
-        "registryModuleId": 5729
+        "registryModuleId": 5729,
+        "enabled": true
       }
     },
     {

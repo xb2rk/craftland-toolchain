@@ -1111,7 +1111,14 @@ phải dùng một project copy tí hon chuyên dụng.
     selection; `freeze-guard`/`startup-cache` đo 0–0,5% hit nên dormant vô
     thời hạn khi chưa có bằng chứng mới. Bước tiếp đề xuất theo thứ tự:
     (1) cổng hình ảnh cho bề mặt menu dùng GIF rồi mới promote
-    `gif-prepare-trial` bằng `enabled: true` trong manifest; (2) giữ
+    `gif-prepare-trial` bằng `enabled: true` trong manifest — ĐÃ LÀM
+    (2026-12-31): Steal-An-Egg hit+backfill 19/19, bảng Leaderboard (nơi
+    dùng sprite GIF) mở và render bình thường trong gameview, ảảnh
+    `ui-snapshot` trong editor đen do camera NGUI không được chụp nên không
+    dùng làm bằng chứng; DigAPet hit+backfill 2/2 và Run render bình
+    thường. `gif-prepare-trial` đã promote bằng `enabled: true` trong
+    manifest (không cần sentinel), kiểm chứng bằng lượt mở DigAPet sau khi
+    gỡ sentinel: module tự cài và hit/backfill bình thường. (2) giữ
     `combine-timeout-trial` dormant tới khi hang tái hiện ở project khác;
     (3) equivalence harness cho một P1 parallel spec mỗi lần trên bản clone
     DigAPet không-Cache; (4) thiết kế riêng cho llf loop (stateless
