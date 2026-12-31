@@ -333,7 +333,7 @@ func (c *checker) checkIdentLiteral(v *ast.IdentLiteralExpr) CastValue {
 			c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, v.Type.Qualifier != ""), HasRef: true, Type: t, HasType: true})
 			return enumItemCastValue(item, t)
 		}
-		c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.Span(), "enum %s has no member %s", v.Type.Type.Name, v.Name)
+		c.diagEnumMemberMiss(id, v.Type.Type.Name, v.Name, v.Span())
 	}
 	c.recordType(v, t)
 	return RuntimeValue(t)
