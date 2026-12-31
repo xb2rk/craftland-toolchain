@@ -1052,6 +1052,86 @@
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 0 }\n}\n",
       "lib": "import \"./Main.fcg\" as Main\nenum E {\n  A\n}\n",
       "errors": 3
+    },
+    {
+      "id": "call-undef-api-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run(n int) int {\n    return n()\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:11"
+    },
+    {
+      "id": "call-undef-api-local",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int {\n    var f int = 1\n    return f()\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:11"
+    },
+    {
+      "id": "modify-script-func",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func F() int { return 1 }\n  func Run() int {\n    F = 2\n    return 0\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "modify-script-func-builtin",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int {\n    LogInfo = 2\n    return 0\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:4"
+    },
+    {
+      "id": "modify-script-event",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int {\n    Pulse = 2\n    return 0\n  }\n}\n",
+      "lib": "event Pulse(amount int)\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:4"
+    },
+    {
+      "id": "dup-enum-decl",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 0 }\n}\n",
+      "lib": "enum E {\n  A\n}\nenum E {\n  B\n}\n",
+      "errors": 1,
+      "span": "Assets/Lib.fcc:4:5"
+    },
+    {
+      "id": "dup-alias-decl",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(v Lib.A) int { return 0 }\n}\n",
+      "lib": "alias A = int\nalias A = string\n"
+    },
+    {
+      "id": "partial-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 0 }\n}\n",
+      "lib": "partial enum E {\n  A\n  B\n}\n",
+      "errors": 1,
+      "span": "Assets/Lib.fcc:1:13"
+    },
+    {
+      "id": "partial-no-base",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 0 }\n}\n",
+      "lib": "partial component Comp {\n  X int = 0\n}\n",
+      "errors": 1,
+      "span": "Assets/Lib.fcc:1:18"
+    },
+    {
+      "id": "partial-with-base",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 0 }\n}\n",
+      "lib": "component Comp {\n  X int = 0\n}\npartial component Comp {\n  Y int = 0\n}\n"
+    },
+    {
+      "id": "notagraph-comp-field-call",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(e entity) int {\n    return e<Lib.Comp>.X()\n  }\n}\n",
+      "lib": "component Comp {\n  X int = 0\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:23"
     }
   ]
 }

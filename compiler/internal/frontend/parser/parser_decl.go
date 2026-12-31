@@ -279,6 +279,13 @@ func (p *parser) defineComponent() ast.Decl {
 	d := &ast.ComponentDecl{Decorators: decs}
 	if p.atAny(lexer.KwAbstract, lexer.KwPartial) {
 		d.Modifier = p.advance().Text
+		if d.Modifier == "partial" && p.at(lexer.KwEnum) {
+			// `partial enum` parses (stock rejects it
+			// semantically as PartialTypeNotMatch).
+			ed := p.defineEnum().(*ast.EnumDecl)
+			ed.Partial = true
+			return ed
+		}
 	}
 	p.expect(lexer.KwComponent)
 	d.Name = p.domainType()

@@ -58,9 +58,11 @@ var stockCodeByRuleKind = map[stockRuleKindKey]string{
 	{sema.RuleSemaPlatform, sema.DiagKindPlatformClientOnly}: "Error_CallNonServerMetaWithServer",
 	{sema.RuleSemaPlatform, sema.DiagKindPlatformServerOnly}: "Error_CallNonClientMetaWithClient",
 
-	{sema.RuleSemaUnresolvedName, sema.DiagKindUndefinedDomain}:       "Error_IdentifierUndefinedInDomain",
-	{sema.RuleSemaUnresolvedName, sema.DiagKindUnsupportedDynamicRef}: "Error_UnsupportedDynamicRef",
-	{sema.RuleSemaTypeUnknown, sema.DiagKindTupleTypeUndefined}:       "Error_TupleTypeUndefined",
+	{sema.RuleSemaUnresolvedName, sema.DiagKindUndefinedDomain}:           "Error_IdentifierUndefinedInDomain",
+	{sema.RuleSemaUnresolvedName, sema.DiagKindUnsupportedDynamicRef}:     "Error_UnsupportedDynamicRef",
+	{sema.RuleSemaUnresolvedName, sema.DiagKindSymbolIdentifierUndefined}: "Error_SymbolIdentifierUndefined",
+	{sema.RuleSemaEnumDeclInvalid, sema.DiagKindPartialTypeMismatch}:      "Error_PartialTypeNotMatch",
+	{sema.RuleSemaTypeUnknown, sema.DiagKindTupleTypeUndefined}:           "Error_TupleTypeUndefined",
 
 	{sema.RuleSemaOperandInvalid, sema.DiagKindOperandArith}:        "Error_NonNumericForArithmetic",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindOperandVector}:       "Error_UnknownVectorArithmeticType",
@@ -83,6 +85,8 @@ var stockCodeByRuleKind = map[stockRuleKindKey]string{
 	{sema.RuleSemaOperandInvalid, sema.DiagKindTupleFieldMismatch}:  "Error_TupleFieldTypeMismatch",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindQuaternionVar}:       "Error_QuaternionLiteralsWithVariable",
 
+	{sema.RuleSemaAssignMismatch, sema.DiagKindModifyScriptFunc}:  "Error_ModifyScriptFunc",
+	{sema.RuleSemaAssignMismatch, sema.DiagKindModifyScriptEvent}: "Error_ModifyScriptEvent",
 	{sema.RuleSemaAssignMismatch, sema.DiagKindReadonly}:          "Error_Readonly",
 	{sema.RuleSemaAssignMismatch, sema.DiagKindUnsupportedTarget}: "Error_UnknownAssignmentTargetType",
 
@@ -104,6 +108,8 @@ var stockCodeByRuleKind = map[stockRuleKindKey]string{
 
 	{sema.RuleSemaCallNone, sema.DiagKindCallMemberNonstatic}: "Error_CallMemberNotStatic",
 	{sema.RuleSemaCallNone, sema.DiagKindCallArity}:           "Error_ArgsCountMissMatch",
+	{sema.RuleSemaCallNone, sema.DiagKindCallUndefAPI}:        "Error_CallUndefAPI",
+	{sema.RuleSemaCallNone, sema.DiagKindNotAGraph}:           "Error_NotAGraph",
 
 	{sema.RuleSemaImport, sema.DiagKindPackageAliasDuplicate}: "Error_PackageAliasDuplicate",
 	{sema.RuleSemaImport, sema.DiagKindRefFcgInFcc}:           "Error_RefFcgInFcc",

@@ -520,7 +520,62 @@ func assignableTargetShape(e ast.Expr) bool {
 	return false
 }
 
+// isScriptFuncName reports whether name resolves to a
+// callable declaration (own-graph, project/editor header,
+// or imported builtin) rather than a plain value.
+func (c *checker) isScriptFuncName(name string) bool {
+	if c.hasGraph && len(c.reg.graphFuncCandidates(c.graphID, name)) > 0 {
+		return true
+	}
+	for _, origin := range []Origin{OriginProject, OriginEditor} {
+		if res := c.reg.resolve(c.mod, origin, KindFunc, name, origin == OriginEditor); res.Status == LookupFound {
+			return true
+		}
+	}
+	imported := map[Module]bool{}
+	for _, im := range c.reg.ImportsOf(c.mod) {
+		imported[im.Module] = true
+	}
+	for _, e := range c.reg.Entries(KindFunc, name) {
+		mod := e.Symbol.ID.Module
+		if mod.Origin == OriginBuiltin && imported[mod] {
+			return true
+		}
+	}
+	return false
+}
+
+// isScriptEventName reports whether name resolves to an
+// event declaration visible from this module.
+func (c *checker) isScriptEventName(name string) bool {
+	for _, origin := range []Origin{OriginProject, OriginEditor, OriginBuiltin} {
+		if res := c.reg.resolve(c.mod, origin, KindEvent, name, origin == OriginEditor); res.Status == LookupFound {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *checker) checkAssign(st *ast.AssignStmt) {
+	// Assigning to a function or event name is stock's
+	// ModifyScriptFunc/ModifyScriptEvent, diagnosed before
+	// target resolution would report it as a value mismatch
+	// (probes 2026-12-31). Locals/fields shadowing those
+	// names assign normally.
+	if id, isIdent := st.Target.(*ast.IdentExpr); isIdent && !c.isValueIdent(id.Name) {
+		if c.isScriptFuncName(id.Name) {
+			c.diagk(RuleSemaAssignMismatch, DiagKindModifyScriptFunc, id.Span(), "Functions defined by scripts cannot be modified: %s", id.Name)
+			c.checkExpr(st.Value)
+			c.record(st, Resolved{})
+			return
+		}
+		if c.isScriptEventName(id.Name) {
+			c.diagk(RuleSemaAssignMismatch, DiagKindModifyScriptEvent, id.Span(), "Event defined by scripts cannot be modified: %s", id.Name)
+			c.checkExpr(st.Value)
+			c.record(st, Resolved{})
+			return
+		}
+	}
 	tb := c.checkExprBinding(st.Target, nil)
 	targetT := tb.Value.Type
 	if !assignableTargetShape(st.Target) {

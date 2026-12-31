@@ -71,6 +71,12 @@ type checker struct {
 	// render as AnonFunc:line:col.
 	fnName string
 	fnSpan contract.Span
+	// dupDeclNames holds names declared more than once in
+	// the current header file (already diagnosed as
+	// IdentifierRedefinition); their self-name resolution
+	// checks are skipped to avoid cascading TypeUnknown
+	// diagnostics at each duplicate decl.
+	dupDeclNames map[string]bool
 }
 
 // CheckProgram walks already-parsed files once and records a
@@ -205,6 +211,8 @@ const (
 	DiagKindUnknownCompound       contract.DiagKind = "unknown_compound"
 
 	// RuleSemaAssignMismatch shapes.
+	DiagKindModifyScriptFunc  contract.DiagKind = "modify_script_func"
+	DiagKindModifyScriptEvent contract.DiagKind = "modify_script_event"
 	DiagKindReadonly          contract.DiagKind = "readonly"
 	DiagKindUnsupportedTarget contract.DiagKind = "unsupported_target"
 	DiagKindIndexKey          contract.DiagKind = "index_key"
@@ -227,6 +235,8 @@ const (
 	DiagKindCallMemberNonstatic contract.DiagKind = "call_member_nonstatic"
 	DiagKindCallArity           contract.DiagKind = "call_arity"
 	DiagKindCallGeneric         contract.DiagKind = "call_generic"
+	DiagKindCallUndefAPI        contract.DiagKind = "call_undef_api"
+	DiagKindNotAGraph           contract.DiagKind = "not_a_graph"
 
 	// RuleSemaCallMode shapes.
 	DiagKindListenerArity        contract.DiagKind = "listener_arity"
@@ -238,8 +248,10 @@ const (
 	DiagKindFuncDefMissAsync     contract.DiagKind = "func_def_miss_async"
 
 	// RuleSemaUnresolvedName shapes.
-	DiagKindUndefined       contract.DiagKind = "undefined"
-	DiagKindUndefinedDomain contract.DiagKind = "undefined_in_domain"
+	DiagKindUndefined                 contract.DiagKind = "undefined"
+	DiagKindUndefinedDomain           contract.DiagKind = "undefined_in_domain"
+	DiagKindSymbolIdentifierUndefined contract.DiagKind = "symbol_identifier_undefined"
+	DiagKindPartialTypeMismatch       contract.DiagKind = "partial_type_mismatch"
 
 	// RuleSemaPlatform shapes (by stock meaning).
 	DiagKindPlatformClientOnly contract.DiagKind = "platform_client_only"

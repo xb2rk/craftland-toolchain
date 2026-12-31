@@ -17,25 +17,28 @@ against the extension build.
   enum-name blobs, not codes).
 - `lab/oracle/catalog.json` lists 94 codes, all present in the
   binary (catalog is a subset).
-- Candidate `backend/stockdiag.go` maps **51** codes; no mapped
+- Candidate `backend/stockdiag.go` maps **57** codes; no mapped
   code is absent from the binary (no dead mappings). Tuple-field,
-  quaternion-literal, unsupported-dynamic-ref, and package
-  (alias-duplicate/circular/ref-fcg) codes were mapped in the
-  Phase 13 follow-up with stock-probed triggers and spans.
+  quaternion-literal, unsupported-dynamic-ref, package
+  (alias-duplicate/circular/ref-fcg), call-undef-api, not-a-graph,
+  modify-script, symbol-identifier-undefined, and
+  partial-type-mismatch codes were mapped in the Phase 13
+  follow-ups with stock-probed triggers and spans.
 - Unmapped codes fall back to stock in the fcwrap slot by
   design (stockdiag fallback), and render generically in the
   dev CLI. Unmapped real codes by theme (probe-to-map queue):
   alias solve/coexist, UnableDetermine
   local/property type, Unknown arithmetic/comparison/logic/
-  assignment-op/func-caller types, Partial duplicate/type
-  mismatch, SymbolIdentifier duplicate/undefined,
-  DomainPassedAsValue, DotAccessError,
+  assignment-op/func-caller types, PartialDuplicate,
+  SymbolIdentifierDuplicate, DomainPassedAsValue (parse-level
+  parity already; no mapping needed), DotAccessError,
   UserAPIInFCC (project .fcc callable decls —
-  same fork family as nominal define registration),
-  CallUndefAPI/Event, ModifyScriptEvent/Func,
-  BranchStatement* (parser), CompileSyntaxError /
-  PrecompileSyntaxError, InvalidIdentifier, NotAGraph(*),
-  ErrorCodeGraphKeyword* (editor-internal, ignore).
+  same fork family as nominal define registration; deliberate
+  non-implementation, candidate fixtures rely on the shape),
+  CallUndefEvent, BranchStatement* (parser),
+  CompileSyntaxError / PrecompileSyntaxError,
+  InvalidIdentifier, ErrorCodeGraphKeyword*
+  (editor-internal, ignore).
 - `NameSpaceInvoke` warning template exists only in the
   catalog, not in either binary (no emitter in current stock).
 - `SanitizeAgentMarker` (FCCompileEvent.go) only sanitizes a

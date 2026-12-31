@@ -263,8 +263,31 @@ func (c *checker) resolveMemberCallee(m *ast.MemberExpr) binding {
 		}
 		cands = append(cands, cand)
 	}
+	if len(cands) == 0 {
+		// Member resolved to a field, not a func: stock
+		// rejects the call as NotAGraph naming the owner
+		// type (probe 2026-12-31, e<Comp>.Field()).
+		if _, isField := c.reg.fieldFactIn(owner, m.Name); isField {
+			c.diagk(RuleSemaCallNone, DiagKindNotAGraph, m.NameSpan,
+				"Features not yet supported by the compiler:%s, should be a script", c.ownerDisplayName(owner))
+			c.record(m, Resolved{})
+			return binding{Fail: bindNoMember}
+		}
+	}
 	c.recordCalleeMember(m, cands)
 	return binding{Cands: cands}
+}
+
+// ownerDisplayName renders an owner type as stock does in
+// NotAGraph messages: import alias + name when the owner
+// module is imported under an alias, else the bare name.
+func (c *checker) ownerDisplayName(owner SymbolID) string {
+	for _, im := range c.reg.ImportsOf(c.mod) {
+		if im.Module.Path == owner.Module.Path && im.Import != nil && im.Import.Alias != "" {
+			return im.Import.Alias + "." + owner.Name
+		}
+	}
+	return owner.Name
 }
 
 // memberOwnerOf finds the named owner whose members m may call

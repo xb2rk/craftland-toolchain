@@ -2,6 +2,8 @@ package sema
 
 import (
 	"fmt"
+	"path/filepath"
+	"sort"
 	"strings"
 
 	"craftland/compiler/internal/contract"
@@ -74,7 +76,18 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		// graph direct call).
 		if len(cands) == 0 && !pkgAmbiguous && mres.Status != MatchAmbiguous && !gatherDiagged {
 			if id := calleeIdent(callee); id != nil {
-				c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, id.Span(), "unresolved name %s", id.Name)
+				if c.isValueIdent(id.Name) {
+					// The name resolves to a non-callable
+					// value (local/param/field): stock
+					// reports CallUndefAPI naming the
+					// builtin packages that could supply
+					// a function of that name.
+					c.diagk(RuleSemaCallNone, DiagKindCallUndefAPI, id.Span(),
+						"Cannot call undefined built-in API:%s, it is speculated that the package that may need to be imported: %s",
+						id.Name, c.builtinFuncPackages(id.Name))
+				} else {
+					c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, id.Span(), "unresolved name %s", id.Name)
+				}
 				c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 				return RuntimeValue(TypeHandle{})
 			}
@@ -210,6 +223,40 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 
 // calleeIdent unwraps parens (and a generic postfix head) to
 // the identifier naming a zero-candidate callee, or nil.
+// isValueIdent reports whether name resolves to a plain
+// local/param/field value (not a callable declaration).
+func (c *checker) isValueIdent(name string) bool {
+	if _, ok := c.lookupLocal(name); ok {
+		return true
+	}
+	if c.fields != nil {
+		_, isField := c.fields[name]
+		return isField
+	}
+	return false
+}
+
+// builtinFuncPackages renders the Go-slice style list of
+// builtin module files exporting a func of this name
+// ([] when none), for CallUndefAPI diagnostics.
+func (c *checker) builtinFuncPackages(name string) string {
+	seen := map[string]bool{}
+	var pkgs []string
+	for _, e := range c.reg.Entries(KindFunc, name) {
+		mod := e.Symbol.ID.Module
+		if mod.Origin != OriginBuiltin {
+			continue
+		}
+		base := filepath.Base(mod.Path)
+		if !seen[base] {
+			seen[base] = true
+			pkgs = append(pkgs, base)
+		}
+	}
+	sort.Strings(pkgs)
+	return "[" + strings.Join(pkgs, " ") + "]"
+}
+
 // anyAsyncCandidate reports whether any gathered
 // candidate is async (mode-failure classification).
 func anyAsyncCandidate(cands []Candidate) bool {

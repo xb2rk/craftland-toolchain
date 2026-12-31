@@ -56,7 +56,9 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 			c.checkDomainType(p.Type)
 		}
 	case *ast.TupleDecl:
-		c.checkDomainType(h.Name)
+		if !c.dupDeclNames[h.Name.Type.Name] {
+			c.checkDomainType(h.Name)
+		}
 		if dec, bad := hasElementDecorator(h.Decorators); bad {
 			c.diag(RuleSemaUnhandled, dec.Span(), "[element] is only valid on enum declarations")
 		}
@@ -64,7 +66,9 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 			c.checkFieldDecl(&h.Fields[i], false)
 		}
 	case *ast.ComponentDecl:
-		c.checkDomainType(h.Name)
+		if !c.dupDeclNames[h.Name.Type.Name] {
+			c.checkDomainType(h.Name)
+		}
 		if dec, bad := hasElementDecorator(h.Decorators); bad {
 			c.diag(RuleSemaUnhandled, dec.Span(), "[element] is only valid on enum declarations")
 		}
@@ -73,7 +77,7 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 		// (Error_SymbolIdentifierUndefined, probe
 		// 2026-12-30); abstract/concrete bases satisfy it.
 		if h.Modifier == "partial" && !c.componentHasBase(h.Name.Type.Name) {
-			c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, h.Name.Span(), "partial component %s has no base declaration", h.Name.Type.Name)
+			c.diagk(RuleSemaUnresolvedName, DiagKindSymbolIdentifierUndefined, h.Name.Span(), "The identifier is undefined:%s, is the symbol missing?", h.Name.Type.Name)
 		}
 		for _, dec := range h.Decorators {
 			if dec.Kind == ast.DecoratorCombine {
@@ -86,7 +90,12 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 			c.checkFieldDecl(&h.Fields[i], false)
 		}
 	case *ast.EnumDecl:
-		c.checkDomainType(h.Name)
+		if h.Partial {
+			c.diagk(RuleSemaEnumDeclInvalid, DiagKindPartialTypeMismatch, h.Name.Span(), "Partial's target type %s does not match the current type", h.Name.Type.Name)
+		}
+		if !c.dupDeclNames[h.Name.Type.Name] {
+			c.checkDomainType(h.Name)
+		}
 		// Declaration-level decode gate (stock probe
 		// 2026-12-30): members must decode to one
 		// carrier (bare members vote int), and an
@@ -120,12 +129,16 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 	case *ast.AliasDecl:
 		c.checkAliasExpr(h.Type)
 	case *ast.DefineTypeDecl:
-		c.checkDomainType(ast.DomainType{Type: h.Name})
+		if !c.dupDeclNames[h.Name.Name] {
+			c.checkDomainType(ast.DomainType{Type: h.Name})
+		}
 		if h.Domain != nil {
 			c.checkDomainType(*h.Domain)
 		}
 	case *ast.DefineFuncPointDecl:
-		c.checkDomainType(ast.DomainType{Type: h.Name})
+		if !c.dupDeclNames[h.Name.Name] {
+			c.checkDomainType(ast.DomainType{Type: h.Name})
+		}
 		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async, false)
 	case *ast.DeclareGraphDecl:
 		for _, m := range h.Body {

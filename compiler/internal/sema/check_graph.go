@@ -42,8 +42,51 @@ func (c *checker) checkFile(f *ast.File) {
 	if f.Graph != nil {
 		c.checkGraph(f.Graph)
 	}
+	c.checkDuplicateDecls(f)
 	for _, d := range f.HeaderDecls {
 		c.checkHeaderDecl(d)
+	}
+}
+
+// checkDuplicateDecls reports stock's IdentifierRedefinition
+// for two top-level declarations sharing a name in one
+// header file (probes 2026-12-31: duplicate enum/alias
+// decls). Partial/abstract component parts legitimately
+// share a name and are exempt.
+func (c *checker) checkDuplicateDecls(f *ast.File) {
+	seen := map[string]bool{}
+	c.dupDeclNames = map[string]bool{}
+	note := func(name string, span contract.Span) {
+		if name == "" {
+			return
+		}
+		if seen[name] {
+			c.dupDeclNames[name] = true
+			c.diag(RuleSemaDuplicate, span, "Identifier redefinition:%s", name)
+		}
+		seen[name] = true
+	}
+	for _, d := range f.HeaderDecls {
+		switch h := d.(type) {
+		case *ast.EnumDecl:
+			note(h.Name.Type.Name, h.Name.Span())
+		case *ast.AliasDecl:
+			note(h.Name, h.Span())
+		case *ast.DefineTypeDecl:
+			note(h.Name.Name, h.Name.Span())
+		case *ast.ComponentDecl:
+			if h.Modifier == "" {
+				note(h.Name.Type.Name, h.Name.Span())
+			}
+		case *ast.TupleDecl:
+			note(h.Name.Type.Name, h.Name.Span())
+		case *ast.FuncHeaderDecl:
+			note(h.Name, h.NameSpan)
+		case *ast.EventHeaderDecl:
+			note(h.Name, h.Span())
+		case *ast.DefineFuncPointDecl:
+			note(h.Name.Name, h.Name.Span())
+		}
 	}
 }
 
