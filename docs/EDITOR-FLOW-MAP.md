@@ -904,6 +904,33 @@ spawn cho thấy cây Decorations (hàng rào quanh base) còn nguyên. Module g
 dormant mặc định: fallback bỏ đối tượng đã combine theo thiết kế nên chưa
 promote nếu chưa có bundle-diff đầy đủ so với bản EditorApp trả lời đúng. `[obs]`
 
+Hai lượt Run warm tiếp theo trên Steal-An-Egg (cùng combine trial) tách bạch
+chi phí cold với chi phí lặp lại mỗi lần build:
+
+| Span (s)         | Cold#1 | Warm#2 (GIF OFF) | Warm#3 (GIF ON) |
+| ---------------- | ------ | ---------------- | --------------- |
+| `tx:build`       | 229,9  | 110,7            | 46,8            |
+| `visit`          | 86,0   | 18,5 (0 spawn)   | 17,0 (0 spawn)  |
+| `atlas`          | 118,9  | 68,2             | 4,5 (0 spawn)   |
+| `resourceExport` | 208,0  | 88,8             | 24,2            |
+
+- Cold#1 trả platform-variant Android/iOS cho 392 texture (`pacPcklet` await
+  tuần tự từng resource): PVR_etc2 ×392 / 68,4 s + PVR ×392 / 46,5 s. Warm#2
+  không còn spawn nào ở `visit` — đây là chi phí một lần, không phải mỗi lần Run.
+- `atlas` warm#2 vẫn còn 68,2 s: đúng 15 atlas bị viết lại `merged_image.png`
+  và convert lại cả 3 platform (45 lượt PVR, ETC2 chiếm 54,7 s). Cả 15 đều chứa
+  sprite là frame GIF trích cache (`externalSourcePath` = `Cache/Gif/.../frames`);
+  fingerprint gồm mtime nên việc stock trích lại frame mỗi lần mở làm sprite
+  lệch `md5Info` → atlas dirty → rebuild + convert tuần tự theo từng atlas.
+  Warm#3 bật `gif-prepare-trial`: frame không bị viết lại, `atlas` tụt xuống
+  4,5 s với 0 spawn. Tức trial GIF sửa cả đường atlas, không chỉ đường open.
+- Cổng nghiệm thu còn dang dở: inventory `Cache/Gif` giống hệt giữa warm#2 và
+  warm#3, ảnh gameview ở điểm spawn bình thường cả hai lượt, nhưng bundle
+  `FEUserLevelData` không byte-deterministic giữa các lần build stock với nhau
+  (sha khác nhau cả ở hai lượt GIF OFF) nên sha-diff hiện không dùng làm cổng
+  được; bề mặt GIF trong menu cũng chưa được chụp kiểm chứng. Hai module trial
+  giữ dormant mặc định cho tới khi có cổng hình ảnh/bundle đúng nghĩa. `[obs]`
+
 Chưa đo ở các lát này: không `.meta`.
 Ô không-meta **cố ý không** đo trên project thật: xoá `.meta` làm orphan `fileId`
 theo cache (khớp theo path sẽ gán id mới + warn duplicate guid), mất luôn
@@ -987,9 +1014,11 @@ phải dùng một project copy tí hon chuyên dụng.
    ý này (`gif-prepare-trial`, mục 14): ép cổng prepare trong `onImport` khi
    `source.gif` tươi — hit 19/19 trên Steal-An-Egg. Rủi ro còn lại: nhánh prepare
    không tự đóng atlas mới và `info` của nó thiếu `spriteNames`/`SpriteID` khi
-   không có gfile cũ, nên bắt buộc qua cổng bundle-diff + gameview ở mục 13
-   trước khi giữ; cổng gameview hiện bị chặn bởi vụ treo combine của riêng
-   Steal-An-Egg (mục 14), không phải bởi trial; FAB đọc toàn bộ zip
+   không có gfile cũ, nên bắt buộc qua cổng hình ảnh/bundle ở mục 13 trước
+   khi giữ. Đo thật mục 14: trial ON còn kéo `atlas` từ 68,2 s xuống 4,5 s vì
+   frame không bị viết lại nên không còn atlas dirty theo GIF; cổng còn mở là
+   bề mặt menu dùng GIF và thực tế bundle stock vốn không byte-deterministic
+   giữa các lần build; FAB đọc toàn bộ zip
    trước cả cache-check.
    b. Build/Publish: release luôn full-collect `-c` 37–59 s (đường incremental
    chỉ có ở tầng compiler của mình khi slot được dùng); prebuild `visit`
