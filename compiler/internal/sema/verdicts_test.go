@@ -2,6 +2,7 @@ package sema
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -30,6 +31,11 @@ func TestCheckerVerdictFixtures(t *testing.T) {
 		Cases []struct {
 			ID     string `json:"id"`
 			Expect string `json:"expect"`
+			// Span, when set, pins the first error
+			// diagnostic's rendered location
+			// ("Assets/<file>:<line>:<col0>") so anchor
+			// regressions fail here, not in the editor.
+			Span string `json:"span,omitempty"`
 		} `json:"cases"`
 	}
 	if err := json.Unmarshal(raw, &spec); err != nil {
@@ -83,6 +89,21 @@ func TestCheckerVerdictFixtures(t *testing.T) {
 			case "reject":
 				if !res.Diags.HasErrors() {
 					t.Errorf("case %s: want rejection (stock verdict), got clean check", tc.ID)
+				} else if tc.Span != "" {
+					found := false
+					for _, d := range res.Diags.Items() {
+						if d.Severity != contract.SeverityError {
+							continue
+						}
+						got := fmt.Sprintf("%s:%d:%d", d.Span.Path, d.Span.StartLine, d.Span.StartCol-1)
+						if got == tc.Span {
+							found = true
+							break
+						}
+					}
+					if !found {
+						t.Errorf("case %s: want error span %s, got %v", tc.ID, tc.Span, res.Diags.Items())
+					}
 				}
 			case "accept":
 				if res.Diags.HasErrors() {
