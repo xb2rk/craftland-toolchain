@@ -708,6 +708,21 @@ function importObserver(api) {
         bump(agg.phases, "purgeDeletedFiles", ms);
       });
 
+      // SaveProject timing by reason (autoSave/programic/manual/unknown):
+      // separates autosave bursts and Build's pre-build save from _OnBuild,
+      // and exposes stretches caused by the chunked-save setTimeout yields
+      // when the window is unfocused.
+      timed(proto, "SaveProject", "__patchmodImportObserverSaveProject", (self, args, ms, ret) => {
+        const reason = args[0] === undefined || args[0] === null ? "" : String(args[0]);
+        bump(agg.phases, "SaveProject:" + (reason || "unknown"), ms);
+        emit({
+          type: "saveProject",
+          reason,
+          ms: Math.round(ms * 10) / 10,
+          ret: typeof ret === "number" || typeof ret === "string" ? ret : String(ret),
+        });
+      });
+
       // Attribute meta saves to the inner import by snapshotting fs write counts.
       // Wrap the already-timed _importSingle so its handler still runs.
       try {

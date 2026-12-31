@@ -112,6 +112,11 @@ function makeHosts(fsProxy: Record<string, unknown>) {
       new Meta().Save(p);
       return { fileType: p.endsWith(".fbx") ? "FBX" : "TEXTURE" };
     }
+    async SaveProject(reason?: string): Promise<number> {
+      await delay(3);
+      void reason;
+      return 0;
+    }
     loadLibrary(): void {}
     CheckCacheUpToDate(): boolean {
       return true;
@@ -246,6 +251,16 @@ test("import-observer times llf split, imports, meta saves and unity messages", 
   assert.equal(uRes["method"], "RequestCombineMesh");
   assert.ok(Number(uRes["waitMs"]) >= 0, `waitMs=${String(uRes["waitMs"])}`);
   assert.equal(uRes["payloadBytes"], 4);
+  await proj.SaveProject("autoSave");
+  await delay(120);
+  const lines2 = readFileSync(outPath, "utf8")
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as Record<string, unknown>);
+  const saveEv = lines2.find((l) => l["type"] === "saveProject");
+  assert.ok(saveEv, "saveProject event missing");
+  assert.equal(saveEv["reason"], "autoSave");
   const spanEv = lines.find((l) => l["type"] === "span" && l["name"] === "resourceExport");
   assert.ok(spanEv, "WrapSpan timing event missing");
   assert.ok(Number(spanEv["ms"]) >= 10, `span ms=${String(spanEv["ms"])}`);
