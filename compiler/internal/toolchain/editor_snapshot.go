@@ -278,8 +278,7 @@ func (e *EditorSnapshot) Digest() contract.Digest { return e.digest(false) }
 // IDs (GraphRegistrationID has no production caller), and the
 // Res registration suffix rerandomizes per editor module load
 // in stock, so including it would bust semantic identity once
-// per editor session for zero output change (Phase 11.4,
-// docs/PHASE11-IDENTITY.md). Everything else stays strict:
+// per editor session for zero output change. Everything else stays strict:
 // ERes enum IDs reach wire IDs via sema's editor join, and
 // producer-carried collections/values (EResPrefab item sets,
 // UI enum values) are real semantics whose changes must bust.

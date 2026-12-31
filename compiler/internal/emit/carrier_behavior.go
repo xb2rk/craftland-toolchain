@@ -18,9 +18,8 @@ import (
 // literal.go/value.go/assembly.go only look rows up, and
 // archguard (TestCarrierBehaviorSingleOwner) bans direct carrier
 // comparisons outside the tables. Truth sources: stock probes
-// I0P6/I0P7, I4P*, I5P1–I5P15 (docs/PHASE8-CENSUS.md Inc5);
-// divergences recorded there (BigFloat casts panicking in stock,
-// string->object rejected by stock) are kept verbatim here.
+// I0P6/I0P7, I4P*, I5P1–I5P15. Stock divergences preserved verbatim:
+// BigFloat casts panic in stock; string->object is rejected by stock.
 
 // --- zero values ---------------------------------------------------
 

@@ -5,6 +5,11 @@
 file này kèm lý do **trước** khi code lệch (core-rewrite-guard rule 9). Trạng thái từng tính năng nằm
 ở `compiler/FEATURE-MATRIX.json` (máy-kiểm-chứng), không nằm ở đây.
 
+> **Cleanup note (2026-12-31):** phase/audit records (`docs/PHASE*.md`, dated drift and
+> responsibility audits) and the former `archived/` tree were removed from `main` after
+> the `v1.0.0` tag and are preserved there. References below to those paths point at
+> that snapshot, not at the current tree.
+
 ## Vì sao big-bang lần này (bằng chứng)
 
 - V1 hoàn thiện nhất về ngữ nghĩa nhưng `bind` trộn bind+lower+facts (35 file / 6.333 LOC), thứ tự

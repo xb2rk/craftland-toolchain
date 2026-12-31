@@ -8,7 +8,7 @@ import "craftland/compiler/internal/frontend/ast"
 // extend builtin mains; split parts merge within an origin at
 // Build), so member, platform, and [combine]-base lookups union
 // over all of them. This is the single owner of that cross-origin
-// union rule (Pattern A, PHASE7-8-DEBT.md).
+// union rule.
 func (r *Registry) ComponentEntries(name string) []Symbol {
 	var out []Symbol
 	for _, idx := range r.entries[declKey{KindComponent, name}] {
