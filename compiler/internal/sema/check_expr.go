@@ -83,6 +83,32 @@ func (c *checker) typeName(h TypeHandle) string {
 	return c.typeNameOf(RuntimeValue(h))
 }
 
+// warnIncomparable reports stock's compare warning for
+// equality between types neither of which assigns to the
+// other (probe 2026-12-31: List<int> != bool warns at the
+// operator; int == float and int == string stay silent
+// because a numeric pair / the string rule makes one side
+// assignable). Equality itself still typechecks — stock
+// accepts the comparison and warns.
+func (c *checker) warnIncomparable(v *ast.BinaryExpr, lv, rv CastValue) {
+	if !lv.Type.Valid() || !rv.Type.Valid() {
+		return
+	}
+	if lv.Form.Kind == FormNil || rv.Form.Kind == FormNil {
+		return
+	}
+	if c.reg.typeFits(lv.Type, rv.Type, false) || c.reg.typeFits(rv.Type, lv.Type, false) {
+		return
+	}
+	span := v.OpSpan
+	if span.StartLine == 0 {
+		span = v.Span()
+	}
+	c.bag.Warningf(RuleSemaOperandInvalid, contract.PhaseSema, span,
+		"Cannot compare %s with %s. Ensure one type can be assigned to the other",
+		c.typeNameOf(lv), c.typeNameOf(rv))
+}
+
 // humanConstruct renders an AST node kind for diagnostics
 // ("*ast.IfStmt" -> "if statement") instead of leaking Go
 // type names into user-facing messages.
@@ -165,6 +191,9 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 			c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), span, "binary operands invalid: %s ('%s' on %s and %s)", verdict.Fail, binaryOpText(v.Op), c.typeNameOf(lv), c.typeNameOf(rv))
 			c.recordType(v, TypeHandle{})
 			return valBinding(RuntimeValue(TypeHandle{}))
+		}
+		if v.Op == ast.OpEq || v.Op == ast.OpNeq {
+			c.warnIncomparable(v, lv, rv)
 		}
 		c.recordType(v, verdict.Result)
 		return valBinding(RuntimeValue(verdict.Result))

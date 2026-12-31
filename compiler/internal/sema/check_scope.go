@@ -1,6 +1,10 @@
 package sema
 
-import "craftland/compiler/internal/contract"
+import (
+	"fmt"
+
+	"craftland/compiler/internal/contract"
+)
 
 type localVar struct {
 	typ      TypeHandle
@@ -49,8 +53,45 @@ func (c *checker) defineLocalChecked(name string, typ TypeHandle, hasType bool, 
 	cur := c.scopes[len(c.scopes)-1]
 	if _, dup := cur[name]; dup {
 		c.diag(RuleSemaDuplicate, span, "duplicate local %s in the same scope", name)
+	} else {
+		c.warnLocalShadow(name, typ, span)
 	}
 	cur[name] = localVar{typ: typ, hasType: hasType, declSpan: declSpan}
+}
+
+// warnLocalShadow reports stock's shadow warning when a
+// declaration in a nested scope reuses a name an outer
+// local scope already declared (probes 2026-12-31: nested
+// block shadowing an outer local or a parameter warns;
+// shadowing a graph field does not — fields are not local
+// scopes; same-scope collisions are the duplicate error
+// above, not this warning). The message carries both
+// declaration sites in stock's bracket form; the
+// diagnostic span is the inner name, which the renderer
+// appends as the trailing location line.
+func (c *checker) warnLocalShadow(name string, typ TypeHandle, span contract.Span) {
+	for i := len(c.scopes) - 2; i >= 0; i-- {
+		outer, ok := c.scopes[i][name]
+		if !ok {
+			continue
+		}
+		outerSpan := outer.declSpan
+		if outerSpan.StartLine == 0 {
+			outerSpan = span
+		}
+		c.bag.Warningf(RuleSemaDuplicate, contract.PhaseSema, span,
+			"The variable has a shadow, please confirm whether it meets expectations:\n\t[%s %s %s]\n\t[%s %s %s]",
+			name, c.typeName(outer.typ), shadowSpanText(outerSpan),
+			name, c.typeName(typ), shadowSpanText(span))
+		return
+	}
+}
+
+// shadowSpanText renders path:line:col0 for warning
+// messages (the backend renderer relativizes the trailing
+// location line; bracket sites keep the stored path).
+func shadowSpanText(s contract.Span) string {
+	return fmt.Sprintf("%s:%d:%d", s.Path, s.StartLine, s.StartCol-1)
 }
 
 // defineOutLocal declares one winning call's `out var` argument.
