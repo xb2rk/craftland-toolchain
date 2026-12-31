@@ -4471,6 +4471,27 @@
       "lib": "enum E {\n  A\n}\n",
       "errors": 1,
       "span": "Assets/Main.fcg:4:35"
+    },
+    {
+      "id": "unknown-comp-accessor-decl",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run(e entity) int {\n    var x int = e<NopeComp>.X\n    return x\n  }\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:4:18"
+    },
+    {
+      "id": "unknown-comp-accessor-twice",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run(e entity) int {\n    var a int = e<NopeComp>.X\n    var b int = e<NopeComp>.X\n    return a + b\n  }\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:4:18"
+    },
+    {
+      "id": "unknown-comp-accessor-return",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run(e entity) int { return e<NopeComp>.X }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:36"
     }
   ]
 }

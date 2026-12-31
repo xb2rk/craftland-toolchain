@@ -20,17 +20,38 @@ func (c *checker) resolvePostfixArg(a ast.DomainType) (TypeHandle, bool) {
 	return c.resolveType(a)
 }
 
+// qualifiedTypeName renders a domain type's qualified
+// name for unresolved diagnostics (Lib.NopeComp form).
+func qualifiedTypeName(a ast.DomainType) string {
+	if a.Qualifier != "" {
+		return a.Qualifier + "." + a.Type.Name
+	}
+	return a.Type.Name
+}
+
 func (c *checker) checkGenericPostfix(v *ast.GenericPostfixExpr) TypeHandle {
 	objT := c.checkExpr(v.Object)
 	var argTypes []TypeHandle
+	argFailed := false
 	for _, a := range v.Args {
 		h, ok := c.resolvePostfixArg(a)
 		if !ok {
-			c.diag(RuleSemaTypeUnknown, a.Span(), "unknown generic argument type")
+			// Unknown angle type: stock reports one
+			// IdentifierUndefined per function through
+			// the unresolved gate, and the postfix
+			// value stays invalid (member access and
+			// decl-init then cascade silently as Nil;
+			// probes 2026-12-31 u5a-u5h).
+			c.diagUnresolvedName(qualifiedTypeName(a), a.Span())
+			argFailed = true
 			argTypes = append(argTypes, TypeHandle{})
 		} else {
 			argTypes = append(argTypes, h)
 		}
+	}
+	if argFailed {
+		c.recordType(v, TypeHandle{})
+		return TypeHandle{}
 	}
 	// entity<T> retarget: bare entity or entity<U> receiver
 	// with one argument denotes entity<T>.

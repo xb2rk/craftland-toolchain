@@ -21,7 +21,7 @@ func (c *checker) resolveCalleeBinding(callee ast.Expr) binding {
 		c.checkExpr(cal.Object)
 		for _, a := range cal.Args {
 			if _, ok := c.resolveType(a); !ok {
-				c.diag(RuleSemaTypeUnknown, a.Span(), "unknown generic argument type")
+				c.diagUnresolvedName(qualifiedTypeName(a), a.Span())
 			}
 		}
 		if id, ok := cal.Object.(*ast.IdentExpr); ok {
