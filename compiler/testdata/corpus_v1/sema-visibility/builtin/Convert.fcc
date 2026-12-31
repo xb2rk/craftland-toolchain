@@ -1,2 +1,3 @@
 func ToString(target object) string
 func NumToString(value Number, style string) string
+func StringToInt(target string, out var result int, out var isSuccess bool)

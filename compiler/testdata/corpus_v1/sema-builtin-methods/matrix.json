@@ -721,6 +721,24 @@
    "lib": null,
    "libfg": null,
    "expect": "accept"
+  },
+  {
+   "id": "bi-method-style-string",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() string {\n    var s string = \"x\"\n    return s.ToUpper()\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject",
+   "errors": 1,
+   "span": "Assets/Main.fcg:10:13"
+  },
+  {
+   "id": "bi-method-on-int",
+   "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as List\nimport \"Map.fcc\" as Map\nimport \"Strings.fcc\" as Strings\n\n[platform_server]\ngraph Main {\n  func F() string {\n    var n int = 1\n    return n.ToString()\n  }\n}\n",
+   "lib": null,
+   "libfg": null,
+   "expect": "reject",
+   "errors": 1,
+   "span": "Assets/Main.fcg:10:13"
   }
  ]
 }

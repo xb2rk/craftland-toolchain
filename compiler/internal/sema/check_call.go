@@ -88,6 +88,17 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		kind := DiagKindCallGeneric
 		name := calleeName(callee)
 		msg := fmt.Sprintf("call to %s does not bind", name)
+		// Anchor policy (stock probes): argument-fit
+		// failures anchor at the offending argument;
+		// method-style calls on a value anchor at the
+		// member name; every other bind failure anchors
+		// at the call head (node span).
+		diagSpan := node.Span()
+		if m, isMember := callee.(*ast.MemberExpr); isMember {
+			if _, isLib := c.memberCallLibrary(m); !isLib && m.NameSpan.StartLine > 0 {
+				diagSpan = m.NameSpan
+			}
+		}
 		switch {
 		case len(cands) == 0 && gatherDiagged:
 			// The head diagnostic already says it; record
@@ -118,9 +129,12 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 					actual = "out var " + callArgs[idx].OutName
 				}
 				msg = fmt.Sprintf("call to %s does not bind: argument %d does not fit (expected %s, actual %s)", name, idx+1, c.typeName(param), actual)
+				if idx < len(args) && args[idx].Span().StartLine > 0 {
+					diagSpan = args[idx].Span()
+				}
 			}
 		}
-		c.diagk(rule, kind, node.Span(), "%s", msg)
+		c.diagk(rule, kind, diagSpan, "%s", msg)
 		c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 		return RuntimeValue(TypeHandle{})
 	}

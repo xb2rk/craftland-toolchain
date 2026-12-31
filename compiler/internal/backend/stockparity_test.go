@@ -61,6 +61,7 @@ const (
 	divExit2         = "stock exits 2 with no recorded codes or spans"
 	divSiblingDefine = "sibling define resolution cascade differs"
 	divCascadeCode   = "stock cascades assignment-mismatch beside a differently classified operator error; candidate reports its own operator error only"
+	divCodeOnly      = "same span as stock, but the stock code differs from the candidate presentation"
 	divStockAccepts  = "stock accepts; candidate rejects (accept-side gap)"
 )
 
@@ -82,7 +83,7 @@ var stockParityDivergences = map[string]string{
 	"v1invalid_invalid-enum-assembly":        divExit2,
 	"v1invalid_invalid-event-conflict":       divInvalidCorpus,
 	"v1invalid_invalid-type-projection":      divInvalidCorpus,
-	"v1carrier_AliasSibling":                 divSpanAnchor,
+	"v1carrier_AliasSibling":                 divCodeOnly,
 	"v1carrier_CastWidth":                    divEditorEnum,
 	"v1carrier_ReturnMissing":                divSpanAnchor,
 	"v1carrier_ReturnUndeclared":             divSpanAnchor,
@@ -294,15 +295,18 @@ func assertDivergenceStillPresent(t *testing.T, name, reason string, panicVal an
 		}
 	case divSpanAnchor:
 		// The anchor (span) is the claimed difference;
-		// codes may differ alongside it (AliasSibling
-		// also lacks a presentation mapping), so the
-		// sharp check is: rejected and spans differ.
+		// codes may differ alongside it, so the sharp
+		// check is: rejected and spans differ.
 		if !rejected || sameStringSet(spans, wantSpans) {
 			t.Fatalf("divergence %s reclassified: entry claims a span difference, got rejected=%v codes=%v spans=%v; update the entry", name, rejected, sortedKeys(codes), sortedKeys(spans))
 		}
 	case divCascadeCode:
 		if !rejected || !setSubsetOf(spans, wantSpans) || sameStringSet(codes, wantCodes) {
 			t.Fatalf("divergence %s reclassified: entry claims a cascade beside a different operator code, got rejected=%v codes=%v spans=%v; update the entry", name, rejected, sortedKeys(codes), sortedKeys(spans))
+		}
+	case divCodeOnly:
+		if !rejected || !sameStringSet(spans, wantSpans) || sameStringSet(codes, wantCodes) {
+			t.Fatalf("divergence %s reclassified: entry claims a code-only difference, got rejected=%v codes=%v spans=%v; update the entry", name, rejected, sortedKeys(codes), sortedKeys(spans))
 		}
 	case divStockAccepts:
 		if !rejected || panicVal != nil {
