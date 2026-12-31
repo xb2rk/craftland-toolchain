@@ -653,11 +653,32 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool, allowDefaults 
 			// Stock anchors unknown parameter types at
 			// the parameter name, not the type token
 			// (probes 2026-12-31: I0P1 Graph 4:12).
+			// Generic arguments report first (arg-token
+			// diag paired with the whole-type diag), and
+			// the first bad parameter aborts the rest of
+			// the signature (probe f5: second bad param
+			// stays silent in stock).
+			c.diagGenericArgFailures(p.Type)
 			span := p.NameSpan
 			if span.StartLine == 0 {
 				span = p.Type.Span()
 			}
 			c.diag(RuleSemaTypeUnknown, span, "unknown parameter type %s", p.Type.Type.Name)
+			// A signature resolution failure aborts the
+			// function body like an unresolved name
+			// (stock u5f: body member diags stay silent).
+			c.unresolvedSeen = true
+			out.Params = append(out.Params, rp)
+			// The result type still resolves silently so
+			// the body keeps its return context (stock
+			// aborts the remaining signature diags, not
+			// the result shape).
+			if sig.Result != nil {
+				if h, ok := c.resolveType(*sig.Result); ok {
+					out.Result, out.HasResult = h, true
+				}
+			}
+			return out
 		} else {
 			rp.Type, rp.HasType = h, true
 		}
@@ -697,7 +718,13 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool, allowDefaults 
 	if sig.Result != nil {
 		h, ok := c.resolveType(*sig.Result)
 		if !ok {
+			c.diagGenericArgFailures(*sig.Result)
 			c.diag(RuleSemaTypeUnknown, sig.Result.Span(), "unknown result type %s", sig.Result.Type.Name)
+			c.unresolvedSeen = true
+			// A declared-but-unresolvable result type
+			// still gives the body a value-return context
+			// (stock f3: no void-return diag follows).
+			out.HasResult = true
 		} else {
 			out.Result, out.HasResult = h, true
 		}

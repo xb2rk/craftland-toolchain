@@ -4492,6 +4492,20 @@
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run(e entity) int { return e<NopeComp>.X }\n}\n",
       "errors": 1,
       "span": "Assets/Main.fcg:3:36"
+    },
+    {
+      "id": "param-type-unknown-generic",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run(e entity<NopeComp>) int { return e.X }\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:3:20"
+    },
+    {
+      "id": "var-generic-unable-determine",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int {\n    var e entity<NopeComp>\n    return 0\n  }\n}\n",
+      "errors": 3,
+      "span": "Assets/Main.fcg:4:17"
     }
   ]
 }

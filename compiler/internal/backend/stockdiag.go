@@ -64,6 +64,7 @@ var stockCodeByRuleKind = map[stockRuleKindKey]string{
 	{sema.RuleSemaUnresolvedName, sema.DiagKindNotAGraphOrComponent}:      "Error_NotAGraphOrComponent",
 	{sema.RuleSemaEnumDeclInvalid, sema.DiagKindPartialTypeMismatch}:      "Error_PartialTypeNotMatch",
 	{sema.RuleSemaTypeUnknown, sema.DiagKindTupleTypeUndefined}:           "Error_TupleTypeUndefined",
+	{sema.RuleSemaTypeUnknown, sema.DiagKindUnableDetermineLocal}:         "Error_UnableDetermineLocalVarType",
 
 	{sema.RuleSemaOperandInvalid, sema.DiagKindOperandArith}:        "Error_NonNumericForArithmetic",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindOperandVector}:       "Error_UnknownVectorArithmeticType",

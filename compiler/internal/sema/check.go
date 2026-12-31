@@ -231,8 +231,13 @@ const (
 	DiagKindTupleFieldUndefined contract.DiagKind = "tuple_field_undefined"
 	DiagKindTupleFieldMismatch  contract.DiagKind = "tuple_field_type_mismatch"
 	DiagKindTupleTypeUndefined  contract.DiagKind = "tuple_type_undefined"
-	DiagKindComponentAccess     contract.DiagKind = "component_accessor"
-	DiagKindFieldSelfInit       contract.DiagKind = "field_self_init"
+	// DiagKindUnableDetermineLocal: a local var whose
+	// declared type fails to resolve and which has no
+	// initializer to infer from (stock
+	// Error_UnableDetermineLocalVarType at the var name).
+	DiagKindUnableDetermineLocal contract.DiagKind = "unable_determine_local"
+	DiagKindComponentAccess      contract.DiagKind = "component_accessor"
+	DiagKindFieldSelfInit        contract.DiagKind = "field_self_init"
 	// DiagKindPropInitNotConst: field initializer is a
 	// qualified cross-graph field reference (stock
 	// Error_PropInitNotConst; own-graph bare refs are legal).

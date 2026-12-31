@@ -42,6 +42,23 @@ func (c *checker) checkDomainType(dt ast.DomainType) {
 	}
 }
 
+// diagGenericArgFailures emits one TypeUnknown diag per
+// unresolvable top-level generic argument of dt. In type
+// positions stock pairs the arg-token diag with the
+// whole-type diag (each pass; the Bag dedupes stock's
+// second pass here, so the distinct set emits once —
+// probes 2026-12-31 u5f/f1/f3).
+func (c *checker) diagGenericArgFailures(dt ast.DomainType) {
+	if dt.Type.Kind != ast.TypeGeneric {
+		return
+	}
+	for _, a := range dt.Type.Args {
+		if _, ok := c.resolveType(a); !ok {
+			c.diag(RuleSemaTypeUnknown, a.Span(), "unknown generic argument type %s", qualifiedTypeName(a))
+		}
+	}
+}
+
 func (c *checker) checkAliasExpr(e ast.AliasExpr) {
 	switch a := e.(type) {
 	case *ast.AliasTypeExpr:

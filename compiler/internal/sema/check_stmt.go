@@ -419,7 +419,17 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	if decl.Type != nil {
 		h, ok := c.resolveType(*decl.Type)
 		if !ok {
+			c.diagGenericArgFailures(*decl.Type)
 			c.diag(RuleSemaTypeUnknown, decl.Type.Span(), "unknown variable type %s", decl.Type.Type.Name)
+			// No initializer to infer from either: a
+			// failed GENERIC declared type leaves the
+			// variable type undeterminable (stock
+			// Error_UnableDetermineLocalVarType at the
+			// var name, probe 2026-12-31 f4; bare unknown
+			// types keep only the TypeUndefined diag).
+			if decl.Init == nil && decl.Type.Type.Kind == ast.TypeGeneric {
+				c.diagk(RuleSemaTypeUnknown, DiagKindUnableDetermineLocal, decl.NameSpan, "cannot determine type for variable '%s'", decl.Name)
+			}
 		} else {
 			declared, hasDeclared = h, true
 		}
