@@ -31,7 +31,6 @@ const PORTED = [
   "trial-editorgen-timing",
   "trial-lifecycle-timing",
   "io-fab-cache-skip",
-  "io-prepare-persist",
   "io-import-prepass",
   "io-llf-parallel-validate",
   "io-fab-prepare",

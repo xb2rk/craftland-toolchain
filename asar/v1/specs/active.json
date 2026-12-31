@@ -27,7 +27,6 @@
     "publish-route",
     "io-load-yields",
     "io-fab-cache-skip",
-    "io-prepare-persist",
     "io-purge-fast"
   ]
 }
