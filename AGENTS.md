@@ -94,6 +94,9 @@ Session chỉ orchestrate. Các package ngoài lõi (đều qua seam có chủ s
   `Source` của row chỉ giữ anchor + phạm vi land/hoãn ngắn; lý do dài nằm ở engram/commit message —
   cấm nhân bản văn xuôi của engram vào matrix (nguồn của drift, audit SoT 2026-12-29).
 - **OB56/GRAMMAR-first**: đọc GRAMMAR/authority trước khi code rule; stock/oracle dùng để pin/confirm.
+- **Commit chỉ mang author là người dùng**: cấm trailer `Co-authored-by` của AI (Claude/Copilot/…)
+  trong message; hook `scripts/hooks/commit-msg` (cài bằng `git config core.hooksPath scripts/hooks`)
+  strip các trailer này — không bypass bằng `--no-verify` cho message.
 
 ## Luật test / evidence
 

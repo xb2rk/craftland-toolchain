@@ -1,0 +1,11 @@
+#!/bin/sh
+# Strip AI co-author trailers from commit messages.
+# WHY: agents (Claude Code, Copilot, ...) append "Co-authored-by: <AI>" lines
+# on their own; this repo's history is authored solely by the human owner
+# (see AGENTS.md). A prompt instruction is not enforcement — this hook is.
+# Install: git config core.hooksPath scripts/hooks
+msg_file="$1"
+[ -f "$msg_file" ] || exit 0
+grep -viE 'co-authored-by:.*(claude|anthropic|copilot|openai|gpt)|generated with.*claude' "$msg_file" > "$msg_file.strip" || true
+mv "$msg_file.strip" "$msg_file"
+exit 0

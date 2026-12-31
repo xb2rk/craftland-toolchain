@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "appAsar": {
     "sha256": "217919f56b484538cdf0c72135431015d625240e373bbe89534bead9395e4e12",
-    "source": "Craftland Studio stock resources/app.asar (1.20.4830487, frozen at evidence/v2/stock/app-217919f5.asar)",
+    "source": "Craftland Studio stock resources/app.asar (1.20.4830487); stock nam ngoai Git (CRAFTLAND_STOCK_ASAR hoac ban cai Studio local), chi pin sha256 tai day",
     "note": "Trusted stock backup identity. Auto-backup/restore is allowed only when file hash matches this value. Re-pinned 2026-12-30 after the 1.20.4830487 studio update wiped the previous backup/pin (32d0f0d4, 1.20.4825069, retained as frozen baseline 'new')."
   }
 }
