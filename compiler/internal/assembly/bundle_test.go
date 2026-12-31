@@ -15,8 +15,7 @@ import (
 )
 
 // TestMaterializeGuards pins duplicate-name and fail-closed
-// behavior of bundle materialization (V3 bundle.go guards +
-// V1 files.go validation order).
+// behavior of bundle materialization.
 func TestMaterializeGuards(t *testing.T) {
 	ed := asmEditor()
 	graph := emit.EmittedGraph{Path: "Assets/Main.fcg", Msg: wire.NewMsg(wire.MsgGraph)}
@@ -42,7 +41,7 @@ func TestMaterializeGuards(t *testing.T) {
 		t.Errorf("unresolved diags must fail closed, got %v files", len(bundle.Files))
 	}
 
-	// Empty graph inventory fails closed (V1 files.go).
+	// Empty graph inventory fails closed.
 	bundle, bag = assembly.Materialize(assembly.BundleInput{Manifest: manifest, Editor: ed}, nil)
 	if !bag.HasErrors() || len(bundle.Files) != 0 {
 		t.Errorf("empty inventory must fail closed")
@@ -66,7 +65,7 @@ func TestMaterializeGuards(t *testing.T) {
 		t.Errorf("manifest file missing: %v", bundle.Names())
 	}
 	// Stock manifests end at "}" with no trailing newline
-	// (18/18 stock-oracle outputs, Phase 6 probe).
+	// (18/18 stock-oracle outputs).
 	if data := bundle.Files[assembly.ScriptManifestFileName]; len(data) == 0 || data[len(data)-1] == '\n' {
 		t.Errorf("manifest must not end with newline, tail = %q", data[max(0, len(data)-8):])
 	}
@@ -79,9 +78,9 @@ func TestMaterializeGuards(t *testing.T) {
 }
 
 // TestMaterializeNilManifestAndNilMsg pins the optional edges:
-// a nil Manifest materializes no manifest file (V3 graph-only
-// mode equivalent), and a nil graph Msg encodes empty instead
-// of panicking (producers diagnose upstream).
+// a nil Manifest materializes no manifest file, and a nil
+// graph Msg encodes empty instead of panicking (producers
+// diagnose upstream).
 func TestMaterializeNilManifestAndNilMsg(t *testing.T) {
 	ed := asmEditor()
 	bundle, bag := assembly.Materialize(assembly.BundleInput{
@@ -152,8 +151,8 @@ func TestBuildManifestHeaderRows(t *testing.T) {
 	}
 }
 
-// TestWriteBundleAtomicSwap pins the V3 session atomic write:
-// staged temp + swap + unique backup; a second write replaces
+// TestWriteBundleAtomicSwap pins the atomic write: staged
+// temp + swap + unique backup; a second write replaces
 // the whole tree (stale files disappear), and hostile names are
 // refused before touching disk.
 func TestWriteBundleAtomicSwap(t *testing.T) {
@@ -189,7 +188,7 @@ func TestWriteBundleAtomicSwap(t *testing.T) {
 	}
 
 	// A pre-existing fixed ".old" sibling is never touched: the
-	// backup name is unique per write (V3 sentinel case).
+	// backup name is unique per write (sentinel case).
 	sentinelParent := t.TempDir()
 	out3 := filepath.Join(sentinelParent, "out")
 	sentinel := filepath.Join(sentinelParent, "out.old", "keep.txt")
@@ -219,8 +218,8 @@ func TestWriteBundleAtomicSwap(t *testing.T) {
 	}
 }
 
-// TestBundleEndToEndCase3 drives the whole Phase 5 chain on the
-// checker fixture: check -> lower -> emit graphs+assemblies ->
+// TestBundleEndToEndCase3 drives the whole pipeline chain on
+// the checker fixture: check -> lower -> emit graphs+assemblies ->
 // generics binding -> dependency index -> manifest rows ->
 // materialize -> atomic write. The manifest must carry Main's
 // row (View property + Mood enum) keyed by its editor BlobID.
@@ -236,7 +235,7 @@ func TestBundleEndToEndCase3(t *testing.T) {
 	graphRes := emit.EmitGraphs(p.files, deps, 0)
 	// Hermetic emit of the checker fixture carries known gaps
 	// (anon func in a non-static graph, the undeclared Pulse
-	// listener event) — the Phase 5 chain under test is
+	// listener event) — the chain under test is
 	// facts/index/manifest/bundle, not graph emit completeness,
 	// so graph diags are logged, not gated here.
 	if graphRes.Diags.HasErrors() {
@@ -252,7 +251,7 @@ func TestBundleEndToEndCase3(t *testing.T) {
 
 	// Generics binding over emitted assemblies (text from the
 	// frozen allocator + registry type names + dialect pins,
-	// the session-built base table V1 took from BuiltinSymbol).
+	// the session-built base table).
 	// Erased families are filled by the binder itself.
 	tables := assembly.BuildSymbolTables(p.reg, p.al)
 	text := assembly.BindingNames(tables.ByNumber)

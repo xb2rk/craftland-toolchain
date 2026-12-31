@@ -14,8 +14,7 @@ import (
 // BindAssemblyGenerics validates the generic declarations
 // (UgcType declare=dialect.AssemblyGenericDeclare) carried by
 // emitted assemblies and binds each generic ID to its canonical
-// name (List<int>, Map<int,float>, ...), porting V1
-// emit/tuple.go BindAssemblyGenerics validation semantics:
+// name (List<int>, Map<int,float>, ...). Validation semantics:
 //
 //   - conflicting declarations for one ID (different encodings)
 //     fail;
@@ -25,11 +24,11 @@ import (
 //   - List declarations must not carry a second argument;
 //   - unknown family tags fail.
 //
-// The V1 original also mutated bind.Bindings via BindKey so
-// later operand naming could resolve generic keys to IDs. This
-// port is pure (matching the frozen-allocator boundary): it
-// returns the completed id->name table for the caller to merge,
-// and checks family+parts -> ID consistency internally.
+// This function is pure (matching the frozen-allocator
+// boundary): it returns the completed id->name table for the
+// caller to merge, and checks family+parts -> ID consistency
+// internally. (No mutation of bindings — later operand naming
+// resolves generic keys through the returned table.)
 // Drift recorded in FEATURE-MATRIX bundle-write.
 func BindAssemblyGenerics(asms []emit.EmittedAssembly, text map[dialect.ID]string) (map[dialect.ID]string, *contract.Bag) {
 	bag := &contract.Bag{}

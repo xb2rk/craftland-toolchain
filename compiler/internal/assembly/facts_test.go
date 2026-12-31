@@ -157,7 +157,7 @@ func TestDeriveFactsFromIR(t *testing.T) {
 // TestDeriveFactsElementsMerge pins the recorder merge: a
 // recorded element-enum request with a resolved value lands in
 // every graph file's facts keyed by request key (the recorder
-// carries no per-file attribution — recorded drift vs V1).
+// carries no per-file attribution — recorded drift).
 func TestDeriveFactsElementsMerge(t *testing.T) {
 	p := runAssemblyPipeline(t)
 	rec := sema.NewElementEnumRecorder()
@@ -283,7 +283,7 @@ func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
 	}
 }
 
-// TestDeriveFactsLeafPayloadsQuiet pins the Phase 6 walker
+// TestDeriveFactsLeafPayloadsQuiet pins the walker
 // classification: known leaf payloads (literal/ident/out-var
 // exprs, enum headers) walk without diagnostics, while the
 // switches' defaults reserve diagnostics for payload kinds

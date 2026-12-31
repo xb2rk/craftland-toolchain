@@ -16,12 +16,10 @@ import (
 )
 
 // OperandSpace is the ID space a caller parameter position
-// carries for dependency purposes (V1 generation.OperandRole
-// spaces). Roles are caller-supplied profile data keyed by
-// FuncCaller.Type opcode: the reviewed role table (inferred
-// from builtin EventID/PropID signatures) is Phase 6 stock
-// probe work, so Phase 5 never invents positions — a nil table
-// simply means boxed-int64 operands contribute nothing.
+// carries for dependency purposes. Roles are caller-supplied
+// profile data keyed by FuncCaller.Type opcode; this package
+// never invents positions — a nil table simply means
+// boxed-int64 operands contribute nothing.
 type OperandSpace string
 
 const (
@@ -30,14 +28,13 @@ const (
 )
 
 // OperandRole marks one parameter position of one caller opcode
-// as carrying prop/event IDs (V1 generation.OperandRole).
+// as carrying prop/event IDs.
 type OperandRole struct {
 	Space    OperandSpace
 	Position int
 }
 
-// DependencyRow is one graph's manifest dependency row (V1
-// emit.DependencyRow, field-for-field).
+// DependencyRow is one graph's manifest dependency row.
 type DependencyRow struct {
 	Scripts          []string
 	ComponentItems   []uint64
@@ -46,11 +43,11 @@ type DependencyRow struct {
 	EventItems       []uint64
 }
 
-// ScriptManifest is the ScriptManifest.json shape (V1
-// emit.ScriptManifest). ElementEnumValueIDs is keyed by
-// element-enum type name in this generation (V1 keys numeric
-// enum IDs; the numeric join needs the reviewed element table
-// — recorded drift in FEATURE-MATRIX facts-index-graphrow).
+// ScriptManifest is the ScriptManifest.json shape.
+// ElementEnumValueIDs is keyed by element-enum type name in
+// this generation (stock keys numeric enum IDs; the numeric
+// join needs the reviewed element table — recorded drift in
+// FEATURE-MATRIX facts-index-graphrow).
 type ScriptManifest struct {
 	ScriptDepend        map[string]DependencyRow
 	ModuleDepend        []string
@@ -59,8 +56,7 @@ type ScriptManifest struct {
 	ElementEnumValueIDs map[string]json.RawMessage
 }
 
-// NewScriptManifest returns an empty manifest with initialized
-// maps (V1 newManifest).
+// NewScriptManifest returns an empty manifest with initialized maps.
 func NewScriptManifest() *ScriptManifest {
 	return &ScriptManifest{
 		ScriptDepend:        map[string]DependencyRow{},
@@ -71,11 +67,10 @@ func NewScriptManifest() *ScriptManifest {
 }
 
 // ManifestInput carries the session-computed manifest edges
-// the builder cannot derive from wire alone (Phase 6 seam,
-// V1 bundle.go imports/modules): library module names for
-// ModuleDepend, and per-graph direct project imports (source
-// path -> imported source paths) whose blob IDs union into
-// ScriptDepend Scripts (V1 bundle.go:515, D5). Stock's
+// the builder cannot derive from wire alone: library module
+// names for ModuleDepend, and per-graph direct project imports
+// (source path -> imported source paths) whose blob IDs union
+// into ScriptDepend Scripts. Stock's
 // imports-repeated-x3 spelling is a recorded intentional
 // delta, not mimicked here.
 type ManifestInput struct {
@@ -83,21 +78,21 @@ type ManifestInput struct {
 	ScriptImports map[string][]string
 	// EnumIDs maps element-enum type name -> numeric enum ID
 	// (stock manifest key shape). Types absent here keep the
-	// by-name key (recorded Phase 5 drift for hermetic calls).
+	// by-name key (recorded drift for hermetic calls).
 	EnumIDs map[string]dialect.ID
 	// ElementEnumValueIDs, when non-nil, is used verbatim as
 	// the manifest element-enum table (session precomputes it
-	// in recorder encounter order, Phase 8 C7); nil keeps the
+	// in recorder encounter order); nil keeps the
 	// facts merge below for hermetic callers.
 	ElementEnumValueIDs map[string]json.RawMessage
 }
 
 // BuildManifest assembles the ScriptManifest from per-graph
-// rows (V1 bundle.go manifest section): GraphID2Path for every
-// graph, ScriptDepend only for non-empty rows (import edges
-// from in count), force-export for static graphs with
-// listeners, ModuleDepend from in, and element-enum values
-// merged program-wide from facts (values JSON-sorted like V1).
+// rows: GraphID2Path for every graph, ScriptDepend only for
+// non-empty rows (import edges from in count), force-export
+// for static graphs with listeners, ModuleDepend from in, and
+// element-enum values merged program-wide from facts (values
+// JSON-sorted).
 func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string]DependencyRow, factsByFile map[string]*GraphFacts, ed *toolchain.EditorSnapshot, in *ManifestInput) (*ScriptManifest, *contract.Bag) {
 	bag := &contract.Bag{}
 	m := NewScriptManifest()
@@ -139,11 +134,11 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		m.GraphID2Path[id] = DisplayPath(g.Path)
 		row := rows[g.Path]
 		if in != nil && len(in.ScriptImports[g.Path]) > 0 {
-			// V1 bundle.go:515: direct import blob IDs union
-			// into the row's dependency-path Scripts (from
-			// GraphRow), then sorted + compacted. Stock instead
-			// repeats the import list x3 verbatim (Phase 8 C6
-			// probe) — a recorded intentional delta (matrix
+			// Direct import blob IDs union into the row's
+			// dependency-path Scripts (from GraphRow), then
+			// sorted + compacted. Stock instead repeats the
+			// import list x3 verbatim (stock probe) — a recorded
+			// intentional delta (matrix
 			// manifest-scripts-order); validate.link requires
 			// graph-link targets present, which the union gives.
 			ids, okAll := importIDs(g.Path, in.ScriptImports[g.Path])

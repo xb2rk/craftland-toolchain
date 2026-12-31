@@ -35,9 +35,9 @@ func bindGenerics(t *testing.T, text map[dialect.ID]string, asms ...emit.Emitted
 	return out, bag != nil && bag.HasErrors()
 }
 
-// TestBindAssemblyGenericsBinds pins the V1 tuple_assembly_test
-// behavior translated to the pure API: a List<int> declaration
-// binds to its canonical name; erased families bind always.
+// TestBindAssemblyGenericsBinds pins the pure-API behavior: a
+// List<int> declaration binds to its canonical name; erased
+// families bind always.
 func TestBindAssemblyGenericsBinds(t *testing.T) {
 	text := map[dialect.ID]string{3: "int", 7: "float"}
 	out, failed := bindGenerics(t, text,
@@ -67,10 +67,10 @@ func TestBindAssemblyGenericsBinds(t *testing.T) {
 }
 
 // TestBindAssemblyGenericsAcceptsDuplicatesAndBareErased pins
-// the accepting branches V1 leaves implicit: the same
-// declaration arriving twice (identical encoding) is one
-// declaration, and a bare erased-family row (family tag only,
-// no argument fields) is the valid stock shape.
+// the accepting branches: the same declaration arriving twice
+// (identical encoding) is one declaration, and a bare
+// erased-family row (family tag only, no argument fields) is
+// the valid stock shape.
 func TestBindAssemblyGenericsAcceptsDuplicatesAndBareErased(t *testing.T) {
 	text := map[dialect.ID]string{3: "int"}
 	out, failed := bindGenerics(t, text,
@@ -87,8 +87,8 @@ func TestBindAssemblyGenericsAcceptsDuplicatesAndBareErased(t *testing.T) {
 	}
 }
 
-// TestBindAssemblyGenericsRejects pins every fail-closed branch
-// of the V1 binder: conflicting declarations, cycles, invalid
+// TestBindAssemblyGenericsRejects pins every fail-closed branch:
+// conflicting declarations, cycles, invalid
 // erased declarations, List with a second arg, unknown family,
 // and undeclared generic arguments.
 func TestBindAssemblyGenericsRejects(t *testing.T) {

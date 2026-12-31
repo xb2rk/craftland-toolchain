@@ -66,7 +66,7 @@ func buildTestIndex(t *testing.T, asms []emit.EmittedAssembly) *assembly.Index {
 	return idx
 }
 
-// TestGraphRowMergesFactsAndRoles pins the V1 graphRow merge:
+// TestGraphRowMergesFactsAndRoles pins the graphRow merge:
 // facts + Rule event + type-ID field + role-typed prop operand,
 // with owner validation and Scripts resolved through BlobID
 // (synthetic form here: editor is nil).
@@ -164,8 +164,8 @@ func TestGraphRowFalsePositives(t *testing.T) {
 	}
 }
 
-// TestGraphRowBelowFloorAndUnknownRule ports the V3
-// BelowFloorTypeIDIgnored case and pins V1 Rule semantics: a
+// TestGraphRowBelowFloorAndUnknownRule pins the Rule semantics:
+// a
 // type-space ID below the compiler floor is not a dependency,
 // and a Rule naming an undeclared event is ignored (facts and
 // role operands, by contrast, fail closed — see owner test).
@@ -191,7 +191,7 @@ func TestGraphRowBelowFloorAndUnknownRule(t *testing.T) {
 	}
 }
 
-// TestGraphRowNoRoleEventEnumValues ports the V3 int64-literal
+// TestGraphRowNoRoleEventEnumValues pins the int64-literal
 // cases for event/enum IDs: boxed operands without a prop/event
 // role are opaque numbers whatever value they spell.
 func TestGraphRowNoRoleEventEnumValues(t *testing.T) {
@@ -215,7 +215,7 @@ func TestGraphRowNoRoleEventEnumValues(t *testing.T) {
 	}
 }
 
-// TestGraphRowNativeNegativeProperty pins the V1 native-stable
+// TestGraphRowNativeNegativeProperty pins the native-stable
 // property branch: a signed (negative) mirror prop ID under a
 // prop role binds when named, stays out of PartialPropItems,
 // and fails when unbound.
@@ -246,7 +246,7 @@ func TestGraphRowNativeNegativeProperty(t *testing.T) {
 	}
 }
 
-// TestBuildManifestElementTypedValues ports the V3 typed-values
+// TestBuildManifestElementTypedValues pins the typed-values
 // case: numeric element values stay JSON numbers, strings stay
 // strings (keyed by type name in this generation).
 func TestBuildManifestElementTypedValues(t *testing.T) {

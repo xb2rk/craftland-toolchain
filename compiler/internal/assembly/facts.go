@@ -17,7 +17,7 @@ const (
 )
 
 // BoundProperty identifies one bound component property by
-// owner type ID and property ID (V1 alloc.BoundProperty).
+// owner type ID and property ID.
 type BoundProperty struct {
 	Owner dialect.ID
 	ID    dialect.ID
@@ -25,7 +25,7 @@ type BoundProperty struct {
 
 // GraphFacts is the per-file record of what binding/lowering
 // actually used: enum types, events, component views, bound
-// properties, and element-enum values (V1 alloc.Facts shape).
+// properties, and element-enum values.
 // Numbers come from IR stamps (D3) and the frozen SymbolTables
 // joins (D5) — derivation never re-resolves through the
 // registry or allocator. Elements is keyed by element-enum
@@ -73,10 +73,9 @@ func (d *factDeriver) diag(rule contract.RuleID, format string, args ...any) {
 // DeriveFacts builds per-file GraphFacts from lowered IR:
 // expression Ref payloads are the only evidence (property,
 // event-value, enum-value), plus component views from generic
-// postfixes and typeof targets (V1 bindComponentView /
-// lowerTypeLiteral RecordComponents). Declaration annotations
-// and header signatures contribute nothing — V1 recorded facts
-// at operand bind points only.
+// postfixes and typeof targets. Declaration annotations and
+// header signatures contribute nothing — facts are recorded at
+// operand bind points only.
 //
 // elements/resolved merge the checker recorder program-wide:
 // a nil resolved map skips the merge entirely (hermetic runs
@@ -310,10 +309,10 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 		d.walkExpr(pl.Left)
 		d.walkExpr(pl.Right)
 	case *ir.CastPayload:
-		// Cast targets are not type-load facts (V1 records
-		// components at binder type loads — typeof/postfix/
-		// declared types — not at cast targets, Phase 8 C6
-		// fishit harvests: `x as FishRarity` never registers).
+		// Cast targets are not type-load facts: components
+		// register at binder type loads (typeof/postfix/
+		// declared types), not at cast targets (`x as
+		// FishRarity` never registers).
 		d.walkExpr(pl.Value)
 	case *ir.TypeofPayload:
 		d.recordTypeofComponents(pl.Target)
@@ -369,7 +368,7 @@ func namedEnum(t ir.TypeRef) (sema.SymbolID, bool) {
 
 // enumWireID resolves an enum symbol's registrable ID:
 // editor enums need an allocated-range wire ID (negative
-// snapshot IDs never register — Phase 8 C6 harvests);
+// snapshot IDs never register);
 // project enums use the joined table, falling back to an
 // allocated declared stamp.
 func (d *factDeriver) enumWireID(sym sema.SymbolID, t ir.TypeRef) (dialect.ID, bool) {
@@ -387,7 +386,7 @@ func (d *factDeriver) enumWireID(sym sema.SymbolID, t ir.TypeRef) (dialect.ID, b
 }
 
 // recordTypeComponents folds a type-load target's named symbols
-// into Components (V1 TypeLiteral.RecordComponents recursion).
+// into Components (recursively).
 // Enum named types register Enums ONLY here (component-side
 // registration for enums comes from expected-type binding
 // sites — see registerEnumBoth); generic recursion follows
@@ -402,8 +401,7 @@ func (d *factDeriver) recordTypeComponents(t ir.TypeRef) {
 
 // recordTypeComponentsMode is recordTypeComponents with the
 // generic-recursion policy explicit: type-load sites
-// (typeof targets, generic postfix args — V1
-// TypeLiteral.RecordComponents) recurse every generic
+// (typeof targets, generic postfix args) recurse every generic
 // argument; declaration/annotation sites recurse entity
 // views only (stock probe matrix).
 func (d *factDeriver) recordTypeComponentsMode(t ir.TypeRef, recurseAll bool) {
@@ -479,7 +477,7 @@ func (d *factDeriver) recordFieldTypeComponents(t ir.TypeRef) {
 }
 
 // recordRef folds one expression's resolved Ref into facts.
-// Only the three payload families V1 recorded at bind points
+// Only the three payload families recorded at bind points
 // contribute; everything else (locals, calls, graph fields,
 // tuple fields, vector axes) is dependency-free by construction.
 func (d *factDeriver) recordRef(e *ir.Expr) {
@@ -494,9 +492,9 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 			d.diag(RuleAssemblyMissingID, "property %s.%s has no allocated ID", p.Owner.Name, p.Member)
 			return
 		}
-		// Only allocator-owned props register as partial
-		// (Phase 8 C6 harvests: stock PartialPropItems hold
-		// exclusively allocated IDs; editor/native props keep
+		// Only allocator-owned props register as partial:
+		// stock PartialPropItems hold exclusively allocated
+		// IDs; editor/native props keep
 		// stock local IDs — negative or small — and never
 		// register).
 		if mp.Prop.ID.IsAllocated() {
@@ -518,7 +516,7 @@ func (d *factDeriver) recordRef(e *ir.Expr) {
 		// still register both). Editor enums register only with an
 		// allocated-range wire ID: EResKeyEffect (741421)
 		// is in stock manifests, EResCSV (negative snapshot
-		// ID) is not (Phase 8 C6 harvests).
+		// ID) is not.
 		if p.Enum.Origin == sema.OriginEditor {
 			wid, ok := d.wire[p.Enum]
 			if !ok || !wid.IsAllocated() {

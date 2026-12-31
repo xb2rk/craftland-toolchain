@@ -11,14 +11,15 @@ import (
 )
 
 // GraphRow merges one graph's facts and wire evidence into its
-// manifest row (V1 dependencyIndex.graphRow): sourced facts are
+// manifest row: sourced facts are
 // validated against the index (undeclared events, unbound or
 // wrong-owner properties are errors), then the wire message is
 // visited under role discipline — type-space ID fields, Rule
 // event types, and boxed Int64 operands only where an
 // OPERAND role (prop/event at a caller position) says so.
 // Numbers in any other position (int literals, opcodes) never
-// become dependencies: that was the V3 P0-A false-positive bug.
+// become dependencies (numbers without a role are never
+// dependencies — treating them as such is a false-positive bug).
 func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]OperandRole) (DependencyRow, *contract.Bag) {
 	bag := &contract.Bag{}
 	row := DependencyRow{}
@@ -132,9 +133,8 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 }
 
 // rowSets accumulates one graph row's dependency sets while
-// its facts and wire evidence are merged (tour T9: extracted
-// from GraphRow's closures so the facts pass and the wire
-// visit share one declared shape).
+// its facts and wire evidence are merged, so the facts pass
+// and the wire visit share one declared shape.
 type rowSets struct {
 	comps  map[dialect.ID]bool
 	enums  map[dialect.ID]bool

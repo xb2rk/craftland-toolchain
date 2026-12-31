@@ -19,9 +19,8 @@ type propertyEdge struct {
 }
 
 // Index is the dependency index built from emitted assemblies
-// plus the editor tier (V1 buildDependencyIndex output). It is
-// immutable after construction; GraphRow merges per-graph
-// facts into it.
+// plus the editor tier. It is immutable after construction;
+// GraphRow merges per-graph facts into it.
 type Index struct {
 	props                            map[dialect.ID]propertyEdge
 	compPaths, enumPaths, eventPaths map[dialect.ID]string
@@ -140,9 +139,9 @@ func DerivedFuncNames(al *alloc.Allocator) map[dialect.ID]string {
 }
 
 // BindingNames returns the id -> declaration-name table the
-// generics binder resolves type arguments against (V1's
-// TypeSpace text join): every allocated (non-field) symbol by
-// bare name, over caller-supplied pin names. The caller owns
+// generics binder resolves type arguments against: every
+// allocated (non-field) symbol by bare name, over
+// caller-supplied pin names. The caller owns
 // pin/erased entries; BindAssemblyGenerics fills erased
 // families itself.
 func BindingNames(nums map[dialect.ID]sema.SymbolID) map[dialect.ID]string {
@@ -157,12 +156,12 @@ func BindingNames(nums map[dialect.ID]sema.SymbolID) map[dialect.ID]string {
 }
 
 // BuildIndex constructs the dependency index from emitted
-// assemblies (V1 emit/buildDependencyIndex): editor components,
-// events, props and enums seed the tables with empty paths;
-// each assembly then claims its component/enum/event IDs with
-// its source path. Tuple components (declare=64 shapes) are
-// skipped as component owners exactly as V1 does via the tuple
-// space. Conflicting property bindings (same prop ID, different
+// assemblies: editor components, events, props and enums seed
+// the tables with empty paths; each assembly then claims its
+// component/enum/event IDs with its source path. Tuple
+// components (declare=64 shapes) are skipped as component
+// owners via the tuple space. Conflicting property bindings
+// (same prop ID, different
 // owner or member name) fail closed.
 //
 // tables supplies the typed name joins (member symbol for a
@@ -301,8 +300,8 @@ func sortedIDValues(set map[dialect.ID]bool) []uint64 {
 }
 
 // ValidateRows re-checks a finished manifest's property rows
-// against this index (V1 validatePropertyRows): a row can never
-// re-home a property to an unrelated owner after the fact.
+// against this index: a row can never re-home a property to
+// an unrelated owner after the fact.
 func (d *Index) ValidateRows(m ScriptManifest) *contract.Bag {
 	bag := &contract.Bag{}
 	owners := make([]string, 0, len(m.ScriptDepend))

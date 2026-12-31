@@ -15,8 +15,7 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-// ScriptManifestFileName is the Studio-visible manifest name
-// (V1 emit/files.go).
+// ScriptManifestFileName is the Studio-visible manifest name.
 const ScriptManifestFileName = "ScriptManifest.json"
 
 // Bundle is the materialized output tree: file name -> bytes.
@@ -26,8 +25,7 @@ type Bundle struct {
 	Files map[string][]byte
 }
 
-// Names returns the bundle file names sorted (deterministic
-// write order, V3 Bundle.Names).
+// Names returns the bundle file names sorted (deterministic write order).
 func (b Bundle) Names() []string {
 	out := make([]string, 0, len(b.Files))
 	for k := range b.Files {
@@ -39,7 +37,7 @@ func (b Bundle) Names() []string {
 
 // BundleInput carries everything Materialize needs. Editor is
 // required to name blobs; Manifest may be nil (no manifest file
-// materialized), matching V3's mode optionality.
+// materialized).
 type BundleInput struct {
 	Graphs     []emit.EmittedGraph
 	Assemblies []emit.EmittedAssembly
@@ -48,8 +46,7 @@ type BundleInput struct {
 }
 
 // Materialize encodes graphs/assemblies/manifest into the
-// in-memory output tree (V1 MaterializeFiles + V3 Materialize
-// guards combined): fail-closed before naming anything when
+// in-memory output tree: fail-closed before naming anything when
 // diags carries errors, on an empty graph inventory, on a nil
 // editor, or on any duplicate output name. Encoding uses the
 // typed wire codec (EncodeMsg); a nil Msg encodes empty rather
@@ -72,7 +69,7 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 	files := make(map[string][]byte, len(in.Graphs)+len(in.Assemblies)+1)
 	// Encoding is independent per item, so naming (EditorBlobID,
 	// a pure editor-table lookup) and wire encoding fan out on
-	// the pool into per-index slots (Phase 9.3, second wave).
+	// the pool into per-index slots.
 	// The merge below replays the original order-sensitive
 	// semantics exactly: the first failure in input order wins,
 	// duplicate names are detected against earlier slots only,
@@ -106,7 +103,7 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 			g := in.Graphs[i]
 			msg = g.Msg
 			name = id
-			// V1 bundle identity check: a graph message carrying an
+			// Bundle identity check: a graph message carrying an
 			// ID must carry this file's ID (hand-built hermetic
 			// messages with no ID field pass; a wrong ID fails).
 			if msg != nil {
@@ -148,16 +145,15 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 			return fail(RuleAssemblyDuplicate, "duplicate bundle file name %q", ScriptManifestFileName)
 		}
 		// Stock manifests end at the closing brace with no
-		// trailing newline (18/18 lab/stock-oracle outputs;
-		// Phase 6 probe). V1 appended one; stock wins.
+		// trailing newline (18/18 lab/stock-oracle outputs).
+		// Do not append one.
 		files[ScriptManifestFileName] = data
 	}
 	return Bundle{Files: files}, bag
 }
 
-// WriteBundle publishes b to outDir atomically (transplanted
-// from V3 session.WriteBundle, the safer shape V1 evaluated
-// against): files are written sorted into a staged sibling
+// WriteBundle publishes b to outDir atomically: files are
+// written sorted into a staged sibling
 // temp directory, the previous tree (if any) moves to a unique
 // backup name, the staged tree renames into place, and the
 // backup is restored if the swap rename fails. Readers never
