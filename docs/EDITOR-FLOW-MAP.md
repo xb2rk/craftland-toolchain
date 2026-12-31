@@ -633,6 +633,11 @@ Các spec ngoài luồng load/import (loader, publish-route, UX…) giữ nguyê
 
 Observer read-only `import-observer` (sentinel-gated, đã tắt sentinel sau các lát này)
 đo một lần mở warm cho mỗi project trên stock `1.20.4830487` đang cài thật.
+**Nền đo:** mọi số ở mục này chạy trên app.asar đang cài kèm `_patchmods` deploy thật
+(`compile-dedupe` Tier-1 và `cache-uptodate` mtime fast-path đang active), không phải
+stock trần — manifest deploy == bản trong repo sau chuẩn hoá CRLF, pin ghi stock cũ
+`1.20.4825069`. Audit chi tiết ở mục 15.5; cần một lát đo lặp lại với `_patchmods`
+tắt qua sentinel `DISABLE` để tách phần ảnh hưởng của hai module này. `[obs]`
 Lưu ý mốc `ve` trong hai lần đo này: bản observer lúc đó chốt mốc ở progress llf
 `0.299`, tức khoảng nửa đầu của `ve()` theo số ứng viên; phần còn lại của `ve()`
 nằm trong con số "loop". Bản observer hiện tại đã sửa mốc thành `0.599`
@@ -861,6 +866,13 @@ phải dùng một project copy tí hon chuyên dụng.
    ở Run 1 (heartbeat 1 tin/5 s, không có match traffic).
 4. Xác nhận thứ tự `LoadAtlasesFromCache` so với GIF/texture import để chốt cơ chế atlas dirty. `[todo]`
 5. Audit riêng từng module `_patchmods` đang deploy (`cache-uptodate` đặc biệt vì nó cache-skip ở tầng runtime).
+   Đã đối chiếu bước đầu (2026-12-31): manifest deploy trùng bản repo, mọi module trùng
+   sau chuẩn hoá CRLF; 6 module active (`warn-off`, `compile-dedupe`, `read-probe`,
+   `cache-uptodate`, `log-method-filters`, `import-observer`), 2 helper dùng chung
+   (`_fc-opt`, `_proto-scan`), 2 file dormant giữ parity (`freeze-guard`,
+   `startup-cache`); pin manifest vẫn ghi stock cũ `1.20.4825069`. Còn phải đọc sâu
+   `compile-dedupe` (Tier-1, chạm đường compile) và đo lặp một lát warm với
+   `_patchmods` tắt (`DISABLE`) để tách ảnh hưởng khỏi nền đo mục 14.
 6. Vai trò `fccompile_external.exe` trên bản cài hiện tại so với `fccompile.exe` trong slot.
    (Đã xác nhận qua observer: đường load-compile dùng `fccompile_external.exe`, 3,72 s.)
 7. Đo lại đoạn tiền-`tx:build` của Build local (SaveProject đồng bộ?) khi máy rảnh:
