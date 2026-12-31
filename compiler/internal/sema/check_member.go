@@ -245,7 +245,7 @@ func (c *checker) graphMemberTail(v *ast.MemberExpr, headName string, tgt GraphT
 		c.record(v, b.resolved())
 		return b
 	}
-	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "graph %s has no member %s", headName, v.Name)
+	c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.NameSpan, "graph %s has no member %s", headName, v.Name)
 	c.record(v, Resolved{})
 	return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}
 }
@@ -349,14 +349,18 @@ func (c *checker) memberOfTypedObject(v *ast.MemberExpr, expected *TypeHandle) (
 	if !objT.Valid() {
 		return binding{}, false
 	}
-	// Tuple field by declaration slot.
-	if _, isNamed := namedTarget(objT); isNamed {
+	// Tuple field by declaration slot. A miss on a tuple
+	// receiver is stock's specialized TupleFieldUndefined,
+	// not a generic unresolved member.
+	if target, isNamed := namedTarget(objT); isNamed && target.Kind == KindTuple {
 		if ft, slot, ok := c.reg.tupleFieldType(objT, v.Name); ok {
-			target, _ := namedTarget(objT)
 			b := valueBinding(NewTupleFieldRef(target, v.Name, slot), true, ft)
 			c.record(v, b.resolved())
 			return b, true
 		}
+		c.diagk(RuleSemaOperandInvalid, DiagKindTupleFieldUndefined, v.NameSpan, "Tuple field is undefined:'%s' in tuple '%s'", v.Name, target.Name)
+		c.record(v, Resolved{})
+		return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}, true
 	}
 	// Vector axis read.
 	if car, ok := scalarCarrierOf(objT); ok {
@@ -392,7 +396,33 @@ func (c *checker) memberOfTypedObject(v *ast.MemberExpr, expected *TypeHandle) (
 	if target, isNamed := namedTarget(objT); isNamed {
 		return c.memberOfNamedBinding(v, target, expected)
 	}
-	return binding{}, false
+	// Any other valid receiver (scalar, bare entity,
+	// collection): stock rejects the access itself as an
+	// unsupported dynamic reference rather than an
+	// unresolved name (probes 2026-12-31).
+	c.diagk(RuleSemaUnresolvedName, DiagKindUnsupportedDynamicRef, memberDotSpan(v),
+		"Unsupported attribute access method, did you miss the component declaration? eg: entityVarName<ComponentType>.Prop or ComponentType.Prop, %s",
+		renderMemberChain(v.Object)+"."+v.Name)
+	c.record(v, Resolved{})
+	return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}, true
+}
+
+// renderMemberChain renders ident-chain object expressions
+// for diagnostic messages (n.Foo, a.b[0].Foo shapes).
+func renderMemberChain(e ast.Expr) string {
+	switch t := e.(type) {
+	case *ast.IdentExpr:
+		return t.Name
+	case *ast.MemberExpr:
+		return renderMemberChain(t.Object) + "." + t.Name
+	case *ast.IndexExpr:
+		return renderMemberChain(t.Object) + "[...]"
+	case *ast.ParenExpr:
+		return renderMemberChain(t.Value)
+	case *ast.GenericPostfixExpr:
+		return renderMemberChain(t.Object) + "<...>"
+	}
+	return "?"
 }
 
 // isAccessorObject reports whether a member object is in
@@ -422,6 +452,9 @@ func (c *checker) memberOfNamedBinding(v *ast.MemberExpr, target SymbolID, expec
 			c.record(v, b.resolved())
 			return b, true
 		}
+		c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.NameSpan, "The identifier is undefined:'%s' in component '%s'", v.Name, target.Name)
+		c.record(v, Resolved{})
+		return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}, true
 	case KindGraph:
 		tgt := GraphTarget{Module: target.Module, Graph: target}
 		if info, ok := c.reg.infoOf(target); ok && info.GraphDecl {
@@ -438,6 +471,9 @@ func (c *checker) memberOfNamedBinding(v *ast.MemberExpr, target SymbolID, expec
 			c.record(v, b.resolved())
 			return b, true
 		}
+		c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.NameSpan, "The identifier is undefined:'%s' in graph '%s'", v.Name, target.Name)
+		c.record(v, Resolved{})
+		return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}, true
 	}
 	return binding{}, false
 }

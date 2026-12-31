@@ -493,8 +493,8 @@ func addTypeMapEntry(t *testing.T, files map[string][]byte, key string, ty *wire
 // TestGenericAndAliasControls pins the generic-declaration
 // naming and alias-relation paths: a structural generic
 // declaration and a named alias over a scalar pin validate
-// clean; a cyclic alias pair and an alias over an unknown
-// type reject.
+// clean; a cyclic alias pair validates clean (stock accepts
+// cyclic aliases), and an alias over an unknown type rejects.
 func TestGenericAndAliasControls(t *testing.T) {
 	s := setupValid(t)
 
@@ -512,7 +512,10 @@ func TestGenericAndAliasControls(t *testing.T) {
 		}
 	})
 
-	t.Run("cyclic alias rejects", func(t *testing.T) {
+	t.Run("cyclic alias tolerated", func(t *testing.T) {
+		// Stock accepts cyclic alias declarations (unused
+		// or used as types; probe 2026-12-31), so a cycle
+		// in the alias relation is not a validation error.
 		files := cloneFiles(s.files)
 		a := ugcType(100502, "CycA", 4)
 		a.Set(wire.UgcType_BaseTypeIDs, wire.PackedValue{100503})
@@ -520,9 +523,8 @@ func TestGenericAndAliasControls(t *testing.T) {
 		b.Set(wire.UgcType_BaseTypeIDs, wire.PackedValue{100502})
 		addTypeMapEntry(t, files, s.compKey, a)
 		addTypeMapEntry(t, files, s.compKey, b)
-		text, hasErr := validateFiles(files)
-		if !hasErr || !strings.Contains(text, "cyclic alias") {
-			t.Fatalf("cyclic alias verdict = %q/%v, want cyclic alias rejection", text, hasErr)
+		if text, hasErr := validateFiles(files); hasErr {
+			t.Fatalf("cyclic alias rejected: %s", text)
 		}
 	})
 

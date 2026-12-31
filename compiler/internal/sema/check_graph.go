@@ -1,6 +1,9 @@
 package sema
 
 import (
+	"sort"
+	"strings"
+
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/frontend/ast"
 )
@@ -11,9 +14,29 @@ func (c *checker) checkFile(f *ast.File) {
 	c.graph = nil
 	c.hasGraph = false
 	c.fields = nil
+	seenAliases := map[string]bool{}
 	for _, im := range c.reg.ImportsOf(c.mod) {
-		if im.Module.Path == "" && im.Import != nil {
+		if im.Import == nil {
+			continue
+		}
+		if im.Module.Path == "" {
 			c.diag(RuleSemaImport, im.Import.Span(), "unresolved import %s", im.Import.Path)
+			continue
+		}
+		if im.Import.Alias != "" {
+			if seenAliases[im.Import.Alias] {
+				c.diagk(RuleSemaImport, DiagKindPackageAliasDuplicate, im.Import.Span(),
+					"The package import has a duplicate name, please modify the import alias: %s", im.Module.Path)
+			}
+			seenAliases[im.Import.Alias] = true
+		}
+		// Header files may not reference graph files
+		// (stock Error_RefFcgInFcc + Error_PackageNotExist).
+		if strings.HasSuffix(c.mod.Path, ".fcc") && strings.HasSuffix(im.Module.Path, ".fcg") {
+			c.diagk(RuleSemaImport, DiagKindRefFcgInFcc, im.Import.Span(),
+				"Reference to fcg files (%s) in fcc files (%s) is not allowed.", im.Module.Path, c.mod.Path)
+			c.diagk(RuleSemaImport, DiagKindPackageNotExist, im.Import.Span(),
+				"The referenced package does not exist: %s", im.Module.Path)
 		}
 	}
 	if f.Graph != nil {
@@ -21,6 +44,54 @@ func (c *checker) checkFile(f *ast.File) {
 	}
 	for _, d := range f.HeaderDecls {
 		c.checkHeaderDecl(d)
+	}
+}
+
+// checkImportCycles reports stock's PackageCircularRef
+// for each import edge that closes a cycle in the project
+// import graph (deterministic module order).
+func (c *checker) checkImportCycles() {
+	var mods []Module
+	for m := range c.reg.modules {
+		if m.Origin == OriginProject && m.Path != "" {
+			mods = append(mods, m)
+		}
+	}
+	sort.Slice(mods, func(i, j int) bool { return mods[i].Path < mods[j].Path })
+	const (
+		white = 0
+		gray  = 1
+		black = 2
+	)
+	state := map[Module]int{}
+	reported := map[[2]Module]bool{}
+	var visit func(m Module)
+	visit = func(m Module) {
+		state[m] = gray
+		for _, im := range c.reg.ImportsOf(m) {
+			to := im.Module
+			if to.Path == "" {
+				continue
+			}
+			if state[to] == gray {
+				key := [2]Module{m, to}
+				if !reported[key] && im.Import != nil {
+					reported[key] = true
+					c.diagk(RuleSemaImport, DiagKindPackageCircularRef, im.Import.Span(),
+						"There is a circular reference between %s and %s in the Import file", m.Path, to.Path)
+				}
+				continue
+			}
+			if state[to] == white {
+				visit(to)
+			}
+		}
+		state[m] = black
+	}
+	for _, m := range mods {
+		if state[m] == white {
+			visit(m)
+		}
 	}
 }
 

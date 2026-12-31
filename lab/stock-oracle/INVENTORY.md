@@ -17,18 +17,20 @@ against the extension build.
   enum-name blobs, not codes).
 - `lab/oracle/catalog.json` lists 94 codes, all present in the
   binary (catalog is a subset).
-- Candidate `backend/stockdiag.go` maps **41** codes; no mapped
-  code is absent from the binary (no dead mappings).
+- Candidate `backend/stockdiag.go` maps **51** codes; no mapped
+  code is absent from the binary (no dead mappings). Tuple-field,
+  quaternion-literal, unsupported-dynamic-ref, and package
+  (alias-duplicate/circular/ref-fcg) codes were mapped in the
+  Phase 13 follow-up with stock-probed triggers and spans.
 - Unmapped codes fall back to stock in the fcwrap slot by
   design (stockdiag fallback), and render generically in the
   dev CLI. Unmapped real codes by theme (probe-to-map queue):
-  alias solve/coexist, tuple field/type errors, UnableDetermine
+  alias solve/coexist, UnableDetermine
   local/property type, Unknown arithmetic/comparison/logic/
   assignment-op/func-caller types, Partial duplicate/type
-  mismatch, Package alias duplicate/circular/not-exist,
-  SymbolIdentifier duplicate/undefined, DomainPassedAsValue,
-  DotAccessError, QuaternionLiteralsWithVariable,
-  RefFcgInFcc, UserAPIInFCC (project .fcc callable decls —
+  mismatch, SymbolIdentifier duplicate/undefined,
+  DomainPassedAsValue, DotAccessError,
+  UserAPIInFCC (project .fcc callable decls —
   same fork family as nominal define registration),
   CallUndefAPI/Event, ModifyScriptEvent/Func,
   BranchStatement* (parser), CompileSyntaxError /

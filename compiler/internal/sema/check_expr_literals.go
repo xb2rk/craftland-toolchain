@@ -53,6 +53,30 @@ func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) CastVal
 	return LiteralValue(t, v.Value)
 }
 
+// quaternionHasVariable reports whether any component of
+// a Quaternion literal is not a constant-valued literal
+// (sign-folded literals count as constants).
+func quaternionHasVariable(v *ast.VectorLitExpr) bool {
+	for _, e := range v.Elems {
+		if !isConstantComponent(e) {
+			return true
+		}
+	}
+	return false
+}
+
+func isConstantComponent(e ast.Expr) bool {
+	switch t := e.(type) {
+	case *ast.LiteralExpr:
+		return true
+	case *ast.UnaryExpr:
+		if t.Op == ast.OpNeg {
+			return isConstantComponent(t.Value)
+		}
+	}
+	return false
+}
+
 func (c *checker) checkVectorLit(v *ast.VectorLitExpr) TypeHandle {
 	carrier, ok := dialect.CarrierByName(v.Head)
 	var t TypeHandle
@@ -65,7 +89,12 @@ func (c *checker) checkVectorLit(v *ast.VectorLitExpr) TypeHandle {
 	for _, e := range v.Elems {
 		vals = append(vals, c.checkExprFull(e))
 	}
-	if t.Valid() {
+	if t.Valid() && carrier.Type == dialect.BuiltinQuaternion && quaternionHasVariable(v) {
+		// Stock: Quaternion literals take constant
+		// components only (Error_QuaternionLiteralsWithVariable,
+		// probe 2026-12-31); Vector2/Vector3 accept variables.
+		c.diagk(RuleSemaOperandInvalid, DiagKindQuaternionVar, v.Span(), "Quaternion literals with variables are not supported, please use a constant value or use math API to calculate")
+	} else if t.Valid() {
 		if !c.reg.vectorLiteralOK(t, vals) {
 			names := make([]string, 0, len(vals))
 			for _, cv := range vals {
@@ -232,7 +261,7 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 			Type:      ast.TypeRef{Kind: ast.TypeNamed, Name: v.Name},
 		})
 		if !ok {
-			c.diag(RuleSemaTypeUnknown, v.Span(), "unknown tuple type %s", v.Name)
+			c.diagk(RuleSemaTypeUnknown, DiagKindTupleTypeUndefined, v.Span(), "unknown tuple type %s", v.Name)
 		} else {
 			target = h
 		}
@@ -259,17 +288,30 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 			c.diagk(RuleSemaOperandInvalid, DiagKindTupleField, f.Value.Span(), "tuple literal field without a name")
 			continue
 		}
-		overrides = append(overrides, NamedValue{Name: f.Name, Value: fv})
+		overrides = append(overrides, NamedValue{Name: f.Name, NameSpan: f.Span_, ValueSpan: f.Value.Span(), Value: fv})
 	}
 	if target.Valid() {
-		if _, ok := c.reg.tupleLiteralPlan(target, overrides); !ok {
+		if _, rej := c.reg.tupleLiteralPlan(target, overrides); rej.Kind != tuplePlanOK {
 			if id, isNamed := namedTarget(target); isNamed && id.Kind == KindEnum {
 				// Stock treats an enum head in literal
 				// position as an unsupported feature
 				// naming the enum.
 				c.diagk(RuleSemaOperandInvalid, DiagKindCastNotSupport, v.Span(), "Features not yet supported by the compiler:%s", id.Name)
 			} else {
-				c.diagk(RuleSemaOperandInvalid, DiagKindTuplePlan, v.Span(), "tuple literal plan rejected for %s", c.typeName(target))
+				tupleName := c.typeName(target)
+				if id, isNamed := namedTarget(target); isNamed {
+					tupleName = id.Name
+				}
+				switch rej.Kind {
+				case tuplePlanDuplicate:
+					c.diagk(RuleSemaOperandInvalid, DiagKindTupleFieldDup, rej.NameSpan, "Tuple field is duplicated:'%s' in tuple '%s'", rej.Field, tupleName)
+				case tuplePlanUnknownField:
+					c.diagk(RuleSemaOperandInvalid, DiagKindTupleFieldUndefined, rej.NameSpan, "Tuple field is undefined:'%s' in tuple '%s'", rej.Field, tupleName)
+				case tuplePlanFieldMismatch:
+					c.diagk(RuleSemaOperandInvalid, DiagKindTupleFieldMismatch, rej.ValueSpan, "Tuple field type mismatch in tuple '%s', field '%s' expected %s, actual %s", tupleName, rej.Field, c.shortTypeName(rej.Expected), c.typeNameOf(rej.Actual))
+				default:
+					c.diagk(RuleSemaOperandInvalid, DiagKindTuplePlan, v.Span(), "tuple literal plan rejected for %s", c.typeName(target))
+				}
 			}
 		}
 	}

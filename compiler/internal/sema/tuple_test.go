@@ -78,11 +78,11 @@ func TestTupleLiteralPlan(t *testing.T) {
 	pair := resolveOK(t, reg, from, namedType("Pair"))
 	i, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinString)
 
-	plan, ok := reg.tupleLiteralPlan(pair, []NamedValue{
+	plan, rej := reg.tupleLiteralPlan(pair, []NamedValue{
 		{Name: "High", Value: rv(i)},
 	})
-	if !ok || len(plan) != 2 {
-		t.Fatalf("plan = %+v/%v", plan, ok)
+	if rej.Kind != tuplePlanOK || len(plan) != 2 {
+		t.Fatalf("plan = %+v/%v", plan, rej)
 	}
 	if plan[0].Name != "Low" || plan[0].Slot != 0 || plan[0].HasOverride {
 		t.Errorf("field0 = %+v, want Low slot0 no-override (default path)", plan[0])
@@ -94,18 +94,18 @@ func TestTupleLiteralPlan(t *testing.T) {
 		t.Errorf("Low has a declared default in fixture, want HasDefault")
 	}
 
-	if _, ok := reg.tupleLiteralPlan(pair, []NamedValue{{Name: "Nope", Value: rv(i)}}); ok {
+	if _, rej := reg.tupleLiteralPlan(pair, []NamedValue{{Name: "Nope", Value: rv(i)}}); rej.Kind == tuplePlanOK {
 		t.Errorf("unknown override must reject")
 	}
-	if _, ok := reg.tupleLiteralPlan(pair, []NamedValue{
+	if _, rej := reg.tupleLiteralPlan(pair, []NamedValue{
 		{Name: "Low", Value: rv(i)}, {Name: "Low", Value: rv(i)},
-	}); ok {
+	}); rej.Kind == tuplePlanOK {
 		t.Errorf("duplicate override must reject")
 	}
-	if _, ok := reg.tupleLiteralPlan(pair, []NamedValue{{Name: "Low", Value: rv(s)}}); ok {
+	if _, rej := reg.tupleLiteralPlan(pair, []NamedValue{{Name: "Low", Value: rv(s)}}); rej.Kind == tuplePlanOK {
 		t.Errorf("wrong-typed override must reject")
 	}
-	if _, ok := reg.tupleLiteralPlan(pair, []NamedValue{{Name: "Low", Value: NilCastValue()}}); ok {
+	if _, rej := reg.tupleLiteralPlan(pair, []NamedValue{{Name: "Low", Value: NilCastValue()}}); rej.Kind == tuplePlanOK {
 		t.Errorf("nil override for int field must reject")
 	}
 
@@ -119,15 +119,15 @@ func TestTupleLiteralPlan(t *testing.T) {
 			field("N", "int", &ast.LiteralExpr{Kind: ast.LitInt, Text: "7", Value: ast.ParseLiteralValue(dialect.LitInt, "7", false)}),
 		))
 	wrap := resolveOK(t, reg2, from2, namedType("Wrap"))
-	plan, ok = reg2.tupleLiteralPlan(wrap, []NamedValue{{Name: "S", Value: NilCastValue()}})
-	if !ok || len(plan) != 2 || !plan[0].HasOverride || plan[0].HasDefault {
-		t.Errorf("nil string override plan = %+v/%v", plan, ok)
+	plan, rej = reg2.tupleLiteralPlan(wrap, []NamedValue{{Name: "S", Value: NilCastValue()}})
+	if rej.Kind != tuplePlanOK || len(plan) != 2 || !plan[0].HasOverride || plan[0].HasDefault {
+		t.Errorf("nil string override plan = %+v/%v", plan, rej)
 	}
 	if !plan[1].HasDefault || plan[1].HasOverride {
 		t.Errorf("N default flags = %+v", plan[1])
 	}
 	// Non-tuple target rejects.
-	if _, ok := reg.tupleLiteralPlan(i, nil); ok {
+	if _, rej := reg.tupleLiteralPlan(i, nil); rej.Kind == tuplePlanOK {
 		t.Errorf("non-tuple literal target must reject")
 	}
 }
@@ -179,13 +179,13 @@ func TestTupleFieldCarrierGrid(t *testing.T) {
 		t.Fatalf("Outer.Items = %+v slot=%d ok=%v, want List<int> slot 2", typ, slot, ok)
 	}
 	pairH := resolveOK(t, reg, from, namedType("Pair"))
-	plan, ok := reg.tupleLiteralPlan(outer, []NamedValue{
+	plan, rej := reg.tupleLiteralPlan(outer, []NamedValue{
 		{Name: "Owner", Value: rv(GenericType(dialect.FamilyEntity, nil))},
 		{Name: "In", Value: rv(pairH)},
 		{Name: "Items", Value: NilCastValue()},
 	})
-	if !ok || len(plan) != 3 {
-		t.Fatalf("carrier-grid plan = %+v/%v", plan, ok)
+	if rej.Kind != tuplePlanOK || len(plan) != 3 {
+		t.Fatalf("carrier-grid plan = %+v/%v", plan, rej)
 	}
 }
 

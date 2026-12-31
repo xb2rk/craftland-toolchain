@@ -322,8 +322,16 @@ func (b *builder) emitDefineAssembly(h ir.HeaderDecl) *wire.Msg {
 // (post-order: children before parents).
 func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) []*wire.Msg {
 	var out []*wire.Msg
+	// Cyclic aliases are legal source (stock accepts them);
+	// the seen-set stops the entry recursion on a revisit
+	// while both entries still reference each other's IDs.
+	seen := map[dialect.ID]bool{}
 	var emit func(t ir.TypeRef, id dialect.ID, name, site string)
 	emit = func(t ir.TypeRef, id dialect.ID, name, site string) {
+		if seen[id] {
+			return
+		}
+		seen[id] = true
 		field := wire.UgcType_AcceptTypeIDs
 		var refs []uint64
 		if _, isAlias := t.Payload.(*ir.AliasPayload); !isAlias {

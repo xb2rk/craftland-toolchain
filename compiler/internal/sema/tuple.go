@@ -54,9 +54,37 @@ func (r *Registry) tupleFieldType(base TypeHandle, name string) (TypeHandle, int
 
 // NamedValue is one named literal field assignment as written
 // in source order (duplicates possible — plans reject them).
+// NameSpan/ValueSpan anchor the stock-specific tuple
+// diagnostics (duplicate/unknown field at the name token,
+// type mismatch at the value).
 type NamedValue struct {
-	Name  string
-	Value CastValue
+	Name      string
+	NameSpan  contract.Span
+	ValueSpan contract.Span
+	Value     CastValue
+}
+
+// tupleRejectKind classifies a tupleLiteralPlan rejection
+// for stock-specific diagnostics.
+type tupleRejectKind int
+
+const (
+	tuplePlanOK tupleRejectKind = iota
+	tuplePlanOther
+	tuplePlanDuplicate
+	tuplePlanUnknownField
+	tuplePlanFieldMismatch
+)
+
+// tupleReject describes one plan rejection: the kind plus
+// the offending field (and expected/actual for mismatch).
+type tupleReject struct {
+	Kind      tupleRejectKind
+	Field     string
+	NameSpan  contract.Span
+	ValueSpan contract.Span
+	Expected  TypeHandle
+	Actual    CastValue
 }
 
 // TupleFieldValue is one planned literal field in declaration
@@ -77,44 +105,50 @@ type TupleFieldValue struct {
 // plan in declaration order. Unknown and duplicate override
 // names reject; present overrides must be assignable to the
 // field type (nil only where the field type is nullable).
-func (r *Registry) tupleLiteralPlan(target TypeHandle, overrides []NamedValue) ([]TupleFieldValue, bool) {
+// tupleLiteralPlan validates overrides and returns the
+// stock-classified rejection reason for diagnostics.
+func (r *Registry) tupleLiteralPlan(target TypeHandle, overrides []NamedValue) ([]TupleFieldValue, tupleReject) {
 	_, info, ok := r.tupleInfo(target)
 	if !ok {
-		return nil, false
+		return nil, tupleReject{Kind: tuplePlanOther}
 	}
-	byName := make(map[string]CastValue, len(overrides))
+	declared := make(map[string]bool, len(info.Fields))
+	for _, f := range info.Fields {
+		declared[f.Name] = true
+	}
+	byName := make(map[string]NamedValue, len(overrides))
 	for _, ov := range overrides {
 		if ov.Name == "" {
-			return nil, false
+			return nil, tupleReject{Kind: tuplePlanOther}
 		}
 		if _, dup := byName[ov.Name]; dup {
-			return nil, false
+			return nil, tupleReject{Kind: tuplePlanDuplicate, Field: ov.Name, NameSpan: ov.NameSpan, ValueSpan: ov.ValueSpan}
 		}
-		byName[ov.Name] = ov.Value
+		if !declared[ov.Name] {
+			return nil, tupleReject{Kind: tuplePlanUnknownField, Field: ov.Name, NameSpan: ov.NameSpan, ValueSpan: ov.ValueSpan}
+		}
+		byName[ov.Name] = ov
 	}
 	plan := make([]TupleFieldValue, 0, len(info.Fields))
 	for i, f := range info.Fields {
 		if !f.HasType {
-			return nil, false
+			return nil, tupleReject{Kind: tuplePlanOther}
 		}
 		fh := f.Type
 		fv := TupleFieldValue{
 			Name: f.Name, Type: fh, Slot: i, HasDefault: f.Default != nil,
 		}
 		if ov, present := byName[f.Name]; present {
-			if !r.compatibleValue(fh, ov, AssignCompat(false)) {
-				return nil, false
+			if !r.compatibleValue(fh, ov.Value, AssignCompat(false)) {
+				return nil, tupleReject{Kind: tuplePlanFieldMismatch, Field: f.Name, NameSpan: ov.NameSpan, ValueSpan: ov.ValueSpan, Expected: fh, Actual: ov.Value}
 			}
 			fv.HasOverride = true
-			fv.Override = ov
+			fv.Override = ov.Value
 			delete(byName, f.Name)
 		}
 		plan = append(plan, fv)
 	}
-	if len(byName) != 0 {
-		return nil, false // unknown override names remain
-	}
-	return plan, true
+	return plan, tupleReject{Kind: tuplePlanOK}
 }
 
 // defaultGuard tracks tuple declarations whose defaults are

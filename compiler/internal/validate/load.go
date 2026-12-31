@@ -239,14 +239,15 @@ func (t *symbolTables) mergeEditorProps(ed *toolchain.EditorSnapshot) {
 }
 
 // validateAliases checks alias relation shape, reference
-// resolution, cycles, and that every anonymous alias is
-// reached from a named one.
+// resolution, and that every anonymous alias is reached
+// from a named one. Cycles are tolerated: stock accepts
+// cyclic alias declarations (unused or used as types), so
+// a revisit on the active path simply stops descending.
 func (t *symbolTables) validateAliases(fail failFunc) {
 	visited, active := map[dialect.ID]bool{}, map[dialect.ID]bool{}
 	var visit func(dialect.ID)
 	visit = func(id dialect.ID) {
 		if active[id] {
-			fail(RuleInvalid, "validate: cyclic alias %d", id)
 			return
 		}
 		if visited[id] {
