@@ -376,7 +376,7 @@ func (l *lowerer) declSignature(id sema.SymbolID) (ast.Signature, bool) {
 }
 
 func (l *lowerer) anonFunc(v *ast.AnonFuncExpr) *ir.Func {
-	rs := l.sigOf(v, v.Sig, v.Async)
+	rs := l.sigOf(v)
 	saved := l.frame
 	paramBase := 0
 	hasParamBase := saved != nil
@@ -386,7 +386,7 @@ func (l *lowerer) anonFunc(v *ast.AnonFuncExpr) *ir.Func {
 	} else {
 		l.frame = newFrame()
 	}
-	params := l.paramsFromSig(rs, v.Sig)
+	params := l.paramsFromResolved(rs, v.Sig, true)
 	for i, ap := range v.Sig.Params {
 		if ap.Default != nil && i < len(params) {
 			params[i].Default = l.expr(ap.Default)

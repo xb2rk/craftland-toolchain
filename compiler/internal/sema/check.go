@@ -105,23 +105,39 @@ func (c *checker) recordUnwalkedSignatures() {
 			continue
 		}
 		var sig ast.Signature
+		var async bool
 		switch d := s.Decl.(type) {
 		case *ast.FuncHeaderDecl:
-			sig = d.Sig
+			sig, async = d.Sig, d.Async
 		case *ast.FuncDecl:
-			sig = d.Sig
+			sig, async = d.Sig, d.Async
 		case *ast.DeclareFuncDecl:
-			sig = d.Sig
+			sig, async = d.Sig, d.Async
 		default:
 			continue
 		}
 		c.mod = s.ID.Module
+		rs := ResolvedSig{Async: async}
 		for _, prm := range sig.Params {
-			h, ok := c.resolveType(prm.Type)
-			if prm.Default != nil && ok {
-				c.checkExprExpected(prm.Default, h)
+			rp := ResolvedParam{Name: prm.Name, NameSpan: prm.NameSpan, DeclSpan: paramDeclSpan(prm), Out: prm.Out}
+			if h, ok := c.resolveType(prm.Type); ok {
+				rp.Type, rp.HasType = h, true
+				if prm.Default != nil {
+					c.checkExprExpected(prm.Default, h)
+				}
+			}
+			rs.Params = append(rs.Params, rp)
+		}
+		// Result mirrors the former lower fallback exactly:
+		// only a span-recorded result type counts (unwalked
+		// header results were never span-recorded, so they
+		// stay absent rather than newly resolved here).
+		if sig.Result != nil {
+			if h, ok := c.res.TypesBySpan[sig.Result.Span()]; ok {
+				rs.Result, rs.HasResult = h, true
 			}
 		}
+		c.res.Sigs[s.Decl] = rs
 	}
 	c.mod = saveMod
 }

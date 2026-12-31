@@ -214,35 +214,25 @@ func (l *lowerer) field(fd *ast.FieldDecl) ir.Field {
 	return out
 }
 
-// sigOf returns the resolved signature for a decl node,
-// falling back to span-map types from the AST signature when
-// the decl's file was not part of the checked set (builtin
-// header decls in hermetic generations).
-func (l *lowerer) sigOf(node ast.Node, sig ast.Signature, async bool) sema.ResolvedSig {
+// sigOf returns the resolved signature for a decl node.
+// The checker records Sigs for every decl lower can be
+// asked about (walked decls and unwalked builtin/editor
+// headers alike); a miss is a pipeline bug and fails closed
+// with a diagnostic instead of a span-map reconstruction.
+func (l *lowerer) sigOf(node ast.Node) sema.ResolvedSig {
 	if s, ok := l.res.Sigs[node]; ok {
 		return s
 	}
-	out := sema.ResolvedSig{Async: async}
-	for _, p := range sig.Params {
-		rp := sema.ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, Out: p.Out}
-		if h, ok := l.res.TypesBySpan[p.Type.Span()]; ok {
-			rp.Type, rp.HasType = h, true
-		}
-		out.Params = append(out.Params, rp)
-	}
-	if sig.Result != nil {
-		if h, ok := l.res.TypesBySpan[sig.Result.Span()]; ok {
-			out.Result, out.HasResult = h, true
-		}
-	}
-	return out
+	l.diag(RuleLowerMissingEntry, node.Span(), "no checked signature for %T", node)
+	return sema.ResolvedSig{}
 }
 
-// paramsFromSig builds IR params from a resolved signature
-// zipped with its AST signature (names, spans, defaults).
-// Slots are assigned when frame is non-nil (executable funcs);
-// header signatures pass nil and keep Slot=-1.
-func (l *lowerer) paramsFromSig(rs sema.ResolvedSig, asig ast.Signature) []ir.Param {
+// paramsFromResolved builds IR params from a resolved
+// signature zipped with its AST signature (names, spans).
+// declareSlots assigns frame slots (executable funcs);
+// header/funcpoint signature conversion passes false and
+// keeps Slot=-1.
+func (l *lowerer) paramsFromResolved(rs sema.ResolvedSig, asig ast.Signature, declareSlots bool) []ir.Param {
 	var out []ir.Param
 	for i, ap := range asig.Params {
 		p := ir.Param{Name: ap.Name, NameSpan: ap.NameSpan, Out: ap.Out, Slot: -1, Span: ap.Span_}
@@ -251,7 +241,7 @@ func (l *lowerer) paramsFromSig(rs sema.ResolvedSig, asig ast.Signature) []ir.Pa
 		} else {
 			p.Type = l.convertBySpan(ap.Type)
 		}
-		if l.frame != nil && ap.Name != "" {
+		if declareSlots && l.frame != nil && ap.Name != "" {
 			p.Slot = l.frame.declare(ap.Name)
 		}
 		out = append(out, p)
@@ -268,10 +258,10 @@ func (l *lowerer) resultFromSig(rs sema.ResolvedSig, asig ast.Signature, span co
 }
 
 func (l *lowerer) funcDecl(fn *ast.FuncDecl) ir.Func {
-	rs := l.sigOf(fn, fn.Sig, fn.Async)
+	rs := l.sigOf(fn)
 	saved := l.frame
 	l.frame = newFrame()
-	params := l.paramsFromSig(rs, fn.Sig)
+	params := l.paramsFromResolved(rs, fn.Sig, true)
 	// Defaults lower after params declare (basic literals;
 	// frame order among params is already fixed).
 	for i, ap := range fn.Sig.Params {
@@ -445,7 +435,7 @@ var headerRows = []contract.KeyedRow[ir.HeaderKind, headerCtx, bool]{
 			}
 			l := ctx.l
 			l.markHeader(ctx.out, ir.HeaderFuncPoint, h.Name.Name, sema.KindFuncPoint)
-			rs := l.sigOf(h, h.Sig, h.Async)
+			rs := l.sigOf(h)
 			p := &ir.FuncPointHeaderPayload{Func: l.funcTypeRef(rs, h.Sig, h.Span_)}
 			ctx.out.Payload = p
 			return true, true
@@ -471,9 +461,9 @@ var headerRows = []contract.KeyedRow[ir.HeaderKind, headerCtx, bool]{
 			}
 			l := ctx.l
 			l.markHeader(ctx.out, ir.HeaderFunc, h.Name, sema.KindFunc)
-			rs := l.sigOf(h, h.Sig, h.Async)
+			rs := l.sigOf(h)
 			fn := &ir.Func{Name: h.Name, NameSpan: h.NameSpan, Async: h.Async, Span: h.Span_}
-			fn.Params = l.paramsFromSig(rs, h.Sig)
+			fn.Params = l.paramsFromResolved(rs, h.Sig, true)
 			fn.Result = l.resultFromSig(rs, h.Sig, h.Span_)
 			ctx.out.Payload = &ir.FuncHeaderPayload{Func: fn}
 			return true, true
@@ -515,9 +505,9 @@ var headerRows = []contract.KeyedRow[ir.HeaderKind, headerCtx, bool]{
 					f.Type = &t
 					g.Fields = append(g.Fields, f)
 				case *ast.DeclareFuncDecl:
-					rs := l.sigOf(mm, mm.Sig, mm.Async)
+					rs := l.sigOf(mm)
 					fn := ir.Func{Name: mm.Name, NameSpan: mm.NameSpan, Async: mm.Async, Span: mm.Span_}
-					fn.Params = l.paramsFromSig(rs, mm.Sig)
+					fn.Params = l.paramsFromResolved(rs, mm.Sig, true)
 					fn.Result = l.resultFromSig(rs, mm.Sig, mm.Span_)
 					g.Funcs = append(g.Funcs, fn)
 				default:
@@ -588,16 +578,7 @@ func (l *lowerer) header(d ast.Decl) (ir.HeaderDecl, bool) {
 }
 
 func (l *lowerer) funcTypeRef(rs sema.ResolvedSig, asig ast.Signature, span contract.Span) *ir.FuncTypeRef {
-	ft := &ir.FuncTypeRef{Async: rs.Async}
-	for i, ap := range asig.Params {
-		p := ir.Param{Name: ap.Name, NameSpan: ap.NameSpan, Out: ap.Out, Slot: -1, Span: ap.Span_}
-		if i < len(rs.Params) && rs.Params[i].HasType {
-			p.Type = l.convertType(rs.Params[i].Type, ap.Type.Span())
-		} else {
-			p.Type = l.convertBySpan(ap.Type)
-		}
-		ft.Sig.Params = append(ft.Sig.Params, p)
-	}
+	ft := &ir.FuncTypeRef{Async: rs.Async, Sig: ir.FuncSig{Params: l.paramsFromResolved(rs, asig, false)}}
 	if rs.HasResult {
 		rt := l.convertType(rs.Result, span)
 		ft.Sig.Result = &rt

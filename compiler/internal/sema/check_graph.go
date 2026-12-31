@@ -335,6 +335,18 @@ func (c *checker) findEventHeader(ev *ast.EventListenerDecl) (eventHeaderInfo, b
 	return eventHeaderInfo{}, false
 }
 
+// paramDeclSpan is the wire declPos anchor for a parameter:
+// out params sit on the `out` keyword (the param node's span
+// starts there), everything else on the name token.
+func paramDeclSpan(p ast.ParamWithOut) contract.Span {
+	if p.Out {
+		if sp := p.Span(); sp.Path != "" && sp.StartLine > 0 {
+			return sp
+		}
+	}
+	return p.NameSpan
+}
+
 // resolveSignature resolves every type position of a signature
 // and checks default values. Defaults are checked with no
 // frame (they are basic literals by grammar).
@@ -347,16 +359,7 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 		c.diagk(RuleSemaReturnMismatch, DiagKindAsyncReturn, sig.Result.Span(), "async func must not declare a result type")
 	}
 	for _, p := range sig.Params {
-		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, Out: p.Out}
-		// DeclPos anchor: out params sit on the `out`
-		// keyword (the param node's span starts there),
-		// everything else on the name token.
-		rp.DeclSpan = p.NameSpan
-		if p.Out {
-			if sp := p.Span(); sp.Path != "" && sp.StartLine > 0 {
-				rp.DeclSpan = sp
-			}
-		}
+		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, DeclSpan: paramDeclSpan(p), Out: p.Out}
 		h, ok := c.resolveType(p.Type)
 		if !ok {
 			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown parameter type %s", p.Type.Type.Name)
