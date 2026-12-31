@@ -634,10 +634,12 @@ Các spec ngoài luồng load/import (loader, publish-route, UX…) giữ nguyê
 Observer read-only `import-observer` (sentinel-gated, đã tắt sentinel sau các lát này)
 đo một lần mở warm cho mỗi project trên stock `1.20.4830487` đang cài thật.
 **Nền đo:** mọi số ở mục này chạy trên app.asar đang cài kèm `_patchmods` deploy thật
-(`compile-dedupe` Tier-1 và `cache-uptodate` mtime fast-path đang active), không phải
-stock trần — manifest deploy == bản trong repo sau chuẩn hoá CRLF, pin ghi stock cũ
-`1.20.4825069`. Audit chi tiết ở mục 15.5; cần một lát đo lặp lại với `_patchmods`
-tắt qua sentinel `DISABLE` để tách phần ảnh hưởng của hai module này. `[obs]`
+(`compile-dedupe` Tier-1 và `cache-uptodate` mtime fast-path đang active lúc đo), không phải
+stock trần — manifest deploy == bản trong repo sau chuẩn hoá CRLF. Audit sâu ngày
+2026-12-31 (mục 15.5) cho thấy `compile-dedupe` đóng góp 0 memo-hit/0 coalesce nên
+nền đo này thực chất là stock ở đường compile; module đã được retire khỏi manifest
+ngay sau đó. `cache-uptodate` vẫn active (đã vá cứng). Còn thiếu một lát đo lặp với
+`_patchmods` tắt hẳn qua sentinel `DISABLE` để tách phần cache-uptodate. `[obs]`
 Lưu ý mốc `ve` trong hai lần đo này: bản observer lúc đó chốt mốc ở progress llf
 `0.299`, tức khoảng nửa đầu của `ve()` theo số ứng viên; phần còn lại của `ve()`
 nằm trong con số "loop". Bản observer hiện tại đã sửa mốc thành `0.599`
@@ -865,14 +867,34 @@ phải dùng một project copy tí hon chuyên dụng.
    Còn mở: mốc scene-ready chính xác trong wasm và nguyên nhân phiên kẹt sau tải
    ở Run 1 (heartbeat 1 tin/5 s, không có match traffic).
 4. Xác nhận thứ tự `LoadAtlasesFromCache` so với GIF/texture import để chốt cơ chế atlas dirty. `[todo]`
-5. Audit riêng từng module `_patchmods` đang deploy (`cache-uptodate` đặc biệt vì nó cache-skip ở tầng runtime).
-   Đã đối chiếu bước đầu (2026-12-31): manifest deploy trùng bản repo, mọi module trùng
-   sau chuẩn hoá CRLF; 6 module active (`warn-off`, `compile-dedupe`, `read-probe`,
-   `cache-uptodate`, `log-method-filters`, `import-observer`), 2 helper dùng chung
-   (`_fc-opt`, `_proto-scan`), 2 file dormant giữ parity (`freeze-guard`,
-   `startup-cache`); pin manifest vẫn ghi stock cũ `1.20.4825069`. Còn phải đọc sâu
-   `compile-dedupe` (Tier-1, chạm đường compile) và đo lặp một lát warm với
-   `_patchmods` tắt (`DISABLE`) để tách ảnh hưởng khỏi nền đo mục 14.
+5. Audit sâu từng module `_patchmods` — ĐÃ LÀM (2026-12-31, đọc toàn bộ module + đối
+   chiếu stock `1.20.4830487` + đo thật trên DigAPet qua MCP):
+   - `compile-dedupe`: **retired khỏi manifest** (file giữ dormant, pin manifest bump
+     lên `1.20.4830487`). Bằng chứng: phiên đo với hit-logging cho 7 spawn /
+     0 memo-hit / 0 coalesce (mở + 2 Run), key `88f64508` spawn lại đúng 3 lần.
+     Cơ chế: `CallCompiler` chỉ có một call site từ `CompileInternal`, mà hàm này
+     xoá `compiledOutputPath`/`editorGenPath` rồi chạy `GenerateEditorLib`
+     (wrapper clear memo) trước khi spawn — memo không thể tới được; các gate stock
+     (`isCompiling`/`buildScopeCount`/`compilingPromise`) đã tự serialize compile.
+     Env purpose/trace/digest chỉ là telemetry recording-only (xác nhận ở
+     `compiler/internal/studiowrap/telemetry.go`), routing dùng `FCC_BUILD_KIND`
+     của publish-route. Nghiệm thu không dedupe: mở mới LoadProject 9,14 s, Run
+     ready ~20 s, compile span 1,55 s như thường, không dòng spawn dedupe nào từ
+     cửa sổ DigAPet mới (dòng bypass 06:16:20Z là từ cửa sổ PlantsVsZombies đang
+     mở — renderer cũ giữ bản trong RAM tới lần reopen sau). Log `memo-hit`/
+     `coalesce` giữ nguyên trong file dormant để đo lại nếu re-enable. `[obs]`
+   - `cache-uptodate`: **giữ active, đã vá cứng** — snapshot `files` rỗng không còn
+     qua được vacuous-hit, mọi output phải tồn tại với size > 0, và `snap.path`
+     (khi có) phải khớp source hiện tại; kèm 7 test mới. Mọi nghi ngờ vẫn rơi về
+     stock verbatim. `[code]`
+   - `warn-off`: giữ (lọc đúng một chuỗi warn exact-match, không đổi hành vi khác).
+   - `log-method-filters`: giữ — `HandleLogMsg` stock ở cả common~E lẫn gameview
+     chỉ là switch `userLog*` thuần, field `seenMissingScriptLogs` được khai báo
+     mà không dùng nên stock chưa tự khử missing-script spam.
+   - `read-probe` / `import-observer`: probe sentinel-gated, giữ dormant mặc định.
+   - `freeze-guard` / `startup-cache`: dormant như cũ (bằng chứng 0-hit từ trước).
+     Còn mở: lát đo lặp với `_patchmods` tắt hẳn (`DISABLE`) để tách `cache-uptodate`
+     khỏi nền đo mục 14.
 6. Vai trò `fccompile_external.exe` trên bản cài hiện tại so với `fccompile.exe` trong slot.
    (Đã xác nhận qua observer: đường load-compile dùng `fccompile_external.exe`, 3,72 s.)
 7. Đo lại đoạn tiền-`tx:build` của Build local (SaveProject đồng bộ?) khi máy rảnh:

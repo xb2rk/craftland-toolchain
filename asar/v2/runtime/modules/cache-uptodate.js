@@ -12,6 +12,10 @@
 // Semantics preserved from the static patch:
 // - On a fast-path hit adopts the snapshot's stored infoMd5 when the
 //   importer did not pre-set __infoMd5; pre-set values stay untouched.
+// - A hit additionally requires a non-empty snapshot files list, a
+//   snapshot path matching this source (when recorded), and every listed
+//   output present with size > 0 (an empty list must not pass vacuously;
+//   a truncated output must not pass as a hit).
 // - Any doubt (missing fields, stat/read errors, snapshot without a
 //   files list) falls through to the original method untouched.
 // - The EGD audio caller reaches this same prototype method, which is
@@ -89,9 +93,23 @@ function cacheUpToDate(api) {
         if (siNewer)
             return fail("source-newer");
         const snap = JSON.parse(fs.readFileSync(o, "utf8"));
-        if (!snap || !snap.files)
-            return fail("snap-unparseable");
-        if (!snap.files.every((f) => fs.existsSync(i + f.path)))
+        if (!snap || !Array.isArray(snap.files) || snap.files.length === 0)
+            return fail("snap-no-files");
+        if (typeof snap.path === "string" && snap.path !== "") {
+            const normPath = (p) => String(p).replace(/\//g, "\\").toLowerCase();
+            if (normPath(snap.path) !== normPath(r))
+                return fail("snap-path-mismatch");
+        }
+        const outputsOk = snap.files.every((f) => {
+            try {
+                const st = fs.statSync(i + f.path);
+                return !!st && typeof st.size === "number" && st.size > 0;
+            }
+            catch (_) {
+                return false;
+            }
+        });
+        if (!outputsOk)
             return fail("snap-output-missing");
         if ((typeof t.__infoMd5 !== "string" || t.__infoMd5.length === 0) &&
             typeof snap.infoMd5 === "string") {

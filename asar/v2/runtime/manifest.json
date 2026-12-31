@@ -1,19 +1,11 @@
 {
   "version": 1,
-  "stockPackage": "1.20.4825069",
+  "stockPackage": "1.20.4830487",
   "modules": [
     {
       "id": "warn-off",
       "file": "modules/warn-off.js",
       "contexts": ["renderer"]
-    },
-    {
-      "id": "compile-dedupe",
-      "file": "modules/compile-dedupe.js",
-      "contexts": ["renderer"],
-      "options": {
-        "hostModuleId": 87188
-      }
     },
     {
       "id": "read-probe",

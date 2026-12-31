@@ -27,7 +27,6 @@ directory to `dist/runtime/` for `loader sync`-style consumers.
 
 | Module               | Context  | Purpose                                                                                                                                                         | Touches compile path? |
 | -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `compile-dedupe`     | renderer | Serializes/coalesces/memoizes editor compile spawns; regen-epoch invalidation guards the memoize. Bypasses publish/build/`-c` when `publish-route` labels them. | **Yes (Tier 1)**      |
 | `read-probe`         | renderer | Env-gated read instrumentation (sentinel-gated).                                                                                                                | No                    |
 | `warn-off`           | renderer | Console.warn filter; canonical replacement for the retired static `warn-off` spec.                                                                              | No                    |
 | `log-method-filters` | renderer | HandleLogMsg prototype wrap; canonical replacement for that part of the `log-noise` spec.                                                                       | No                    |
@@ -35,7 +34,11 @@ directory to `dist/runtime/` for `loader sync`-style consumers.
 | `import-observer`    | renderer | Sentinel-gated (`import-observer.enabled`) read-only load/import timing probe; dormant unless the sentinel exists.                                              | No                    |
 
 Dormant files kept for parity (not in the manifest, measured no-hit):
-`freeze-guard.js`, `startup-cache.js`. Helpers `_fc-opt.js` and
+`freeze-guard.js`, `startup-cache.js`, `compile-dedupe.js` (retired
+2026-12-31: 7 spawns / 0 memo-hit / 0 coalesce on stock 1.20.4830487 —
+CompileInternal wipes outputs and regenerates the editor lib before its
+only CallCompiler call site, and stock compile gates already serialize;
+see `docs/EDITOR-FLOW-MAP.md` 15.5). Helpers `_fc-opt.js` and
 `_proto-scan.js` are shared libraries, not manifest modules.
 
 ## Host binding rules

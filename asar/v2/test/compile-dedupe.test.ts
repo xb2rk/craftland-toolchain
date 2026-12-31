@@ -46,7 +46,11 @@ async function install(
   const marked = new Set<string>();
   compileDedupe({
     ctx: "renderer",
-    fs: extra?.fs ?? { appendFileSync: () => undefined, readFileSync: () => "", statSync: () => null },
+    fs: extra?.fs ?? {
+      appendFileSync: () => undefined,
+      readFileSync: () => "",
+      statSync: () => null,
+    },
     path: require("node:path") as typeof import("node:path"),
     has: (id: string) => marked.has(id),
     mark: (id: string) => marked.add(id),
@@ -55,7 +59,12 @@ async function install(
       modules: [
         {
           id: "compile-dedupe",
-          options: { hostModuleId: 87188, keyFn: keyFn ?? undefined, heartbeatMs: 0, whenTimeoutMs: 5 },
+          options: {
+            hostModuleId: 87188,
+            keyFn: keyFn ?? undefined,
+            heartbeatMs: 0,
+            whenTimeoutMs: 5,
+          },
         },
       ],
     },
@@ -161,7 +170,11 @@ test("spawn env carries minted/preserved FCC_TRACE_ID and FCC_EDITORGEN_DIGEST (
       env: { FCC_BUILD_KIND: "preview" },
     });
     let env = (state.lastArgs![2] as { env: Record<string, string> }).env;
-    assert.match(env.FCC_TRACE_ID ?? "", /^fc-[a-z0-9][a-z0-9-]*$/, "trace must be minted when caller provides none");
+    assert.match(
+      env.FCC_TRACE_ID ?? "",
+      /^fc-[a-z0-9][a-z0-9-]*$/,
+      "trace must be minted when caller provides none",
+    );
     // Harness fs returns "" for every read, so the normalized symbol
     // digest is the SHA-256 of the empty string.
     assert.equal(
@@ -173,7 +186,11 @@ test("spawn env carries minted/preserved FCC_TRACE_ID and FCC_EDITORGEN_DIGEST (
     // Caller-provided pairing values win over derivation.
     await h.CallCompiler("exe", ["-g"], {
       cwd: "/proj",
-      env: { FCC_BUILD_KIND: "preview", FCC_TRACE_ID: "given-1", FCC_EDITORGEN_DIGEST: "given-digest" },
+      env: {
+        FCC_BUILD_KIND: "preview",
+        FCC_TRACE_ID: "given-1",
+        FCC_EDITORGEN_DIGEST: "given-digest",
+      },
     });
     env = (state.lastArgs![2] as { env: Record<string, string> }).env;
     assert.equal(env.FCC_TRACE_ID, "given-1");
@@ -210,14 +227,18 @@ test("spawn log carries per-part key summary (11.5 pairing)", async () => {
   const spawn = logs.find((l) => l.startsWith("spawn "));
   assert.ok(spawn, `expected a spawn log line, got: ${logs.join(" | ")}`);
   const expectedEditor = createHash("sha256").update(symJson).digest("hex").slice(0, 12);
-  assert.ok(spawn!.includes(`editor=${expectedEditor}`), `spawn log must carry editor digest prefix: ${spawn}`);
+  assert.ok(
+    spawn!.includes(`editor=${expectedEditor}`),
+    `spawn log must carry editor digest prefix: ${spawn}`,
+  );
   assert.ok(spawn!.includes("trace=fc-"), `spawn log must carry the trace id: ${spawn}`);
   assert.ok(spawn!.includes("genSymbolNorm="), `spawn log must carry per-part summary: ${spawn}`);
   assert.ok(spawn!.includes("fcconfig=missing"), `spawn log must carry fcconfig part: ${spawn}`);
 });
 
 test("queued spawn refreshes editor digest after symbol change (11.5 audit)", async () => {
-  const { mkdtempSync, writeFileSync, readFileSync } = require("node:fs") as typeof import("node:fs");
+  const { mkdtempSync, writeFileSync, readFileSync } =
+    require("node:fs") as typeof import("node:fs");
   const { tmpdir } = require("node:os") as typeof import("node:os");
   const dir = mkdtempSync(join(tmpdir(), "fc11-digest-"));
   const symPath = join(dir, "EditorGenSymbol.json");
@@ -239,7 +260,10 @@ test("queued spawn refreshes editor digest after symbol change (11.5 audit)", as
   h.editorGenPath = dir;
 
   const first = h.CallCompiler("exe", ["-g"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } });
-  const second = h.CallCompiler("exe", ["-g"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } });
+  const second = h.CallCompiler("exe", ["-g"], {
+    cwd: "/proj",
+    env: { FCC_BUILD_KIND: "preview" },
+  });
   await delay(15);
   // Simulate a regen completing while the second call is queued: the
   // symbol on disk changes before its spawn.
@@ -248,10 +272,17 @@ test("queued spawn refreshes editor digest after symbol change (11.5 audit)", as
 
   const env = (state.lastArgs![2] as { env: Record<string, string> }).env;
   const want = createHash("sha256").update(v2).digest("hex");
-  assert.equal(env.FCC_EDITORGEN_DIGEST, want, "spawn env digest must reflect the symbol at spawn time, not enqueue time");
+  assert.equal(
+    env.FCC_EDITORGEN_DIGEST,
+    want,
+    "spawn env digest must reflect the symbol at spawn time, not enqueue time",
+  );
   const spawnLines = logs.filter((l) => l.startsWith("spawn "));
   const last = spawnLines[spawnLines.length - 1];
-  assert.ok(last!.includes(`editor=${want.slice(0, 12)}`), `spawn log editor= must match env digest: ${last}`);
+  assert.ok(
+    last!.includes(`editor=${want.slice(0, 12)}`),
+    `spawn log editor= must match env digest: ${last}`,
+  );
 });
 
 test("concurrent identical compiles still coalesce to one spawn", async () => {
@@ -261,4 +292,74 @@ test("concurrent identical compiles still coalesce to one spawn", async () => {
   const rs = await Promise.all([h.CallCompiler(), h.CallCompiler(), h.CallCompiler()]);
   assert.deepEqual(rs, [null, null, null]);
   assert.equal(state.calls, 1);
+});
+
+test("memo hit after successful compile is logged and does not respawn", async () => {
+  const logs: string[] = [];
+  const { Host, state } = makeHost(1);
+  await install(Host, () => "memo-key", {
+    logs,
+    fs: {
+      appendFileSync: () => undefined,
+      readFileSync: () => "",
+      statSync: () => ({ isFile: () => true, size: 1 }),
+      readdirSync: () => [],
+    },
+  });
+  const h = new Host();
+  const mkArgs = () =>
+    ["exe", ["-g"], { cwd: "/proj", env: { FCC_BUILD_KIND: "preview" } }] as unknown[];
+  assert.equal(await h.CallCompiler(...mkArgs()), null);
+  assert.equal(state.calls, 1);
+  assert.equal(await h.CallCompiler(...mkArgs()), null);
+  assert.equal(state.calls, 1, "second identical call must memo-hit, not respawn");
+  assert.ok(
+    logs.some((l) => l.startsWith("memo-hit")),
+    `expected memo-hit log: ${logs.join(" | ")}`,
+  );
+});
+
+test("concurrent identical compiles coalesce and log it", async () => {
+  const logs: string[] = [];
+  const { Host, state } = makeHost(30);
+  await install(Host, () => "coalesce-key", { logs });
+  const h = new Host();
+  const rs = await Promise.all([h.CallCompiler(), h.CallCompiler()]);
+  assert.deepEqual(rs, [null, null]);
+  assert.equal(state.calls, 1);
+  assert.ok(
+    logs.some((l) => l.startsWith("coalesce")),
+    `expected coalesce log: ${logs.join(" | ")}`,
+  );
+});
+
+test("strict phase310 preview bypasses dedupe for any project", async () => {
+  const logs: string[] = [];
+  const { Host, state } = makeHost(1);
+  await install(Host, () => "strict-key", {
+    logs,
+    fs: {
+      appendFileSync: () => undefined,
+      readFileSync: () => "",
+      statSync: () => ({ isFile: () => true, size: 1 }),
+      readdirSync: () => [],
+    },
+  });
+  const h = new Host();
+  const mkArgs = () =>
+    [
+      "exe",
+      ["-g"],
+      {
+        cwd: "/proj/SomeOtherProject",
+        env: { FCC_BUILD_KIND: "preview", FCC_PHASE310_ONLY: "1" },
+      },
+    ] as unknown[];
+  assert.equal(await h.CallCompiler(...mkArgs()), null);
+  assert.equal(await h.CallCompiler(...mkArgs()), null);
+  assert.equal(state.calls, 2, "strict preview must bypass memoize for every project");
+  assert.ok(
+    logs.filter((l) => l.startsWith("bypass")).length >= 2,
+    `expected bypass logs: ${logs.join(" | ")}`,
+  );
 });

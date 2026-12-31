@@ -20,6 +20,23 @@
 // UI-save-then-Run race) must never surface as a spurious Run failure.
 // publish/build/-c/strict preview always bypass.
 //
+// Audit instrumentation (2026-12-31): memo hits and coalesced calls log
+// `memo-hit`/`coalesce` lines so memoize value can be measured on current
+// stock, where CompileInternal wipes compiled outputs and regenerates the
+// editor lib before every CallCompiler — both defeat cross-call memo hits
+// by design (see docs/EDITOR-FLOW-MAP.md section 15.5).
+//
+// RETIRED from the manifest 2026-12-31 (file kept dormant): measured
+// 7 spawns / 0 memo-hit / 0 coalesce in one DigAPet session (open +
+// two MCP Runs) on stock 1.20.4830487. CompileInternal deletes the
+// compiled outputs and calls GenerateEditorLib (which clears the memo)
+// before its only CallCompiler call site, and stock gates
+// (isCompiling/buildScope/compilingPromise) already serialize compiles,
+// so memoize/coalesce are unreachable on current stock; purpose/trace/
+// digest env tagging is recording-only telemetry (inert with the stock
+// fccompile_external.exe). Re-enable only if direct CallCompiler
+// callers appear or slot-wrapper telemetry pairing is required again.
+//
 // Purpose tagging: every spawn gets FCC_COMPILE_PURPOSE derived from the
 // publish-route kind label (editor = direct/background compile, preview/
 // build/publish = foreground Build-service compile; an existing purpose
@@ -514,10 +531,11 @@ function compileDedupe(api) {
                 }
                 const childOptions = args[2];
                 const kind = (_a = childOptions === null || childOptions === void 0 ? void 0 : childOptions.env) === null || _a === void 0 ? void 0 : _a.FCC_BUILD_KIND;
-                const project = (_c = (_b = childOptions === null || childOptions === void 0 ? void 0 : childOptions.cwd) === null || _b === void 0 ? void 0 : _b.split(/[\\/]/).filter(Boolean).pop()) === null || _c === void 0 ? void 0 : _c.toLowerCase();
+                // Strict preview (phase310) always bypasses dedupe, for every
+                // project: bypass is stock behavior, so generalizing the old
+                // two-project hardcode can only lose memoization, never safety.
                 const strictPreview = kind === "preview" &&
-                    ((_d = childOptions === null || childOptions === void 0 ? void 0 : childOptions.env) === null || _d === void 0 ? void 0 : _d.FCC_PHASE310_ONLY) === "1" &&
-                    (project === "plantsvszombiesfcc" || project === "digapet");
+                    ((_d = childOptions === null || childOptions === void 0 ? void 0 : childOptions.env) === null || _d === void 0 ? void 0 : _d.FCC_PHASE310_ONLY) === "1";
                 const existingPurpose = childOptions === null || childOptions === void 0 ? void 0 : (childOptions.env && childOptions.env.FCC_COMPILE_PURPOSE);
                 const purpose = existingPurpose || (kind === "editor" || !kind ? "editor" : kind);
                 // Pairing (11.5): one trace id per logical call.
@@ -573,10 +591,14 @@ function compileDedupe(api) {
                 const enqueueKey = computeKey();
                 if (enqueueKey !== null) {
                     const existing = inflightByKey.get(enqueueKey);
-                    if (existing)
+                    if (existing) {
+                        dlog("coalesce purpose=" + purpose + " kind=" + (kind || "") + " key=" + String(enqueueKey).slice(0, 12));
                         return existing;
-                    if (lastGood && lastGood.key === enqueueKey && outputsExistFor(self))
+                    }
+                    if (lastGood && lastGood.key === enqueueKey && outputsExistFor(self)) {
+                        dlog("memo-hit purpose=" + purpose + " kind=" + (kind || "") + " key=" + String(enqueueKey).slice(0, 12));
                         return lastGood.result;
+                    }
                 }
                 const runCancelGen = cancelGen;
                 const task = tail.then(async () => {
@@ -596,6 +618,7 @@ function compileDedupe(api) {
                     const spawnEpoch = epoch;
                     const freshKey = computeKey();
                     if (freshKey !== null && lastGood && lastGood.key === freshKey && outputsExistFor(self)) {
+                        dlog("memo-hit purpose=" + purpose + " kind=" + (kind || "") + " key=" + String(freshKey).slice(0, 12));
                         return lastGood.result;
                     }
                     // Refresh the pairing digest against the symbol
