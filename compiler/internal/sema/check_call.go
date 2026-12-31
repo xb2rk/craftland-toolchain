@@ -106,6 +106,20 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 				}
 			}
 		}
+		if cb.Fail == bindInvalidFuncExp {
+			// Callee expression is a valid non-function
+			// value (index/call result): stock
+			// Error_CallFuncByInvalidFuncExp at the
+			// callee (index callees anchor at the
+			// bracket; probes 2026-12-31 v1/v2).
+			span := callee.Span()
+			if ix, isIndex := callee.(*ast.IndexExpr); isIndex && ix.BracketSpan.StartLine > 0 {
+				span = ix.BracketSpan
+			}
+			c.diagk(RuleSemaCallNone, DiagKindCallFuncByInvalidFuncExp, span, "call through a non-function expression")
+			c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
+			return RuntimeValue(TypeHandle{})
+		}
 		rule := RuleSemaCallNone
 		kind := DiagKindCallGeneric
 		name := calleeName(callee)

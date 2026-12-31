@@ -34,9 +34,14 @@ func (c *checker) resolveCalleeBinding(callee ast.Expr) binding {
 		// Expression callee (index/member chain): bind
 		// through its func type, named funcpoints
 		// included (fs[0](21) / m["k"](1) indirect calls,
-		// stock probes 2026-12-31).
+		// stock probes 2026-12-31). A valid non-function
+		// callee type is stock's invalid-func-exp failure.
 		t := c.checkExpr(callee)
-		return binding{Cands: c.candFromValueType(t)}
+		cands := c.candFromValueType(t)
+		if len(cands) == 0 && t.Valid() {
+			return binding{Fail: bindInvalidFuncExp}
+		}
+		return binding{Cands: cands}
 	}
 }
 

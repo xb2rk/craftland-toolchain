@@ -237,9 +237,16 @@ const (
 	// qualified cross-graph field reference (stock
 	// Error_PropInitNotConst; own-graph bare refs are legal).
 	DiagKindPropInitNotConst contract.DiagKind = "prop_init_not_const"
-	DiagKindSwitchOperands   contract.DiagKind = "switch_operands"
-	DiagKindForRange         contract.DiagKind = "for_range"
-	DiagKindForIndex         contract.DiagKind = "for_index"
+	// DiagKindDomainPassedAsValue: a component/graph
+	// domain name used as a value (stock
+	// Error_DomainPassedAsValue at the name token).
+	DiagKindDomainPassedAsValue contract.DiagKind = "domain_passed_as_value"
+	// DiagKindEnumValueAccess: member access on an enum
+	// typed value (stock Error_NotSupportFeature).
+	DiagKindEnumValueAccess contract.DiagKind = "enum_value_access"
+	DiagKindSwitchOperands  contract.DiagKind = "switch_operands"
+	DiagKindForRange        contract.DiagKind = "for_range"
+	DiagKindForIndex        contract.DiagKind = "for_index"
 	// DiagKindForStepOmitted: two-part for-index whose
 	// bounds are not both constant literals (stock
 	// Error_ForLoopStepValueOmitted).
@@ -288,6 +295,10 @@ const (
 	DiagKindValueFuncNonValue contract.DiagKind = "value_func_non_value"
 	DiagKindCallUndefAPI      contract.DiagKind = "call_undef_api"
 	DiagKindNotAGraph         contract.DiagKind = "not_a_graph"
+	// DiagKindCallFuncByInvalidFuncExp: call through an
+	// expression whose type is not a function (stock
+	// Error_CallFuncByInvalidFuncExp at the callee).
+	DiagKindCallFuncByInvalidFuncExp contract.DiagKind = "call_func_by_invalid_func_exp"
 
 	// RuleSemaCallMode shapes.
 	DiagKindListenerArity contract.DiagKind = "listener_arity"

@@ -17,31 +17,38 @@ against the extension build.
   enum-name blobs, not codes).
 - `lab/oracle/catalog.json` lists 94 codes, all present in the
   binary (catalog is a subset).
-- Candidate `backend/stockdiag.go` maps **57** codes; no mapped
+- Candidate `backend/stockdiag.go` maps **69** codes; no mapped
   code is absent from the binary (no dead mappings). Tuple-field,
   quaternion-literal, unsupported-dynamic-ref, package
   (alias-duplicate/circular/ref-fcg), call-undef-api, not-a-graph,
-  modify-script, symbol-identifier-undefined, and
-  partial-type-mismatch codes were mapped in the Phase 13
-  follow-ups with stock-probed triggers and spans.
+  modify-script, symbol-identifier-undefined, partial-type-mismatch,
+  call-undef-event, no-return-value-in-event, param-is-out/not-out,
+  not-a-graph-or-component, for-loop-step-omitted, prop-init-not-const,
+  partial-duplicate, client-and-server-script-ref,
+  call-func-by-invalid-func-exp, and domain-passed-as-value codes
+  were mapped across the Phase 13 follow-ups with stock-probed
+  triggers and spans.
 - Unmapped codes fall back to stock in the fcwrap slot by
   design (stockdiag fallback), and render generically in the
   dev CLI. Unmapped real codes by theme (probe-to-map queue):
-  alias solve/coexist, UnableDetermine
-  local/property type (no live trigger found across nil/var/
-  field variants — likely editor-snapshot paths), Unknown
-  arithmetic/comparison/logic/func-caller types (probed:
-  they collapse into the mapped NonNumeric*/CallUndefAPI
-  families), PartialDuplicate,
-  SymbolIdentifierDuplicate, DomainPassedAsValue (parse-level
-  parity already; no mapping needed), DotAccessError,
+  alias solve/coexist (probed 2026-12-31: mixed |/& accepts;
+  unknown member collapses to IdentifierUndefined),
+  UnableDetermine local/property type (no live trigger found
+  across nil/var/field variants — likely editor-snapshot
+  paths), Unknown arithmetic/comparison/logic/func-caller
+  types (probed: they collapse into the mapped
+  NonNumeric*/CallUndefAPI families),
+  SymbolIdentifierDuplicate (probed: cross-file duplicates
+  and builtin shadowing both accept in stock),
+  DotAccessError (probed shapes collapse into
+  UnsupportedDynamicRef / ModifyScriptFunc),
   UserAPIInFCC (project .fcc callable decls —
   same fork family as nominal define registration; deliberate
   non-implementation, candidate fixtures rely on the shape),
-  CallUndefEvent, BranchStatement* (parser),
-  CompileSyntaxError / PrecompileSyntaxError,
-  InvalidIdentifier, ErrorCodeGraphKeyword*
-  (editor-internal, ignore).
+  BranchStatement* (parser), CompileSyntaxError /
+  PrecompileSyntaxError, InvalidIdentifier,
+  AsTypeUnknownExp, ParsingTheExpression,
+  ErrorCodeGraphKeyword* (editor-internal, ignore).
 - `NameSpaceInvoke` warning template exists only in the
   catalog, not in either binary (no emitter in current stock).
 - `SanitizeAgentMarker` (FCCompileEvent.go) only sanitizes a

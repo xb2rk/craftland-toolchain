@@ -19,6 +19,10 @@ const (
 	bindAmbiguous
 	bindNonstatic
 	bindNoMember
+	// bindInvalidFuncExp: callee expression resolved to a
+	// valid non-function type (stock
+	// Error_CallFuncByInvalidFuncExp).
+	bindInvalidFuncExp
 )
 
 type binding struct {

@@ -4441,6 +4441,36 @@
       "lib": "component C {\n  Z int = 0\n}\npartial component C {\n  X int = 0\n}\npartial component C {\n  Y int = 0\n}\n",
       "errors": 1,
       "span": "Assets/Lib.fcc:7:18"
+    },
+    {
+      "id": "call-invalid-func-exp-index",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph P {\n  func Run(xs List<int>) int { return xs[0]() }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:40"
+    },
+    {
+      "id": "call-invalid-func-exp-result",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func F() int { return 1 }\n  func Run() int { return F()() }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:26"
+    },
+    {
+      "id": "domain-passed-as-value",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int {\n    var x int = Lib.C\n    return x\n  }\n}\n",
+      "lib": "component C {\n  X int = 0\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:5:20"
+    },
+    {
+      "id": "enum-value-member-access",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(e Lib.E) int { return e.A }\n}\n",
+      "lib": "enum E {\n  A\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:35"
     }
   ]
 }

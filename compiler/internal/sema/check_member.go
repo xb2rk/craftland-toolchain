@@ -182,6 +182,24 @@ func (c *checker) resolveMemberValue(v *ast.MemberExpr, expected *TypeHandle) bi
 		}
 	}
 
+	// Step 6a: domain-as-value: Alias.Component in value
+	// position resolves to a component declaration used
+	// as a value (stock Error_DomainPassedAsValue at the
+	// component name token, probe 2026-12-31 dp3). Enum
+	// tails bind above as enum values; func tails bind
+	// as func values through their own steps.
+	if head.id != nil && !head.shadowed {
+		if im, isAlias := c.importAliasOf(head.id.Name); isAlias {
+			for _, e := range c.reg.Entries(KindComponent, v.Name) {
+				if e.Symbol.ID.Module == im.Module {
+					c.diagk(RuleSemaOperandInvalid, DiagKindDomainPassedAsValue, v.NameSpan, "Domain cannot be passed as a value: %s", v.Name)
+					c.record(v, Resolved{})
+					return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}
+				}
+			}
+		}
+	}
+
 	// Step 6b: script func head (F.X member access on a
 	// declared function name): stock ModifyScriptFunc at
 	// the dot (probe 2026-12-31 da2).
@@ -549,6 +567,15 @@ func (c *checker) memberOfNamedBinding(v *ast.MemberExpr, target SymbolID, expec
 			return b, true
 		}
 		c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.NameSpan, "The identifier is undefined:'%s' in graph '%s'", v.Name, target.Name)
+		c.record(v, Resolved{})
+		return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}, true
+	case KindEnum:
+		// Member access on an enum-typed VALUE (e.A where
+		// e is an enum var): stock NotSupportFeature at
+		// the dot (probe 2026-12-31 da4); the anchor is
+		// the member name span (parser spans for typed
+		// receivers place it one past the dot helper).
+		c.diagk(RuleSemaOperandInvalid, DiagKindEnumValueAccess, v.NameSpan, "enum value member access is not supported")
 		c.record(v, Resolved{})
 		return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}, true
 	}
