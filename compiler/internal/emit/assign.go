@@ -188,7 +188,7 @@ func (b *builder) emitTupleFieldAssign(fc *fnCtx, span contract.Span, target *ir
 		}
 		idxTarget := &ir.Expr{
 			Kind: ir.ExprIndex, Span: target.Span, Type: target.Type, HasType: target.HasType,
-			Payload: &ir.IndexPayload{Object: p.Object, Index: slotLit},
+			Payload: &ir.IndexPayload{Object: p.Object, Index: slotLit, CaptureObject: p.CaptureObject},
 		}
 		return b.emitIndexCompound(fc, span, idxTarget, op, value, &target.Type)
 	}
@@ -368,8 +368,8 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 		}
 	}
 	var temps []*wire.Msg
-	capture := func(e *ir.Expr, typ ir.TypeRef) *wire.Msg {
-		if isCaptureFree(e) {
+	capture := func(e *ir.Expr, typ ir.TypeRef, temp bool) *wire.Msg {
+		if !temp {
 			return b.emitValueExpr(fc, e)
 		}
 		init := b.emitValueExpr(fc, e)
@@ -385,8 +385,8 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 		return funcVal(callerMsg(b.posString(span), dialect.OpGetLocalVarByIndex.CallerName(), b.opcode(dialect.OpGetLocalVarByIndex, span),
 			[]*wire.Msg{wire.VarValueInt(int64(slot)), wire.VarValueString(pos)}, nil))
 	}
-	base := capture(p.Object, objType)
-	key := capture(p.Index, keyType)
+	base := capture(p.Object, objType, p.CaptureObject)
+	key := capture(p.Index, keyType, p.CaptureIndex)
 	readPos := p.BracketSpan
 	if b.posString(readPos) == "" {
 		readPos = target.Span
@@ -397,11 +397,4 @@ func (b *builder) emitIndexCompound(fc *fnCtx, span contract.Span, target *ir.Ex
 	newVal := b.emitBinaryValues(fc, span, target.Span, baseOp, current, rhs, elemType, value.Type, elemType)
 	write := statementCaller(b.posString(span), "Invoke "+spec.Write, writeID, []*wire.Msg{base, key, newVal}, nil)
 	return append(temps, write)
-}
-
-func isCaptureFree(e *ir.Expr) bool {
-	if e == nil {
-		return true
-	}
-	return e.Kind == ir.ExprLiteral || e.Kind == ir.ExprIdentLiteral
 }

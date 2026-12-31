@@ -288,6 +288,10 @@ func TestEmitIndexCompound(t *testing.T) {
 			Object:      localIdent("nums", 0, listOfInt, sp(3, 3)),
 			Index:       litExpr(dialect.LitInt, "0", intT, sp(3, 8)),
 			BracketSpan: sp(3, 7),
+			// IR contract: lower stamps capture from the
+			// checker fact; the ident base captures, the
+			// literal key does not.
+			CaptureObject: true,
 		},
 	}
 	fn := ir.Func{

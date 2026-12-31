@@ -187,6 +187,9 @@ type MemberPayload struct {
 	Prop     *PropStamp
 	Receiver *ReceiverStamp
 	Editor   *EditorStamp
+	// CaptureObject is the checker's $modify capture stamp
+	// for compound tuple-field writes (receiver operand).
+	CaptureObject bool
 }
 
 // PropStamp is the bound property identity for property refs:
@@ -284,6 +287,11 @@ type IndexPayload struct {
 	Object      *Expr
 	Index       *Expr
 	BracketSpan contract.Span
+	// CaptureObject/CaptureIndex are the checker's $modify
+	// temp-capture stamps for compound writes, copied by
+	// lower from the statement record.
+	CaptureObject bool
+	CaptureIndex  bool
 }
 
 func (*IndexPayload) isExprPayload() {}

@@ -74,6 +74,7 @@ func (c *checker) checkStmt(s ast.Stmt) {
 		if !numericTarget(c.reg, t) {
 			c.diagk(RuleSemaOperandInvalid, DiagKindIncrement, st.Span(), "++/-- requires a numeric target, actual %s", c.typeName(t))
 		}
+		c.stampTempCapture(st, st.Target, tb)
 	case *ast.CallStmt:
 		mode := CallPlain
 		switch st.Kind {
@@ -105,15 +106,69 @@ func (c *checker) checkStmt(s ast.Stmt) {
 	}
 }
 
-// needsTempShape reports whether an indexed-compound operand
-// must be captured into a temp (bindIndexedUpdate /
-// allocateModifyTemps shape rule).
+// needsTempShape reports whether a compound-write operand
+// must be captured into a $modify temp (bindIndexedUpdate
+// shape rule): literals and ident-literals re-read cheaply
+// and stay capture-free; parentheses unwrap first, matching
+// the IR shapes lower produces for the same operands.
 func needsTempShape(e ast.Expr) bool {
+	for {
+		if p, ok := e.(*ast.ParenExpr); ok {
+			e = p.Value
+			continue
+		}
+		break
+	}
 	switch e.(type) {
 	case *ast.LiteralExpr, *ast.IdentLiteralExpr:
 		return false
 	}
 	return true
+}
+
+// stampTempCapture records the per-operand $modify capture
+// need for a compound write (indexed operands, tuple-field
+// receiver) on the statement record. Lower allocates the
+// temp slots from this stamp and copies it onto the IR
+// payloads; emit reads the IR stamps — no downstream stage
+// re-decides capture from operand shapes.
+func (c *checker) stampTempCapture(stmt ast.Stmt, target ast.Expr, tb binding) {
+	for {
+		if p, ok := target.(*ast.ParenExpr); ok {
+			target = p.Value
+			continue
+		}
+		break
+	}
+	var objTemp, idxTemp bool
+	switch t := target.(type) {
+	case *ast.IndexExpr:
+		objTemp = needsTempShape(t.Object)
+		idxTemp = needsTempShape(t.Index)
+	case *ast.MemberExpr:
+		isTuple := tb.HasRef && tb.Ref.Kind == RefTupleField
+		if !isTuple {
+			// Parenthesized targets lose the binding ref at
+			// the paren node; the unwrapped member record
+			// still carries it.
+			if r, ok := c.res.ByNode[target]; ok && r.HasRef && r.Ref.Kind == RefTupleField {
+				isTuple = true
+			}
+		}
+		if isTuple {
+			objTemp = needsTempShape(t.Object)
+		}
+	default:
+		return
+	}
+	if !objTemp && !idxTemp {
+		return
+	}
+	if r, ok := c.res.ByNode[stmt]; ok {
+		r.TempCaptureObject = objTemp
+		r.TempCaptureIndex = idxTemp
+		c.record(stmt, r)
+	}
 }
 
 func numericTarget(reg *Registry, t TypeHandle) bool {
@@ -494,18 +549,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		}
 	}
 	c.renderCompoundVerdict(st, op, place, vv, c.reg.TypeCompound(place, op, vv))
-	// Indexed temp capture mirrors the syntactic shape rule
-	// (lower allocates $modify slots per operand by the same
-	// shapes): an operand needs a temp unless it is a literal
-	// or ident-literal that can be re-read cheaply.
-	if idx, isIndex := st.Target.(*ast.IndexExpr); isIndex {
-		if needsTempShape(idx.Object) || needsTempShape(idx.Index) {
-			if r, ok := c.res.ByNode[st]; ok {
-				r.TempCapture = true
-				c.record(st, r)
-			}
-		}
-	}
+	c.stampTempCapture(st, st.Target, tb)
 }
 
 // renderCompoundVerdict turns a TypeCompound verdict into

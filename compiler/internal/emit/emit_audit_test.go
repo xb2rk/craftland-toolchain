@@ -303,6 +303,9 @@ func TestEmitMemberAssigns(t *testing.T) {
 	pairSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindTuple, Name: "Pair"}
 	tfTarget.Payload.(*ir.MemberPayload).Object = localIdent("p", 1,
 		ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: pairSym, Name: "Pair"}, IDs: ir.TypeIDs{Declared: 888, HasDeclared: true}}, sp(3, 3))
+	// IR contract: lower stamps the receiver capture from
+	// the checker fact for compound tuple writes.
+	tfTarget.Payload.(*ir.MemberPayload).CaptureObject = true
 	tupleFile := &ir.File{
 		Path: "Assets/Types.fcc", Kind: ir.HeaderFileKind,
 		Headers: []ir.HeaderDecl{{

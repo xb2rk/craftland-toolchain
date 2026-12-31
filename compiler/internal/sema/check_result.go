@@ -8,20 +8,22 @@ import (
 
 // Resolved is the checker's verdict for one AST node: the Ref
 // lower copies into IR (when the node kind carries one), the
-// resolved type, and the two statement-level facts lower/emit
-// need that are not name resolutions (indexed-compound temp
-// capture, synthesized for-index step). Structural nodes carry
-// Type only and must have HasRef=false; value nodes whose kind
-// requires a Ref are HasRef=true. Lower fails closed on any
-// node violating that split.
+// resolved type, and the statement-level facts lower/emit
+// need that are not name resolutions (per-operand $modify
+// temp capture for compound writes, synthesized for-index
+// step). Structural nodes carry Type only and must have
+// HasRef=false; value nodes whose kind requires a Ref are
+// HasRef=true. Lower fails closed on any node violating that
+// split.
 type Resolved struct {
-	Ref          Ref
-	HasRef       bool
-	Type         TypeHandle
-	HasType      bool
-	TempCapture  bool
-	StepDelta    int64
-	HasStepDelta bool
+	Ref               Ref
+	HasRef            bool
+	Type              TypeHandle
+	HasType           bool
+	TempCaptureObject bool
+	TempCaptureIndex  bool
+	StepDelta         int64
+	HasStepDelta      bool
 	// LitCast is the stamped literal-cast action (
 	//), present only on cast nodes whose operand is a
 	// literal; lower copies it into ir.CastPayload verbatim.

@@ -176,5 +176,6 @@ func (r *Registry) MapLiteralResult(expected TypeHandle, entries [][2]CastValue)
 // result re-fit are its sequential steps.
 
 // Indexed temp capture is decided by the checker's
-// needsTempShape on AST operands and stamped as TempCapture;
-// there is no CastValue-form duplicate of that rule here.
+// needsTempShape on AST operands and stamped per operand
+// on the statement record (stampTempCapture); there is no
+// CastValue-form duplicate of that rule here.

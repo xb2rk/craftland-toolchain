@@ -348,7 +348,7 @@ var fieldRatchet = map[string]int{
 	"ir.Expr":                      8, // +EventID/HasEventID D3 stamp
 	"ir.LiteralPayload":            2, // Text + typed Value (kind+neg folded into Value)
 	"ir.IdentPayload":              2,
-	"ir.MemberPayload":             7, // stamps grouped by family: Prop/Receiver/Editor pointers replace flat fields + Has bits
+	"ir.MemberPayload":             8, // stamps grouped by family: Prop/Receiver/Editor pointers replace flat fields + Has bits; +CaptureObject $modify stamp
 	"ir.PropStamp":                 2,
 	"ir.ReceiverStamp":             1,
 	"ir.EditorStamp":               2,
@@ -359,7 +359,7 @@ var fieldRatchet = map[string]int{
 	"ir.TypeofPayload":             1,
 	"ir.IdentLiteralPayload":       2,
 	"ir.GenericPostfixPayload":     2,
-	"ir.IndexPayload":              3,
+	"ir.IndexPayload":              5, // +CaptureObject/CaptureIndex $modify stamps from sema via lower
 	"ir.ListPayload":               2,
 	"ir.MapItemIR":                 3,
 	"ir.MapPayload":                2,
@@ -467,7 +467,7 @@ var fieldRatchet = map[string]int{
 	"sema.PlatformViolation":    5,
 	// sema checker: walker verdict structs and Ref payloads
 	// land with their caps.
-	"sema.Resolved":             9, // +LitCast/HasLitCast stamped verdict
+	"sema.Resolved":             10, // +LitCast/HasLitCast stamped verdict; TempCaptureObject/Index per-operand stamps replace the single TempCapture bool
 	"sema.ResolvedParam":        7,
 	"sema.ResolvedSig":          4,
 	"sema.ResolvedField":        2,

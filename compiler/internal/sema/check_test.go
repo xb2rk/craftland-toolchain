@@ -439,7 +439,7 @@ func TestCheckerDeterministic(t *testing.T) {
 		if !ok {
 			t.Fatalf("node %T missing in second run", n)
 		}
-		if ra.HasRef != rb.HasRef || ra.HasType != rb.HasType || ra.TempCapture != rb.TempCapture {
+		if ra.HasRef != rb.HasRef || ra.HasType != rb.HasType || ra.TempCaptureObject != rb.TempCaptureObject || ra.TempCaptureIndex != rb.TempCaptureIndex {
 			t.Errorf("node %T flags differ between runs", n)
 		}
 		if ra.HasRef && ra.Ref.Kind != rb.Ref.Kind {

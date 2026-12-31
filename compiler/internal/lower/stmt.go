@@ -64,14 +64,14 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 	case *ast.AssignStmt:
 		target := l.expr(v.Target)
 		if v.Op != ast.AssignOpEq {
-			l.allocateModifyTemps(target)
+			l.allocateModifyTemps(v, target)
 		}
 		return mk(ir.StmtAssign, &ir.AssignPayload{Op: v.Op, Target: target, Value: l.expr(v.Value)})
 	case *ast.FuncPointAssignStmt:
 		return mk(ir.StmtFuncPointAssign, &ir.FuncPointAssignPayload{Target: l.expr(v.Target), Value: l.expr(v.Value)})
 	case *ast.SelfModifyStmt:
 		target := l.expr(v.Target)
-		l.allocateModifyTemps(target)
+		l.allocateModifyTemps(v, target)
 		return mk(ir.StmtSelfModify, &ir.SelfModifyPayload{Target: target, Inc: v.Inc})
 	case *ast.ReturnStmt:
 		var val *ir.Expr
@@ -127,28 +127,31 @@ func (l *lowerer) stmt(s ast.Stmt) *ir.Stmt {
 
 // allocateModifyTemps reserves frame slots for the $modify
 // capture temporaries of a compound indexed/tuple assignment,
-// in this order: address operands lower (and
-// commit their out-vars) first, captures allocate next, then
-// the value lowers. The checker's TempCapture fact uses the
-// same syntactic shape rule; slot allocation itself is the
-// shape-driven mirror emit must reproduce.
-func (l *lowerer) allocateModifyTemps(target *ir.Expr) {
+// in this order: address operands lower (and commit their
+// out-vars) first, captures allocate next, then the value
+// lowers. Which operands capture is the checker's stamped
+// fact on the statement record (TempCaptureObject/Index);
+// lower declares the slots in that order and copies the
+// stamps onto the IR payloads for emit.
+func (l *lowerer) allocateModifyTemps(stmt ast.Stmt, target *ir.Expr) {
 	if l.frame == nil || target == nil {
 		return
 	}
-	capture := func(e *ir.Expr) {
-		if e == nil || e.Kind == ir.ExprLiteral || e.Kind == ir.ExprIdentLiteral {
-			return
-		}
-		l.frame.declare("$modify")
-	}
+	fact := l.res.ByNode[stmt]
 	switch p := target.Payload.(type) {
 	case *ir.IndexPayload:
-		capture(p.Object)
-		capture(p.Index)
+		if fact.TempCaptureObject {
+			l.frame.declare("$modify")
+			p.CaptureObject = true
+		}
+		if fact.TempCaptureIndex {
+			l.frame.declare("$modify")
+			p.CaptureIndex = true
+		}
 	case *ir.MemberPayload:
-		if target.Ref.Validate() && target.Ref.Kind == sema.RefTupleField {
-			capture(p.Object)
+		if fact.TempCaptureObject && target.Ref.Validate() && target.Ref.Kind == sema.RefTupleField {
+			l.frame.declare("$modify")
+			p.CaptureObject = true
 		}
 	}
 }
