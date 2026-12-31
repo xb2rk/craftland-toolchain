@@ -894,9 +894,15 @@ objects đúng 1 entity `iEmw8gGp` ("Decorations"), blacklist 46 entity con,
 payload 564 byte — và không có response trong 75 s quan sát. Tức EditorApp không
 trả lời riêng request combine cho cây Decorations; nguyên nhân con (mesh của một
 entity con chưa đăng ký xong vs handler chờ điều kiện không bao giờ tới) nằm phía
-wasm, ngoài tầm observer JS vì `HandleUnityLog` của bridge là hàm rỗng. Workaround
-ứng viên là timeout có fallback quanh `CombineMeshes` trong một `_patchmods`
-trial — chưa làm vì cần xác nhận fallback null không làm hỏng cây đã export. `[obs]`
+wasm, ngoài tầm observer JS vì `HandleUnityLog` của bridge là hàm rỗng. Trial
+`combine-timeout-trial` (sentinel-gated, binding qua DI `reserved.mod.scene`)
+đã chạy thật trên Steal-An-Egg: quá 15.000 ms không response thì fallback export
+46 entity blacklist theo từng entity — `exportMainScene` qua ở 15.115 s, build
+khép kín (`tx:build` 229,9 s, trong đó `visit` 86,0 s + `atlas` 118,9 s là chi
+phí tài nguyên thật của project), gameview vào match và chụp màn hình tại điểm
+spawn cho thấy cây Decorations (hàng rào quanh base) còn nguyên. Module giữ
+dormant mặc định: fallback bỏ đối tượng đã combine theo thiết kế nên chưa
+promote nếu chưa có bundle-diff đầy đủ so với bản EditorApp trả lời đúng. `[obs]`
 
 Chưa đo ở các lát này: không `.meta`.
 Ô không-meta **cố ý không** đo trên project thật: xoá `.meta` làm orphan `fileId`

@@ -47,6 +47,14 @@
       "options": {
         "registryModuleId": 5729
       }
+    },
+    {
+      "id": "combine-timeout-trial",
+      "file": "modules/combine-timeout-trial.js",
+      "contexts": ["renderer"],
+      "options": {
+        "timeoutMs": 15000
+      }
     }
   ]
 }
