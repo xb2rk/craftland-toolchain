@@ -1,1 +1,3 @@
+define BigFloat : object
+define UUID : object
 alias Number = int | int64 | float | BigFloat

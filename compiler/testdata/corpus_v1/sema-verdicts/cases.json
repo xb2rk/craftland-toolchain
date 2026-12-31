@@ -22,7 +22,7 @@
     {"id": "readonly-graph-field", "expect": "reject", "span": "Assets/Main.fcg:5:13"},
     {"id": "readonly-read", "expect": "accept"},
     {"id": "typeof-unknown-type", "expect": "accept"},
-    {"id": "decl-init-mismatch", "expect": "reject", "span": "Assets/Main.fcg:3:29"},
+    {"id": "decl-init-mismatch", "expect": "reject", "span": "Assets/Main.fcg:3:21"},
     {"id": "direct-component-field", "expect": "reject", "span": "Assets/Main.fcg:5:40"},
     {"id": "missing-return", "expect": "reject", "span": "Assets/Main.fcg:3:2"},
     {"id": "return-bare-in-value-func", "expect": "reject", "span": "Assets/Main.fcg:3:17"},

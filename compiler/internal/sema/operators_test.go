@@ -51,7 +51,7 @@ func TestUnaryResult(t *testing.T) {
 		{"neg string rejected", ast.OpNeg, sc(dialect.BuiltinString), 0, false},
 		{"neg enum rejected (exact scalar only)", ast.OpNeg, byName("PlainRank"), 0, false},
 		{"pos float like neg", ast.OpPos, sc(dialect.BuiltinFloat), dialect.BuiltinFloat, true},
-		{"pos int64 rejected", ast.OpPos, sc(dialect.BuiltinInt64), 0, false},
+		{"pos int64 identity (stock probe 2026-12-31)", ast.OpPos, sc(dialect.BuiltinInt64), dialect.BuiltinInt64, true},
 		{"bitnot int (stock S005)", ast.OpBitNot, sc(dialect.BuiltinInt), dialect.BuiltinInt, true},
 		{"bitnot int64 rejected (stock probe)", ast.OpBitNot, sc(dialect.BuiltinInt64), 0, false},
 		{"bitnot float rejected (stock probe)", ast.OpBitNot, sc(dialect.BuiltinFloat), 0, false},

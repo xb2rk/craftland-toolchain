@@ -35,7 +35,7 @@ import (
 // subtest then fails until the entry is deleted.
 const (
 	divCascadeAssign = "stock cascades assignment-mismatch beside the operator error; candidate reports the operator error only"
-	divUnaryUnmapped = "unary diagnostic unmapped pending probe; stock also cascades assignment-mismatch"
+	divUnaryUnmapped = "stock cascades assignment-mismatch beside the unary error; candidate reports the unary error only"
 	divCompound      = "compound diagnostic unmapped or cascades differently pending probe"
 	divLiteralEmit   = "literal spelling validated in emit instead of at bind as UncompilableValue; emit also cascades per use"
 	divSpanAnchor    = "span anchor differs from stock (different token chosen for the same error)"
@@ -50,7 +50,6 @@ const (
 
 var stockParityDivergences = map[string]string{
 	"I0P1_sibling_define_reject":             divSiblingDefine,
-	"I0P3_number_bigfloat_reject":            divSpanAnchor,
 	"I4P11_color_badlen":                     divLiteralEmit,
 	"I4P12_rune_string":                      divLiteralEmit,
 	"I4P13_imag":                             divLiteralEmit,
@@ -65,14 +64,9 @@ var stockParityDivergences = map[string]string{
 	"I4P6_overflow_int":                      divLiteralEmit,
 	"I4P7_overflow_int64":                    divLiteralEmit,
 	"I4P9_bigfloat_hexfloat":                 divLiteralEmit,
-	"I5P11_float_assign_int64":               divLiteralEmit,
 	"I5P2_int_as_bigfloat":                   divExit2,
 	"I5P4_float_as_bigfloat":                 divExit2,
 	"I6P01_neg_int64_reject":                 divUnaryUnmapped,
-	"I6P02_neg_string_reject":                divUnaryUnmapped,
-	"I6P06_bitnot_number_reject":             divUnaryUnmapped,
-	"I6P07_bitnot_float_reject":              divUnaryUnmapped,
-	"I6P08_bitnot_bool_reject":               divUnaryUnmapped,
 	"I6P13_neg_vector_reject":                divUnaryUnmapped,
 	"I6P14_neg_enum_reject":                  divUnaryUnmapped,
 	"I6P16_mod_bigfloat_reject":              divCascadeAssign,
@@ -80,8 +74,6 @@ var stockParityDivergences = map[string]string{
 	"I6P18_int64_plain_add_float_reject":     divCascadeAssign,
 	"I6P21_bool_add_reject":                  divCascadeAssign,
 	"I6P23_enum_arith_reject":                divCascadeAssign,
-	"I6P25_bitwise_int64_reject":             divCascadeAssign,
-	"I6P26_shift_float_reject":               divCascadeAssign,
 	"I6P28_order_string_reject":              divCascadeAssign,
 	"I6P29_order_bool_reject":                divCascadeAssign,
 	"I6P32_order_vector_reject":              divCascadeAssign,
@@ -94,8 +86,6 @@ var stockParityDivergences = map[string]string{
 	"I6P43_quaternion_add_reject":            divCascadeAssign,
 	"I6P46_compound_float_int64":             divCompound,
 	"I6P47_compound_bigfloat_mod_reject":     divCompound,
-	"I6P49_compound_bool_reject":             divCompound,
-	"I6P50_compound_bitwise_int64_reject":    divCompound,
 	"I6P55_compound_vector_accepts":          divAccepts,
 	"I6P56_compound_vector_mulvec_reject":    divCompound,
 	"S011_editorgen":                         divEditorEnum,
@@ -108,16 +98,11 @@ var stockParityDivergences = map[string]string{
 	"v1invalid_invalid-event-conflict":       divInvalidCorpus,
 	"v1invalid_invalid-type-projection":      divInvalidCorpus,
 	"v1carrier_AliasSibling":                 divSpanAnchor,
-	"v1carrier_CallbackSibling":              divSpanAnchor,
 	"v1carrier_CastWidth":                    divEditorEnum,
 	"v1carrier_DifferentEnum":                divGenericMiss,
 	"v1carrier_DifferentResource":            divGenericMiss,
-	"v1carrier_LocalCarrier":                 divSpanAnchor,
-	"v1carrier_LocalCollection":              divSpanAnchor,
-	"v1carrier_NonNullAlias":                 divSpanAnchor,
 	"v1carrier_ReturnMissing":                divSpanAnchor,
 	"v1carrier_ReturnUndeclared":             divSpanAnchor,
-	"v1carrier_ScalarNil":                    divSpanAnchor,
 	"v1carrier_ScalarWidth":                  divGenericMiss,
 	"v1carrier_Sibling":                      divGenericMiss,
 }
