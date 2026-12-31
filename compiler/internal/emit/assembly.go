@@ -269,14 +269,12 @@ func (b *builder) emitEnumAssembly(h ir.HeaderDecl) (*wire.Msg, *wire.Msg) {
 		var val *wire.Msg
 		if mem.Value != nil {
 			lt := carrierT
-			if mem.Value.Kind == ir.ExprLiteral {
-				if lp, ok := mem.Value.Payload.(*ir.LiteralPayload); ok {
-					if tc, ok2 := enumItemTargetByKind[lp.Value.Kind]; ok2 {
-						lt = scalarType(tc)
-					}
-					if n, ok3 := lp.Value.Int64(); ok3 {
-						next = n + 1
-					}
+			if lp, ok := mem.Value.Payload.(*ir.LiteralPayload); ok {
+				if tc, ok2 := enumItemTargetByKind[lp.Value.Kind]; ok2 {
+					lt = scalarType(tc)
+				}
+				if n, ok3 := lp.Value.Int64(); ok3 {
+					next = n + 1
 				}
 			}
 			val = b.encodeLiteralValue(mem.Value, lt)
@@ -296,10 +294,8 @@ func (b *builder) emitEnumAssembly(h ir.HeaderDecl) (*wire.Msg, *wire.Msg) {
 // encodeLiteralValue encodes a literal expr's payload with a
 // plain fnCtx (enum/default positions have no locals).
 func (b *builder) encodeLiteralValue(e *ir.Expr, target ir.TypeRef) *wire.Msg {
-	if e.Kind == ir.ExprLiteral {
-		if lp, ok := e.Payload.(*ir.LiteralPayload); ok {
-			return b.encodeLiteral(lp, target, e.Span)
-		}
+	if lp, ok := e.Payload.(*ir.LiteralPayload); ok {
+		return b.encodeLiteral(lp, target, e.Span)
 	}
 	fc := newFnCtx(b, nil, b.curPath, nil, 0)
 	return b.emitValueExpr(fc, e)
@@ -504,7 +500,7 @@ func (b *builder) emitFieldDefault(fld *ir.Field) *wire.Msg {
 		}
 	}
 	init := fld.Init
-	if lp, ok := init.Payload.(*ir.LiteralPayload); ok && init.Kind == ir.ExprLiteral {
+	if lp, ok := init.Payload.(*ir.LiteralPayload); ok {
 		if lp.Value.Kind == dialect.LitNil {
 			return nil
 		}

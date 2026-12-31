@@ -346,7 +346,7 @@ func (d *factDeriver) walkExpr(e *ir.Expr) {
 		d.walkExpr(pl.Args)
 	case *ir.AnonFuncPayload:
 		d.walkFunc(pl.Func)
-	case *ir.LiteralPayload, *ir.IdentPayload, *ir.IdentLiteralPayload, *ir.OutVarPayload:
+	case *ir.LiteralPayload, *ir.IdentPayload, *ir.IdentLiteralPayload, *ir.OutVarPayload, *ir.EntityRefPayload:
 		// Known leaf payloads: no children to walk; their
 		// Refs were already recorded by recordRef above.
 	case nil:

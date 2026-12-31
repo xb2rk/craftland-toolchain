@@ -122,17 +122,20 @@ func TestEmptyBraceLiteralByTargetType(t *testing.T) {
 	if g == nil {
 		t.Fatal("Main graph not lowered")
 	}
-	kinds := map[string]ir.ExprKind{}
 	for _, fld := range g.Fields {
-		if fld.Init != nil {
-			kinds[fld.Name] = fld.Init.Kind
+		if fld.Init == nil {
+			continue
 		}
-	}
-	if kinds["_M"] != ir.ExprMapLit {
-		t.Errorf("_M init kind = %v, want ExprMapLit (bare {} in Map field)", kinds["_M"])
-	}
-	if kinds["_L"] != ir.ExprListLit {
-		t.Errorf("_L init kind = %v, want ExprListLit (bare {} in List field)", kinds["_L"])
+		switch fld.Name {
+		case "_M":
+			if _, ok := fld.Init.Payload.(*ir.MapPayload); !ok {
+				t.Errorf("_M init payload = %T, want MapPayload (bare {} in Map field)", fld.Init.Payload)
+			}
+		case "_L":
+			if _, ok := fld.Init.Payload.(*ir.ListPayload); !ok {
+				t.Errorf("_L init payload = %T, want ListPayload (bare {} in List field)", fld.Init.Payload)
+			}
+		}
 	}
 }
 
@@ -173,7 +176,7 @@ func TestOutVarArgNameSpanAnchor(t *testing.T) {
 		if e == nil {
 			return
 		}
-		if e.Kind == ir.ExprOutVar {
+		if _, isOutVar := e.Payload.(*ir.OutVarPayload); isOutVar {
 			p := e.Payload.(*ir.OutVarPayload)
 			found = true
 			// Line 4: "    G(out var total)" —
@@ -778,12 +781,12 @@ func TestLowerEntityRefs(t *testing.T) {
 		if !ok {
 			t.Fatalf("member object %T, want generic postfix", mem.Object.Payload)
 		}
-		if mem.Object.Kind != ir.ExprGenericPostfix || len(gp.Args) != 1 {
+		if len(gp.Args) != 1 {
 			t.Fatalf("postfix = %+v", gp)
 		}
 		ent := gp.Object
-		if ent.Kind != ir.ExprEntityRef || !ent.Ref.Validate() || ent.Ref.Kind != sema.RefEntityRef {
-			t.Fatalf("entity expr = %+v kind=%v", ent, ent.Ref.Kind)
+		if _, isEntity := ent.Payload.(*ir.EntityRefPayload); !isEntity || !ent.Ref.Validate() || ent.Ref.Kind != sema.RefEntityRef {
+			t.Fatalf("entity expr = %+v refkind=%v", ent, ent.Ref.Kind)
 		}
 		payload := ent.Ref.Payload.(*sema.EntityRefPayload)
 		globals[payload.Global] = true

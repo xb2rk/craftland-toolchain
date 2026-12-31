@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -102,9 +103,10 @@ func TestEmitKindDispatchExhaustiveness(t *testing.T) {
 			t.Errorf("emit has no case for ir.%s", k.String())
 		}
 	}
-	for _, k := range ir.AllExprKinds() {
-		if !labels[k.String()] {
-			t.Errorf("emit has no case for ir.%s", k.String())
+	for _, p := range ir.AllExprPayloads() {
+		name := strings.TrimPrefix(reflect.TypeOf(p).String(), "*ir.")
+		if !labels[name] {
+			t.Errorf("emit has no case for payload ir.%s", name)
 		}
 	}
 	// Ref kinds: emit dispatches some by case (member/value/

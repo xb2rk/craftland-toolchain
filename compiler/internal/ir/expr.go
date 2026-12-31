@@ -42,97 +42,32 @@ const (
 	OpShr    = dialect.OpShr
 )
 
-// ExprKind classifies IR expression nodes (grammar-closed forms).
-type ExprKind uint8
-
-const (
-	ExprLiteral ExprKind = iota + 1
-	ExprIdent
-	ExprMember
-	ExprCall
-	ExprEntityRef
-	ExprUnary
-	ExprBinary
-	ExprCast
-	ExprTypeof
-	ExprIdentLiteral
-	ExprGenericPostfix
-	ExprIndex
-	ExprListLit
-	ExprMapLit
-	ExprTupleLit
-	ExprVectorLit
-	ExprLocString
-	ExprAnonFunc
-	ExprOutVar
-)
-
-// AllExprKinds lists every ExprKind in declaration order: the
-// exhaustiveness surface emit's expr dispatch proves against.
-func AllExprKinds() []ExprKind {
-	return []ExprKind{
-		ExprLiteral, ExprIdent, ExprMember, ExprCall, ExprEntityRef,
-		ExprUnary, ExprBinary, ExprCast, ExprTypeof, ExprIdentLiteral,
-		ExprGenericPostfix, ExprIndex, ExprListLit, ExprMapLit,
-		ExprTupleLit, ExprVectorLit, ExprLocString, ExprAnonFunc,
-		ExprOutVar,
+// AllExprPayloads lists one zero instance of every expr
+// payload type in grammar order: the exhaustiveness surface
+// emit's payload-type dispatch proves against (archguard
+// compares case labels to these types). The payload type
+// IS the expr kind; there is no separate Kind field.
+func AllExprPayloads() []ExprPayload {
+	return []ExprPayload{
+		&LiteralPayload{}, &IdentPayload{}, &MemberPayload{},
+		&CallPayload{}, &EntityRefPayload{}, &UnaryPayload{},
+		&BinaryPayload{}, &CastPayload{}, &TypeofPayload{},
+		&IdentLiteralPayload{}, &GenericPostfixPayload{},
+		&IndexPayload{}, &ListPayload{}, &MapPayload{},
+		&TuplePayload{}, &VectorPayload{}, &LocStringPayload{},
+		&AnonFuncPayload{}, &OutVarPayload{},
 	}
 }
 
-// String returns the constant name (archguard dispatch scan).
-func (k ExprKind) String() string {
-	switch k {
-	case ExprLiteral:
-		return "ExprLiteral"
-	case ExprIdent:
-		return "ExprIdent"
-	case ExprMember:
-		return "ExprMember"
-	case ExprCall:
-		return "ExprCall"
-	case ExprEntityRef:
-		return "ExprEntityRef"
-	case ExprUnary:
-		return "ExprUnary"
-	case ExprBinary:
-		return "ExprBinary"
-	case ExprCast:
-		return "ExprCast"
-	case ExprTypeof:
-		return "ExprTypeof"
-	case ExprIdentLiteral:
-		return "ExprIdentLiteral"
-	case ExprGenericPostfix:
-		return "ExprGenericPostfix"
-	case ExprIndex:
-		return "ExprIndex"
-	case ExprListLit:
-		return "ExprListLit"
-	case ExprMapLit:
-		return "ExprMapLit"
-	case ExprTupleLit:
-		return "ExprTupleLit"
-	case ExprVectorLit:
-		return "ExprVectorLit"
-	case ExprLocString:
-		return "ExprLocString"
-	case ExprAnonFunc:
-		return "ExprAnonFunc"
-	case ExprOutVar:
-		return "ExprOutVar"
-	}
-	return "ExprUnknown"
-}
-
-// Expr is one lowered expression: kind + span + resolved type +
-// sealed payload + the sema Ref copied verbatim by lower (the
-// zero Ref means lower has not resolved this node yet; sema
-// guarantees every checked node carries a valid Ref). Type is
-// the sema-resolved type copied verbatim by lower; HasType
-// distinguishes "not yet typed" (structural nodes lower fills
-// last) from a void/unknown typing.
+// Expr is one lowered expression: span + resolved type +
+// sealed payload (payload type discriminates the node kind)
+// + the sema Ref copied verbatim by lower (the zero Ref
+// means lower has not resolved this node yet; sema
+// guarantees every checked node carries a valid Ref). Type
+// is the sema-resolved type copied verbatim by lower;
+// HasType distinguishes "not yet typed" (structural nodes
+// lower fills last) from a void/unknown typing.
 type Expr struct {
-	Kind    ExprKind
 	Span    contract.Span
 	Type    TypeRef
 	HasType bool
@@ -375,3 +310,9 @@ type OutVarPayload struct {
 }
 
 func (*OutVarPayload) isExprPayload() {}
+
+// EntityRefPayload marks a thisEntity/globalEntity primary;
+// the sema Ref carries the global/local discrimination.
+type EntityRefPayload struct{}
+
+func (*EntityRefPayload) isExprPayload() {}

@@ -31,24 +31,22 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 	// the wire parameter list keeps source order.
 	args := make([]*wire.Msg, len(p.Args))
 	for i, a := range p.Args {
-		if a.Kind == ir.ExprOutVar {
+		if _, isOutVar := a.Payload.(*ir.OutVarPayload); isOutVar {
 			continue
 		}
 		args[i] = b.emitValueExpr(fc, a)
 	}
 	for i, a := range p.Args {
-		if a.Kind == ir.ExprOutVar {
+		if _, isOutVar := a.Payload.(*ir.OutVarPayload); isOutVar {
 			args[i] = b.declareOutVar(fc, a)
 		}
 	}
 	callee := p.Callee
 	name := calleeDisplayName(callee)
 	callPos := callee.Span
-	isMember := callee.Kind == ir.ExprMember
+	mp, isMember := callee.Payload.(*ir.MemberPayload)
 	if isMember {
-		if mp, ok := callee.Payload.(*ir.MemberPayload); ok {
-			callPos = mp.Object.Span
-		}
+		callPos = mp.Object.Span
 	}
 	cp, hasCallRef := e.Ref.Payload.(*sema.CallRefPayload)
 	if e.Ref.Validate() && e.Ref.Kind != sema.RefCall {
@@ -93,22 +91,20 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 		}
 	default:
 		// Indirect func-value call through a local/field.
-		if callee.Kind == ir.ExprIdent && callee.HasType && callee.Type.Class == ir.TypeFunc {
+		if _, isIdent := callee.Payload.(*ir.IdentPayload); isIdent && callee.HasType && callee.Type.Class == ir.TypeFunc {
 			name = funcCallName(callee.Type)
 		}
-		if callee.Kind == ir.ExprIdent {
-			if ip, ok := callee.Payload.(*ir.IdentPayload); ok {
-				_, isField := fc.fields[ip.Name]
-				if isField || ip.LocalSlot >= 0 {
-					op = b.opcode(dialect.OpInvokeFunctionValue, span)
-					if hasCallRef && cp.Mode == sema.CallStart {
-						op = b.opcode(dialect.OpStartFunctionValue, span)
-					}
-					recv := b.emitValueExpr(fc, callee)
-					params = []*wire.Msg{recv, listVal(args)}
-					isBuiltinOrIndirect = true
-					callPos = callee.Span
+		if ip, ok := callee.Payload.(*ir.IdentPayload); ok {
+			_, isField := fc.fields[ip.Name]
+			if isField || ip.LocalSlot >= 0 {
+				op = b.opcode(dialect.OpInvokeFunctionValue, span)
+				if hasCallRef && cp.Mode == sema.CallStart {
+					op = b.opcode(dialect.OpStartFunctionValue, span)
 				}
+				recv := b.emitValueExpr(fc, callee)
+				params = []*wire.Msg{recv, listVal(args)}
+				isBuiltinOrIndirect = true
+				callPos = callee.Span
 			}
 		}
 		if op == 0 {
@@ -140,24 +136,18 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 }
 
 func calleeDisplayName(callee *ir.Expr) string {
-	switch callee.Kind {
-	case ir.ExprIdent:
-		if p, ok := callee.Payload.(*ir.IdentPayload); ok {
-			return p.Name
-		}
-	case ir.ExprMember:
-		if p, ok := callee.Payload.(*ir.MemberPayload); ok {
-			return p.Name
-		}
+	switch p := callee.Payload.(type) {
+	case *ir.IdentPayload:
+		return p.Name
+	case *ir.MemberPayload:
+		return p.Name
 	}
 	return "call"
 }
 
 func calleeSpan(callee *ir.Expr) contract.Span {
-	if callee.Kind == ir.ExprMember {
-		if p, ok := callee.Payload.(*ir.MemberPayload); ok {
-			return p.NameSpan
-		}
+	if p, ok := callee.Payload.(*ir.MemberPayload); ok {
+		return p.NameSpan
 	}
 	return callee.Span
 }
@@ -189,7 +179,7 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 		if gp, ok2 := mp.Object.Payload.(*ir.GenericPostfixPayload); ok2 {
 			return b.emitValueExpr(fc, gp.Object)
 		}
-		if mp.Object.Kind != ir.ExprIdent {
+		if _, isIdent := mp.Object.Payload.(*ir.IdentPayload); !isIdent {
 			return b.emitValueExpr(fc, mp.Object)
 		}
 		if mp.Receiver == nil {
@@ -197,14 +187,16 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 			return wire.NewMsg(wire.MsgVarValue)
 		}
 		return funcVal(b.entityCaller(&ir.Expr{
-			Kind: ir.ExprEntityRef, Span: calleeSpan(callee), HasType: true,
-			Type: ir.TypeRef{IDs: ir.TypeIDs{Return: mp.Receiver.ReturnID, HasReturn: true}},
-			Ref:  sema.NewEntityRef(true),
+			Span: calleeSpan(callee), HasType: true,
+			Type:    ir.TypeRef{IDs: ir.TypeIDs{Return: mp.Receiver.ReturnID, HasReturn: true}},
+			Ref:     sema.NewEntityRef(true),
+			Payload: &ir.EntityRefPayload{},
 		}))
 	}
 	return funcVal(b.entityCaller(&ir.Expr{
-		Kind: ir.ExprEntityRef, Span: calleeSpan(callee),
-		Ref: sema.NewEntityRef(true),
+		Span:    calleeSpan(callee),
+		Ref:     sema.NewEntityRef(true),
+		Payload: &ir.EntityRefPayload{},
 	}))
 }
 

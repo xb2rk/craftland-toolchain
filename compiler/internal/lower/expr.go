@@ -10,14 +10,16 @@ import (
 	"craftland/compiler/internal/sema"
 )
 
-// refRequiredKinds are the IR expression kinds whose checker
-// verdict must carry a Ref. Every other kind is structural:
-// it carries Type only, and a Ref on it is a checker bug.
-var refRequiredKinds = map[ir.ExprKind]bool{
-	ir.ExprIdent:     true,
-	ir.ExprMember:    true,
-	ir.ExprCall:      true,
-	ir.ExprEntityRef: true,
+// refRequiredPayload reports whether the payload's checker
+// verdict must carry a Ref. Every other payload is
+// structural: it carries Type only, and a Ref on it is a
+// checker bug.
+func refRequiredPayload(p ir.ExprPayload) bool {
+	switch p.(type) {
+	case *ir.IdentPayload, *ir.MemberPayload, *ir.CallPayload, *ir.EntityRefPayload:
+		return true
+	}
+	return false
 }
 
 // expr lowers one expression, copying its checker verdict.
@@ -37,10 +39,8 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 	out := &ir.Expr{Span: e.Span()}
 	switch v := e.(type) {
 	case *ast.LiteralExpr:
-		out.Kind = ir.ExprLiteral
 		out.Payload = &ir.LiteralPayload{Text: v.Text, Value: v.Value}
 	case *ast.IdentExpr:
-		out.Kind = ir.ExprIdent
 		slot := -1
 		if l.frame != nil && rv.HasRef && rv.Ref.Kind == sema.RefLocal {
 			s, ok := l.frame.lookup(v.Name)
@@ -62,9 +62,8 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		}
 		out.Payload = ip
 	case *ast.EntityRefExpr:
-		out.Kind = ir.ExprEntityRef
+		out.Payload = &ir.EntityRefPayload{}
 	case *ast.MemberExpr:
-		out.Kind = ir.ExprMember
 		mp := &ir.MemberPayload{
 			Object: l.expr(v.Object), Name: v.Name,
 			NameSpan: v.NameSpan, DotSpan: v.DotSpan,
@@ -74,7 +73,6 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 	case *ast.CallExpr:
 		return l.callExpr(e, v.Callee, v.Args)
 	case *ast.OutVarArgExpr:
-		out.Kind = ir.ExprOutVar
 		slot := -1
 		if l.frame != nil {
 			slot = l.frame.declare(v.Name)
@@ -83,33 +81,26 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		}
 		out.Payload = &ir.OutVarPayload{Name: v.Name, NameSpan: v.NameSpan, Slot: slot}
 	case *ast.UnaryExpr:
-		out.Kind = ir.ExprUnary
 		out.Payload = &ir.UnaryPayload{Op: v.Op, Value: l.expr(v.Value)}
 	case *ast.BinaryExpr:
-		out.Kind = ir.ExprBinary
 		out.Payload = &ir.BinaryPayload{Op: v.Op, Left: l.expr(v.Left), Right: l.expr(v.Right), OpSpan: v.OpSpan}
 	case *ast.CastExpr:
-		out.Kind = ir.ExprCast
 		p := &ir.CastPayload{Value: l.expr(v.Value), Target: l.convertBySpan(v.Type)}
 		if rv, ok := l.res.ByNode[v]; ok && rv.HasLitCast {
 			p.LitAction, p.HasLitAction = rv.LitCast, true
 		}
 		out.Payload = p
 	case *ast.TypeofExpr:
-		out.Kind = ir.ExprTypeof
 		out.Payload = &ir.TypeofPayload{Target: l.convertBySpanSoft(v.Type)}
 	case *ast.IdentLiteralExpr:
-		out.Kind = ir.ExprIdentLiteral
 		out.Payload = &ir.IdentLiteralPayload{Type: l.convertBySpan(v.Type), Name: v.Name}
 	case *ast.GenericPostfixExpr:
-		out.Kind = ir.ExprGenericPostfix
 		p := &ir.GenericPostfixPayload{Object: l.expr(v.Object)}
 		for _, a := range v.Args {
 			p.Args = append(p.Args, l.convertBySpan(a))
 		}
 		out.Payload = p
 	case *ast.IndexExpr:
-		out.Kind = ir.ExprIndex
 		out.Payload = &ir.IndexPayload{Object: l.expr(v.Object), Index: l.expr(v.Index), BracketSpan: v.BracketSpan}
 	case *ast.ListLitExpr:
 		// The parser speculatively parses bare {} as an empty
@@ -119,11 +110,9 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		// an IsList value in a map field reads back as a nil
 		// map at runtime (type-directed default path).
 		if len(v.Elems) == 0 && v.Type == nil && rv.HasType && isMapTypeHandle(rv.Type) {
-			out.Kind = ir.ExprMapLit
 			et := l.convertType(rv.Type, e.Span())
 			out.Payload = &ir.MapPayload{ElemType: &et}
 		} else {
-			out.Kind = ir.ExprListLit
 			p := &ir.ListPayload{ElemType: l.convertBySpanPtr(v.Type)}
 			for _, el := range v.Elems {
 				p.Elems = append(p.Elems, l.expr(el))
@@ -131,21 +120,18 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 			out.Payload = p
 		}
 	case *ast.MapLitExpr:
-		out.Kind = ir.ExprMapLit
 		p := &ir.MapPayload{ElemType: l.convertBySpanPtr(v.Type)}
 		for _, it := range v.Items {
 			p.Items = append(p.Items, ir.MapItemIR{Key: l.expr(it.Key), Value: l.expr(it.Value), Span: it.Span_})
 		}
 		out.Payload = p
 	case *ast.TupleLitExpr:
-		out.Kind = ir.ExprTupleLit
 		p := &ir.TuplePayload{Qualifier: v.Qualifier, Name: v.Name}
 		for _, f := range v.Fields {
 			p.Fields = append(p.Fields, ir.NamedFieldIR{Name: f.Name, Value: l.expr(f.Value), Span: f.Span_})
 		}
 		out.Payload = p
 	case *ast.VectorLitExpr:
-		out.Kind = ir.ExprVectorLit
 		carrier := dialect.BuiltinUnknown
 		if rv.HasType {
 			if car, ok := l.reg.ScalarCarrier(rv.Type); ok {
@@ -163,18 +149,15 @@ func (l *lowerer) expr(e ast.Expr) *ir.Expr {
 		}
 		out.Payload = p
 	case *ast.LocStringLitExpr:
-		out.Kind = ir.ExprLocString
 		p := &ir.LocStringPayload{Text: l.expr(v.Text)}
 		if v.Args != nil {
 			p.Args = l.expr(v.Args)
 		}
 		out.Payload = p
 	case *ast.AnonFuncExpr:
-		out.Kind = ir.ExprAnonFunc
 		out.Payload = &ir.AnonFuncPayload{Func: l.anonFunc(v)}
 	default:
 		l.diag(RuleLowerUnsupported, e.Span(), "unsupported expression %T", e)
-		out.Kind = ir.ExprLiteral
 		out.Payload = &ir.LiteralPayload{}
 	}
 	l.finishExpr(out, e, rv, hasEntry)
@@ -207,9 +190,11 @@ func (l *lowerer) stampMember(mp *ir.MemberPayload, rv sema.Resolved) {
 	// field/call position, whatever the ref payload kind
 	// (callee members carry FuncValueRef, not GraphFieldRef),
 	// so the stamp follows the same shape condition.
-	if mp.Object != nil && mp.Object.Kind == ir.ExprIdent {
-		if id, ok := l.reg.ReceiverReturnID(true); ok {
-			mp.Receiver = &ir.ReceiverStamp{ReturnID: id}
+	if mp.Object != nil {
+		if _, isIdent := mp.Object.Payload.(*ir.IdentPayload); isIdent {
+			if id, ok := l.reg.ReceiverReturnID(true); ok {
+				mp.Receiver = &ir.ReceiverStamp{ReturnID: id}
+			}
 		}
 	}
 }
@@ -247,7 +232,7 @@ func (l *lowerer) finishExpr(out *ir.Expr, e ast.Expr, rv sema.Resolved, hasEntr
 				isHead = true
 			}
 		}
-		if refRequiredKinds[out.Kind] {
+		if refRequiredPayload(out.Payload) {
 			if !rv.HasRef || !rv.Ref.Validate() {
 				if !isHead {
 					l.diag(RuleLowerMissingRef, e.Span(), "expression %T requires a Ref", e)
@@ -258,7 +243,7 @@ func (l *lowerer) finishExpr(out *ir.Expr, e ast.Expr, rv sema.Resolved, hasEntr
 		} else if rv.HasRef {
 			// IdentLiteral may carry an enum Ref; everything
 			// else structural must not.
-			if out.Kind == ir.ExprIdentLiteral && rv.Ref.Validate() {
+			if _, isIdentLiteral := out.Payload.(*ir.IdentLiteralPayload); isIdentLiteral && rv.Ref.Validate() {
 				out.Ref = rv.Ref
 			} else {
 				l.diag(RuleLowerUnexpectedRef, e.Span(), "structural expression %T carries a Ref", e)
@@ -271,7 +256,7 @@ func (l *lowerer) finishExpr(out *ir.Expr, e ast.Expr, rv sema.Resolved, hasEntr
 			// projection with their per-kind receiver ID
 			// (sema ReceiverReturnID); semantically both
 			// kinds remain the bare entity generic.
-			if out.Kind == ir.ExprEntityRef && rv.Ref.Validate() {
+			if _, isEntityRef := out.Payload.(*ir.EntityRefPayload); isEntityRef && rv.Ref.Validate() {
 				if pl, ok := rv.Ref.Payload.(*sema.EntityRefPayload); ok {
 					if id, ok := l.reg.ReceiverReturnID(pl.Global); ok {
 						out.Type.IDs.Return = id
@@ -289,7 +274,7 @@ func (l *lowerer) typeOptional(out *ir.Expr, e ast.Node, rv sema.Resolved) bool 
 	if lit, ok := e.(*ast.LiteralExpr); ok && lit.Kind == ast.LitNil {
 		return true
 	}
-	if out.Kind == ir.ExprCall && rv.HasRef {
+	if rv.HasRef {
 		if p, ok := rv.Ref.Payload.(*sema.CallRefPayload); ok && !p.HasResult {
 			return true
 		}
@@ -302,7 +287,7 @@ func (l *lowerer) typeOptional(out *ir.Expr, e ast.Node, rv sema.Resolved) bool 
 // declaration's AST signature — param count and default
 // literals are mechanical facts of that declaration.
 func (l *lowerer) callExpr(node ast.Node, callee ast.Expr, args []ast.Expr) *ir.Expr {
-	out := &ir.Expr{Kind: ir.ExprCall, Span: node.Span()}
+	out := &ir.Expr{Span: node.Span()}
 	rv, hasEntry := l.res.ByNode[node]
 	if !hasEntry {
 		l.diag(RuleLowerMissingEntry, node.Span(), "no checked verdict for call")
@@ -414,7 +399,7 @@ func synthStepExpr(delta int64, span contract.Span) *ir.Expr {
 		text = text[1:]
 	}
 	return &ir.Expr{
-		Kind: ir.ExprLiteral, Span: span,
+		Span:    span,
 		Type:    ir.TypeRef{Class: ir.TypeScalar, Carrier: dialect.BuiltinInt, Scalar: dialect.ScalarInt},
 		HasType: true,
 		Payload: &ir.LiteralPayload{

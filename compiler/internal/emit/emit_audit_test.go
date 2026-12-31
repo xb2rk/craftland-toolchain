@@ -94,7 +94,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	}
 	postfix := func(host *ir.Expr, argName string) *ir.Expr {
 		return &ir.Expr{
-			Kind: ir.ExprGenericPostfix, Span: host.Span, Type: host.Type, HasType: true,
+			Span: host.Span, Type: host.Type, HasType: true,
 			Payload: &ir.GenericPostfixPayload{Object: host, Args: []ir.TypeRef{{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Name: argName}}}},
 		}
 	}
@@ -104,7 +104,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 
 	// Property plain write -> SetReplicationData.
 	propTarget := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(3, 3), Type: strT, HasType: true,
+		Span: sp(3, 3), Type: strT, HasType: true,
 		Ref: sema.NewPropertyRef(viewCompID, "Title", false),
 		Payload: &ir.MemberPayload{
 			Object: postfix(subject(), "View"), Name: "Title",
@@ -149,7 +149,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 
 	// Graph field cross-graph write -> SetGraphProperty.
 	gfTarget := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(3, 3), Type: intT, HasType: true,
+		Span: sp(3, 3), Type: intT, HasType: true,
 		Ref: sema.NewGraphFieldRef(otherGraphID, "Hits", false),
 		Payload: &ir.MemberPayload{
 			Object: identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(3, 3)),
@@ -174,7 +174,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 
 	// Self graph field write via type head -> SetSelfGraphProperty.
 	selfTarget := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(3, 3), Type: intT, HasType: true,
+		Span: sp(3, 3), Type: intT, HasType: true,
 		Ref: sema.NewGraphFieldRef(mainGraphID, "Score", false),
 		Payload: &ir.MemberPayload{
 			Object: identE("Main", -1, sema.NewGraphRef(mainGraphID, false), scalar(dialect.BuiltinScriptID), sp(3, 3)),
@@ -195,7 +195,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	// self; the discriminator is the target module, not the
 	// receiver shape).
 	selfPostfixTarget := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(3, 3), Type: intT, HasType: true,
+		Span: sp(3, 3), Type: intT, HasType: true,
 		Ref: sema.NewGraphFieldRef(mainGraphID, "Score", false),
 		Payload: &ir.MemberPayload{
 			Object: postfix(localIdent("subject", 0, scalar(dialect.BuiltinEntity), sp(3, 3)), "Main"),
@@ -215,7 +215,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	// never a plain assign of the RHS (stock probe
 	// 2026-12-30).
 	strTarget := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(3, 3), Type: strT, HasType: true,
+		Span: sp(3, 3), Type: strT, HasType: true,
 		Ref: sema.NewGraphFieldRef(otherGraphID, "Hits", false),
 		Payload: &ir.MemberPayload{
 			Object: identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(3, 3)),
@@ -243,7 +243,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 
 	// Vector axis plain write -> setter intrinsic, no RetSub.
 	axisTarget := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(3, 3), Type: floatT, HasType: true,
+		Span: sp(3, 3), Type: floatT, HasType: true,
 		Ref: sema.NewVectorAxisRef(dialect.BuiltinVector3, dialect.VectorAxisX),
 		Payload: &ir.MemberPayload{
 			Object: localIdent("v", 2, vec3T, sp(3, 3)), Name: "X",
@@ -276,7 +276,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 
 	// Tuple field plain write -> ListSetElement.
 	tfTarget := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(3, 3), Type: intT, HasType: true,
+		Span: sp(3, 3), Type: intT, HasType: true,
 		Ref: sema.NewTupleFieldRef(viewCompID, "Low", 2),
 		Payload: &ir.MemberPayload{
 			Object: localIdent("p", 1, intT, sp(3, 3)), Name: "Low",
@@ -327,7 +327,7 @@ func TestEmitMemberAssigns(t *testing.T) {
 	// Self-field member target (hand-shaped RefSelfField on
 	// Member): SetSelfGraphProperty by field name.
 	sfTarget := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(3, 3), Type: intT, HasType: true,
+		Span: sp(3, 3), Type: intT, HasType: true,
 		Ref: sema.NewSelfFieldRef(mainGraphID, "Score"),
 		Payload: &ir.MemberPayload{
 			Object: localIdent("p", 1, intT, sp(3, 3)), Name: "Score",
@@ -366,7 +366,7 @@ func TestEmitTupleValueDeclOrder(t *testing.T) {
 		}},
 	}
 	lit := &ir.Expr{
-		Kind: ir.ExprTupleLit, Span: sp(4, 3), Type: pairType, HasType: true,
+		Span: sp(4, 3), Type: pairType, HasType: true,
 		Payload: &ir.TuplePayload{Name: "Pair", Fields: []ir.NamedFieldIR{
 			{Name: "High", Value: litExpr(dialect.LitInt, "4", intT, sp(4, 15)), Span: sp(4, 10)},
 		}},

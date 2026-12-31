@@ -43,7 +43,7 @@ func scalar(c dialect.BuiltinType) ir.TypeRef {
 func litExpr(kind dialect.LiteralKind, text string, t ir.TypeRef, span contract.Span) *ir.Expr {
 	neg := strings.HasPrefix(text, "-")
 	return &ir.Expr{
-		Kind: ir.ExprLiteral, Span: span,
+		Span: span,
 		Type: t, HasType: true,
 		Payload: &ir.LiteralPayload{Text: text, Value: ast.ParseLiteralValue(kind, strings.TrimPrefix(text, "-"), neg)},
 	}
@@ -502,7 +502,7 @@ func TestEmitTupleDeclaredDefaults(t *testing.T) {
 		IDs:     ir.TypeIDs{Storage: 424242, HasStorage: true},
 	}
 	tupleLit := &ir.Expr{
-		Kind: ir.ExprTupleLit, Span: sp(7, 10), Type: metaT, HasType: true,
+		Span: sp(7, 10), Type: metaT, HasType: true,
 		Payload: &ir.TuplePayload{},
 	}
 	files := []*ir.File{hdr, {
@@ -559,11 +559,11 @@ func TestEmitTupleDeclaredDefaults(t *testing.T) {
 func TestEmitVectorLiteralUnaryFold(t *testing.T) {
 	intT := intType()
 	neg := &ir.Expr{
-		Kind: ir.ExprUnary, Span: sp(3, 15), Type: intT, HasType: true,
+		Span: sp(3, 15), Type: intT, HasType: true,
 		Payload: &ir.UnaryPayload{Op: ir.OpNeg, Value: litExpr(dialect.LitInt, "1000", intT, sp(3, 16))},
 	}
 	vec := &ir.Expr{
-		Kind: ir.ExprVectorLit, Span: sp(3, 10), Type: scalar(dialect.BuiltinVector3), HasType: true,
+		Span: sp(3, 10), Type: scalar(dialect.BuiltinVector3), HasType: true,
 		Payload: &ir.VectorPayload{Head: "Vector3", Carrier: dialect.BuiltinVector3,
 			Elems: []*ir.Expr{litExpr(dialect.LitInt, "0", intT, sp(3, 11)), neg, litExpr(dialect.LitInt, "0", intT, sp(3, 23))}},
 	}

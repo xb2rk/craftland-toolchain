@@ -153,7 +153,7 @@ func (b *builder) graphFieldReceiver(fc *fnCtx, p *ir.MemberPayload) *wire.Msg {
 	if gp, ok := obj.Payload.(*ir.GenericPostfixPayload); ok {
 		return b.emitValueExpr(fc, gp.Object)
 	}
-	if obj.Kind == ir.ExprIdent {
+	if _, isIdent := obj.Payload.(*ir.IdentPayload); isIdent {
 		span := p.DotSpan
 		if span.StartLine == 0 {
 			span = obj.Span
@@ -163,9 +163,10 @@ func (b *builder) graphFieldReceiver(fc *fnCtx, p *ir.MemberPayload) *wire.Msg {
 			return wire.NewMsg(wire.MsgVarValue)
 		}
 		return funcVal(b.entityCaller(&ir.Expr{
-			Kind: ir.ExprEntityRef, Span: span, HasType: true,
-			Type: ir.TypeRef{IDs: ir.TypeIDs{Return: p.Receiver.ReturnID, HasReturn: true}},
-			Ref:  sema.NewEntityRef(true),
+			Span: span, HasType: true,
+			Type:    ir.TypeRef{IDs: ir.TypeIDs{Return: p.Receiver.ReturnID, HasReturn: true}},
+			Ref:     sema.NewEntityRef(true),
+			Payload: &ir.EntityRefPayload{},
 		}))
 	}
 	return b.emitValueExpr(fc, obj)

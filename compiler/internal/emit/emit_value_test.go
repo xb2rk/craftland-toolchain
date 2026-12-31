@@ -132,7 +132,7 @@ func otherGraphFile() *ir.File {
 
 func identE(name string, slot int, ref sema.Ref, typ ir.TypeRef, span contract.Span) *ir.Expr {
 	e := &ir.Expr{
-		Kind: ir.ExprIdent, Span: span, Type: typ, HasType: true,
+		Span: span, Type: typ, HasType: true,
 		Payload: &ir.IdentPayload{Name: name, LocalSlot: slot},
 	}
 	if ref.Validate() {
@@ -167,7 +167,7 @@ func TestEmitCallShapes(t *testing.T) {
 	mkCall := func(callee *ir.Expr, target sema.SymbolID, hasTarget bool, mode sema.CallMode) *ir.Expr {
 		args := []*ir.Expr{litExpr(dialect.LitInt, "2", intT, sp(4, 10))}
 		return &ir.Expr{
-			Kind: ir.ExprCall, Span: sp(4, 3), Type: intT, HasType: true,
+			Span: sp(4, 3), Type: intT, HasType: true,
 			Ref:     sema.NewCallRef(target, hasTarget, mode, sema.ScalarType(dialect.BuiltinInt), true),
 			Payload: &ir.CallPayload{Callee: callee, Args: args},
 		}
@@ -194,7 +194,7 @@ func TestEmitCallShapes(t *testing.T) {
 	}
 	// Cross-graph call -> 1012 with receiver/gid/declpos/list.
 	calleeMember := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), Type: ft, HasType: true,
+		Span: sp(4, 3), Type: ft, HasType: true,
 		Ref: sema.NewFuncValueRef(pingID, 0),
 		Payload: &ir.MemberPayload{
 			Object: identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(4, 3)),
@@ -265,7 +265,7 @@ func TestEmitMemberReads(t *testing.T) {
 	// Graph field via alias head.
 	gfObj := identE("Other", -1, sema.NewGraphRef(otherGraphID, true), scalar(dialect.BuiltinStaticScriptID), sp(4, 3))
 	gf := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
+		Span: sp(4, 3), Type: intT, HasType: true,
 		Ref:     sema.NewGraphFieldRef(otherGraphID, "Hits", false),
 		Payload: &ir.MemberPayload{Object: gfObj, Name: "Hits", NameSpan: sp(4, 9), DotSpan: sp(4, 8), Receiver: &ir.ReceiverStamp{ReturnID: 424242}},
 	}
@@ -283,11 +283,11 @@ func TestEmitMemberReads(t *testing.T) {
 	// Property instance read via postfix host.
 	subject := identE("subject", 0, sema.NewLocalRef(contract.Span{}), scalar(dialect.BuiltinEntity), sp(4, 3))
 	postfix := &ir.Expr{
-		Kind: ir.ExprGenericPostfix, Span: sp(4, 3), Type: intT, HasType: true,
+		Span: sp(4, 3), Type: intT, HasType: true,
 		Payload: &ir.GenericPostfixPayload{Object: subject, Args: []ir.TypeRef{{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Name: "View"}}}},
 	}
 	prop := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), Type: strT, HasType: true,
+		Span: sp(4, 3), Type: strT, HasType: true,
 		Ref:     sema.NewPropertyRef(viewCompID, "Title", false),
 		Payload: &ir.MemberPayload{Object: postfix, Name: "Title", NameSpan: sp(4, 20), DotSpan: sp(4, 19), Prop: &ir.PropStamp{ID: 5555}},
 	}
@@ -307,7 +307,7 @@ func TestEmitMemberReads(t *testing.T) {
 	}
 	// Static property value -> bare int64.
 	staticProp := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), Type: scalar(dialect.BuiltinProperty), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinProperty), HasType: true,
 		Ref:     sema.NewPropertyRef(viewCompID, "Title", true),
 		Payload: &ir.MemberPayload{Object: identE("View", -1, sema.Ref{}, scalar(dialect.BuiltinUnknown), sp(4, 3)), Name: "Title", NameSpan: sp(4, 8), Prop: &ir.PropStamp{ID: 5555}},
 	}
@@ -321,7 +321,7 @@ func TestEmitMemberReads(t *testing.T) {
 	// Tuple field read via List ABI at slot.
 	base := identE("p", 0, sema.NewLocalRef(contract.Span{}), intT, sp(4, 3))
 	tf := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
+		Span: sp(4, 3), Type: intT, HasType: true,
 		Ref:     sema.NewTupleFieldRef(viewCompID, "Low", 2),
 		Payload: &ir.MemberPayload{Object: base, Name: "Low", NameSpan: sp(4, 5), DotSpan: sp(4, 4)},
 	}
@@ -342,7 +342,7 @@ func TestEmitMemberReads(t *testing.T) {
 	// Vector axis read.
 	vec := identE("v", 0, sema.NewLocalRef(contract.Span{}), scalar(dialect.BuiltinVector3), sp(4, 3))
 	axis := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), Type: scalar(dialect.BuiltinFloat), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinFloat), HasType: true,
 		Ref:     sema.NewVectorAxisRef(dialect.BuiltinVector3, dialect.VectorAxisX),
 		Payload: &ir.MemberPayload{Object: vec, Name: "X", NameSpan: sp(4, 5), DotSpan: sp(4, 4)},
 	}
@@ -358,7 +358,7 @@ func TestEmitMemberReads(t *testing.T) {
 	}
 	// Enum member (string + implicit int).
 	mood := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
+		Span: sp(4, 3), HasType: true,
 		Type: ir.TypeRef{Class: ir.TypeNamed, ScalarCarrier: dialect.BuiltinString, Payload: &ir.NamedTypePayload{Name: "Mood"}},
 		Ref:  sema.NewEnumValueRef(moodEnumID, "Calm", sema.ScalarType(dialect.BuiltinString), dialect.StringLiteralOf("calm"), false),
 		Payload: &ir.MemberPayload{
@@ -374,7 +374,7 @@ func TestEmitMemberReads(t *testing.T) {
 		t.Errorf("enum string = %q, want calm", got)
 	}
 	rank := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), Type: intT, HasType: true,
+		Span: sp(4, 3), Type: intT, HasType: true,
 		Ref: sema.NewEnumValueRef(moodEnumID, "Silver", sema.ScalarType(dialect.BuiltinInt), dialect.IntLiteralOf(3), false),
 		Payload: &ir.MemberPayload{
 			Object: identE("Rank", -1, sema.Ref{}, intT, sp(4, 3)),
@@ -389,7 +389,7 @@ func TestEmitMemberReads(t *testing.T) {
 	// the quoted snapshot ID encodes as an entity reference,
 	// not a plain string or int.
 	sceneNode := &ir.Expr{
-		Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
+		Span: sp(4, 3), HasType: true,
 		Type: ir.TypeRef{Class: ir.TypeGeneric, Payload: &ir.GenericPayload{Family: ir.FamilyEntity}},
 		Ref: sema.NewEnumValueRef(moodEnumID, "EmptyParentNode",
 			sema.GenericType(dialect.FamilyEntity, nil), dialect.StringLiteralOf("/204/c5Sl1Tlu"), false),
@@ -417,7 +417,7 @@ func TestEmitValueKinds(t *testing.T) {
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
 	}, sp(4, 3))
 	idx := &ir.Expr{
-		Kind: ir.ExprIndex, Span: sp(4, 3), Type: intT, HasType: true,
+		Span: sp(4, 3), Type: intT, HasType: true,
 		Payload: &ir.IndexPayload{Object: base, Index: litExpr(dialect.LitInt, "0", intT, sp(4, 8)), BracketSpan: sp(4, 7)},
 	}
 	v, bag := emitFieldInit(t, idx, intT, deps)
@@ -432,7 +432,7 @@ func TestEmitValueKinds(t *testing.T) {
 	}
 	// Cast: float literal as int -> zero int.
 	cast := &ir.Expr{
-		Kind: ir.ExprCast, Span: sp(4, 3), Type: intT, HasType: true,
+		Span: sp(4, 3), Type: intT, HasType: true,
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: intT, LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, cast, intT, deps)
@@ -441,7 +441,7 @@ func TestEmitValueKinds(t *testing.T) {
 	}
 	// Cast: int literal as int64 -> boxed.
 	cast64 := &ir.Expr{
-		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinInt64), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinInt64), HasType: true,
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "7", intT, sp(4, 3)), Target: scalar(dialect.BuiltinInt64), LitAction: dialect.CastLitKeepInt64, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, cast64, scalar(dialect.BuiltinInt64), deps)
@@ -454,7 +454,7 @@ func TestEmitValueKinds(t *testing.T) {
 	// emit previously fell through to the natural literal value
 	// for the unmatched numeric targets).
 	castInt := &ir.Expr{
-		Kind: ir.ExprCast, Span: sp(4, 3), Type: intT, HasType: true,
+		Span: sp(4, 3), Type: intT, HasType: true,
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: intT, LitAction: dialect.CastLitKeepInt, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castInt, intT, deps)
@@ -462,7 +462,7 @@ func TestEmitValueKinds(t *testing.T) {
 		t.Errorf("cast int->int = %d,%v want 5", iv, ok)
 	}
 	castF64 := &ir.Expr{
-		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinInt64), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinInt64), HasType: true,
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: scalar(dialect.BuiltinInt64), LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castF64, scalar(dialect.BuiltinInt64), deps)
@@ -476,7 +476,7 @@ func TestEmitValueKinds(t *testing.T) {
 		t.Errorf("cast float->int64 must not encode the float value")
 	}
 	castStr := &ir.Expr{
-		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinString), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinString), HasType: true,
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: scalar(dialect.BuiltinString), LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castStr, scalar(dialect.BuiltinString), deps)
@@ -484,7 +484,7 @@ func TestEmitValueKinds(t *testing.T) {
 		t.Errorf("cast int->string = %q present=%v, want present zero string", v.GetString(wire.VarValue_StringValue), present)
 	}
 	castBool := &ir.Expr{
-		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinBool), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinBool), HasType: true,
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: scalar(dialect.BuiltinBool), LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castBool, scalar(dialect.BuiltinBool), deps)
@@ -503,7 +503,7 @@ func TestEmitValueKinds(t *testing.T) {
 		},
 	}
 	castDef := &ir.Expr{
-		Kind: ir.ExprCast, Span: sp(4, 3), Type: defineStr, HasType: true,
+		Span: sp(4, 3), Type: defineStr, HasType: true,
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: defineStr, LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castDef, defineStr, deps)
@@ -513,7 +513,7 @@ func TestEmitValueKinds(t *testing.T) {
 	// Cast: float literal as float keeps its value (probe I5P15;
 	// emit previously read the zero slot for this cell).
 	castFF := &ir.Expr{
-		Kind: ir.ExprCast, Span: sp(4, 3), Type: scalar(dialect.BuiltinFloat), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinFloat), HasType: true,
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitFloat, "1.5", scalar(dialect.BuiltinFloat), sp(4, 3)), Target: scalar(dialect.BuiltinFloat), LitAction: dialect.CastLitEncodeTarget, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castFF, scalar(dialect.BuiltinFloat), deps)
@@ -524,7 +524,7 @@ func TestEmitValueKinds(t *testing.T) {
 	// Typeof -> boxed type id.
 	named := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Score.fcc"}, Kind: sema.KindType, Name: "Score"}, Name: "Score"}, IDs: ir.TypeIDs{Declared: 777, HasDeclared: true}}
 	typeofE := &ir.Expr{
-		Kind: ir.ExprTypeof, Span: sp(4, 3), Type: scalar(dialect.BuiltinTypeType), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinTypeType), HasType: true,
 		Payload: &ir.TypeofPayload{Target: named},
 	}
 	v, bag = emitFieldInit(t, typeofE, scalar(dialect.BuiltinTypeType), deps)
@@ -537,7 +537,7 @@ func TestEmitValueKinds(t *testing.T) {
 	// Vector literal all-literal -> direct VarValue; mixed ->
 	// constructor intrinsic.
 	vecLit := &ir.Expr{
-		Kind: ir.ExprVectorLit, Span: sp(4, 3), Type: scalar(dialect.BuiltinVector3), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinVector3), HasType: true,
 		Payload: &ir.VectorPayload{Head: "Vector3", Carrier: dialect.BuiltinVector3, Elems: []*ir.Expr{
 			litExpr(dialect.LitFloat, "1.0", scalar(dialect.BuiltinFloat), sp(4, 12)),
 			litExpr(dialect.LitFloat, "2.0", scalar(dialect.BuiltinFloat), sp(4, 17)),
@@ -549,7 +549,7 @@ func TestEmitValueKinds(t *testing.T) {
 		t.Errorf("vector3 literal value = %+v", v.V)
 	}
 	vecDyn := &ir.Expr{
-		Kind: ir.ExprVectorLit, Span: sp(4, 3), Type: scalar(dialect.BuiltinVector3), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinVector3), HasType: true,
 		Payload: &ir.VectorPayload{Head: "Vector3", Carrier: dialect.BuiltinVector3, Elems: []*ir.Expr{
 			identE("x", 0, sema.NewLocalRef(contract.Span{}), scalar(dialect.BuiltinFloat), sp(4, 12)),
 			litExpr(dialect.LitFloat, "2.0", scalar(dialect.BuiltinFloat), sp(4, 17)),
@@ -565,10 +565,10 @@ func TestEmitValueKinds(t *testing.T) {
 	}
 	// LocString.
 	loc := &ir.Expr{
-		Kind: ir.ExprLocString, Span: sp(4, 3), Type: scalar(dialect.BuiltinLocString), HasType: true,
+		Span: sp(4, 3), Type: scalar(dialect.BuiltinLocString), HasType: true,
 		Payload: &ir.LocStringPayload{
 			Text: litExpr(dialect.LitString, `"hi"`, scalar(dialect.BuiltinString), sp(4, 12)),
-			Args: &ir.Expr{Kind: ir.ExprListLit, Span: sp(4, 18), Type: intT, HasType: true,
+			Args: &ir.Expr{Span: sp(4, 18), Type: intT, HasType: true,
 				Payload: &ir.ListPayload{Elems: []*ir.Expr{litExpr(dialect.LitInt, "1", intT, sp(4, 19))}}},
 		},
 	}
@@ -591,7 +591,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	intT := intType()
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	// thisEntity / globalEntity.
-	thisE := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Type: intT, HasType: true, Ref: sema.NewEntityRef(false)}
+	thisE := &ir.Expr{Span: sp(4, 3), Type: intT, HasType: true, Ref: sema.NewEntityRef(false), Payload: &ir.EntityRefPayload{}}
 	v, _ := emitFieldInit(t, thisE, intT, deps)
 	if code := callOp(t, v); code != 10000 {
 		t.Errorf("thisEntity opcode = %d, want 10000", code)
@@ -599,7 +599,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	if name := callerOf(t, v).GetString(wire.FuncCaller_Name); name != "Invoke ThisEntity" {
 		t.Errorf("thisEntity name = %q", name)
 	}
-	globE := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Type: intT, HasType: true, Ref: sema.NewEntityRef(true)}
+	globE := &ir.Expr{Span: sp(4, 3), Type: intT, HasType: true, Ref: sema.NewEntityRef(true), Payload: &ir.EntityRefPayload{}}
 	v, _ = emitFieldInit(t, globE, intT, deps)
 	if code := callOp(t, v); code != 10002 {
 		t.Errorf("globalEntity opcode = %d, want 10002", code)
@@ -660,7 +660,7 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 	}
 	// Anon func registers after named funcs (Bump = slot 0).
 	anonE := &ir.Expr{
-		Kind: ir.ExprAnonFunc, Span: sp(4, 3), Type: funcTypeOf(nil, &intT), HasType: true,
+		Span: sp(4, 3), Type: funcTypeOf(nil, &intT), HasType: true,
 		Payload: &ir.AnonFuncPayload{Func: &ir.Func{NameSpan: sp(4, 12), Span: sp(4, 3)}},
 	}
 	v, bag = emitFieldInit(t, anonE, funcTypeOf(nil, &intT), deps)
@@ -691,7 +691,7 @@ func TestEmitEntityCallerReturnType(t *testing.T) {
 		name   string
 		opcode uint64
 	}{{false, "Invoke ThisEntity", 10000}, {true, "Invoke GetGlobalEntity", 10002}} {
-		e := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), Type: entT, HasType: true, Ref: sema.NewEntityRef(tc.global)}
+		e := &ir.Expr{Span: sp(4, 3), Type: entT, HasType: true, Ref: sema.NewEntityRef(tc.global), Payload: &ir.EntityRefPayload{}}
 		v, bag := emitFieldInit(t, e, entT, deps)
 		if bag.HasErrors() {
 			t.Fatalf("%s diags: %v", tc.name, bag.Items())
@@ -720,8 +720,9 @@ func TestEmitEntityCallerStampedReturnType(t *testing.T) {
 		t.Fatalf("receiver ID unavailable: %d,%v", want, ok)
 	}
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(reg.APIID)}
-	e := &ir.Expr{Kind: ir.ExprEntityRef, Span: sp(4, 3), HasType: true, Ref: sema.NewEntityRef(true),
-		Type: ir.TypeRef{IDs: ir.TypeIDs{Return: want, HasReturn: true}}}
+	e := &ir.Expr{Span: sp(4, 3), HasType: true, Ref: sema.NewEntityRef(true),
+		Type:    ir.TypeRef{IDs: ir.TypeIDs{Return: want, HasReturn: true}},
+		Payload: &ir.EntityRefPayload{}}
 	v, bag := emitFieldInit(t, e, intType(), deps)
 	if bag.HasErrors() {
 		t.Fatalf("synthesized globalEntity diags: %v", bag.Items())
@@ -754,12 +755,12 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 						{Kind: ir.StmtVarDecl, Span: sp(4, 3), Payload: &ir.VarDeclPayload{
 							Name: "r", NameSpan: sp(4, 7), Declared: &intT, Slot: 2,
 							Init: &ir.Expr{
-								Kind: ir.ExprCall, Span: sp(4, 11), Type: intT, HasType: true,
+								Span: sp(4, 11), Type: intT, HasType: true,
 								Ref: sema.NewCallRef(bumpID, true, sema.CallPlain, sema.ScalarType(dialect.BuiltinInt), true),
 								Payload: &ir.CallPayload{
 									Callee: identE("Bump", -1, sema.NewFuncValueRef(bumpID, 0), ft, sp(4, 11)),
 									Args: []*ir.Expr{
-										{Kind: ir.ExprOutVar, Span: sp(4, 16), Type: intT, HasType: true,
+										{Span: sp(4, 16), Type: intT, HasType: true,
 											Payload: &ir.OutVarPayload{Name: "fresh", NameSpan: sp(4, 20), Slot: 1}},
 									},
 								},
@@ -848,7 +849,7 @@ func TestEmitStrippedLogAPIDebugGate(t *testing.T) {
 	mkCall := func() *ir.Expr {
 		callee := identE("LogWarning", -1, sema.Ref{}, intT, sp(4, 3))
 		return &ir.Expr{
-			Kind: ir.ExprCall, Span: sp(4, 3), Type: intT, HasType: true,
+			Span: sp(4, 3), Type: intT, HasType: true,
 			Ref: sema.NewCallRef(logID, true, sema.CallPlain, sema.ScalarType(dialect.BuiltinInt), true),
 			Payload: &ir.CallPayload{
 				Callee: callee, Args: []*ir.Expr{litExpr(dialect.LitInt, "2", intT, sp(4, 15))},
@@ -885,7 +886,7 @@ func TestEmitEnumBoolFloatVectorDecode(t *testing.T) {
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	member := func(enumName, memberName string, carrier dialect.BuiltinType, val dialect.LiteralValue) *ir.Expr {
 		return &ir.Expr{
-			Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
+			Span: sp(4, 3), HasType: true,
 			Type: ir.TypeRef{Class: ir.TypeNamed, ScalarCarrier: carrier,
 				Payload: &ir.NamedTypePayload{Name: enumName}},
 			Ref: sema.NewEnumValueRef(moodEnumID, memberName, sema.ScalarType(carrier), val, false),

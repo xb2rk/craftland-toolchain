@@ -145,59 +145,17 @@ func stmtKindForPayload(pl ir.StmtPayload) ir.StmtKind {
 	return 0
 }
 
-func exprKindForPayload(pl ir.ExprPayload) ir.ExprKind {
-	switch pl.(type) {
-	case *ir.LiteralPayload:
-		return ir.ExprLiteral
-	case *ir.IdentPayload:
-		return ir.ExprIdent
-	case *ir.MemberPayload:
-		return ir.ExprMember
-	case *ir.CallPayload:
-		return ir.ExprCall
-	case *ir.UnaryPayload:
-		return ir.ExprUnary
-	case *ir.BinaryPayload:
-		return ir.ExprBinary
-	case *ir.CastPayload:
-		return ir.ExprCast
-	case *ir.TypeofPayload:
-		return ir.ExprTypeof
-	case *ir.IdentLiteralPayload:
-		return ir.ExprIdentLiteral
-	case *ir.GenericPostfixPayload:
-		return ir.ExprGenericPostfix
-	case *ir.IndexPayload:
-		return ir.ExprIndex
-	case *ir.ListPayload:
-		return ir.ExprListLit
-	case *ir.MapPayload:
-		return ir.ExprMapLit
-	case *ir.TuplePayload:
-		return ir.ExprTupleLit
-	case *ir.VectorPayload:
-		return ir.ExprVectorLit
-	case *ir.LocStringPayload:
-		return ir.ExprLocString
-	case *ir.AnonFuncPayload:
-		return ir.ExprAnonFunc
-	case *ir.OutVarPayload:
-		return ir.ExprOutVar
-	}
-	return 0
-}
-
 // TestSampleTreeKindPayloadAgreement builds a small lowered tree the
-// way lower will and asserts every envelope Kind agrees with its
-// sealed payload, spans survive verbatim, and types carry carrier
-// handles (never re-spelled names).
+// way lower will and asserts every stmt envelope Kind agrees with
+// its sealed payload, spans survive verbatim, and types carry
+// carrier handles (never re-spelled names).
 func TestSampleTreeKindPayloadAgreement(t *testing.T) {
 	span := contract.Span{File: 7, Path: "Main.fcg", StartByte: 10, EndByte: 14, StartLine: 3, StartCol: 5}
 	intRef := scalarRef(dialect.BuiltinInt)
 
-	lit := &ir.Expr{Kind: ir.ExprLiteral, Span: span, Type: intRef, HasType: true,
+	lit := &ir.Expr{Span: span, Type: intRef, HasType: true,
 		Payload: &ir.LiteralPayload{Text: "41", Value: dialect.IntLiteralOf(41)}}
-	bin := &ir.Expr{Kind: ir.ExprBinary, Span: span, Type: intRef, HasType: true,
+	bin := &ir.Expr{Span: span, Type: intRef, HasType: true,
 		Payload: &ir.BinaryPayload{Op: ir.OpAdd, Left: lit, Right: lit, OpSpan: span}}
 	ret := &ir.Stmt{Kind: ir.StmtReturn, Span: span, Payload: &ir.ReturnPayload{Value: bin}}
 	varDecl := &ir.Stmt{Kind: ir.StmtVarDecl, Span: span, Payload: &ir.VarDeclPayload{
@@ -222,9 +180,6 @@ func TestSampleTreeKindPayloadAgreement(t *testing.T) {
 		}
 	}
 	for _, e := range []*ir.Expr{lit, bin} {
-		if got := exprKindForPayload(e.Payload); got != e.Kind {
-			t.Fatalf("expr kind=%v payload=%T want kind %v", e.Kind, e.Payload, got)
-		}
 		if !e.HasType || e.Type.Carrier != dialect.BuiltinInt {
 			t.Fatalf("expr type carrier handle lost: %+v", e.Type)
 		}
@@ -286,8 +241,8 @@ func TestExprRefSlotCarriesSemaRef(t *testing.T) {
 		Kind:   sema.KindEnum, Name: "ScoreRank",
 	}
 	e := ir.Expr{
-		Kind: ir.ExprIdent,
-		Ref:  sema.NewTypeNameRef(target, contract.Span{StartLine: 1}),
+
+		Ref: sema.NewTypeNameRef(target, contract.Span{StartLine: 1}),
 	}
 	if e.Ref.Kind != sema.RefTypeName || !e.Ref.Validate() {
 		t.Fatalf("Expr.Ref = %+v", e.Ref)

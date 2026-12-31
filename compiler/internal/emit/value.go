@@ -15,29 +15,24 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	if e == nil {
 		return wire.NewMsg(wire.MsgVarValue)
 	}
-	switch e.Kind {
-	case ir.ExprLiteral:
-		if lit, ok := e.Payload.(*ir.LiteralPayload); ok {
-			return b.encodeLiteral(lit, e.Type, e.Span)
-		}
-		b.unsupported(e.Span, "literal without payload")
-		return wire.NewMsg(wire.MsgVarValue)
-	case ir.ExprIdent:
+	switch p := e.Payload.(type) {
+	case *ir.LiteralPayload:
+		return b.encodeLiteral(p, e.Type, e.Span)
+	case *ir.IdentPayload:
 		return b.emitIdentValue(fc, e)
-	case ir.ExprEntityRef:
+	case *ir.EntityRefPayload:
 		return funcVal(b.entityCaller(e))
-	case ir.ExprCall:
+	case *ir.CallPayload:
 		m := b.emitCall(fc, e.Span, e, false)
 		if m == nil {
 			return wire.NewMsg(wire.MsgVarValue)
 		}
 		return funcVal(m)
-	case ir.ExprMember:
+	case *ir.MemberPayload:
 		return b.emitMemberValue(fc, e)
-	case ir.ExprIndex:
+	case *ir.IndexPayload:
 		return b.emitIndexValue(fc, e)
-	case ir.ExprListLit:
-		p := e.Payload.(*ir.ListPayload)
+	case *ir.ListPayload:
 		items := make([]*wire.Msg, 0, len(p.Elems))
 		for _, el := range p.Elems {
 			items = append(items, b.emitValueExpr(fc, el))
@@ -46,8 +41,7 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		// shape). The constructor-call form is a recorded drift
 		// candidate for the comparator.
 		return listVal(items)
-	case ir.ExprMapLit:
-		p := e.Payload.(*ir.MapPayload)
+	case *ir.MapPayload:
 		m := wire.NewMsg(wire.MsgVarValue)
 		m.Set(wire.VarValue_IsMap, wire.VarintValue(1))
 		mv := wire.NewMsg(wire.MsgMapValue)
@@ -59,12 +53,11 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		}
 		m.Set(wire.VarValue_MapValue, wire.MessageValue{Msg: mv})
 		return m
-	case ir.ExprTupleLit:
+	case *ir.TuplePayload:
 		return b.emitTupleValue(fc, e)
-	case ir.ExprVectorLit:
+	case *ir.VectorPayload:
 		return b.emitVectorValue(fc, e)
-	case ir.ExprLocString:
-		p := e.Payload.(*ir.LocStringPayload)
+	case *ir.LocStringPayload:
 		text := b.emitValueExpr(fc, p.Text)
 		var argVals []*wire.Msg
 		if p.Args != nil {
@@ -81,23 +74,20 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		m.Add(wire.VarValue_ListValue, wire.MessageValue{Msg: listVal(argVals)})
 		m.Set(wire.VarValue_LocStringValue, wire.StringValue(wire.LocStringMarker))
 		return m
-	case ir.ExprCast:
+	case *ir.CastPayload:
 		return b.emitCastValue(fc, e)
-	case ir.ExprTypeof:
-		p := e.Payload.(*ir.TypeofPayload)
+	case *ir.TypeofPayload:
 		return wire.BoxedInt64Value(b.typeLiteralID(p.Target))
-	case ir.ExprGenericPostfix:
-		p := e.Payload.(*ir.GenericPostfixPayload)
+	case *ir.GenericPostfixPayload:
 		return b.emitValueExpr(fc, p.Object)
-	case ir.ExprAnonFunc:
-		p := e.Payload.(*ir.AnonFuncPayload)
+	case *ir.AnonFuncPayload:
 		if slot, ok := b.registerAnon(fc, p.Func); ok {
 			return b.funcPointValueMsg(nil, fc.module, slot)
 		}
 		return wire.NewMsg(wire.MsgVarValue)
-	case ir.ExprOutVar:
+	case *ir.OutVarPayload:
 		return b.declareOutVar(fc, e)
-	case ir.ExprIdentLiteral:
+	case *ir.IdentLiteralPayload:
 		if e.Ref.Validate() && e.Ref.Kind == sema.RefEnumValue {
 			if pl, ok := e.Ref.Payload.(*sema.EnumValueRefPayload); ok {
 				return b.emitEnumRefValue(e, pl)
@@ -105,13 +95,12 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		}
 		b.unsupported(e.Span, "ident literal without enum ref")
 		return wire.NewMsg(wire.MsgVarValue)
-	case ir.ExprUnary:
-		p := e.Payload.(*ir.UnaryPayload)
+	case *ir.UnaryPayload:
 		return b.emitUnary(fc, e.Span, p.Op, p.Value)
-	case ir.ExprBinary:
+	case *ir.BinaryPayload:
 		return b.emitBinary(fc, e)
 	default:
-		b.unsupported(e.Span, "expression kind %v emit lands in 4.4", e.Kind)
+		b.unsupported(e.Span, "expression payload %T emit lands in 4.4", e.Payload)
 		return wire.NewMsg(wire.MsgVarValue)
 	}
 }
@@ -332,22 +321,17 @@ func literalNumber(e *ir.Expr) (float64, bool) {
 	if e == nil {
 		return 0, false
 	}
-	if e.Kind == ir.ExprUnary {
-		if p, ok := e.Payload.(*ir.UnaryPayload); ok && p.Value != nil {
-			if v, ok2 := literalNumber(p.Value); ok2 {
-				if shape, ok3 := unaryShapeOf(p.Op); ok3 {
-					switch shape {
-					case unaryNegMul:
-						return -v, true
-					case unaryPassthrough:
-						return v, true
-					}
+	if p, ok := e.Payload.(*ir.UnaryPayload); ok && p.Value != nil {
+		if v, ok2 := literalNumber(p.Value); ok2 {
+			if shape, ok3 := unaryShapeOf(p.Op); ok3 {
+				switch shape {
+				case unaryNegMul:
+					return -v, true
+				case unaryPassthrough:
+					return v, true
 				}
 			}
 		}
-		return 0, false
-	}
-	if e.Kind != ir.ExprLiteral {
 		return 0, false
 	}
 	lit, ok := e.Payload.(*ir.LiteralPayload)
@@ -380,24 +364,22 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 		target = e.Type
 	}
 	v := p.Value
-	if v.Kind == ir.ExprLiteral {
-		if lit, ok := v.Payload.(*ir.LiteralPayload); ok {
-			if !p.HasLitAction {
-				b.unsupported(v.Span, "literal cast has no stamped action")
-				return wire.NewMsg(wire.MsgVarValue)
-			}
-			switch p.LitAction {
-			case dialect.CastLitKeepInt64:
-				n, _ := lit.Value.Int64()
-				return wire.VarValueInt64(uint64(n))
-			case dialect.CastLitKeepInt:
-				n, _ := lit.Value.Int64()
-				return wire.VarValueInt(n)
-			case dialect.CastLitZeroSlot:
-				return b.carrierZeroValue(target)
-			default: // CastLitEncodeTarget
-				return b.encodeLiteral(lit, target, v.Span)
-			}
+	if lit, ok := v.Payload.(*ir.LiteralPayload); ok {
+		if !p.HasLitAction {
+			b.unsupported(v.Span, "literal cast has no stamped action")
+			return wire.NewMsg(wire.MsgVarValue)
+		}
+		switch p.LitAction {
+		case dialect.CastLitKeepInt64:
+			n, _ := lit.Value.Int64()
+			return wire.VarValueInt64(uint64(n))
+		case dialect.CastLitKeepInt:
+			n, _ := lit.Value.Int64()
+			return wire.VarValueInt(n)
+		case dialect.CastLitZeroSlot:
+			return b.carrierZeroValue(target)
+		default: // CastLitEncodeTarget
+			return b.encodeLiteral(lit, target, v.Span)
 		}
 	}
 	return b.emitValueExpr(fc, v)

@@ -55,7 +55,7 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 			op = ir.AssignOpSub
 		}
 		oneLit := &ir.Expr{
-			Kind: ir.ExprLiteral, Span: s.Span, Type: scalarType(dialect.BuiltinInt), HasType: true,
+			Span: s.Span, Type: scalarType(dialect.BuiltinInt), HasType: true,
 			Payload: &ir.LiteralPayload{
 				Text:  "1",
 				Value: dialect.IntLiteralOf(1),
@@ -89,10 +89,16 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 		return b.emitScoped(fc, p.Block.Stmts)
 	case ir.StmtExpr:
 		p := s.Payload.(*ir.ExprStmtPayload)
-		if p.Expr != nil && p.Expr.Kind == ir.ExprCall {
-			return one(b.emitCall(fc, s.Span, p.Expr, true))
+		if p.Expr != nil {
+			if _, isCall := p.Expr.Payload.(*ir.CallPayload); isCall {
+				return one(b.emitCall(fc, s.Span, p.Expr, true))
+			}
 		}
-		b.unsupported(s.Span, "expr-stmt kind %v unsupported", p.Expr.Kind)
+		var pl ir.ExprPayload
+		if p.Expr != nil {
+			pl = p.Expr.Payload
+		}
+		b.unsupported(s.Span, "expr-stmt payload %T unsupported", pl)
 		return nil
 	case ir.StmtCall:
 		p := s.Payload.(*ir.CallStmtPayload)
@@ -235,12 +241,12 @@ func (b *builder) emitSwitch(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 			continue
 		}
 		left := &ir.Expr{
-			Kind: ir.ExprIdent, Span: c.Span,
+			Span: c.Span,
 			Type: p.Subject.Type, HasType: p.Subject.HasType,
 			Payload: &ir.IdentPayload{Name: "$switch", LocalSlot: slot},
 		}
 		eq := &ir.Expr{
-			Kind: ir.ExprBinary, Span: c.Value.Span,
+			Span: c.Value.Span,
 			Type: scalarType(dialect.BuiltinBool), HasType: true,
 			Payload: &ir.BinaryPayload{Op: ir.OpEq, Left: left, Right: c.Value, OpSpan: c.Value.Span},
 		}

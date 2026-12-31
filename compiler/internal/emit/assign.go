@@ -24,12 +24,12 @@ func (b *builder) statementCallerByOp(span contract.Span, op dialect.Opcode, par
 
 func (b *builder) emitAssignOp(fc *fnCtx, span contract.Span, target *ir.Expr, op ir.AssignOp, value *ir.Expr) []*wire.Msg {
 	compound := isCompoundAssignOp(op)
-	switch target.Kind {
-	case ir.ExprIdent:
+	switch target.Payload.(type) {
+	case *ir.IdentPayload:
 		return b.emitIdentAssign(fc, span, target, op, value, compound)
-	case ir.ExprMember:
+	case *ir.MemberPayload:
 		return b.emitMemberAssign(fc, span, target, op, value, compound)
-	case ir.ExprIndex:
+	case *ir.IndexPayload:
 		if compound {
 			return b.emitIndexCompound(fc, span, target, op, value, nil)
 		}
@@ -54,7 +54,7 @@ func (b *builder) emitAssignOp(fc *fnCtx, span contract.Span, target *ir.Expr, o
 		rhs := b.emitValueExpr(fc, value)
 		return one(statementCaller(b.posString(span), "Invoke "+spec.Write, id, []*wire.Msg{base, key, rhs}, nil))
 	default:
-		b.unsupported(span, "assign target kind %v unsupported", target.Kind)
+		b.unsupported(span, "assign target payload %T unsupported", target.Payload)
 		return nil
 	}
 }
@@ -180,14 +180,14 @@ func (b *builder) emitTupleFieldAssign(fc *fnCtx, span contract.Span, target *ir
 	}
 	if compound {
 		slotLit := &ir.Expr{
-			Kind: ir.ExprLiteral, Span: p.NameSpan, Type: scalarType(dialect.BuiltinInt), HasType: true,
+			Span: p.NameSpan, Type: scalarType(dialect.BuiltinInt), HasType: true,
 			Payload: &ir.LiteralPayload{
 				Text:  strconv.Itoa(pl.Slot),
 				Value: dialect.IntLiteralOf(int64(pl.Slot)),
 			},
 		}
 		idxTarget := &ir.Expr{
-			Kind: ir.ExprIndex, Span: target.Span, Type: target.Type, HasType: target.HasType,
+			Span: target.Span, Type: target.Type, HasType: target.HasType,
 			Payload: &ir.IndexPayload{Object: p.Object, Index: slotLit, CaptureObject: p.CaptureObject},
 		}
 		return b.emitIndexCompound(fc, span, idxTarget, op, value, &target.Type)

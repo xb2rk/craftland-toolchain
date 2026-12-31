@@ -194,8 +194,8 @@ func TestDeriveFactsElementsMerge(t *testing.T) {
 // statement/expression payload kind (mechanical traversal: no
 // panics, nil-safe) plus header payloads.
 func TestDeriveFactsWalksAllShapes(t *testing.T) {
-	lit := &ir.Expr{Kind: ir.ExprLiteral, Payload: &ir.LiteralPayload{Text: "1", Value: dialect.IntLiteralOf(1)}}
-	ident := &ir.Expr{Kind: ir.ExprIdent, Payload: &ir.IdentPayload{Name: "x"}}
+	lit := &ir.Expr{Payload: &ir.LiteralPayload{Text: "1", Value: dialect.IntLiteralOf(1)}}
+	ident := &ir.Expr{Payload: &ir.IdentPayload{Name: "x"}}
 	intT := ir.TypeRef{Class: ir.TypeScalar}
 	block := &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtReturn, Payload: &ir.ReturnPayload{Value: lit}}}}
 	stmts := []*ir.Stmt{
@@ -213,23 +213,23 @@ func TestDeriveFactsWalksAllShapes(t *testing.T) {
 		{Kind: ir.StmtBreak},
 	}
 	exprs := []*ir.Expr{
-		{Kind: ir.ExprMember, Payload: &ir.MemberPayload{Object: ident, Name: "M"}},
-		{Kind: ir.ExprCall, Payload: &ir.CallPayload{Callee: ident, Args: []*ir.Expr{lit}}},
-		{Kind: ir.ExprUnary, Payload: &ir.UnaryPayload{Op: ir.OpNeg, Value: lit}},
-		{Kind: ir.ExprBinary, Payload: &ir.BinaryPayload{Op: ir.OpAdd, Left: lit, Right: lit}},
-		{Kind: ir.ExprCast, Payload: &ir.CastPayload{Value: lit, Target: intT}},
-		{Kind: ir.ExprTypeof, Payload: &ir.TypeofPayload{Target: ir.TypeRef{IDs: ir.TypeIDs{Declared: 424242, HasDeclared: true}, Payload: &ir.GenericPayload{Args: []ir.TypeRef{{IDs: ir.TypeIDs{Declared: 424243, HasDeclared: true}}}}}}},
-		{Kind: ir.ExprGenericPostfix, Payload: &ir.GenericPostfixPayload{Object: ident, Args: []ir.TypeRef{{IDs: ir.TypeIDs{Declared: 424244, HasDeclared: true}}}}},
-		{Kind: ir.ExprIndex, Payload: &ir.IndexPayload{Object: ident, Index: lit}},
-		{Kind: ir.ExprListLit, Payload: &ir.ListPayload{Elems: []*ir.Expr{lit}}},
-		{Kind: ir.ExprMapLit, Payload: &ir.MapPayload{Items: []ir.MapItemIR{{Key: lit, Value: lit}}}},
-		{Kind: ir.ExprTupleLit, Payload: &ir.TuplePayload{Fields: []ir.NamedFieldIR{{Name: "F", Value: lit}}}},
-		{Kind: ir.ExprVectorLit, Payload: &ir.VectorPayload{Elems: []*ir.Expr{lit}}},
-		{Kind: ir.ExprLocString, Payload: &ir.LocStringPayload{Text: lit, Args: lit}},
-		{Kind: ir.ExprAnonFunc, Payload: &ir.AnonFuncPayload{Func: &ir.Func{Body: block}}},
-		{Kind: ir.ExprEntityRef},
-		{Kind: ir.ExprIdentLiteral, Payload: &ir.IdentLiteralPayload{Name: "X"}},
-		{Kind: ir.ExprOutVar, Payload: &ir.OutVarPayload{Name: "o"}},
+		{Payload: &ir.MemberPayload{Object: ident, Name: "M"}},
+		{Payload: &ir.CallPayload{Callee: ident, Args: []*ir.Expr{lit}}},
+		{Payload: &ir.UnaryPayload{Op: ir.OpNeg, Value: lit}},
+		{Payload: &ir.BinaryPayload{Op: ir.OpAdd, Left: lit, Right: lit}},
+		{Payload: &ir.CastPayload{Value: lit, Target: intT}},
+		{Payload: &ir.TypeofPayload{Target: ir.TypeRef{IDs: ir.TypeIDs{Declared: 424242, HasDeclared: true}, Payload: &ir.GenericPayload{Args: []ir.TypeRef{{IDs: ir.TypeIDs{Declared: 424243, HasDeclared: true}}}}}}},
+		{Payload: &ir.GenericPostfixPayload{Object: ident, Args: []ir.TypeRef{{IDs: ir.TypeIDs{Declared: 424244, HasDeclared: true}}}}},
+		{Payload: &ir.IndexPayload{Object: ident, Index: lit}},
+		{Payload: &ir.ListPayload{Elems: []*ir.Expr{lit}}},
+		{Payload: &ir.MapPayload{Items: []ir.MapItemIR{{Key: lit, Value: lit}}}},
+		{Payload: &ir.TuplePayload{Fields: []ir.NamedFieldIR{{Name: "F", Value: lit}}}},
+		{Payload: &ir.VectorPayload{Elems: []*ir.Expr{lit}}},
+		{Payload: &ir.LocStringPayload{Text: lit, Args: lit}},
+		{Payload: &ir.AnonFuncPayload{Func: &ir.Func{Body: block}}},
+		{Payload: &ir.EntityRefPayload{}},
+		{Payload: &ir.IdentLiteralPayload{Name: "X"}},
+		{Payload: &ir.OutVarPayload{Name: "o"}},
 	}
 	for _, e := range exprs {
 		stmts = append(stmts, &ir.Stmt{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: e}})
@@ -269,17 +269,17 @@ func TestDeriveFactsWalksAllShapes(t *testing.T) {
 // numbers, so derivation reports instead of guessing.
 func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
 	owner := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindComponent, Name: "View"}
-	e := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewPropertyRef(owner, "Title", false), Payload: &ir.MemberPayload{Name: "Title"}}
+	e := &ir.Expr{Ref: sema.NewPropertyRef(owner, "Title", false), Payload: &ir.MemberPayload{Name: "Title"}}
 	f := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: e}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("property without allocated IDs must diag")
 	}
-	ev := &ir.Expr{Kind: ir.ExprIdent, Ref: sema.NewEventValueRef(sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "h.fcc"}, Kind: sema.KindEvent, Name: "Tick"}), Payload: &ir.IdentPayload{Name: "Tick"}}
+	ev := &ir.Expr{Ref: sema.NewEventValueRef(sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "h.fcc"}, Kind: sema.KindEvent, Name: "Tick"}), Payload: &ir.IdentPayload{Name: "Tick"}}
 	f2 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: ev}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f2}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("event without allocated ID must diag")
 	}
-	en := &ir.Expr{Kind: ir.ExprMember, Ref: sema.NewEnumValueRef(sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "h.fcc"}, Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, dialect.LiteralValue{}, false), Payload: &ir.MemberPayload{Name: "Calm"}}
+	en := &ir.Expr{Ref: sema.NewEnumValueRef(sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "h.fcc"}, Kind: sema.KindEnum, Name: "Mood"}, "Calm", sema.TypeHandle{}, dialect.LiteralValue{}, false), Payload: &ir.MemberPayload{Name: "Calm"}}
 	f3 := &ir.File{Path: "Assets/M.fcg", Kind: ir.GraphFileKind, Graph: &ir.Graph{Name: "M", Funcs: []ir.Func{{Name: "F", Body: &ir.Block{Stmts: []*ir.Stmt{{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: en}}}}}}}}
 	if _, bag := assembly.DeriveFacts([]*ir.File{f3}, assembly.SymbolTables{}, nil, nil); !bag.HasErrors() {
 		t.Errorf("enum without allocated ID must diag")
@@ -294,7 +294,7 @@ func TestDeriveFactsMissingIDsFailClosed(t *testing.T) {
 // unconstructable here, so the default is future-proofing).
 func TestDeriveFactsLeafPayloadsQuiet(t *testing.T) {
 	leaf := func(p ir.ExprPayload) *ir.Stmt {
-		e := &ir.Expr{Kind: ir.ExprLiteral, Payload: p}
+		e := &ir.Expr{Payload: p}
 		return &ir.Stmt{Kind: ir.StmtExpr, Payload: &ir.ExprStmtPayload{Expr: e}}
 	}
 	stmts := []*ir.Stmt{
@@ -378,7 +378,7 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 	}
 	enumVal := func() *ir.Expr {
 		return &ir.Expr{
-			Kind: ir.ExprIdentLiteral, Type: rankT, HasType: true,
+			Type: rankT, HasType: true,
 			Ref:     sema.NewEnumValueRef(rankSym, "Bronze", sema.ScalarType(dialect.BuiltinInt), dialect.IntLiteralOf(5), false),
 			Payload: &ir.IdentLiteralPayload{Name: "Bronze"},
 		}
@@ -390,7 +390,6 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 	}
 	typeofExpr := func(t ir.TypeRef) *ir.Expr {
 		return &ir.Expr{
-			Kind:    ir.ExprTypeof,
 			Payload: &ir.TypeofPayload{Target: t},
 		}
 	}
@@ -400,7 +399,7 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 		IDs:     ir.TypeIDs{Declared: compID, HasDeclared: true},
 	}
 	ident := func(name string) *ir.Expr {
-		return &ir.Expr{Kind: ir.ExprIdent, Payload: &ir.IdentPayload{Name: name}}
+		return &ir.Expr{Payload: &ir.IdentPayload{Name: name}}
 	}
 	mkFile := func(name string, g *ir.Graph) *ir.File {
 		return &ir.File{Path: "Assets/" + name + ".fcg", Kind: ir.GraphFileKind, Graph: g}
@@ -429,7 +428,7 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 			Name: "Run", Params: []ir.Param{{Name: "o", Type: ir.TypeRef{Class: ir.TypeScalar}}},
 			Body: &ir.Block{Stmts: []*ir.Stmt{
 				{Kind: ir.StmtVarDecl, Payload: &ir.VarDeclPayload{Name: "v", Declared: &rankT, Init: &ir.Expr{
-					Kind: ir.ExprCast, Type: rankT, HasType: true,
+					Type: rankT, HasType: true,
 					Payload: &ir.CastPayload{Value: ident("o"), Target: rankT},
 				}}},
 			}},
@@ -446,7 +445,6 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 			{Name: "Take", Params: []ir.Param{{Name: "v", Type: rankT}}, Body: &ir.Block{Stmts: []*ir.Stmt{ret(lit1())}}},
 			{Name: "Run", Body: &ir.Block{Stmts: []*ir.Stmt{
 				{Kind: ir.StmtReturn, Payload: &ir.ReturnPayload{Value: &ir.Expr{
-					Kind: ir.ExprCall,
 					Payload: &ir.CallPayload{
 						Callee: ident("Take"),
 						Args:   []*ir.Expr{enumVal()},
@@ -506,5 +504,5 @@ func TestDeriveFactsEnumRegistrationMatrix(t *testing.T) {
 }
 
 func lit1() *ir.Expr {
-	return &ir.Expr{Kind: ir.ExprLiteral, Payload: &ir.LiteralPayload{Text: "1", Value: dialect.IntLiteralOf(1)}}
+	return &ir.Expr{Payload: &ir.LiteralPayload{Text: "1", Value: dialect.IntLiteralOf(1)}}
 }

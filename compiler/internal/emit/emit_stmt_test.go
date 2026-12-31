@@ -291,7 +291,7 @@ func TestEmitIndexCompound(t *testing.T) {
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
 	}
 	target := &ir.Expr{
-		Kind: ir.ExprIndex, Span: sp(3, 3), Type: intT, HasType: true,
+		Span: sp(3, 3), Type: intT, HasType: true,
 		Payload: &ir.IndexPayload{
 			Object:      localIdent("nums", 0, listOfInt, sp(3, 3)),
 			Index:       litExpr(dialect.LitInt, "0", intT, sp(3, 8)),
@@ -359,7 +359,7 @@ func TestEmitOperators(t *testing.T) {
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
 	bin := func(op ir.BinaryOp, l, r *ir.Expr, result ir.TypeRef, opSpan contract.Span) *ir.Expr {
 		return &ir.Expr{
-			Kind: ir.ExprBinary, Span: opSpan, Type: result, HasType: true,
+			Span: opSpan, Type: result, HasType: true,
 			Payload: &ir.BinaryPayload{Op: op, Left: l, Right: r, OpSpan: opSpan},
 		}
 	}
@@ -409,7 +409,7 @@ func TestEmitOperators(t *testing.T) {
 		t.Errorf("bitwise ReturnType = %d, want int pin 3", rt)
 	}
 	// Unary not / neg / pos.
-	notE := &ir.Expr{Kind: ir.ExprUnary, Span: sp(3, 2), Type: boolT, HasType: true,
+	notE := &ir.Expr{Span: sp(3, 2), Type: boolT, HasType: true,
 		Payload: &ir.UnaryPayload{Op: ir.OpNot, Value: localIdent("b", 0, boolT, sp(3, 3))}}
 	v, bag = emitFieldInit(t, notE, boolT, deps)
 	if bag.HasErrors() {
@@ -419,7 +419,7 @@ func TestEmitOperators(t *testing.T) {
 		t.Errorf("not opcode = %d, want Not 1065", code)
 	}
 	// BitwiseNot: stock S005 shape — 118, one param, int pin.
-	bitnotE := &ir.Expr{Kind: ir.ExprUnary, Span: sp(3, 2), Type: intT, HasType: true,
+	bitnotE := &ir.Expr{Span: sp(3, 2), Type: intT, HasType: true,
 		Payload: &ir.UnaryPayload{Op: ir.OpBitNot, Value: x(sp(3, 3))}}
 	v, bag = emitFieldInit(t, bitnotE, intT, deps)
 	if bag.HasErrors() {
@@ -434,7 +434,7 @@ func TestEmitOperators(t *testing.T) {
 	if rt, _ := callerOf(t, v).GetVar(wire.FuncCaller_ReturnType); rt != 3 {
 		t.Errorf("bitnot ReturnType = %d, want int pin 3", rt)
 	}
-	negE := &ir.Expr{Kind: ir.ExprUnary, Span: sp(3, 2), Type: intT, HasType: true,
+	negE := &ir.Expr{Span: sp(3, 2), Type: intT, HasType: true,
 		Payload: &ir.UnaryPayload{Op: ir.OpNeg, Value: x(sp(3, 3))}}
 	v, _ = emitFieldInit(t, negE, intT, deps)
 	if code := callOp(t, v); code != 1061 {
@@ -450,7 +450,7 @@ func TestEmitOperators(t *testing.T) {
 	if rt, _ := callerOf(t, v).GetVar(wire.FuncCaller_ReturnType); rt != 7 {
 		t.Errorf("neg ReturnType = %d, want Number pin 7", rt)
 	}
-	posE := &ir.Expr{Kind: ir.ExprUnary, Span: sp(3, 2), Type: intT, HasType: true,
+	posE := &ir.Expr{Span: sp(3, 2), Type: intT, HasType: true,
 		Payload: &ir.UnaryPayload{Op: ir.OpPos, Value: x(sp(3, 3))}}
 	v, _ = emitFieldInit(t, posE, intT, deps)
 	if v.GetMessage(wire.VarValue_FuncValue) == nil {

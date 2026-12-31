@@ -418,7 +418,7 @@ func TestEmitAssemblyEnumCarrierPins(t *testing.T) {
 			}),
 			header("Offset", 9003, dialect.BuiltinVector2, []ir.EnumMemberIR{
 				{Name: "Ahead", Value: &ir.Expr{
-					Kind: ir.ExprVectorLit, Span: sp(7, 3), Type: vec2T, HasType: true,
+					Span: sp(7, 3), Type: vec2T, HasType: true,
 					Payload: &ir.VectorPayload{Head: "Vector2", Carrier: dialect.BuiltinVector2,
 						Elems: []*ir.Expr{
 							litExpr(dialect.LitFloat, "1.0", floatT, sp(7, 12)),
