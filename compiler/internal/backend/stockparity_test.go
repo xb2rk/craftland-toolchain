@@ -53,7 +53,6 @@ import (
 // compiled the fixture under stock and are skipped as
 // evidence, not compared.
 const (
-	divSpanAnchor    = "span anchor differs from stock (different token chosen for the same error)"
 	divAccepts       = "candidate accepts where stock rejects (checker gap)"
 	divInvalidCorpus = "invalid-input recovery cascade differs from stock single plain error"
 	divEditorEnum    = "editor-enum resolution cascade differs from stock"
@@ -67,9 +66,6 @@ const (
 
 var stockParityDivergences = map[string]string{
 	"I0P1_sibling_define_reject":             divSiblingDefine,
-	"I4P14_enum_seq":                         divSpanAnchor,
-	"I4P17_enum_in_graph":                    divSpanAnchor,
-	"I4P23_enum_element":                     divSpanAnchor,
 	"I5P2_int_as_bigfloat":                   divExit2,
 	"I5P4_float_as_bigfloat":                 divExit2,
 	"I6P43_quaternion_add_reject":            divCascadeCode,
@@ -85,7 +81,6 @@ var stockParityDivergences = map[string]string{
 	"v1invalid_invalid-type-projection":      divInvalidCorpus,
 	"v1carrier_AliasSibling":                 divCodeOnly,
 	"v1carrier_CastWidth":                    divEditorEnum,
-	"v1carrier_ReturnUndeclared":             divSpanAnchor,
 	"v1carrier_accept":                       divStockAccepts,
 	"v1corpus_duplicateevent":                divStockAccepts,
 }
@@ -290,13 +285,6 @@ func assertDivergenceStillPresent(t *testing.T, name, reason string, panicVal an
 	case divAccepts:
 		if rejected || panicVal != nil {
 			t.Fatalf("divergence %s reclassified: entry claims the candidate accepts, got rejected=%v panic=%v; update the entry", name, rejected, panicVal)
-		}
-	case divSpanAnchor:
-		// The anchor (span) is the claimed difference;
-		// codes may differ alongside it, so the sharp
-		// check is: rejected and spans differ.
-		if !rejected || sameStringSet(spans, wantSpans) {
-			t.Fatalf("divergence %s reclassified: entry claims a span difference, got rejected=%v codes=%v spans=%v; update the entry", name, rejected, sortedKeys(codes), sortedKeys(spans))
 		}
 	case divCascadeCode:
 		if !rejected || !setSubsetOf(spans, wantSpans) || sameStringSet(codes, wantCodes) {

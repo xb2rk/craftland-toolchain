@@ -43,10 +43,18 @@ func (p *parser) graphElementList() []ast.Decl {
 			elem = p.decoratedFuncDecl()
 		case lexer.KwEvent:
 			elem = p.eventListenerDecl()
+		case lexer.KwEnum:
+			// Enum decls are header-file forms; inside a
+			// graph body stock reports one plain syntax
+			// error at the enum keyword (probe I4P17).
+			p.errorf("enum declaration not allowed in graph body")
+			p.skipEnumBody()
 		default:
 			elem = p.propertyDecl()
 		}
-		elems = append(elems, elem)
+		if elem != nil {
+			elems = append(elems, elem)
+		}
 		p.eos()
 		return true
 	})
@@ -68,6 +76,28 @@ func (p *parser) graphElementKind() lexer.Kind {
 		}
 	}
 	return p.cur().Kind
+}
+
+// skipEnumBody advances past an enum declaration body
+// (current token is the enum keyword, possibly after
+// decorators) through its matching closing brace.
+func (p *parser) skipEnumBody() {
+	for !p.at(lexer.EOF) && !p.at(lexer.LBrace) {
+		p.advance()
+	}
+	depth := 0
+	for !p.at(lexer.EOF) {
+		t := p.advance()
+		if t.Kind == lexer.LBrace {
+			depth++
+		}
+		if t.Kind == lexer.RBrace {
+			depth--
+			if depth == 0 {
+				return
+			}
+		}
+	}
 }
 
 // decoratedFuncDecl parses leading decorators plus a
@@ -390,7 +420,7 @@ func (p *parser) parseDecorators() []ast.Decorator {
 
 func (p *parser) decoratorBody() ast.Decorator {
 	lb := p.expect(lexer.LBracket)
-	d := ast.Decorator{Kind: ast.DecoratorCustom}
+	d := ast.Decorator{Kind: ast.DecoratorCustom, NameSpan: p.cur().Span}
 	switch p.cur().Kind {
 	case lexer.KwAccept:
 		p.advance()

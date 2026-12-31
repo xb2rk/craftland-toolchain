@@ -504,7 +504,55 @@ func (p *parser) headerFile(f *ast.File) {
 		p.eos()
 	}
 	f.HeaderDecls = p.headerDecls()
+	if !p.at(lexer.EOF) && len(f.HeaderDecls) > 0 {
+		// Graph-shaped content after header decls (a graph
+		// file misclassified as header because a header
+		// decl precedes the graph): stock anchors the
+		// plain syntax error at the first header decl —
+		// its decorator name when decorated — not at the
+		// graph keyword (probes I4P14/I4P23).
+		p.diag(firstDeclAnchor(f.HeaderDecls[0]), "expected end of file after header declarations")
+		for !p.at(lexer.EOF) {
+			p.advance()
+		}
+		return
+	}
 	p.expect(lexer.EOF)
+}
+
+// firstDeclAnchor returns the anchor span of a decl's
+// first token: its first decorator's name span when
+// decorated, else the decl span start.
+func firstDeclAnchor(d ast.Decl) contract.Span {
+	var decs []ast.Decorator
+	switch h := d.(type) {
+	case *ast.FuncDecl:
+		decs = h.Decorators
+	case *ast.FuncHeaderDecl:
+		decs = h.Decorators
+	case *ast.GraphDecl:
+		decs = h.Decorators
+	case *ast.ComponentDecl:
+		decs = h.Decorators
+	case *ast.TupleDecl:
+		decs = h.Decorators
+	case *ast.EnumDecl:
+		decs = h.Decorators
+	case *ast.DefineTypeDecl:
+		decs = h.Decorators
+	case *ast.AliasDecl:
+		decs = h.Decorators
+	case *ast.EventHeaderDecl:
+		decs = h.Decorators
+	case *ast.DeclareGraphDecl:
+		decs = h.Decorators
+	case *ast.FieldDecl:
+		decs = h.Decorators
+	}
+	if len(decs) > 0 && decs[0].NameSpan.StartLine > 0 {
+		return decs[0].NameSpan
+	}
+	return d.Span()
 }
 
 func (p *parser) importDecl() *ast.ImportDecl {

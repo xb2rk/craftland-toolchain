@@ -86,7 +86,12 @@ type Decorator struct {
 	Name  string // custom identifier (DecoratorCustom)
 	Type  *DomainType
 	Types []DomainType // accept/combine lists
-	Span_ contract.Span
+	// NameSpan is the decorator name/keyword token span
+	// (stock anchors some diagnostics there, inside the
+	// brackets, rather than at the '['). Excluded from
+	// JSON dumps: AST goldens pin the frozen shape.
+	NameSpan contract.Span `json:"-"`
+	Span_    contract.Span
 }
 
 func (d Decorator) Span() contract.Span { return d.Span_ }

@@ -206,7 +206,16 @@ func (c *checker) checkReturn(st *ast.ReturnStmt) {
 			if rc.async {
 				c.diagk(RuleSemaReturnMismatch, DiagKindAsyncReturn, st.Span(), "returning a value from an async function")
 			} else {
-				c.diagk(RuleSemaReturnMismatch, DiagKindVoidReturn, st.Span(), "returning a value from a void function")
+				// Stock anchors at the returned value for
+				// expression values (probe
+				// v1carrier_ReturnUndeclared) and at the
+				// return statement for literal values
+				// (verdicts void-return-value).
+				span := st.Value.Span()
+				if _, isLit := st.Value.(*ast.LiteralExpr); isLit {
+					span = st.Span()
+				}
+				c.diagk(RuleSemaReturnMismatch, DiagKindVoidReturn, span, "returning a value from a void function")
 			}
 		}
 		return
