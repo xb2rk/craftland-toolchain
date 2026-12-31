@@ -451,6 +451,8 @@ function importObserver(api) {
     try {
       const found = protoScan.findMethodOwner(exportsObj, "SetUnityInstance");
       if (!found || !found.owner) return;
+      const pendingUnityRequests = new Map();
+      const capList = (a) => (Array.isArray(a) && a.length > 200 ? a.slice(0, 200) : a);
       timed(found.owner, "Message", "__patchmodImportObserverUnityMessage", (self, args, ms) => {
         const method = String(args[0] || "");
         let key = method;
@@ -459,7 +461,29 @@ function importObserver(api) {
           const t = args[1];
           if (method === "OnRequestMsg" && typeof t === "string") {
             const j = JSON.parse(t);
-            if (j && j.method) key = "Request:" + j.method;
+            if (j && j.method) {
+              key = "Request:" + j.method;
+              if (j.reqId !== undefined && j.reqId !== null) {
+                pendingUnityRequests.set(String(j.reqId), { method: j.method, at: perf.now() });
+                if (j.method === "RequestCombineMesh") {
+                  let inner = null;
+                  try {
+                    inner = typeof j.payload === "string" ? JSON.parse(j.payload) : j.payload;
+                  } catch (_) {}
+                  emit({
+                    type: "unityRequest",
+                    method: j.method,
+                    reqId: j.reqId,
+                    parent: inner && inner.parent,
+                    objects: capList(inner && inner.objects),
+                    objectsCount: inner && Array.isArray(inner.objects) ? inner.objects.length : -1,
+                    blacklist: capList(inner && inner.blacklist),
+                    blacklistCount: inner && Array.isArray(inner.blacklist) ? inner.blacklist.length : -1,
+                    payloadBytes: typeof j.payload === "string" ? j.payload.length : -1,
+                  });
+                }
+              }
+            }
           }
           if (Array.isArray(t)) {
             bytes += t[0] && typeof t[0].length === "number" ? t[0].length : 0;
@@ -474,6 +498,25 @@ function importObserver(api) {
         rec.count++;
         rec.bytes += bytes;
         rec.totalMs += ms;
+      });
+      timed(found.owner, "OnResponse", "__patchmodImportObserverUnityResponse", (self, args) => {
+        const reqId = args[0];
+        const rec = pendingUnityRequests.get(String(reqId));
+        if (!rec) return;
+        pendingUnityRequests.delete(String(reqId));
+        const payload = args[2];
+        let payloadBytes = -1;
+        if (typeof payload === "string") payloadBytes = payload.length;
+        else if (payload && typeof payload.byteLength === "number") payloadBytes = payload.byteLength;
+        else if (payload && typeof payload.length === "number") payloadBytes = payload.length;
+        emit({
+          type: "unityResponse",
+          method: rec.method,
+          reqId,
+          waitMs: Math.round(perf.now() - rec.at),
+          errLen: typeof args[1] === "string" ? args[1].length : 0,
+          payloadBytes,
+        });
       });
     } catch (_) {}
   }

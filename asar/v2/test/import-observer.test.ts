@@ -65,6 +65,7 @@ function makeHosts(fsProxy: Record<string, unknown>) {
   class Unity {
     SetUnityInstance(): void {}
     Message(..._args: unknown[]): void {}
+    OnResponse(..._args: unknown[]): void {}
   }
   class Sentry {
     async WrapSpan(_tx: unknown, name: unknown, fn: () => Promise<unknown>): Promise<unknown> {
@@ -193,6 +194,16 @@ test("import-observer times llf split, imports, meta saves and unity messages", 
     JSON.stringify({ uuid: "u", name: "m.fbx", type: "Mesh", data: "http://x/m.pvr" }),
   );
   unity.Message("UpdateAssetBundle", "http://x/Client");
+  unity.Message(
+    "OnRequestMsg",
+    JSON.stringify({
+      reqId: 7,
+      method: "RequestCombineMesh",
+      type: 0,
+      payload: JSON.stringify({ parent: "p1", objects: ["a", "b"], blacklist: ["x"] }),
+    }),
+  );
+  unity.OnResponse(7, "", "resp");
   await delay(160);
 
   const lines = readFileSync(outPath, "utf8")
@@ -225,6 +236,16 @@ test("import-observer times llf split, imports, meta saves and unity messages", 
     slow.some((s) => s["type"] === "slowImport"),
     "slow import events missing from agg flushes",
   );
+  const uReq = lines.find((l) => l["type"] === "unityRequest");
+  assert.ok(uReq, "unityRequest event missing");
+  assert.equal(uReq["parent"], "p1");
+  assert.equal((uReq["objects"] as string[]).length, 2);
+  assert.equal((uReq["blacklist"] as string[]).length, 1);
+  const uRes = lines.find((l) => l["type"] === "unityResponse");
+  assert.ok(uRes, "unityResponse event missing");
+  assert.equal(uRes["method"], "RequestCombineMesh");
+  assert.ok(Number(uRes["waitMs"]) >= 0, `waitMs=${String(uRes["waitMs"])}`);
+  assert.equal(uRes["payloadBytes"], 4);
   const spanEv = lines.find((l) => l["type"] === "span" && l["name"] === "resourceExport");
   assert.ok(spanEv, "WrapSpan timing event missing");
   assert.ok(Number(spanEv["ms"]) >= 10, `span ms=${String(spanEv["ms"])}`);

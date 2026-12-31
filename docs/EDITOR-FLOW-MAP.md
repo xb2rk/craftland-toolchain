@@ -880,17 +880,23 @@ treo ở điểm dưới đây (cả ON lẫn OFF). `[obs]`
 
 Run Steal-An-Egg treo ở combine (cả hai phía A/B): `exportFCG` xong sau 2,87 s
 (`fccompile` exit 0), rồi `exportMainScene` gửi đúng một `RequestCombineMesh`
-(729 byte) tới EditorApp và không bao giờ qua span — quan sát 75 s ở lượt OFF và
-
-> 6 phút ở lượt ON, `Temp/Debug` không được tạo, `debug-session-status` báo không
-> chạy. Bridge `unityModule.Request()` không có timeout nên promise treo vô hạn và
-> UI đứng ở 0% (progress chỉ nhích ở `resourceExport`). DigAPet cùng đường chỉ mất
-> 68–117 ms cho `exportMainScene`. Kết luận: trial GIF vô can (OFF treo y hệt, log
-> trial không tăng dòng); điểm treo nằm trong handler combine của EditorApp với
-> scene này (1109 entity, có prefab/UI lỗi tham chiếu và texture thiếu file). Bước
-> tiếp nếu đào tiếp: instrument payload combine (parent/objects/blacklist) và
-> message U2V chiều nhận để biết Unity treo ở khâu nào; workaround ứng viên là
-> timeout có fallback quanh `CombineMeshes` — chưa làm vì chưa có payload. `[obs]`
+tới EditorApp và không bao giờ qua span — quan sát 75 s ở lượt OFF và hơn 6 phút
+ở lượt ON, `Temp/Debug` không được tạo, `debug-session-status` báo không chạy.
+Bridge `unityModule.Request()` không có timeout nên promise treo vô hạn và UI
+đứng ở 0% (progress chỉ nhích ở `resourceExport`). DigAPet cùng đường chỉ mất
+68–117 ms cho `exportMainScene`. Kết luận: trial GIF vô can (OFF treo y hệt, log
+trial không tăng dòng); điểm treo nằm trong handler combine của EditorApp với
+scene này (1109 entity, có prefab/UI lỗi tham chiếu và texture thiếu file). Lượt
+instrument sau đó (observer ghi `unityRequest`/`unityResponse`): `RequestLoadScene`
+(reqId 1) vẫn trả lời sau 8760 ms nên đường response sống; `RequestCombineMesh`
+(reqId 2) gửi lúc 07:51:26Z với parent là root scene `hq9GR7ne` ("StealAnEgg"),
+objects đúng 1 entity `iEmw8gGp` ("Decorations"), blacklist 46 entity con,
+payload 564 byte — và không có response trong 75 s quan sát. Tức EditorApp không
+trả lời riêng request combine cho cây Decorations; nguyên nhân con (mesh của một
+entity con chưa đăng ký xong vs handler chờ điều kiện không bao giờ tới) nằm phía
+wasm, ngoài tầm observer JS vì `HandleUnityLog` của bridge là hàm rỗng. Workaround
+ứng viên là timeout có fallback quanh `CombineMeshes` trong một `_patchmods`
+trial — chưa làm vì cần xác nhận fallback null không làm hỏng cây đã export. `[obs]`
 
 Chưa đo ở các lát này: không `.meta`.
 Ô không-meta **cố ý không** đo trên project thật: xoá `.meta` làm orphan `fileId`
