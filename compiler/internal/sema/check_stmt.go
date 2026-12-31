@@ -294,63 +294,17 @@ func blockHasValuedReturn(b *ast.BlockStmt) bool {
 // exprHasValuedReturn reports whether an expression subtree
 // holds an anon func whose body contains a valued return.
 func exprHasValuedReturn(e ast.Expr) bool {
-	switch v := e.(type) {
-	case *ast.AnonFuncExpr:
-		return blockHasValuedReturn(v.Body)
-	case *ast.BinaryExpr:
-		return exprHasValuedReturn(v.Left) || exprHasValuedReturn(v.Right)
-	case *ast.UnaryExpr:
-		return exprHasValuedReturn(v.Value)
-	case *ast.ParenExpr:
-		return exprHasValuedReturn(v.Value)
-	case *ast.CastExpr:
-		return exprHasValuedReturn(v.Value)
-	case *ast.CallExpr:
-		if exprHasValuedReturn(v.Callee) {
-			return true
-		}
-		for _, a := range v.Args {
-			if exprHasValuedReturn(a) {
-				return true
+	found := false
+	ast.WalkExpr(e, func(n ast.Expr) bool {
+		if af, ok := n.(*ast.AnonFuncExpr); ok {
+			if blockHasValuedReturn(af.Body) {
+				found = true
 			}
+			return false
 		}
-	case *ast.MemberExpr:
-		return exprHasValuedReturn(v.Object)
-	case *ast.IndexExpr:
-		return exprHasValuedReturn(v.Object) || exprHasValuedReturn(v.Index)
-	case *ast.GenericPostfixExpr:
-		return exprHasValuedReturn(v.Object)
-	case *ast.ListLitExpr:
-		for _, el := range v.Elems {
-			if exprHasValuedReturn(el) {
-				return true
-			}
-		}
-	case *ast.VectorLitExpr:
-		for _, el := range v.Elems {
-			if exprHasValuedReturn(el) {
-				return true
-			}
-		}
-	case *ast.MapLitExpr:
-		for _, it := range v.Items {
-			if exprHasValuedReturn(it.Key) || exprHasValuedReturn(it.Value) {
-				return true
-			}
-		}
-	case *ast.TupleLitExpr:
-		for _, f := range v.Fields {
-			if exprHasValuedReturn(f.Value) {
-				return true
-			}
-		}
-	case *ast.LocStringLitExpr:
-		if exprHasValuedReturn(v.Text) {
-			return true
-		}
-		return v.Args != nil && exprHasValuedReturn(v.Args)
-	}
-	return false
+		return true
+	})
+	return found
 }
 
 func (c *checker) checkVarDecl(decl *ast.VarDecl) {

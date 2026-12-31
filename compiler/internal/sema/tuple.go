@@ -230,52 +230,13 @@ func tupleDefaultReaches(edges map[SymbolID][]tupleDefaultEdge, from, target Sym
 
 // collectTupleLitTargets visits every TupleLitExpr inside e
 // (anonymous-function bodies excluded: constructing a tuple
-// there is a call-time act, not a default expansion).
+// there is a call-time act, not a default expansion — the
+// walker never enters anon funcs).
 func collectTupleLitTargets(e ast.Expr, visit func(*ast.TupleLitExpr)) {
-	switch v := e.(type) {
-	case *ast.TupleLitExpr:
-		visit(v)
-		for i := range v.Fields {
-			collectTupleLitTargets(v.Fields[i].Value, visit)
+	ast.WalkExpr(e, func(n ast.Expr) bool {
+		if tl, ok := n.(*ast.TupleLitExpr); ok {
+			visit(tl)
 		}
-	case *ast.ParenExpr:
-		collectTupleLitTargets(v.Value, visit)
-	case *ast.VectorLitExpr:
-		for _, el := range v.Elems {
-			collectTupleLitTargets(el, visit)
-		}
-	case *ast.ListLitExpr:
-		for _, el := range v.Elems {
-			collectTupleLitTargets(el, visit)
-		}
-	case *ast.MapLitExpr:
-		for _, it := range v.Items {
-			collectTupleLitTargets(it.Key, visit)
-			collectTupleLitTargets(it.Value, visit)
-		}
-	case *ast.LocStringLitExpr:
-		collectTupleLitTargets(v.Text, visit)
-		if v.Args != nil {
-			collectTupleLitTargets(v.Args, visit)
-		}
-	case *ast.CallExpr:
-		collectTupleLitTargets(v.Callee, visit)
-		for _, a := range v.Args {
-			collectTupleLitTargets(a, visit)
-		}
-	case *ast.MemberExpr:
-		collectTupleLitTargets(v.Object, visit)
-	case *ast.IndexExpr:
-		collectTupleLitTargets(v.Object, visit)
-		collectTupleLitTargets(v.Index, visit)
-	case *ast.GenericPostfixExpr:
-		collectTupleLitTargets(v.Object, visit)
-	case *ast.UnaryExpr:
-		collectTupleLitTargets(v.Value, visit)
-	case *ast.BinaryExpr:
-		collectTupleLitTargets(v.Left, visit)
-		collectTupleLitTargets(v.Right, visit)
-	case *ast.CastExpr:
-		collectTupleLitTargets(v.Value, visit)
-	}
+		return true
+	})
 }
