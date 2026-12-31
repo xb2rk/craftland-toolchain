@@ -18,7 +18,7 @@ refactor. Mọi tài liệu cũ đều là evidence, không còn là authority.
 
 ## Phân cấp sự thật (thắng khi xung đột)
 
-1. `project.fc-format/docs/GRAMMAR.md` (ngữ pháp/ngữ nghĩa số 1, xem References).
+1. `docs/GRAMMAR.md` trong repo này (snapshot vendored của grammar.formatter, ngữ pháp/ngữ nghĩa số 1; upstream là ref `grammar.formatter` ở References — snapshot lệch upstream thì upstream thắng và refresh snapshot cùng commit).
 2. Stock pins + oracle: `compiler.release` OB56, `lab/stock-oracle/expected`, corpus V1.
 3. Facts V1 đã neo trong drift audit (snapshot `docs/V3_V1_DRIFT_AUDIT_2026-04-28.md` ở tag `v1.0.0`, §12, §15).
 4. Docs/plan cũ trong snapshot `archived/` ở tag `v1.0.0` và `.agents/` — chỉ để tra cứu, không tự làm authority.

@@ -90,7 +90,7 @@
         "docs/GRAMMAR_AND_SYNTAX.md",
         "docs/ARCHITECTURE.md"
       ],
-      "authority": "docs/GRAMMAR.md (1290 lines, verified present 2026-12-28) is the current single source of truth for FC grammar: full token vocabulary, parser rules, precedence, and ambiguity resolutions."
+      "authority": "docs/GRAMMAR.md (1290 lines, verified present 2026-12-28) is the current single source of truth for FC grammar: full token vocabulary, parser rules, precedence, and ambiguity resolutions. A vendored snapshot lives at docs/GRAMMAR.md in this repo (Phase 11, 2026-12-31); refresh it from here whenever the upstream text changes."
     },
     {
       "id": "ext.ffugclanguage",

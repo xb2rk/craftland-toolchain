@@ -1,0 +1,5017 @@
+{
+  "NameSpace": {
+    "Name": "u61z4Fw9",
+    "ID": 0,
+    "UIDSeed": 100017
+  },
+  "FileSpaces": [
+    {
+      "Path": "EditorGenLib.fcc",
+      "Symbol": {
+        "Components": [
+          {
+            "Name": "Component",
+            "ID": 164,
+            "Props": []
+          },
+          {
+            "Name": "Player",
+            "ID": 14,
+            "Props": []
+          },
+          {
+            "Name": "UIWidgetButton",
+            "ID": 41,
+            "Props": [
+              {
+                "ID": 100008,
+                "Name": "LastPressedTime"
+              },
+              {
+                "ID": 100006,
+                "Name": "Arg0"
+              }
+            ]
+          },
+          {
+            "Name": "Collider",
+            "ID": 165,
+            "Props": [
+              {
+                "ID": 100009,
+                "Name": "Arg0"
+              }
+            ]
+          }
+        ],
+        "Events": [
+          {
+            "ID": 100007,
+            "Name": "OnTappedButton"
+          }
+        ],
+        "Graphs": [
+          {
+            "ID": "EDITOR_GEN_RESOURCE_REGISTERATION_IDw2513tymb",
+            "Name": "Res",
+            "Props": [
+              {
+                "ID": "EDITOR_GEN_Resourceui",
+                "Name": "UI"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcescene",
+                "Name": "Scene"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceprefab",
+                "Name": "Prefab"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcefcg",
+                "Name": "FCG"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceeca",
+                "Name": "ECA"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcesprite",
+                "Name": "Sprite"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceeffect",
+                "Name": "Effect"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcesound",
+                "Name": "Sound"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceitem",
+                "Name": "Item"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcelevelobject",
+                "Name": "LevelObject"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcecloth",
+                "Name": "Cloth"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceweaponskin",
+                "Name": "WeaponSkin"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcevehicleskin",
+                "Name": "VehicleSkin"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceemote",
+                "Name": "Emote"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcecsv",
+                "Name": "CSV"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceinternalhud",
+                "Name": "InternalHud"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcetexture",
+                "Name": "Texture"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcemesh",
+                "Name": "Mesh"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcematerial",
+                "Name": "Material"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceanimationcontroller",
+                "Name": "AnimationController"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceparticles",
+                "Name": "Particles"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceplayerdata",
+                "Name": "PlayerData"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcebehaviortree",
+                "Name": "BehaviorTree"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceperformance",
+                "Name": "Performance"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceskill",
+                "Name": "Skill"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourcejson",
+                "Name": "JSON"
+              },
+              {
+                "ID": "EDITOR_GEN_Resourceweaponasset",
+                "Name": "WeaponAsset"
+              },
+              {
+                "ID": "Editor_Gen_Resource_Scene_MainScene",
+                "Name": "MainScene"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_AbyssLevelSelectorUI",
+                "Name": "AbyssLevelSelectorUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_AbyssModeSelectorUI",
+                "Name": "AbyssModeSelectorUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_AbyssResultUI",
+                "Name": "AbyssResultUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_BossSelectorUI",
+                "Name": "BossSelectorUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_BossUI",
+                "Name": "BossUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_ChangelogUI",
+                "Name": "ChangelogUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_CollectionMetaUI",
+                "Name": "CollectionMetaUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_CollectionRewardUI",
+                "Name": "CollectionRewardUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_CollectionUI",
+                "Name": "CollectionUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_DebugDataManagerUI",
+                "Name": "DebugDataManagerUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_DebugItemManagerUI",
+                "Name": "DebugItemManagerUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_DebugUIV2",
+                "Name": "DebugUIV2"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_FloatingTextHUD",
+                "Name": "FloatingTextHUD"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_GardenManageUI",
+                "Name": "GardenManageUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_HintDirection",
+                "Name": "HintDirection"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_InventoryHotbarUI",
+                "Name": "InventoryHotbarUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_InventoryModalUI",
+                "Name": "InventoryModalUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_InventoryUI",
+                "Name": "InventoryUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_LeaderboardIngameUI",
+                "Name": "LeaderboardIngameUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_LeaderboardUI",
+                "Name": "LeaderboardUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_LoadingScreenUI",
+                "Name": "LoadingScreenUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_MenuUI",
+                "Name": "MenuUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_MergeUI",
+                "Name": "MergeUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_MissionTrackingUI",
+                "Name": "MissionTrackingUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_MissionTrackingUIV2",
+                "Name": "MissionTrackingUIV2"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_MissionUI",
+                "Name": "MissionUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_ModalUI",
+                "Name": "ModalUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_OnHitHUD",
+                "Name": "OnHitHUD"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_OnboardingUI",
+                "Name": "OnboardingUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_OverviewUI",
+                "Name": "OverviewUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_PillRewardHUD",
+                "Name": "PillRewardHUD"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_PlantDetailBreakCompletedModalUI",
+                "Name": "PlantDetailBreakCompletedModalUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_PlantDetailBreakLevelModalUI",
+                "Name": "PlantDetailBreakLevelModalUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_PlantDetailUI",
+                "Name": "PlantDetailUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_PlantResultUI",
+                "Name": "PlantResultUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_ProgressionUI",
+                "Name": "ProgressionUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_RecycleUI",
+                "Name": "RecycleUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_RewardUI",
+                "Name": "RewardUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_SeedShopUI",
+                "Name": "SeedShopUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_SeedShopUI2",
+                "Name": "SeedShopUI2"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_ShopUI",
+                "Name": "ShopUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_TooltipUI",
+                "Name": "TooltipUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_TradeUI",
+                "Name": "TradeUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_UpgradesUI",
+                "Name": "UpgradesUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_WalletHUD",
+                "Name": "WalletHUD"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_WeaponUI",
+                "Name": "WeaponUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_GardenManage2UI",
+                "Name": "GardenManage2UI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_AbyssHUD",
+                "Name": "AbyssHUD"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_DailyLoginUI",
+                "Name": "DailyLoginUI"
+              },
+              {
+                "ID": "Editor_Gen_Resource_UI_OverflowStorageUI",
+                "Name": "OverflowStorageUI"
+              }
+            ],
+            "Funcs": []
+          }
+        ],
+        "Enums": [
+          {
+            "ID": -611477,
+            "Name": "EResFCG",
+            "Items": []
+          },
+          {
+            "ID": -328533,
+            "Name": "EResECA",
+            "Items": []
+          },
+          {
+            "ID": -96647,
+            "Name": "EResPrefab",
+            "Items": [
+              {
+                "Name": "AbyssHouse",
+                "Value": "/1/zgCaAbAA"
+              },
+              {
+                "Name": "BaseIcon",
+                "Value": "/2/wbQwVamT"
+              },
+              {
+                "Name": "BloomVFX",
+                "Value": "/3/WYAVk8ni"
+              },
+              {
+                "Name": "BossChest",
+                "Value": "/4/iRNtP2qg"
+              },
+              {
+                "Name": "BreakCompletedModal",
+                "Value": "/5/moNpm6fv"
+              },
+              {
+                "Name": "BreakLevelModal",
+                "Value": "/6/IsONOgQr"
+              },
+              {
+                "Name": "Column",
+                "Value": "/7/bR0DJJdc"
+              },
+              {
+                "Name": "ConsumableEffect",
+                "Value": "/8/NCoL35pt"
+              },
+              {
+                "Name": "Effect_AbyssShieldOrbit",
+                "Value": "/9/gacIfAme"
+              },
+              {
+                "Name": "Effect_PlantSlow",
+                "Value": "/10/oeQbxnnP"
+              },
+              {
+                "Name": "Garden",
+                "Value": "/11/cewznQlx"
+              },
+              {
+                "Name": "GardenGrowGacha",
+                "Value": "/12/mTsnsoO4"
+              },
+              {
+                "Name": "GiftTrigger",
+                "Value": "/13/hcUweNmt"
+              },
+              {
+                "Name": "GlowVFX",
+                "Value": "/14/IyUZ8y3B"
+              },
+              {
+                "Name": "ItemDropPrefab",
+                "Value": "/15/STCekZqX"
+              },
+              {
+                "Name": "LevelUpEffect",
+                "Value": "/16/ywHgZbbn"
+              },
+              {
+                "Name": "MonsterEffect_Aura",
+                "Value": "/17/ghblPxu0"
+              },
+              {
+                "Name": "MonsterEffect_Gold",
+                "Value": "/18/ghblPxu0"
+              },
+              {
+                "Name": "MonsterEffect_Item",
+                "Value": "/19/ghblPxu0"
+              },
+              {
+                "Name": "MonsterEffect_Material",
+                "Value": "/20/ghblPxu0"
+              },
+              {
+                "Name": "MonsterEffect_Tank",
+                "Value": "/21/ghblPxu0"
+              },
+              {
+                "Name": "MonsterNode",
+                "Value": "/22/n62cpIut"
+              },
+              {
+                "Name": "MutationEffect_Diamond",
+                "Value": "/23/ghblPxu0"
+              },
+              {
+                "Name": "MutationEffect_Frozen",
+                "Value": "/24/XvpL2yXA"
+              },
+              {
+                "Name": "MutationEffect_Gold",
+                "Value": "/25/boBaxLx7"
+              },
+              {
+                "Name": "MutationEffect_Neon",
+                "Value": "/26/uSKUWfmo"
+              },
+              {
+                "Name": "PlantAttackEffect",
+                "Value": "/27/Yr4ib45T"
+              },
+              {
+                "Name": "Plant_0",
+                "Value": "/28/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_00_Carrot_VFX_001",
+                "Value": "/29/EEdvGR8p"
+              },
+              {
+                "Name": "Plant_00_Carrot_VFX_002",
+                "Value": "/30/BHOMpWs6"
+              },
+              {
+                "Name": "Plant_01_Corn_VFX_001",
+                "Value": "/31/uvSZp5KI"
+              },
+              {
+                "Name": "Plant_01_Corn_VFX_002",
+                "Value": "/32/G2vvb3Aa"
+              },
+              {
+                "Name": "Plant_02_Tomato_VFX_1",
+                "Value": "/33/bGdhOFta"
+              },
+              {
+                "Name": "Plant_02_Tomato_VFX_2",
+                "Value": "/34/rtyNtHhX"
+              },
+              {
+                "Name": "Plant_03_Watermelon_VFX_1",
+                "Value": "/35/HIzsawsu"
+              },
+              {
+                "Name": "Plant_03_Watermelon_VFX_2",
+                "Value": "/36/lwcrF0e1"
+              },
+              {
+                "Name": "Plant_04_Coconut_VFX_001",
+                "Value": "/37/rIlTuEqF"
+              },
+              {
+                "Name": "Plant_04_Coconut_VFX_002",
+                "Value": "/38/l2sLcCR4"
+              },
+              {
+                "Name": "Plant_05_Apple_VFX_001",
+                "Value": "/39/V7y1cqaH"
+              },
+              {
+                "Name": "Plant_05_Apple_VFX_002",
+                "Value": "/40/KUfnSs0K"
+              },
+              {
+                "Name": "Plant_06_Pear_VFX_1",
+                "Value": "/41/RdjkQZoO"
+              },
+              {
+                "Name": "Plant_06_Pear_VFX_2",
+                "Value": "/42/De4hCVPp"
+              },
+              {
+                "Name": "Plant_07_Chili_VFX_1",
+                "Value": "/43/xnGu9KCG"
+              },
+              {
+                "Name": "Plant_07_Chili_VFX_2",
+                "Value": "/44/nyy17SJP"
+              },
+              {
+                "Name": "Plant_08_Strawberry_VFX_1",
+                "Value": "/45/XN2VCMOy"
+              },
+              {
+                "Name": "Plant_08_Strawberry_VFX_2",
+                "Value": "/46/xYnkxgZa"
+              },
+              {
+                "Name": "Plant_09_Banana_VFX_1",
+                "Value": "/47/N9eG2xWN"
+              },
+              {
+                "Name": "Plant_09_Banana_VFX_2",
+                "Value": "/48/NgG2fi4I"
+              },
+              {
+                "Name": "Plant_1",
+                "Value": "/49/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_10",
+                "Value": "/50/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_11",
+                "Value": "/51/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_11_Blueberry_VFX_1",
+                "Value": "/52/UOWypOLB"
+              },
+              {
+                "Name": "Plant_11_Blueberry_VFX_2",
+                "Value": "/53/qgZP5xbs"
+              },
+              {
+                "Name": "Plant_2",
+                "Value": "/54/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_3",
+                "Value": "/55/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_4",
+                "Value": "/56/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_5",
+                "Value": "/57/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_6",
+                "Value": "/58/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_7",
+                "Value": "/59/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_8",
+                "Value": "/60/0ymVdUZN"
+              },
+              {
+                "Name": "Plant_9",
+                "Value": "/61/0ymVdUZN"
+              },
+              {
+                "Name": "PlantsZone",
+                "Value": "/62/s9F5a0OW"
+              },
+              {
+                "Name": "PlayerItem",
+                "Value": "/63/YbDGwcyq"
+              },
+              {
+                "Name": "RingVFX",
+                "Value": "/64/LYgHVFOt"
+              },
+              {
+                "Name": "Seed_Basic",
+                "Value": "/65/UvgurTxQ"
+              },
+              {
+                "Name": "Seed_Cracked",
+                "Value": "/66/UvgurTxQ"
+              },
+              {
+                "Name": "Seed_Dark",
+                "Value": "/67/UvgurTxQ"
+              },
+              {
+                "Name": "Seed_Fire",
+                "Value": "/68/UvgurTxQ"
+              },
+              {
+                "Name": "Seed_Light",
+                "Value": "/69/UvgurTxQ"
+              },
+              {
+                "Name": "Seed_Nature",
+                "Value": "/70/UvgurTxQ"
+              },
+              {
+                "Name": "Seed_Ultimate",
+                "Value": "/71/UvgurTxQ"
+              },
+              {
+                "Name": "Seed_Water",
+                "Value": "/72/UvgurTxQ"
+              },
+              {
+                "Name": "TeleportEffect",
+                "Value": "/73/ywHgZbbn"
+              },
+              {
+                "Name": "TempSeed",
+                "Value": "/74/UvgurTxQ"
+              },
+              {
+                "Name": "Tile",
+                "Value": "/75/Rto4uUOU"
+              },
+              {
+                "Name": "TreasureChest",
+                "Value": "/76/RiY56zvR"
+              },
+              {
+                "Name": "UIProgression_ComingSoonNode",
+                "Value": "/77/MGfU6a6z"
+              },
+              {
+                "Name": "UIProgression_FeatureItemNode",
+                "Value": "/78/omFViaIb"
+              },
+              {
+                "Name": "UIProgression_ProgressionNew_Label",
+                "Value": "/79/um20UvMd"
+              },
+              {
+                "Name": "UIProgression_ShopNode",
+                "Value": "/80/u5SPjNlH"
+              },
+              {
+                "Name": "UseEffect",
+                "Value": "/81/HDr5OgjT"
+              },
+              {
+                "Name": "ZombieInfo",
+                "Value": "/82/jIBBSVmM"
+              },
+              {
+                "Name": "item_mutation_reroll",
+                "Value": "/83/GKWGArZS"
+              },
+              {
+                "Name": "item_skill_reroll",
+                "Value": "/84/GKWGArZS"
+              },
+              {
+                "Name": "item_watering_can",
+                "Value": "/85/V9fheJJT"
+              },
+              {
+                "Name": "item_what",
+                "Value": "/86/V9fheJJT"
+              },
+              {
+                "Name": "AbyssHousePulseArc",
+                "Value": "/87/LZqqetfE"
+              },
+              {
+                "Name": "AbyssHousePulseImpact",
+                "Value": "/88/VCscaK8g"
+              },
+              {
+                "Name": "FxAbyssFrostBody",
+                "Value": "/89/CNzSn6Re"
+              },
+              {
+                "Name": "SeedV2_GrowthLabel",
+                "Value": "/90/xzyRgLF3"
+              },
+              {
+                "Name": "SeedV2_OrbBasicAmber",
+                "Value": "/91/NIHIRzNS"
+              },
+              {
+                "Name": "SeedV2_OrbSprout",
+                "Value": "/92/Y7WSMimg"
+              },
+              {
+                "Name": "SeedV2_OrbFire",
+                "Value": "/93/NfEZ6Mtk"
+              },
+              {
+                "Name": "SeedV2_OrbBasicIvory",
+                "Value": "/94/jH32f9NB"
+              },
+              {
+                "Name": "SeedV2_OrbBasicOlive",
+                "Value": "/95/KfosdtaH"
+              },
+              {
+                "Name": "SeedV2_OrbCracked",
+                "Value": "/96/aMv5jTiI"
+              },
+              {
+                "Name": "SeedV2_OrbWater",
+                "Value": "/97/tLOdE4uh"
+              },
+              {
+                "Name": "SeedV2_OrbNature",
+                "Value": "/98/JY4TXwf3"
+              },
+              {
+                "Name": "SeedV2_OrbLight",
+                "Value": "/99/PgodSxE0"
+              },
+              {
+                "Name": "SeedV2_OrbDark",
+                "Value": "/100/yJOE1gvt"
+              },
+              {
+                "Name": "SeedV2_OrbHybrid",
+                "Value": "/101/oOSrFKja"
+              },
+              {
+                "Name": "SeedV2_OrbRecycle",
+                "Value": "/102/XSOH4rBG"
+              },
+              {
+                "Name": "SeedV2_OrbAbyss",
+                "Value": "/103/yWOulUUm"
+              },
+              {
+                "Name": "SeedV2_OrbUltimate",
+                "Value": "/104/dfPHNhun"
+              },
+              {
+                "Name": "SeedV2_OrbMystery",
+                "Value": "/105/uJ5sDFRD"
+              },
+              {
+                "Name": "SeedV2_OrbTimer",
+                "Value": "/106/kEovThq7"
+              },
+              {
+                "Name": "SeedV2_ReadyRing",
+                "Value": "/107/xc8skFyA"
+              },
+              {
+                "Name": "SeedV2_ReadySprout",
+                "Value": "/108/CDZQu4at"
+              },
+              {
+                "Name": "SeedV2_ReadySproutWithRing",
+                "Value": "/109/Bwu46dvr"
+              },
+              {
+                "Name": "Monster_01_DarkKnight",
+                "Value": "/110/OysM15Yx"
+              },
+              {
+                "Name": "Monster_02_HermitCrab",
+                "Value": "/111/OysM15Yx"
+              },
+              {
+                "Name": "Monster_03_Slime",
+                "Value": "/112/jq8x4bmr"
+              },
+              {
+                "Name": "Monster_04_MadZombie",
+                "Value": "/113/OysM15Yx"
+              },
+              {
+                "Name": "Monster_05_Skeleton",
+                "Value": "/114/OysM15Yx"
+              },
+              {
+                "Name": "Monster_06_Zombie",
+                "Value": "/115/riAYiEgO"
+              },
+              {
+                "Name": "Monster_07_SkeletonMage",
+                "Value": "/116/OysM15Yx"
+              },
+              {
+                "Name": "Monster_08_Reaper",
+                "Value": "/117/OysM15Yx"
+              },
+              {
+                "Name": "Monster_09_MadMummy",
+                "Value": "/118/OysM15Yx"
+              },
+              {
+                "Name": "Monster_10_BladeSkeleton",
+                "Value": "/119/PwhM6P6Y"
+              },
+              {
+                "Name": "Monster_11_DarkSlasher",
+                "Value": "/120/hRra7h8j"
+              },
+              {
+                "Name": "Monster_12_EvilSkeleton",
+                "Value": "/121/wJEIYGTI"
+              },
+              {
+                "Name": "Monster_13_HelmetSlime",
+                "Value": "/122/xApxNxJS"
+              }
+            ]
+          },
+          {
+            "ID": -919225,
+            "Name": "EResSprite",
+            "Items": [
+              {
+                "Name": "BOX",
+                "Value": "T_34_M_WS_ICON_SQUARE"
+              },
+              {
+                "Name": "But_Small_01",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp1"
+              },
+              {
+                "Name": "CONE",
+                "Value": "T_34_M_WS_ICON_TRIANGLE"
+              },
+              {
+                "Name": "CYLINDER",
+                "Value": "T_34_M_WS_ICON_CIRCULAR"
+              },
+              {
+                "Name": "Icon_Collection",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp2"
+              },
+              {
+                "Name": "Icon_Consumable",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp3"
+              },
+              {
+                "Name": "Icon_DigOut",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp4"
+              },
+              {
+                "Name": "Icon_Fusion_Shard",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp5"
+              },
+              {
+                "Name": "Icon_Garden",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp6"
+              },
+              {
+                "Name": "Icon_Gift",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp7"
+              },
+              {
+                "Name": "Icon_Grow",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp8"
+              },
+              {
+                "Name": "Icon_Harvest",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp9"
+              },
+              {
+                "Name": "Icon_InGarden",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp10"
+              },
+              {
+                "Name": "Icon_Info",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp11"
+              },
+              {
+                "Name": "Icon_Interact",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp12"
+              },
+              {
+                "Name": "Icon_Leaderboard",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp13"
+              },
+              {
+                "Name": "Icon_Manage",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp14"
+              },
+              {
+                "Name": "Icon_Mat_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp15"
+              },
+              {
+                "Name": "Icon_Mat_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp16"
+              },
+              {
+                "Name": "Icon_Mat_Fusion",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp17"
+              },
+              {
+                "Name": "Icon_Mat_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp18"
+              },
+              {
+                "Name": "Icon_Mat_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp19"
+              },
+              {
+                "Name": "Icon_Mat_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp20"
+              },
+              {
+                "Name": "Icon_Merge",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp21"
+              },
+              {
+                "Name": "Icon_Mission",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp22"
+              },
+              {
+                "Name": "Icon_Pin",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp23"
+              },
+              {
+                "Name": "Icon_PlantInfo",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp24"
+              },
+              {
+                "Name": "Icon_Planting",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp25"
+              },
+              {
+                "Name": "Icon_Put",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp26"
+              },
+              {
+                "Name": "Icon_QuickGarden",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp27"
+              },
+              {
+                "Name": "Icon_Rebirth",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp28"
+              },
+              {
+                "Name": "Icon_Recycle",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp29"
+              },
+              {
+                "Name": "Icon_Refresh",
+                "Value": "T_34_M_WS_ICON_REFRESH"
+              },
+              {
+                "Name": "Icon_Seed_0",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp30"
+              },
+              {
+                "Name": "Icon_Seed_1",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp31"
+              },
+              {
+                "Name": "Icon_Seed_10",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp32"
+              },
+              {
+                "Name": "Icon_Seed_11",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp33"
+              },
+              {
+                "Name": "Icon_Seed_2",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp34"
+              },
+              {
+                "Name": "Icon_Seed_3",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp35"
+              },
+              {
+                "Name": "Icon_Seed_4",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp36"
+              },
+              {
+                "Name": "Icon_Seed_5",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp37"
+              },
+              {
+                "Name": "Icon_Seed_6",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp38"
+              },
+              {
+                "Name": "Icon_Seed_7",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp39"
+              },
+              {
+                "Name": "Icon_Seed_8",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp40"
+              },
+              {
+                "Name": "Icon_Seed_9",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp41"
+              },
+              {
+                "Name": "Icon_Seed_R0",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp42"
+              },
+              {
+                "Name": "Icon_Seed_R1",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp43"
+              },
+              {
+                "Name": "Icon_Seed_R2",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp44"
+              },
+              {
+                "Name": "Icon_Seed_R3",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp45"
+              },
+              {
+                "Name": "Icon_Seed_R4",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp46"
+              },
+              {
+                "Name": "Icon_Shop",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp47"
+              },
+              {
+                "Name": "Icon_ShopI",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp48"
+              },
+              {
+                "Name": "Icon_Swap",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp49"
+              },
+              {
+                "Name": "Icon_Trade",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp50"
+              },
+              {
+                "Name": "Icon_Unload",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp51"
+              },
+              {
+                "Name": "Icon_UnlockGarden",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp52"
+              },
+              {
+                "Name": "Icon_Upgrades",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp53"
+              },
+              {
+                "Name": "Icon_Uproot",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp54"
+              },
+              {
+                "Name": "Icon_buff_arms",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp55"
+              },
+              {
+                "Name": "Icon_gold",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp56"
+              },
+              {
+                "Name": "Icon_weapon_Bat",
+                "Value": "Icon_HUD_BASEBALLPOLE"
+              },
+              {
+                "Name": "Icon_weapon_M1873",
+                "Value": "Icon_HUD_M1873"
+              },
+              {
+                "Name": "Icon_weapon_M1917",
+                "Value": "Icon_HUD_M1917"
+              },
+              {
+                "Name": "Icon_weapon_MP40",
+                "Value": "Icon_HUD_MP40"
+              },
+              {
+                "Name": "Icon_weapon_MP5",
+                "Value": "Icon_HUD_MP5"
+              },
+              {
+                "Name": "Icon_weapon_P90",
+                "Value": "Icon_HUD_P90"
+              },
+              {
+                "Name": "Icon_weapon_Thompson",
+                "Value": "Icon_HUD_Thompson"
+              },
+              {
+                "Name": "Icon_weapon_UMP",
+                "Value": "Icon_HUD_UMP"
+              },
+              {
+                "Name": "Icon_weapon_USP",
+                "Value": "Icon_HUD_MUSP"
+              },
+              {
+                "Name": "Icon_weapon_UZI",
+                "Value": "Icon_HUD_UZI"
+              },
+              {
+                "Name": "Img_WindowBg01",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp57"
+              },
+              {
+                "Name": "Key_1",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp2"
+              },
+              {
+                "Name": "PLUS",
+                "Value": "T_34_M_WS_ICON_PLUS"
+              },
+              {
+                "Name": "Plant_00_Carrot",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp58"
+              },
+              {
+                "Name": "Plant_00_Carrot_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp59"
+              },
+              {
+                "Name": "Plant_00_Carrot_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp60"
+              },
+              {
+                "Name": "Plant_00_Carrot_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp61"
+              },
+              {
+                "Name": "Plant_00_Carrot_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp62"
+              },
+              {
+                "Name": "Plant_00_Carrot_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp63"
+              },
+              {
+                "Name": "Plant_01_Corn",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp64"
+              },
+              {
+                "Name": "Plant_01_Corn_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp65"
+              },
+              {
+                "Name": "Plant_01_Corn_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp66"
+              },
+              {
+                "Name": "Plant_01_Corn_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp67"
+              },
+              {
+                "Name": "Plant_01_Corn_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp68"
+              },
+              {
+                "Name": "Plant_01_Corn_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp69"
+              },
+              {
+                "Name": "Plant_02_Tomato",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp70"
+              },
+              {
+                "Name": "Plant_02_Tomato_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp71"
+              },
+              {
+                "Name": "Plant_02_Tomato_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp72"
+              },
+              {
+                "Name": "Plant_02_Tomato_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp73"
+              },
+              {
+                "Name": "Plant_02_Tomato_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp74"
+              },
+              {
+                "Name": "Plant_02_Tomato_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp75"
+              },
+              {
+                "Name": "Plant_03_Watermelon",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp76"
+              },
+              {
+                "Name": "Plant_03_Watermelon_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp77"
+              },
+              {
+                "Name": "Plant_03_Watermelon_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp78"
+              },
+              {
+                "Name": "Plant_03_Watermelon_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp79"
+              },
+              {
+                "Name": "Plant_03_Watermelon_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp80"
+              },
+              {
+                "Name": "Plant_03_Watermelon_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp81"
+              },
+              {
+                "Name": "Plant_04_Coconut",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp82"
+              },
+              {
+                "Name": "Plant_04_Coconut_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp83"
+              },
+              {
+                "Name": "Plant_04_Coconut_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp84"
+              },
+              {
+                "Name": "Plant_04_Coconut_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp85"
+              },
+              {
+                "Name": "Plant_04_Coconut_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp86"
+              },
+              {
+                "Name": "Plant_04_Coconut_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp87"
+              },
+              {
+                "Name": "Plant_05_Apple",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp88"
+              },
+              {
+                "Name": "Plant_05_Apple_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp89"
+              },
+              {
+                "Name": "Plant_05_Apple_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp90"
+              },
+              {
+                "Name": "Plant_05_Apple_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp91"
+              },
+              {
+                "Name": "Plant_05_Apple_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp92"
+              },
+              {
+                "Name": "Plant_05_Apple_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp93"
+              },
+              {
+                "Name": "Plant_06_Pear",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp94"
+              },
+              {
+                "Name": "Plant_06_Pear_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp95"
+              },
+              {
+                "Name": "Plant_06_Pear_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp96"
+              },
+              {
+                "Name": "Plant_06_Pear_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp97"
+              },
+              {
+                "Name": "Plant_06_Pear_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp98"
+              },
+              {
+                "Name": "Plant_06_Pear_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp99"
+              },
+              {
+                "Name": "Plant_07_Chili",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp100"
+              },
+              {
+                "Name": "Plant_07_Chili_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp101"
+              },
+              {
+                "Name": "Plant_07_Chili_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp102"
+              },
+              {
+                "Name": "Plant_07_Chili_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp103"
+              },
+              {
+                "Name": "Plant_07_Chili_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp104"
+              },
+              {
+                "Name": "Plant_07_Chili_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp105"
+              },
+              {
+                "Name": "Plant_08_Strawberry",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp106"
+              },
+              {
+                "Name": "Plant_08_Strawberry_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp107"
+              },
+              {
+                "Name": "Plant_08_Strawberry_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp108"
+              },
+              {
+                "Name": "Plant_08_Strawberry_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp109"
+              },
+              {
+                "Name": "Plant_08_Strawberry_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp110"
+              },
+              {
+                "Name": "Plant_08_Strawberry_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp111"
+              },
+              {
+                "Name": "Plant_09_Banana",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp112"
+              },
+              {
+                "Name": "Plant_09_Banana_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp113"
+              },
+              {
+                "Name": "Plant_09_Banana_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp114"
+              },
+              {
+                "Name": "Plant_09_Banana_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp115"
+              },
+              {
+                "Name": "Plant_09_Banana_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp116"
+              },
+              {
+                "Name": "Plant_09_Banana_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp117"
+              },
+              {
+                "Name": "Plant_10_Pineapple",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp118"
+              },
+              {
+                "Name": "Plant_10_Pineapple_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp119"
+              },
+              {
+                "Name": "Plant_10_Pineapple_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp120"
+              },
+              {
+                "Name": "Plant_10_Pineapple_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp121"
+              },
+              {
+                "Name": "Plant_10_Pineapple_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp122"
+              },
+              {
+                "Name": "Plant_10_Pineapple_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp123"
+              },
+              {
+                "Name": "Plant_11_Blueberry",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp124"
+              },
+              {
+                "Name": "Plant_11_Blueberry_Dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp125"
+              },
+              {
+                "Name": "Plant_11_Blueberry_Fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp126"
+              },
+              {
+                "Name": "Plant_11_Blueberry_Light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp127"
+              },
+              {
+                "Name": "Plant_11_Blueberry_Nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp128"
+              },
+              {
+                "Name": "Plant_11_Blueberry_Water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp129"
+              },
+              {
+                "Name": "RECYCLE",
+                "Value": "T_34_M_WS_ICON_RECYCLING"
+              },
+              {
+                "Name": "SPHERE",
+                "Value": "T_34_M_WS_ICON_CIRCULAR"
+              },
+              {
+                "Name": "UNKNOWN",
+                "Value": "T_34_M_WS_ICON_QUESTIONMARK"
+              },
+              {
+                "Name": "icon_attack_speed",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp130"
+              },
+              {
+                "Name": "icon_attack_speed_up",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp131"
+              },
+              {
+                "Name": "icon_backpack",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp132"
+              },
+              {
+                "Name": "icon_crit_chance",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp133"
+              },
+              {
+                "Name": "icon_crit_damage",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp134"
+              },
+              {
+                "Name": "icon_damage",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp135"
+              },
+              {
+                "Name": "icon_damage_up",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp136"
+              },
+              {
+                "Name": "icon_element_dark",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp137"
+              },
+              {
+                "Name": "icon_element_fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp138"
+              },
+              {
+                "Name": "icon_element_light",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp139"
+              },
+              {
+                "Name": "icon_element_nature",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp140"
+              },
+              {
+                "Name": "icon_element_water",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp141"
+              },
+              {
+                "Name": "icon_garden",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp142"
+              },
+              {
+                "Name": "icon_item_catalyst_t1",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp143"
+              },
+              {
+                "Name": "icon_item_catalyst_t10",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp144"
+              },
+              {
+                "Name": "icon_item_catalyst_t2",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp145"
+              },
+              {
+                "Name": "icon_item_catalyst_t3",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp146"
+              },
+              {
+                "Name": "icon_item_catalyst_t4",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp147"
+              },
+              {
+                "Name": "icon_item_catalyst_t5",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp148"
+              },
+              {
+                "Name": "icon_item_catalyst_t6",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp149"
+              },
+              {
+                "Name": "icon_item_catalyst_t7",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp150"
+              },
+              {
+                "Name": "icon_item_catalyst_t8",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp151"
+              },
+              {
+                "Name": "icon_item_catalyst_t9",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp152"
+              },
+              {
+                "Name": "icon_item_crit_tonic",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp153"
+              },
+              {
+                "Name": "icon_item_fertilizer",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp154"
+              },
+              {
+                "Name": "icon_item_fertilizer_small",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp155"
+              },
+              {
+                "Name": "icon_item_fertilizer_super",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp156"
+              },
+              {
+                "Name": "icon_item_mutation_applier",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp157"
+              },
+              {
+                "Name": "icon_item_mutation_diamond",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp158"
+              },
+              {
+                "Name": "icon_item_mutation_frozen",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp159"
+              },
+              {
+                "Name": "icon_item_mutation_neon",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp160"
+              },
+              {
+                "Name": "icon_item_mutation_reroll",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp161"
+              },
+              {
+                "Name": "icon_item_refresh_boss",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp162"
+              },
+              {
+                "Name": "icon_item_refresh_shop",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp163"
+              },
+              {
+                "Name": "icon_item_scope",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp164"
+              },
+              {
+                "Name": "icon_item_skill_applier",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp165"
+              },
+              {
+                "Name": "icon_item_skill_reroll",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp166"
+              },
+              {
+                "Name": "icon_item_watering_can",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp167"
+              },
+              {
+                "Name": "icon_item_watering_can_small",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp168"
+              },
+              {
+                "Name": "icon_lock",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp169"
+              },
+              {
+                "Name": "icon_mutation_diamond",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp170"
+              },
+              {
+                "Name": "icon_mutation_frozen",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp171"
+              },
+              {
+                "Name": "icon_mutation_gold",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp172"
+              },
+              {
+                "Name": "icon_mutation_neon",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp173"
+              },
+              {
+                "Name": "icon_mutation_normal",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp174"
+              },
+              {
+                "Name": "icon_pierce",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp175"
+              },
+              {
+                "Name": "icon_seed_dark_basic",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp176"
+              },
+              {
+                "Name": "icon_seed_dark_premium",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp177"
+              },
+              {
+                "Name": "icon_seed_dark_ultimate",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp178"
+              },
+              {
+                "Name": "icon_seed_fire_basic",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp179"
+              },
+              {
+                "Name": "icon_seed_fire_premium",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp180"
+              },
+              {
+                "Name": "icon_seed_fire_ultimate",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp181"
+              },
+              {
+                "Name": "icon_seed_light_basic",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp182"
+              },
+              {
+                "Name": "icon_seed_light_premium",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp183"
+              },
+              {
+                "Name": "icon_seed_light_ultimate",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp184"
+              },
+              {
+                "Name": "icon_seed_nature_basic",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp185"
+              },
+              {
+                "Name": "icon_seed_nature_premium",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp186"
+              },
+              {
+                "Name": "icon_seed_nature_ultimate",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp187"
+              },
+              {
+                "Name": "icon_seed_water_basic",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp188"
+              },
+              {
+                "Name": "icon_seed_water_premium",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp189"
+              },
+              {
+                "Name": "icon_seed_water_ultimate",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp190"
+              },
+              {
+                "Name": "icon_upgrade_atkspd",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp191"
+              },
+              {
+                "Name": "icon_upgrade_boss_health",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp192"
+              },
+              {
+                "Name": "icon_upgrade_boss_kill",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp193"
+              },
+              {
+                "Name": "icon_upgrade_boss_timer",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp194"
+              },
+              {
+                "Name": "icon_upgrade_cost_deduction",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp195"
+              },
+              {
+                "Name": "icon_upgrade_critchance",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp196"
+              },
+              {
+                "Name": "icon_upgrade_critdmg",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp197"
+              },
+              {
+                "Name": "icon_upgrade_damage",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp198"
+              },
+              {
+                "Name": "icon_upgrade_double_reward",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp199"
+              },
+              {
+                "Name": "icon_upgrade_growth",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp200"
+              },
+              {
+                "Name": "icon_upgrade_zombie_damage",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp201"
+              },
+              {
+                "Name": "icon_upgrade_zombie_kill",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp202"
+              },
+              {
+                "Name": "seed_random_basic",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp203"
+              },
+              {
+                "Name": "seed_random_common",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp204"
+              },
+              {
+                "Name": "seed_random_cracked",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp205"
+              },
+              {
+                "Name": "seed_random_epic",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp206"
+              },
+              {
+                "Name": "seed_random_hybrid",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp207"
+              },
+              {
+                "Name": "seed_random_legendary",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp208"
+              },
+              {
+                "Name": "seed_random_mythic",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp209"
+              },
+              {
+                "Name": "seed_random_rare",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp210"
+              },
+              {
+                "Name": "seed_random_sprout",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp211"
+              },
+              {
+                "Name": "seed_random_ultimate",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp212"
+              },
+              {
+                "Name": "seed_random_uncommon",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp213"
+              },
+              {
+                "Name": "skill_1",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp214"
+              },
+              {
+                "Name": "skill_adrenaline",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp215"
+              },
+              {
+                "Name": "skill_crit_shot",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp216"
+              },
+              {
+                "Name": "skill_execute",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp217"
+              },
+              {
+                "Name": "skill_extra_targets",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp218"
+              },
+              {
+                "Name": "skill_health",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp219"
+              },
+              {
+                "Name": "skill_hunter",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp220"
+              },
+              {
+                "Name": "skill_pierce",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp221"
+              },
+              {
+                "Name": "skill_powerful_shot",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp222"
+              },
+              {
+                "Name": "skill_rapid_fire",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp223"
+              },
+              {
+                "Name": "skill_rapid_fire2",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp224"
+              },
+              {
+                "Name": "skill_slow",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp225"
+              },
+              {
+                "Name": "skill_surge",
+                "Value": "u61z4Fw9.a-zddha6wy9oo-my2stc7f-tphwtd4xo9n/Sp226"
+              },
+              {
+                "Name": "Icon_Abyss",
+                "Value": "u61z4Fw9.a-v7th5ks1cw8-my2stc7h-oxy12gsynmh/Sp1"
+              },
+              {
+                "Name": "Icon_BossSelector",
+                "Value": "u61z4Fw9.a-v7th5ks1cw8-my2stc7h-oxy12gsynmh/Sp2"
+              },
+              {
+                "Name": "seed_abyss_i",
+                "Value": "u61z4Fw9.a-v7th5ks1cw8-my2stc7h-oxy12gsynmh/Sp3"
+              },
+              {
+                "Name": "seed_abyss_ii",
+                "Value": "u61z4Fw9.a-v7th5ks1cw8-my2stc7h-oxy12gsynmh/Sp4"
+              },
+              {
+                "Name": "seed_abyss_iii",
+                "Value": "u61z4Fw9.a-v7th5ks1cw8-my2stc7h-oxy12gsynmh/Sp5"
+              },
+              {
+                "Name": "seed_fixed_epic",
+                "Value": "u61z4Fw9.a-v7th5ks1cw8-my2stc7h-oxy12gsynmh/Sp6"
+              },
+              {
+                "Name": "seed_fixed_rare",
+                "Value": "u61z4Fw9.a-v7th5ks1cw8-my2stc7h-oxy12gsynmh/Sp7"
+              },
+              {
+                "Name": "seed_fixed_uncommon",
+                "Value": "u61z4Fw9.a-v7th5ks1cw8-my2stc7h-oxy12gsynmh/Sp8"
+              },
+              {
+                "Name": "seed_fixed_legendary",
+                "Value": "u61z4Fw9.a-v7th5ks1cw8-my2stc7h-oxy12gsynmh/Sp9"
+              },
+              {
+                "Name": "Icon_Daily",
+                "Value": "u61z4Fw9.a-mqcvqu4gqta-my89q8zz-w3jpf7yi40f/Sp10"
+              },
+              {
+                "Name": "Icon_UnlockSlot",
+                "Value": "u61z4Fw9.a-mqcvqu4gqta-my89q8zz-w3jpf7yi40f/Sp11"
+              },
+              {
+                "Name": "Icon_UnlockColumn",
+                "Value": "u61z4Fw9.a-mqcvqu4gqta-my89q8zz-w3jpf7yi40f/Sp12"
+              }
+            ]
+          },
+          {
+            "ID": -982050,
+            "Name": "EResTexture",
+            "Items": [
+              {
+                "Name": "effect_attack_speed",
+                "Value": "u61z4Fw9.sn2nk7x8a2m-mw4rzgzi-vqrnywxm979"
+              },
+              {
+                "Name": "effect_crit_chance",
+                "Value": "u61z4Fw9.djzb34n4gs8-mw4rzh5d-20xtp9jz6u6"
+              },
+              {
+                "Name": "effect_crit_damage",
+                "Value": "u61z4Fw9.ptcdps7iij-mw4rzha2-k53g9q90itf"
+              },
+              {
+                "Name": "effect_damage",
+                "Value": "u61z4Fw9.0t31owpo0ken-mw4rzhea-10x72ni2x5r"
+              },
+              {
+                "Name": "effect_pierce",
+                "Value": "u61z4Fw9.7oohxpt8vqp-mw4rzhit-3h8b2y3q3ye"
+              }
+            ]
+          },
+          {
+            "ID": -934240,
+            "Name": "EResEffect",
+            "Items": [
+              {
+                "Name": "Effect_CastPulse",
+                "Value": "UGC_T_36_M_WS_VFX6"
+              },
+              {
+                "Name": "Effect_Clone",
+                "Value": "UGC_T_38_WZY_WS_VFX5"
+              },
+              {
+                "Name": "Effect_CurseExp",
+                "Value": "UGC_T_37_WZY_WS_VFX3"
+              },
+              {
+                "Name": "Effect_DustBurst",
+                "Value": "UGC_T_34_LY_WS_VFX4"
+              },
+              {
+                "Name": "Effect_ExecuteBurst",
+                "Value": "WS_FF_VFX_Griza_Grenade_Explode_02"
+              },
+              {
+                "Name": "Effect_HiderKill",
+                "Value": "UGC_T_38_WZY_WS_VFX1"
+              },
+              {
+                "Name": "Effect_Pixels",
+                "Value": "UGC_T_34_LY_WS_VFX5"
+              },
+              {
+                "Name": "Effect_PoisonGas",
+                "Value": "WS_FF_VFX_Griza_Grenade_Explode_01"
+              },
+              {
+                "Name": "Effect_RisingAura",
+                "Value": "VFX_UGC_TELEPORT_02"
+              },
+              {
+                "Name": "Effect_SealRing",
+                "Value": "UGC_T_34_LY_WS_VFX3"
+              },
+              {
+                "Name": "Effect_SmokeBurst",
+                "Value": "UGC_T_37_WZY_WS_VFX2"
+              },
+              {
+                "Name": "Effect_SpawnBurst",
+                "Value": "UGC_T_37_WZY_WS_VFX2"
+              },
+              {
+                "Name": "Effect_Star",
+                "Value": "WS_FF_VFX_Griza_Grenade_Explode_04"
+              },
+              {
+                "Name": "Effect_Thunder",
+                "Value": "WS_VFX_THUNDER"
+              }
+            ]
+          },
+          {
+            "ID": -37685,
+            "Name": "EResSound",
+            "Items": [
+              {
+                "Name": "BossAppear1",
+                "Value": "SOUND_SFX_UI_EnterFail"
+              },
+              {
+                "Name": "BossAppear2",
+                "Value": "SOUND_ALARM_SHRINK_NORMAL"
+              },
+              {
+                "Name": "GetCoin",
+                "Value": "SOUND_UI_NOTICE_COMMON_COINS_ADD_02"
+              },
+              {
+                "Name": "M01_MUS_MainTheme_V1_Loop",
+                "Value": "u61z4Fw9.8yhz6zx41or-mq9856ax-gpv14d2swt5"
+              },
+              {
+                "Name": "M02_MUS_GoldAwakening_V1_Loop",
+                "Value": "u61z4Fw9.vego42db4o9-mq9858aa-yql354y767"
+              },
+              {
+                "Name": "M03_MUS_DiamondStorm_V1_Loop",
+                "Value": "u61z4Fw9.smrj9y1l28-mq985ax0-1vne4hbuzcx"
+              },
+              {
+                "Name": "M04_MUS_IceStorm_V1_Loop",
+                "Value": "u61z4Fw9.twwc5asnltg-mq985cj8-dy6glgd7b7j"
+              },
+              {
+                "Name": "M05_MUS_NeonStorm_V1_Loop",
+                "Value": "u61z4Fw9.hwfqcjwxh9j-mq985ebk-tlmitdsq04p"
+              },
+              {
+                "Name": "SFX_Combat_Hit_Kernel_v1",
+                "Value": "u61z4Fw9.u77hkr4k2zn-mwimxgmi-tw0ku2j0var"
+              },
+              {
+                "Name": "SFX_Combat_Hit_Melon_v1",
+                "Value": "u61z4Fw9.5ac1nclj07d-mwimxh5w-bash56l4hsh"
+              },
+              {
+                "Name": "SFX_Combat_Hit_Melon_v2",
+                "Value": "u61z4Fw9.5s2pmebczll-mwimxhqj-ox2mmt9tzdq"
+              },
+              {
+                "Name": "SFX_UI_Act_Chest_Open",
+                "Value": "SOUND_MYSTERY_BOX_PURCHASE"
+              },
+              {
+                "Name": "SFX_UI_Act_ClaimCoins",
+                "Value": "u61z4Fw9.2z1p6pd9w06-mq94i1r3-eb1exfgvabi"
+              },
+              {
+                "Name": "SFX_UI_Act_Merge_Success",
+                "Value": "u61z4Fw9.fypmkmh3rf7-msmrjkt9-092aujf91hbx"
+              },
+              {
+                "Name": "SFX_UI_Act_Pet_Deploy",
+                "Value": "u61z4Fw9.fwog3otbdv-mq94i29m-utia5szj3pq"
+              },
+              {
+                "Name": "SFX_UI_Act_Pet_GrabUp",
+                "Value": "u61z4Fw9.8ml9pu797yv-mq94i2m0-f0nde4dn4mw"
+              },
+              {
+                "Name": "SFX_UI_Act_PlantSeeds",
+                "Value": "u61z4Fw9.pojt1qu18q-mq94i2yq-8t0qvqx9qan"
+              },
+              {
+                "Name": "SFX_UI_Act_Plant_BreakLevel",
+                "Value": "SOUND_UI_FS_LEVELUP_FULL"
+              },
+              {
+                "Name": "SFX_UI_Act_Plant_LevelUp",
+                "Value": "SOUND_UI_FS_LEVELUP_DEFAULT"
+              },
+              {
+                "Name": "SFX_UI_Act_Reward_Gain",
+                "Value": "SOUND_SFX_UI_GUILDWELFARE_REDPOCKET"
+              },
+              {
+                "Name": "SFX_UI_Act_Reward_Gain2",
+                "Value": "SOUND_MYSTERY_BOX_PURCHASE"
+              },
+              {
+                "Name": "SFX_UI_Act_Reward_Special",
+                "Value": "SOUND_BOMB_SUCCESS"
+              },
+              {
+                "Name": "SFX_UI_Act_Shop_Entry",
+                "Value": "u61z4Fw9.mvblpg4ioxh-mq94i3b9-7x024g0m7v2"
+              },
+              {
+                "Name": "SFX_UI_Act_Shop_Purchase",
+                "Value": "u61z4Fw9.8ej4ce56zwy-mq94i3tt-adgorddlnzg"
+              },
+              {
+                "Name": "SFX_UI_Act_Shop_Purchase_SoldOut",
+                "Value": "u61z4Fw9.isc9f3y61kq-mq94i4dc-6dsans9qwd8"
+              },
+              {
+                "Name": "SFX_UI_Act_Teleport",
+                "Value": "u61z4Fw9.m44ccqxubf-mq94i4t0-jev8llyt4bl"
+              },
+              {
+                "Name": "SFX_UI_Clicked",
+                "Value": "u61z4Fw9.2pbax5rp5uf-mub0v5d0-rrnct47jiho"
+              },
+              {
+                "Name": "SFX_UI_Clicked_2",
+                "Value": "u61z4Fw9.sr9xpnspyba-mub0v5vx-2hvqsvk60q2"
+              },
+              {
+                "Name": "SFX_UI_Clicked_3",
+                "Value": "u61z4Fw9.zb0q8gneox8-mub2f4r6-4qom6fuxzd7"
+              },
+              {
+                "Name": "SFX_UI_Merge_Sfx",
+                "Value": "SOUND_GUNSHOW_AWM_Butterfly"
+              },
+              {
+                "Name": "SFX_UI_Sys_Failed",
+                "Value": "u61z4Fw9.wmj3cgoda9-mub0fzhc-zemd5vmwje"
+              },
+              {
+                "Name": "SFX_UI_Sys_HeadHint_Negative",
+                "Value": "u61z4Fw9.0ip5qytkshbv-mq94i573-l3w16dok8j"
+              },
+              {
+                "Name": "SFX_UI_Sys_HeadHint_ShopRefreshed",
+                "Value": "u61z4Fw9.80ka4whnndl-mq94i5k6-a3gxodb7tsu"
+              },
+              {
+                "Name": "SFX_UI_Sys_Pet_Deploy_Success",
+                "Value": "u61z4Fw9.n9ji8ajr1ng-mq94i5z6-66v1ix8wtxh"
+              },
+              {
+                "Name": "SFX_UI_Window_Close",
+                "Value": "u61z4Fw9.x5ayh99908-mub0g0es-i0it8e92vwo"
+              },
+              {
+                "Name": "SFX_UI_Window_Floating_Open",
+                "Value": "u61z4Fw9.8lvn0y88a2b-mub0g187-bygwt7dirim"
+              },
+              {
+                "Name": "SFX_UI_Window_Open",
+                "Value": "u61z4Fw9.hs4hdgkig4m-mub0fzzg-785f5c10lp"
+              },
+              {
+                "Name": "SFX_Use_Failed",
+                "Value": "SOUND_ITEM_BEACONING_DISAPPER"
+              },
+              {
+                "Name": "SFX_Use_Successfully",
+                "Value": "SOUND_PREVIEW_M60_FOXMIKO"
+              }
+            ]
+          },
+          {
+            "ID": -788518,
+            "Name": "EResItem",
+            "Items": []
+          },
+          {
+            "ID": -514249,
+            "Name": "EResLevelObject",
+            "Items": [
+              {
+                "Name": "Key",
+                "Value": 0
+              }
+            ]
+          },
+          {
+            "ID": -614471,
+            "Name": "EResCloth",
+            "Items": []
+          },
+          {
+            "ID": -218440,
+            "Name": "EResWeaponSkin",
+            "Items": []
+          },
+          {
+            "ID": -702689,
+            "Name": "EResVehicleSkin",
+            "Items": []
+          },
+          {
+            "ID": -349049,
+            "Name": "EResEmote",
+            "Items": []
+          },
+          {
+            "ID": -664585,
+            "Name": "EResCSV",
+            "Items": [
+              {
+                "Name": "ActiveSkillData",
+                "Value": "u61z4Fw9.amzuskvp1-mrd0k5x8-62nn1ubzl55"
+              },
+              {
+                "Name": "BossChargeProgressionData",
+                "Value": "u61z4Fw9.ezkxd7h3fcs-mt8et6vj-cj18tw6f8jv"
+              },
+              {
+                "Name": "BossData",
+                "Value": "u61z4Fw9.bossdata01-mrosu7a1-codex000001"
+              },
+              {
+                "Name": "BossLootData",
+                "Value": "u61z4Fw9.cv9qafzsa4g-mu6iqvau-tl808p9r9q"
+              },
+              {
+                "Name": "BossSkillFxData",
+                "Value": "u61z4Fw9.njpzr43p4d-mxrx47rs-g7hssksegxl"
+              },
+              {
+                "Name": "BreakTierData",
+                "Value": "u61z4Fw9.o6mhwq0id-msgbkoe9-8m71rl134gq"
+              },
+              {
+                "Name": "CollectionReward",
+                "Value": "u61z4Fw9.ck7mq2zx9p-r4tw8bnq-d6kf3h5s2xa"
+              },
+              {
+                "Name": "ConsumableData",
+                "Value": "u61z4Fw9.e9ur25zpwl-ms44d9k3-5zqt9cjkuol"
+              },
+              {
+                "Name": "ElementData",
+                "Value": "u61z4Fw9.q4s4qiq2dog-mrd0k5zf-c2lb0e36d8"
+              },
+              {
+                "Name": "ItemData",
+                "Value": "u61z4Fw9.6i8lancsubp-ms3j79ol-s3y875jviyn"
+              },
+              {
+                "Name": "ItemPackData",
+                "Value": "u61z4Fw9.q8tbkm2v61-muwkzp4u-pcndo4ce4df"
+              },
+              {
+                "Name": "ItemTooltipCatalog",
+                "Value": "u61z4Fw9.oskldaxedy-mu247we9-dqjfv2ojmkj"
+              },
+              {
+                "Name": "MergeTierData",
+                "Value": "u61z4Fw9.mav4ryji1c-msgbkom3-j25w7olxyc"
+              },
+              {
+                "Name": "MissionData",
+                "Value": "u61z4Fw9.p53gcktbtq-mspv2oos-9qsbf80p5ja"
+              },
+              {
+                "Name": "MissionReward",
+                "Value": "u61z4Fw9.yviftvn5p0a-mspv2oro-pw9g49uqlqm"
+              },
+              {
+                "Name": "MutationData",
+                "Value": "u61z4Fw9.entqr08p8f4-msej3wdn-vvr1bzw604"
+              },
+              {
+                "Name": "PassiveSkillData",
+                "Value": "u61z4Fw9.rv3w3rh973-mrd0k615-q6p3ee1gj7k"
+              },
+              {
+                "Name": "PlantAttackVisualData",
+                "Value": "u61z4Fw9.gg9phz06yw-ms7obq6d-gdq3cuexalu"
+              },
+              {
+                "Name": "PlantData",
+                "Value": "u61z4Fw9.dcu38whqq2i-mqzd7riz-1zjyk2cju3th"
+              },
+              {
+                "Name": "PlantSkillFxData",
+                "Value": "u61z4Fw9.kcmtqevcbf-mxrfz3bg-yj47oh4shf"
+              },
+              {
+                "Name": "ProgressionAccessData",
+                "Value": "u61z4Fw9.fsqhzp6ejv-mt8tzokf-km81aurufsr"
+              },
+              {
+                "Name": "ProgressionGateData",
+                "Value": "u61z4Fw9.i445w4u19nj-mt8tzokh-k129bijw0x"
+              },
+              {
+                "Name": "RecycleData",
+                "Value": "u61z4Fw9.dnihavocssb-mv4pnvj4-8h39m1f3dio"
+              },
+              {
+                "Name": "RecycleTierData",
+                "Value": "u61z4Fw9.3ngb02q9y01-mv4pnvmx-hnqejdvtl9g"
+              },
+              {
+                "Name": "SeedData",
+                "Value": "u61z4Fw9.ifwom9qfdci-mqzd7rk6-up880fisu2n"
+              },
+              {
+                "Name": "SeedPoolData",
+                "Value": "u61z4Fw9.25x5e0iqgg6-mrd0k62u-mwvo62jo5on"
+              },
+              {
+                "Name": "ShopData",
+                "Value": "u61z4Fw9.1kwcw1hrv9e-mrd5s0zl-ixe09c3otib"
+              },
+              {
+                "Name": "ShopSlotData",
+                "Value": "u61z4Fw9.e1w1q9yulv7-mrdaacil-balr0x3d1ch"
+              },
+              {
+                "Name": "SkillPoolData",
+                "Value": "u61z4Fw9.y5y3rq3tne-mv0j9ue7-ra04ha07r28"
+              },
+              {
+                "Name": "SpecialZombieData",
+                "Value": "u61z4Fw9.gu9hyrkon26-mv90wi81-13pru7hk5n3e"
+              },
+              {
+                "Name": "TowerAbyssBossPhaseData",
+                "Value": "u61z4Fw9.lpm2uwi2j4k-mxshmqdd-c8dfi56jtdh"
+              },
+              {
+                "Name": "TowerAbyssFloorBossData",
+                "Value": "u61z4Fw9.evmylnjb6k-mxshmq7p-6x0s9s19ccd"
+              },
+              {
+                "Name": "TowerAbyssFloorData",
+                "Value": "u61z4Fw9.towerabyssfloor01-mrosu7a1-codex000001"
+              },
+              {
+                "Name": "TowerAbyssFloorModifierData",
+                "Value": "u61z4Fw9.rkfo2segol-mxshmqj9-odrxbhvz79t"
+              },
+              {
+                "Name": "TowerAbyssRewardData",
+                "Value": "u61z4Fw9.669tw47gajl-mxshmpvy-rdegsnpv019"
+              },
+              {
+                "Name": "TowerAbyssSeasonData",
+                "Value": "u61z4Fw9.towerabyssseason01-mrosu7a1-codex000001"
+              },
+              {
+                "Name": "TowerAbyssWaveData",
+                "Value": "u61z4Fw9.7qxzsdyczk8-mxshmpnw-xkhq2s6qhn"
+              },
+              {
+                "Name": "UpgradeData",
+                "Value": "u61z4Fw9.2yri3f4fx8p-mru9c42w-jgkbhpfsu3"
+              },
+              {
+                "Name": "WeaponData",
+                "Value": "u61z4Fw9.2k5gg45ihd9-mtwqw9uf-4rd7xt3yaj4"
+              },
+              {
+                "Name": "ZombieData",
+                "Value": "u61z4Fw9.kwuueq6znj-mr4dg1vk-k11yhjgy8p"
+              },
+              {
+                "Name": "ZombieVisualData",
+                "Value": "u61z4Fw9.gio343q4be-mx8f42hv-uiitghfrxxm"
+              },
+              {
+                "Name": "DailyLoginReward",
+                "Value": "u61z4Fw9.nieuts05sk-my5t5crs-txd7irnt8tn"
+              },
+              {
+                "Name": "BugCompensationData",
+                "Value": "u61z4Fw9.bugcmp7x9k2m-q4tz8v3n-p0w5r8y2k6d9"
+              }
+            ]
+          },
+          {
+            "ID": -880070,
+            "Name": "EResJSON",
+            "Items": []
+          },
+          {
+            "ID": -983090,
+            "Name": "EResInternalHud",
+            "Items": []
+          },
+          {
+            "ID": -437930,
+            "Name": "EResMesh",
+            "Items": [
+              {
+                "Name": "BOX",
+                "Value": "wehss29x.7d9977d6-d297-4a69-970c-c4d88446bf3b-Box001.~@FFFUB"
+              },
+              {
+                "Name": "CONE",
+                "Value": "wehss29x.c2ce394e-c59e-4f72-8f2b-9f287d9cb292-Cone001.~@FFFUB"
+              },
+              {
+                "Name": "CYLINDER",
+                "Value": "wehss29x.bd350b6d-6306-4bc9-834b-1246ecda5e40-Cylinder001.~@FFFUB"
+              },
+              {
+                "Name": "SPHERE",
+                "Value": "wehss29x.772ab186-6b5b-4775-b674-92e3e730f58d-Sphere001.~@FFFUB"
+              }
+            ]
+          },
+          {
+            "ID": -754389,
+            "Name": "EResMaterial",
+            "Items": [
+              {
+                "Name": "GardenLand0",
+                "Value": "u61z4Fw9.40qls4kh599-mr2wxyug-omx1q8dyfs"
+              },
+              {
+                "Name": "GardenLand0_green",
+                "Value": "u61z4Fw9.1inlkelmooj-mr2wxyuk-3ip052b6qrt"
+              },
+              {
+                "Name": "GardenLand1",
+                "Value": "u61z4Fw9.57pcm5jv207-mr2wxyuo-ea7dapn1wza"
+              },
+              {
+                "Name": "GardenLand1_green",
+                "Value": "u61z4Fw9.kza3ktaewj-mr2wxyv1-fsx0k0xvc9w"
+              },
+              {
+                "Name": "GardenLand2",
+                "Value": "u61z4Fw9.wmxnugtxbs-mr2wxyv5-37r5b90ptzy"
+              },
+              {
+                "Name": "GardenLand2_green",
+                "Value": "u61z4Fw9.17xt2n08ejz-mr2wxyvc-6gqpelerz0q"
+              },
+              {
+                "Name": "GardenLand_GreenOverlay",
+                "Value": "u61z4Fw9.2y5pu180obq-mtvdpc6b-14gb6bs5b6ii"
+              }
+            ]
+          },
+          {
+            "ID": -740867,
+            "Name": "EResAnimationController",
+            "Items": [
+              {
+                "Name": "Key",
+                "Value": 0
+              }
+            ]
+          },
+          {
+            "ID": -773205,
+            "Name": "EResWeaponAsset",
+            "Items": []
+          },
+          {
+            "ID": -788922,
+            "Name": "EResParticles",
+            "Items": []
+          },
+          {
+            "ID": -692340,
+            "Name": "EResPlayerData",
+            "Items": []
+          },
+          {
+            "ID": -694543,
+            "Name": "EResBehaviorTree",
+            "Items": []
+          },
+          {
+            "ID": -376138,
+            "Name": "EResPerformance",
+            "Items": []
+          },
+          {
+            "ID": -614630,
+            "Name": "EResSkill",
+            "Items": []
+          },
+          {
+            "ID": -133301,
+            "Name": "EResScene",
+            "Items": [
+              {
+                "Name": "MainScene",
+                "Value": "u61z4Fw9.ew30utg8hd7-lw7lj2ed-m7knbltuzlg"
+              }
+            ]
+          },
+          {
+            "ID": -785150,
+            "Name": "EResUI",
+            "Items": [
+              {
+                "Name": "AbyssLevelSelectorUI",
+                "Value": "/124/S4V85fms"
+              },
+              {
+                "Name": "AbyssModeSelectorUI",
+                "Value": "/125/tkzotOPu"
+              },
+              {
+                "Name": "AbyssResultUI",
+                "Value": "/126/wBAQCLjL"
+              },
+              {
+                "Name": "BossSelectorUI",
+                "Value": "/127/R91Xt1mp"
+              },
+              {
+                "Name": "BossUI",
+                "Value": "/128/uyWVpxdl"
+              },
+              {
+                "Name": "ChangelogUI",
+                "Value": "/129/bNo08e35"
+              },
+              {
+                "Name": "CollectionMetaUI",
+                "Value": "/130/zxua6ZnN"
+              },
+              {
+                "Name": "CollectionRewardUI",
+                "Value": "/131/gLX3mZuh"
+              },
+              {
+                "Name": "CollectionUI",
+                "Value": "/132/ryxWQ89r"
+              },
+              {
+                "Name": "DebugDataManagerUI",
+                "Value": "/133/JWnqyNaS"
+              },
+              {
+                "Name": "DebugItemManagerUI",
+                "Value": "/134/RsKx77mB"
+              },
+              {
+                "Name": "DebugUIV2",
+                "Value": "/135/PrC9hpd4"
+              },
+              {
+                "Name": "FloatingTextHUD",
+                "Value": "/136/Dk3atk86"
+              },
+              {
+                "Name": "GardenManageUI",
+                "Value": "/137/j1vaZhRJ"
+              },
+              {
+                "Name": "HintDirection",
+                "Value": "/138/vXUd9Jra"
+              },
+              {
+                "Name": "InventoryHotbarUI",
+                "Value": "/139/aVh58TVa"
+              },
+              {
+                "Name": "InventoryModalUI",
+                "Value": "/140/cGhvn0Z9"
+              },
+              {
+                "Name": "InventoryUI",
+                "Value": "/141/bNAT3cUS"
+              },
+              {
+                "Name": "LeaderboardIngameUI",
+                "Value": "/142/frBGI8Xe"
+              },
+              {
+                "Name": "LeaderboardUI",
+                "Value": "/143/LirUEsdr"
+              },
+              {
+                "Name": "LoadingScreenUI",
+                "Value": "/144/GdBPsP69"
+              },
+              {
+                "Name": "MenuUI",
+                "Value": "/145/wOzH9xew"
+              },
+              {
+                "Name": "MergeUI",
+                "Value": "/146/uUEotxJL"
+              },
+              {
+                "Name": "MissionTrackingUI",
+                "Value": "/147/tYUrapt1"
+              },
+              {
+                "Name": "MissionTrackingUIV2",
+                "Value": "/148/lXLXaBGz"
+              },
+              {
+                "Name": "MissionUI",
+                "Value": "/149/qD71f5gP"
+              },
+              {
+                "Name": "ModalUI",
+                "Value": "/150/RDISHLYS"
+              },
+              {
+                "Name": "OnHitHUD",
+                "Value": "/151/lCnbUMM8"
+              },
+              {
+                "Name": "OnboardingUI",
+                "Value": "/152/juC50seF"
+              },
+              {
+                "Name": "OverviewUI",
+                "Value": "/153/GcR1EP5k"
+              },
+              {
+                "Name": "PillRewardHUD",
+                "Value": "/154/A7XqGyyQ"
+              },
+              {
+                "Name": "PlantDetailBreakCompletedModalUI",
+                "Value": "/155/xtsRo7Pf"
+              },
+              {
+                "Name": "PlantDetailBreakLevelModalUI",
+                "Value": "/156/AwYGtQpf"
+              },
+              {
+                "Name": "PlantDetailUI",
+                "Value": "/157/StCzxdMM"
+              },
+              {
+                "Name": "PlantResultUI",
+                "Value": "/158/i8ixJdRY"
+              },
+              {
+                "Name": "ProgressionUI",
+                "Value": "/159/L0XfPu8W"
+              },
+              {
+                "Name": "RecycleUI",
+                "Value": "/160/WzgJzOLU"
+              },
+              {
+                "Name": "RewardUI",
+                "Value": "/161/OzJ0VkDC"
+              },
+              {
+                "Name": "SeedShopUI",
+                "Value": "/162/lShLU2hK"
+              },
+              {
+                "Name": "SeedShopUI2",
+                "Value": "/163/uvqiE4p3"
+              },
+              {
+                "Name": "ShopUI",
+                "Value": "/164/ZXq8iCox"
+              },
+              {
+                "Name": "TooltipUI",
+                "Value": "/165/eQNSeK1f"
+              },
+              {
+                "Name": "TradeUI",
+                "Value": "/166/vmHlf48p"
+              },
+              {
+                "Name": "UpgradesUI",
+                "Value": "/167/ErTux202"
+              },
+              {
+                "Name": "WalletHUD",
+                "Value": "/168/eDxONDL8"
+              },
+              {
+                "Name": "WeaponUI",
+                "Value": "/169/ipg0GPbk"
+              },
+              {
+                "Name": "GardenManage2UI",
+                "Value": "/170/VSenX49F"
+              },
+              {
+                "Name": "AbyssHUD",
+                "Value": "/171/WVIMcnNV"
+              },
+              {
+                "Name": "DailyLoginUI",
+                "Value": "/172/IAxBi24G"
+              },
+              {
+                "Name": "OverflowStorageUI",
+                "Value": "/173/BBRgo8Vh"
+              }
+            ]
+          },
+          {
+            "ID": -48678,
+            "Name": "EResSceneMainScene",
+            "Items": [
+              {
+                "Name": "GardenList",
+                "Value": "/123/WceQZwCx"
+              },
+              {
+                "Name": "EmptyParentNode",
+                "Value": "/123/c5Sl1Tlu"
+              },
+              {
+                "Name": "DPSPivot",
+                "Value": "/123/GMxf3QEk"
+              },
+              {
+                "Name": "LevelPivot",
+                "Value": "/123/UiE4ZBbG"
+              },
+              {
+                "Name": "MoneyPivot",
+                "Value": "/123/H6RZhKNC"
+              },
+              {
+                "Name": "SeedShop_New",
+                "Value": "/123/Lxq0TjXJ"
+              },
+              {
+                "Name": "RecycleNode",
+                "Value": "/123/LcV4E2pk"
+              },
+              {
+                "Name": "TowerGardenList",
+                "Value": "/123/Souixvqo"
+              },
+              {
+                "Name": "MainTPZone",
+                "Value": "/123/kcX52NAI"
+              },
+              {
+                "Name": "TowerTPZone",
+                "Value": "/123/wxD2MRQO"
+              },
+              {
+                "Name": "BesideTowerTPZone",
+                "Value": "/123/uXqRsFP7"
+              }
+            ]
+          },
+          {
+            "ID": -378145,
+            "Name": "EResUIAbyssLevelSelectorUI",
+            "Items": [
+              {
+                "Name": "LevelSelectorNode",
+                "Value": 1
+              },
+              {
+                "Name": "LevelSelectorGridNode",
+                "Value": 2
+              },
+              {
+                "Name": "SelectedLevel_Icon",
+                "Value": 3
+              },
+              {
+                "Name": "InfoNode",
+                "Value": 4
+              },
+              {
+                "Name": "ItemNode",
+                "Value": 5
+              }
+            ]
+          },
+          {
+            "ID": -566709,
+            "Name": "EResUIAbyssModeSelectorUI",
+            "Items": [
+              {
+                "Name": "ModeSelectorNode",
+                "Value": 6
+              },
+              {
+                "Name": "SeasonGateNode",
+                "Value": 7
+              },
+              {
+                "Name": "InfiniteGateNode",
+                "Value": 8
+              }
+            ]
+          },
+          {
+            "ID": -191825,
+            "Name": "EResUIAbyssResultUI",
+            "Items": [
+              {
+                "Name": "AbyssResultNode",
+                "Value": 9
+              },
+              {
+                "Name": "AbyssResult_TitleLabel",
+                "Value": 10
+              },
+              {
+                "Name": "AbyssResult_TimeLabel",
+                "Value": 11
+              },
+              {
+                "Name": "AbyssResultRewardNode",
+                "Value": 12
+              },
+              {
+                "Name": "ItemNode",
+                "Value": 13
+              },
+              {
+                "Name": "ReturnLobby_Btn",
+                "Value": 14
+              },
+              {
+                "Name": "RetryFloor_Btn",
+                "Value": 15
+              }
+            ]
+          },
+          {
+            "ID": -999061,
+            "Name": "EResUIBossSelectorUI",
+            "Items": [
+              {
+                "Name": "BossSelectorNode",
+                "Value": 16
+              },
+              {
+                "Name": "BSGrid_Layout",
+                "Value": 17
+              },
+              {
+                "Name": "ItemNode",
+                "Value": 18
+              },
+              {
+                "Name": "RewardNode",
+                "Value": 19
+              }
+            ]
+          },
+          {
+            "ID": -135079,
+            "Name": "EResUIBossUI",
+            "Items": [
+              {
+                "Name": "BossInfoNode",
+                "Value": 20
+              },
+              {
+                "Name": "HPBarNode",
+                "Value": 21
+              },
+              {
+                "Name": "TooltipNode",
+                "Value": 22
+              },
+              {
+                "Name": "WarningNode",
+                "Value": 23
+              },
+              {
+                "Name": "ZombieProgressionNode",
+                "Value": 24
+              },
+              {
+                "Name": "AbyssHouseNode",
+                "Value": 25
+              },
+              {
+                "Name": "HouseHP_Label",
+                "Value": 26
+              },
+              {
+                "Name": "TimeNode",
+                "Value": 27
+              },
+              {
+                "Name": "Time_Label",
+                "Value": 28
+              },
+              {
+                "Name": "ArmourNode",
+                "Value": 29
+              },
+              {
+                "Name": "ArmourFill",
+                "Value": 30
+              },
+              {
+                "Name": "ArmourLabel",
+                "Value": 31
+              }
+            ]
+          },
+          {
+            "ID": -633611,
+            "Name": "EResUIChangelogUI",
+            "Items": [
+              {
+                "Name": "ChangelogNode",
+                "Value": 32
+              },
+              {
+                "Name": "ChangelogInfoNode",
+                "Value": 33
+              },
+              {
+                "Name": "ChangelogInfo_Text",
+                "Value": 34
+              },
+              {
+                "Name": "ChangelogFacebookNode",
+                "Value": 35
+              }
+            ]
+          },
+          {
+            "ID": -590048,
+            "Name": "EResUICollectionMetaUI",
+            "Items": [
+              {
+                "Name": "CollectionRoot",
+                "Value": 36
+              }
+            ]
+          },
+          {
+            "ID": -987215,
+            "Name": "EResUICollectionRewardUI",
+            "Items": [
+              {
+                "Name": "CollectionRewardRoot",
+                "Value": 37
+              },
+              {
+                "Name": "CollectionReward_Layout",
+                "Value": 38
+              }
+            ]
+          },
+          {
+            "ID": -882558,
+            "Name": "EResUICollectionUI",
+            "Items": [
+              {
+                "Name": "CollectionPlantRoot",
+                "Value": 39
+              },
+              {
+                "Name": "CollectionPlantCategoryNode",
+                "Value": 40
+              },
+              {
+                "Name": "CollectionPlantProgressNode",
+                "Value": 41
+              },
+              {
+                "Name": "CollectionPlantGridNode",
+                "Value": 42
+              },
+              {
+                "Name": "CategoryItem",
+                "Value": 43
+              },
+              {
+                "Name": "ProgressItem",
+                "Value": 44
+              },
+              {
+                "Name": "GridItem",
+                "Value": 45
+              },
+              {
+                "Name": "Info_RewardItem",
+                "Value": 46
+              },
+              {
+                "Name": "MutationItem",
+                "Value": 47
+              },
+              {
+                "Name": "PageButtonNode",
+                "Value": 48
+              },
+              {
+                "Name": "CollectionPlantInfoNode",
+                "Value": 49
+              },
+              {
+                "Name": "CollectionPlantTooltipNode",
+                "Value": 50
+              }
+            ]
+          },
+          {
+            "ID": -187693,
+            "Name": "EResUIDebugDataManagerUI",
+            "Items": [
+              {
+                "Name": "DataManagerNode",
+                "Value": 51
+              },
+              {
+                "Name": "SheetInput",
+                "Value": 52
+              },
+              {
+                "Name": "KeyInput",
+                "Value": 53
+              },
+              {
+                "Name": "MapCodeInput",
+                "Value": 54
+              },
+              {
+                "Name": "UUIDInput",
+                "Value": 55
+              },
+              {
+                "Name": "ValueInput",
+                "Value": 56
+              },
+              {
+                "Name": "ResultLabel",
+                "Value": 57
+              },
+              {
+                "Name": "GetDataBtn",
+                "Value": 58
+              },
+              {
+                "Name": "UpdateDataBtn",
+                "Value": 59
+              },
+              {
+                "Name": "GetLiveOpsValueBtn",
+                "Value": 60
+              },
+              {
+                "Name": "GetTopLevelUUIDsBtn",
+                "Value": 61
+              },
+              {
+                "Name": "ResetLiveOpsBtn",
+                "Value": 62
+              }
+            ]
+          },
+          {
+            "ID": -828412,
+            "Name": "EResUIDebugItemManagerUI",
+            "Items": [
+              {
+                "Name": "ItemGrantNode",
+                "Value": 63
+              },
+              {
+                "Name": "ItemGrantTitleNode",
+                "Value": 64
+              },
+              {
+                "Name": "ItemGrantCategoryNode",
+                "Value": 65
+              },
+              {
+                "Name": "ItemGrantListNode",
+                "Value": 66
+              },
+              {
+                "Name": "ItemGrantInfoNode",
+                "Value": 67
+              },
+              {
+                "Name": "ItemGrantActionNode",
+                "Value": 68
+              },
+              {
+                "Name": "ItemGrantList_Scroll",
+                "Value": 69
+              },
+              {
+                "Name": "DebugPlantSettings_Scroll",
+                "Value": 70
+              }
+            ]
+          },
+          {
+            "ID": -756961,
+            "Name": "EResUIDebugUIV2",
+            "Items": [
+              {
+                "Name": "DebugNode",
+                "Value": 71
+              },
+              {
+                "Name": "DebugQuickNode",
+                "Value": 72
+              },
+              {
+                "Name": "ToggleDebug_Label",
+                "Value": 73
+              },
+              {
+                "Name": "ToggleSpawnerBtnLabel",
+                "Value": 74
+              },
+              {
+                "Name": "ToggleLevelBtnLabel",
+                "Value": 75
+              },
+              {
+                "Name": "ResetCoinBtn",
+                "Value": 76
+              },
+              {
+                "Name": "AddAllPlantsBtn",
+                "Value": 77
+              },
+              {
+                "Name": "AddAllSeedsBtn",
+                "Value": 78
+              },
+              {
+                "Name": "AddAllItemsBtn",
+                "Value": 79
+              },
+              {
+                "Name": "ClearInventoryBtn",
+                "Value": 80
+              },
+              {
+                "Name": "UnlockGardenBtn",
+                "Value": 81
+              },
+              {
+                "Name": "LockGardenBtn",
+                "Value": 82
+              },
+              {
+                "Name": "ClearGardenBtn",
+                "Value": 83
+              },
+              {
+                "Name": "SeedsReadyBtn",
+                "Value": 84
+              },
+              {
+                "Name": "FillBasicPlantsBtn",
+                "Value": 85
+              },
+              {
+                "Name": "ApplyAllEffectBtn",
+                "Value": 86
+              },
+              {
+                "Name": "ResetEffectBtn",
+                "Value": 87
+              },
+              {
+                "Name": "ClearZombieBtn",
+                "Value": 88
+              },
+              {
+                "Name": "UnlockAllBtn",
+                "Value": 89
+              },
+              {
+                "Name": "UnlockMutationsBtn",
+                "Value": 90
+              },
+              {
+                "Name": "ResetCollectionBtn",
+                "Value": 91
+              },
+              {
+                "Name": "CompletedAllDailyBtn",
+                "Value": 92
+              },
+              {
+                "Name": "CompletedAllWeeklyBtn",
+                "Value": 93
+              },
+              {
+                "Name": "ResetOnboardingBtn",
+                "Value": 94
+              },
+              {
+                "Name": "ToggleLevelBtn",
+                "Value": 95
+              },
+              {
+                "Name": "MaxAllBtn",
+                "Value": 96
+              },
+              {
+                "Name": "ResetUpgradesBtn",
+                "Value": 97
+              },
+              {
+                "Name": "RefreshAllShopsBtn",
+                "Value": 98
+              },
+              {
+                "Name": "ChangeRoomTimeBtn",
+                "Value": 99
+              },
+              {
+                "Name": "ResetDataBtn",
+                "Value": 100
+              },
+              {
+                "Name": "RunQaSetupBtn",
+                "Value": 101
+              },
+              {
+                "Name": "RunUiStressBtn",
+                "Value": 102
+              },
+              {
+                "Name": "Debug_ResultLabel",
+                "Value": 103
+              },
+              {
+                "Name": "OpenDataMenuBtn",
+                "Value": 104
+              },
+              {
+                "Name": "FxPreviousBtn",
+                "Value": 105
+              },
+              {
+                "Name": "FxNextBtn",
+                "Value": 106
+              },
+              {
+                "Name": "FxNextPlantBtn",
+                "Value": 107
+              },
+              {
+                "Name": "FxStopBtn",
+                "Value": 108
+              },
+              {
+                "Name": "AbyssUnlockAllBtn",
+                "Value": 109
+              },
+              {
+                "Name": "AbyssThreeStarAllBtn",
+                "Value": 110
+              },
+              {
+                "Name": "AbyssFailCurrentBtn",
+                "Value": 111
+              },
+              {
+                "Name": "AbyssWin3StarBtn",
+                "Value": 112
+              },
+              {
+                "Name": "AbyssResetProgressBtn",
+                "Value": 113
+              },
+              {
+                "Name": "AbyssGodHouseBtn",
+                "Value": 114
+              },
+              {
+                "Name": "PurgeUIBtn",
+                "Value": 115
+              },
+              {
+                "Name": "OpenDailyLoginBtn",
+                "Value": 116
+              },
+              {
+                "Name": "TestBigFloatBtn",
+                "Value": 117
+              },
+              {
+                "Name": "TimeSkip10mBtn",
+                "Value": 118
+              },
+              {
+                "Name": "QuickTimeNode",
+                "Value": 119
+              },
+              {
+                "Name": "QuickTimeLabel",
+                "Value": 120
+              },
+              {
+                "Name": "TimeStatusLabel",
+                "Value": 121
+              },
+              {
+                "Name": "TimeButtonsRow",
+                "Value": 122
+              },
+              {
+                "Name": "TimeSkip1hBtn",
+                "Value": 123
+              },
+              {
+                "Name": "TimeSkip1dBtn",
+                "Value": 124
+              },
+              {
+                "Name": "TimeRewind1dBtn",
+                "Value": 125
+              },
+              {
+                "Name": "TimeSkip7dBtn",
+                "Value": 126
+              },
+              {
+                "Name": "TimeResetBtn",
+                "Value": 127
+              }
+            ]
+          },
+          {
+            "ID": -728900,
+            "Name": "EResUIFloatingTextHUD",
+            "Items": [
+              {
+                "Name": "FloatingTextNode",
+                "Value": 128
+              }
+            ]
+          },
+          {
+            "ID": -953385,
+            "Name": "EResUIGardenManageUI",
+            "Items": [
+              {
+                "Name": "GardenManageNode",
+                "Value": 129
+              },
+              {
+                "Name": "GardenManageTitleNode",
+                "Value": 130
+              },
+              {
+                "Name": "DPSNode",
+                "Value": 131
+              },
+              {
+                "Name": "PlantsLimitNode",
+                "Value": 132
+              },
+              {
+                "Name": "ColumnHeaderLayout",
+                "Value": 133
+              },
+              {
+                "Name": "ColItemNodeTemplate",
+                "Value": 134
+              },
+              {
+                "Name": "GridLayout",
+                "Value": 135
+              },
+              {
+                "Name": "CellNodeTemplate",
+                "Value": 136
+              },
+              {
+                "Name": "NavNode",
+                "Value": 137
+              },
+              {
+                "Name": "InfoPlantNode",
+                "Value": 138
+              },
+              {
+                "Name": "InfoNode",
+                "Value": 139
+              },
+              {
+                "Name": "InfoStatNode",
+                "Value": 140
+              },
+              {
+                "Name": "InfoActionNode",
+                "Value": 141
+              }
+            ]
+          },
+          {
+            "ID": -300771,
+            "Name": "EResUIHintDirection",
+            "Items": []
+          },
+          {
+            "ID": -829533,
+            "Name": "EResUIInventoryHotbarUI",
+            "Items": [
+              {
+                "Name": "HotbarNode",
+                "Value": 142
+              },
+              {
+                "Name": "HotbarNode_Layout",
+                "Value": 143
+              },
+              {
+                "Name": "HotbarNode_SlotSelected",
+                "Value": 144
+              }
+            ]
+          },
+          {
+            "ID": -745026,
+            "Name": "EResUIInventoryModalUI",
+            "Items": []
+          },
+          {
+            "ID": -110154,
+            "Name": "EResUIInventoryUI",
+            "Items": [
+              {
+                "Name": "InventoryNode",
+                "Value": 145
+              },
+              {
+                "Name": "InventoryTitleNode",
+                "Value": 146
+              },
+              {
+                "Name": "InventoryCategoryNode",
+                "Value": 147
+              },
+              {
+                "Name": "InventoryGridNode",
+                "Value": 148
+              },
+              {
+                "Name": "InventoryInfoNode",
+                "Value": 149
+              },
+              {
+                "Name": "InventoryFooterNode",
+                "Value": 150
+              },
+              {
+                "Name": "InventoryCategory_Selected",
+                "Value": 151
+              },
+              {
+                "Name": "InventoryCategory_Layout",
+                "Value": 152
+              },
+              {
+                "Name": "InventoryGrid_Layout",
+                "Value": 153
+              },
+              {
+                "Name": "InventoryInfo_ItemNode",
+                "Value": 154
+              },
+              {
+                "Name": "InventoryInfo_LockNode",
+                "Value": 155
+              },
+              {
+                "Name": "InventoryInfo_EquipNode",
+                "Value": 156
+              },
+              {
+                "Name": "PageButtonNode",
+                "Value": 157
+              },
+              {
+                "Name": "FirstPageNode",
+                "Value": 158
+              },
+              {
+                "Name": "PrevPageNode",
+                "Value": 159
+              },
+              {
+                "Name": "NextPageNode",
+                "Value": 160
+              },
+              {
+                "Name": "LastPageNode",
+                "Value": 161
+              },
+              {
+                "Name": "PageButton_Text",
+                "Value": 162
+              },
+              {
+                "Name": "ItemNode0",
+                "Value": 163
+              },
+              {
+                "Name": "InventoryInfo_DetailNode",
+                "Value": 164
+              }
+            ]
+          },
+          {
+            "ID": -827886,
+            "Name": "EResUILeaderboardIngameUI",
+            "Items": [
+              {
+                "Name": "LeaderboardNode",
+                "Value": 165
+              },
+              {
+                "Name": "LeaderboardTitlenode",
+                "Value": 166
+              },
+              {
+                "Name": "LeaderboardGridNode",
+                "Value": 167
+              },
+              {
+                "Name": "RankNo1",
+                "Value": 168
+              },
+              {
+                "Name": "RankNo2",
+                "Value": 169
+              },
+              {
+                "Name": "RankNo3",
+                "Value": 170
+              },
+              {
+                "Name": "CurrentRankNode",
+                "Value": 171
+              }
+            ]
+          },
+          {
+            "ID": -613314,
+            "Name": "EResUILeaderboardUI",
+            "Items": [
+              {
+                "Name": "LeaderboardNode",
+                "Value": 172
+              },
+              {
+                "Name": "Leaderboard_Rank",
+                "Value": 173
+              },
+              {
+                "Name": "Leaderboard_Player",
+                "Value": 174
+              },
+              {
+                "Name": "Leaderboard_Value",
+                "Value": 175
+              }
+            ]
+          },
+          {
+            "ID": -963805,
+            "Name": "EResUILoadingScreenUI",
+            "Items": [
+              {
+                "Name": "LoadingScreenNode",
+                "Value": 176
+              },
+              {
+                "Name": "LoadingScreen_ProgressBarNode",
+                "Value": 177
+              },
+              {
+                "Name": "Progress_Fill",
+                "Value": 178
+              },
+              {
+                "Name": "Progress_Anchor",
+                "Value": 179
+              },
+              {
+                "Name": "Progress_Text",
+                "Value": 180
+              },
+              {
+                "Name": "LoadingScreen_LoadingTipNode",
+                "Value": 181
+              },
+              {
+                "Name": "LoadingTip_Label",
+                "Value": 182
+              }
+            ]
+          },
+          {
+            "ID": -896918,
+            "Name": "EResUIMenuUI",
+            "Items": [
+              {
+                "Name": "MoreButton",
+                "Value": 183
+              },
+              {
+                "Name": "TPGardenNode",
+                "Value": 184
+              },
+              {
+                "Name": "CollectionNode",
+                "Value": 185
+              },
+              {
+                "Name": "WeaponNode",
+                "Value": 186
+              },
+              {
+                "Name": "MissionNode",
+                "Value": 187
+              },
+              {
+                "Name": "UpgradesNode",
+                "Value": 188
+              },
+              {
+                "Name": "ChangelogNode",
+                "Value": 189
+              },
+              {
+                "Name": "ShopNotificationNode",
+                "Value": 190
+              },
+              {
+                "Name": "EffectLayoutFacade",
+                "Value": 191
+              },
+              {
+                "Name": "EffectNode",
+                "Value": 192
+              },
+              {
+                "Name": "DailyLoginNode",
+                "Value": 193
+              },
+              {
+                "Name": "ButtonLayoutNode",
+                "Value": 194
+              },
+              {
+                "Name": "TPShopNode",
+                "Value": 195
+              },
+              {
+                "Name": "MorePanelNode",
+                "Value": 196
+              },
+              {
+                "Name": "MoreLayoutNode",
+                "Value": 197
+              }
+            ]
+          },
+          {
+            "ID": -309241,
+            "Name": "EResUIMergeUI",
+            "Items": [
+              {
+                "Name": "MergeNode",
+                "Value": 198
+              },
+              {
+                "Name": "MergeTitleNode",
+                "Value": 199
+              },
+              {
+                "Name": "MergeInfoNode",
+                "Value": 200
+              },
+              {
+                "Name": "PlantANode",
+                "Value": 201
+              },
+              {
+                "Name": "PlantBNode",
+                "Value": 202
+              },
+              {
+                "Name": "PlantResultNode",
+                "Value": 203
+              },
+              {
+                "Name": "MergeInventoryNode",
+                "Value": 204
+              },
+              {
+                "Name": "MergeInventory_Layout",
+                "Value": 205
+              },
+              {
+                "Name": "ItemNode",
+                "Value": 206
+              },
+              {
+                "Name": "LastPageNode",
+                "Value": 207
+              },
+              {
+                "Name": "NextPageNode",
+                "Value": 208
+              },
+              {
+                "Name": "PrevPageNode",
+                "Value": 209
+              },
+              {
+                "Name": "FirstPageNode",
+                "Value": 210
+              },
+              {
+                "Name": "PageButton_Text",
+                "Value": 211
+              },
+              {
+                "Name": "MergeVFX",
+                "Value": 212
+              }
+            ]
+          },
+          {
+            "ID": -918373,
+            "Name": "EResUIMissionTrackingUI",
+            "Items": [
+              {
+                "Name": "MissionDetailedNode",
+                "Value": 213
+              },
+              {
+                "Name": "MissionCompactedNode",
+                "Value": 214
+              }
+            ]
+          },
+          {
+            "ID": -196134,
+            "Name": "EResUIMissionTrackingUIV2",
+            "Items": [
+              {
+                "Name": "MissionDetailedNode",
+                "Value": 215
+              },
+              {
+                "Name": "MissionCompactedNode",
+                "Value": 216
+              }
+            ]
+          },
+          {
+            "ID": -954604,
+            "Name": "EResUIMissionUI",
+            "Items": [
+              {
+                "Name": "MissionNode",
+                "Value": 217
+              },
+              {
+                "Name": "MissionRewardNode",
+                "Value": 218
+              },
+              {
+                "Name": "MissionListNode",
+                "Value": 219
+              },
+              {
+                "Name": "Milestone_RewardLayout",
+                "Value": 220
+              },
+              {
+                "Name": "Milestone_Item",
+                "Value": 221
+              },
+              {
+                "Name": "MissionClaimAll_Btn",
+                "Value": 222
+              }
+            ]
+          },
+          {
+            "ID": -858470,
+            "Name": "EResUIModalUI",
+            "Items": [
+              {
+                "Name": "ModalConfirmNode",
+                "Value": 223
+              },
+              {
+                "Name": "ModalItemNode",
+                "Value": 224
+              }
+            ]
+          },
+          {
+            "ID": -471177,
+            "Name": "EResUIOnHitHUD",
+            "Items": []
+          },
+          {
+            "ID": -700953,
+            "Name": "EResUIOnboardingUI",
+            "Items": [
+              {
+                "Name": "AnchorSlotA",
+                "Value": 225
+              },
+              {
+                "Name": "AnchorSlotB",
+                "Value": 226
+              },
+              {
+                "Name": "AnchorHotbarSlot1",
+                "Value": 227
+              },
+              {
+                "Name": "AnchorHotbarSlot2",
+                "Value": 228
+              },
+              {
+                "Name": "AnchorLevelUp",
+                "Value": 229
+              },
+              {
+                "Name": "AnchorMerge",
+                "Value": 230
+              }
+            ]
+          },
+          {
+            "ID": -29223,
+            "Name": "EResUIOverviewUI",
+            "Items": [
+              {
+                "Name": "AButtonNode",
+                "Value": 231
+              },
+              {
+                "Name": "BButtonNode",
+                "Value": 232
+              },
+              {
+                "Name": "PlantInfoNode",
+                "Value": 233
+              },
+              {
+                "Name": "SwapInfoNode",
+                "Value": 234
+              }
+            ]
+          },
+          {
+            "ID": -812094,
+            "Name": "EResUIPillRewardHUD",
+            "Items": [
+              {
+                "Name": "RewardPopupNode",
+                "Value": 235
+              },
+              {
+                "Name": "RewardPopup_ItemNode",
+                "Value": 236
+              },
+              {
+                "Name": "RewardPopup_Rarity",
+                "Value": 237
+              },
+              {
+                "Name": "RewardPopup_Icon",
+                "Value": 238
+              },
+              {
+                "Name": "RewardPopup_Label",
+                "Value": 239
+              }
+            ]
+          },
+          {
+            "ID": -935836,
+            "Name": "EResUIPlantDetailBreakCompletedModalUI",
+            "Items": []
+          },
+          {
+            "ID": -316471,
+            "Name": "EResUIPlantDetailBreakLevelModalUI",
+            "Items": []
+          },
+          {
+            "ID": -293560,
+            "Name": "EResUIPlantDetailUI",
+            "Items": [
+              {
+                "Name": "PlantDetailNode",
+                "Value": 240
+              },
+              {
+                "Name": "PlantDetailTitleNode",
+                "Value": 241
+              },
+              {
+                "Name": "PlantDetailInfoNode",
+                "Value": 242
+              },
+              {
+                "Name": "PlantDetailFooterNode",
+                "Value": 243
+              },
+              {
+                "Name": "PlantDetailPlantNode",
+                "Value": 244
+              },
+              {
+                "Name": "PlantDetailCategoryNode",
+                "Value": 245
+              },
+              {
+                "Name": "PlantDetailSkillInfoNode",
+                "Value": 246
+              },
+              {
+                "Name": "LevelModal",
+                "Value": 247
+              },
+              {
+                "Name": "PlantEffectNode",
+                "Value": 248
+              },
+              {
+                "Name": "EffectItemNode",
+                "Value": 249
+              }
+            ]
+          },
+          {
+            "ID": -505025,
+            "Name": "EResUIPlantResultUI",
+            "Items": [
+              {
+                "Name": "PlantResultNode",
+                "Value": 250
+              },
+              {
+                "Name": "PlantResultTItleNode",
+                "Value": 251
+              },
+              {
+                "Name": "PlantResultAvatarNode",
+                "Value": 252
+              },
+              {
+                "Name": "AvatarNode",
+                "Value": 253
+              },
+              {
+                "Name": "PlantResultDetailNode",
+                "Value": 254
+              },
+              {
+                "Name": "PlantResultPopupNode",
+                "Value": 255
+              }
+            ]
+          },
+          {
+            "ID": -291447,
+            "Name": "EResUIProgressionUI",
+            "Items": [
+              {
+                "Name": "ProgressionNode",
+                "Value": 256
+              },
+              {
+                "Name": "ProgressionTitleNode",
+                "Value": 257
+              },
+              {
+                "Name": "ProgressionInfoNode",
+                "Value": 258
+              },
+              {
+                "Name": "ProgressionScrollNode",
+                "Value": 259
+              },
+              {
+                "Name": "FeatureItemNode",
+                "Value": 260
+              },
+              {
+                "Name": "ComingSoonNode",
+                "Value": 261
+              },
+              {
+                "Name": "ProgressionLayoutNode",
+                "Value": 262
+              },
+              {
+                "Name": "HideNode",
+                "Value": 263
+              }
+            ]
+          },
+          {
+            "ID": -139828,
+            "Name": "EResUIRecycleUI",
+            "Items": [
+              {
+                "Name": "RecycleNode",
+                "Value": 264
+              },
+              {
+                "Name": "RecycleTitleNode",
+                "Value": 265
+              },
+              {
+                "Name": "RecycleMainNode",
+                "Value": 266
+              },
+              {
+                "Name": "RecycleMain_InfoNode",
+                "Value": 267
+              },
+              {
+                "Name": "Info_BonusNode",
+                "Value": 268
+              },
+              {
+                "Name": "Info_ProgressBar",
+                "Value": 269
+              },
+              {
+                "Name": "RecycleMain_FooterNode",
+                "Value": 270
+              },
+              {
+                "Name": "RecycleGridNode",
+                "Value": 271
+              },
+              {
+                "Name": "PageButtonNode",
+                "Value": 272
+              }
+            ]
+          },
+          {
+            "ID": -472675,
+            "Name": "EResUIRewardUI",
+            "Items": [
+              {
+                "Name": "Reward_TitleLabel",
+                "Value": 273
+              },
+              {
+                "Name": "Reward_Layout",
+                "Value": 274
+              },
+              {
+                "Name": "ItemNode",
+                "Value": 275
+              },
+              {
+                "Name": "RewardNode",
+                "Value": 276
+              },
+              {
+                "Name": "Reward_DescLabel",
+                "Value": 277
+              }
+            ]
+          },
+          {
+            "ID": -553553,
+            "Name": "EResUISeedShopUI",
+            "Items": [
+              {
+                "Name": "SeedShopNode",
+                "Value": 278
+              },
+              {
+                "Name": "SeedShopTitleNode",
+                "Value": 279
+              },
+              {
+                "Name": "SeedShopItemNode",
+                "Value": 280
+              },
+              {
+                "Name": "SeedShopItemLayout",
+                "Value": 281
+              },
+              {
+                "Name": "SeedShopItemScroll",
+                "Value": 282
+              },
+              {
+                "Name": "ShopItemNode_1",
+                "Value": 283
+              }
+            ]
+          },
+          {
+            "ID": -402309,
+            "Name": "EResUISeedShopUI2",
+            "Items": [
+              {
+                "Name": "ShopNode",
+                "Value": 284
+              },
+              {
+                "Name": "ShopTitleNode",
+                "Value": 285
+              },
+              {
+                "Name": "ShopCategoryNode",
+                "Value": 286
+              },
+              {
+                "Name": "ShopGrid_Layout",
+                "Value": 287
+              },
+              {
+                "Name": "ShopInfoNode",
+                "Value": 288
+              },
+              {
+                "Name": "ShopInfoBuyNode",
+                "Value": 289
+              },
+              {
+                "Name": "ShopGrid_Scroll",
+                "Value": 290
+              },
+              {
+                "Name": "ShopItemNode",
+                "Value": 291
+              }
+            ]
+          },
+          {
+            "ID": -140288,
+            "Name": "EResUIShopUI",
+            "Items": []
+          },
+          {
+            "ID": -849363,
+            "Name": "EResUITooltipUI",
+            "Items": [
+              {
+                "Name": "TooltipNode",
+                "Value": 292
+              },
+              {
+                "Name": "TooltipTitleNode",
+                "Value": 293
+              },
+              {
+                "Name": "TooltipInfoNode",
+                "Value": 294
+              },
+              {
+                "Name": "TooltipInfo_CountLabel",
+                "Value": 295
+              },
+              {
+                "Name": "ItemNode",
+                "Value": 296
+              },
+              {
+                "Name": "TooltipInfo_Layout",
+                "Value": 297
+              }
+            ]
+          },
+          {
+            "ID": -159262,
+            "Name": "EResUITradeUI",
+            "Items": []
+          },
+          {
+            "ID": -461566,
+            "Name": "EResUIUpgradesUI",
+            "Items": [
+              {
+                "Name": "UpgradesNode",
+                "Value": 298
+              },
+              {
+                "Name": "UpgradesTitleNode",
+                "Value": 299
+              },
+              {
+                "Name": "UpgradesCategoryNode",
+                "Value": 300
+              },
+              {
+                "Name": "UpgradesCategory_Layout",
+                "Value": 301
+              },
+              {
+                "Name": "UpgradesGridNode",
+                "Value": 302
+              },
+              {
+                "Name": "UpgradesGrid_Layout",
+                "Value": 303
+              },
+              {
+                "Name": "UpgradesItemNode",
+                "Value": 304
+              },
+              {
+                "Name": "UpgradesCategoryItemNode",
+                "Value": 305
+              }
+            ]
+          },
+          {
+            "ID": -696543,
+            "Name": "EResUIWalletHUD",
+            "Items": [
+              {
+                "Name": "WalletNode",
+                "Value": 306
+              },
+              {
+                "Name": "Wallet_DropLabel",
+                "Value": 307
+              },
+              {
+                "Name": "Wallet_Label",
+                "Value": 308
+              }
+            ]
+          },
+          {
+            "ID": -196537,
+            "Name": "EResUIWeaponUI",
+            "Items": [
+              {
+                "Name": "WeaponNode",
+                "Value": 309
+              },
+              {
+                "Name": "WeaponTitleNode",
+                "Value": 310
+              },
+              {
+                "Name": "WeaponGridNode",
+                "Value": 311
+              },
+              {
+                "Name": "WeaponGrid_Layout",
+                "Value": 312
+              },
+              {
+                "Name": "ItemNode",
+                "Value": 313
+              }
+            ]
+          },
+          {
+            "ID": -775123,
+            "Name": "EResUIGardenManage2UI",
+            "Items": [
+              {
+                "Name": "GardenManageNode",
+                "Value": 314
+              },
+              {
+                "Name": "DPSNode",
+                "Value": 315
+              },
+              {
+                "Name": "PlantsLimitNode",
+                "Value": 316
+              },
+              {
+                "Name": "GridNode",
+                "Value": 317
+              },
+              {
+                "Name": "GridLayout",
+                "Value": 318
+              },
+              {
+                "Name": "LayoutNode",
+                "Value": 319
+              },
+              {
+                "Name": "SelectedNode_BG",
+                "Value": 320
+              },
+              {
+                "Name": "SelectedNode_BG2",
+                "Value": 321
+              },
+              {
+                "Name": "NavNode",
+                "Value": 322
+              },
+              {
+                "Name": "InfoNode",
+                "Value": 323
+              },
+              {
+                "Name": "InfoActionNode",
+                "Value": 324
+              },
+              {
+                "Name": "DPSLayout",
+                "Value": 325
+              }
+            ]
+          },
+          {
+            "ID": -490397,
+            "Name": "EResUIAbyssHUD",
+            "Items": [
+              {
+                "Name": "AbyssHUDNode",
+                "Value": 326
+              },
+              {
+                "Name": "Objective1Label",
+                "Value": 327
+              },
+              {
+                "Name": "Objective2Label",
+                "Value": 328
+              },
+              {
+                "Name": "Objective3Label",
+                "Value": 329
+              },
+              {
+                "Name": "AbyssReturnNode",
+                "Value": 330
+              }
+            ]
+          },
+          {
+            "ID": -477836,
+            "Name": "EResUIDailyLoginUI",
+            "Items": [
+              {
+                "Name": "DailyLoginNode",
+                "Value": 331
+              },
+              {
+                "Name": "DailyLogin_BGCloseBtn",
+                "Value": 332
+              },
+              {
+                "Name": "DailyLogin_DayGrid",
+                "Value": 333
+              },
+              {
+                "Name": "DailyLogin_TitleLabel",
+                "Value": 334
+              },
+              {
+                "Name": "DailyLogin_CloseBtn",
+                "Value": 335
+              },
+              {
+                "Name": "DailyLogin_ClaimBtn",
+                "Value": 336
+              },
+              {
+                "Name": "DailyLogin_ClaimBtnLabel",
+                "Value": 337
+              }
+            ]
+          },
+          {
+            "ID": -93970,
+            "Name": "EResUIOverflowStorageUI",
+            "Items": [
+              {
+                "Name": "Key",
+                "Value": 2854
+              },
+              {
+                "Name": "Key_1",
+                "Value": 2854
+              },
+              {
+                "Name": "Key_2",
+                "Value": 2854
+              },
+              {
+                "Name": "Key_3",
+                "Value": 2854
+              },
+              {
+                "Name": "Key_4",
+                "Value": 2854
+              },
+              {
+                "Name": "OverflowRoot",
+                "Value": 2687
+              },
+              {
+                "Name": "OverflowTitleBarNode",
+                "Value": 2690
+              },
+              {
+                "Name": "OverflowStorageNode",
+                "Value": 2694
+              },
+              {
+                "Name": "OverflowStorageLayout",
+                "Value": 2697
+              },
+              {
+                "Name": "ItemNodeStorage_Template",
+                "Value": 2698
+              },
+              {
+                "Name": "OverflowStoragePageStrip",
+                "Value": 2707
+              },
+              {
+                "Name": "OverflowBagNode",
+                "Value": 2717
+              },
+              {
+                "Name": "OverflowBagLayout",
+                "Value": 2720
+              },
+              {
+                "Name": "ItemNodeBag_Template",
+                "Value": 2855
+              },
+              {
+                "Name": "OverflowBagPageStrip",
+                "Value": 2730
+              },
+              {
+                "Name": "OverflowTransferBtn",
+                "Value": 2742
+              }
+            ]
+          },
+          {
+            "Name": "EResKeyUI",
+            "ID": 94517,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyScene",
+            "ID": 958012,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyPrefab",
+            "ID": 107123,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyFCG",
+            "ID": 853647,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyECA",
+            "ID": 452092,
+            "Items": []
+          },
+          {
+            "Name": "EResKeySprite",
+            "ID": 367245,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyEffect",
+            "ID": 502054,
+            "Items": []
+          },
+          {
+            "Name": "EResKeySound",
+            "ID": 787680,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyItem",
+            "ID": 645464,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyLevelObject",
+            "ID": 10541,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyCloth",
+            "ID": 662206,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyWeaponSkin",
+            "ID": 816151,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyVehicleSkin",
+            "ID": 675491,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyEmote",
+            "ID": 659239,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyCSV",
+            "ID": 340810,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyInternalHud",
+            "ID": 521204,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyTexture",
+            "ID": 337980,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyMesh",
+            "ID": 44132,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyMaterial",
+            "ID": 158738,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyAnimationController",
+            "ID": 817569,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyParticles",
+            "ID": 963144,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyPlayerData",
+            "ID": 696183,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyBehaviorTree",
+            "ID": 707159,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyPerformance",
+            "ID": 247615,
+            "Items": []
+          },
+          {
+            "Name": "EResKeySkill",
+            "ID": 191650,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyJSON",
+            "ID": 341401,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyWeaponAsset",
+            "ID": 709943,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyMainScene",
+            "ID": 523709,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyAbyssLevelSelectorUI",
+            "ID": 201510,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyAbyssModeSelectorUI",
+            "ID": 238991,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyAbyssResultUI",
+            "ID": 958066,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyBossSelectorUI",
+            "ID": 4329,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyBossUI",
+            "ID": 985054,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyChangelogUI",
+            "ID": 593521,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyCollectionMetaUI",
+            "ID": 235954,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyCollectionRewardUI",
+            "ID": 902171,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyCollectionUI",
+            "ID": 903187,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyDebugDataManagerUI",
+            "ID": 751436,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyDebugItemManagerUI",
+            "ID": 593832,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyDebugUIV2",
+            "ID": 385925,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyFloatingTextHUD",
+            "ID": 251968,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyGardenManageUI",
+            "ID": 326793,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyHintDirection",
+            "ID": 315137,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyInventoryHotbarUI",
+            "ID": 46130,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyInventoryModalUI",
+            "ID": 628567,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyInventoryUI",
+            "ID": 743920,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyLeaderboardIngameUI",
+            "ID": 693659,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyLeaderboardUI",
+            "ID": 616335,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyLoadingScreenUI",
+            "ID": 62407,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyMenuUI",
+            "ID": 201031,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyMergeUI",
+            "ID": 101129,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyMissionTrackingUI",
+            "ID": 260342,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyMissionTrackingUIV2",
+            "ID": 810046,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyMissionUI",
+            "ID": 332860,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyModalUI",
+            "ID": 440531,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyOnHitHUD",
+            "ID": 239581,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyOnboardingUI",
+            "ID": 635120,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyOverviewUI",
+            "ID": 906753,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyPillRewardHUD",
+            "ID": 966177,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyPlantDetailBreakCompletedModalUI",
+            "ID": 449844,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyPlantDetailBreakLevelModalUI",
+            "ID": 676674,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyPlantDetailUI",
+            "ID": 321695,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyPlantResultUI",
+            "ID": 984864,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyProgressionUI",
+            "ID": 757230,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyRecycleUI",
+            "ID": 653150,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyRewardUI",
+            "ID": 547944,
+            "Items": []
+          },
+          {
+            "Name": "EResKeySeedShopUI",
+            "ID": 111772,
+            "Items": []
+          },
+          {
+            "Name": "EResKeySeedShopUI2",
+            "ID": 27669,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyShopUI",
+            "ID": 162767,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyTooltipUI",
+            "ID": 971777,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyTradeUI",
+            "ID": 3370,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyUpgradesUI",
+            "ID": 691232,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyWalletHUD",
+            "ID": 332902,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyWeaponUI",
+            "ID": 57450,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyGardenManage2UI",
+            "ID": 970499,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyAbyssHUD",
+            "ID": 417086,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyDailyLoginUI",
+            "ID": 810233,
+            "Items": []
+          },
+          {
+            "Name": "EResKeyOverflowStorageUI",
+            "ID": 598842,
+            "Items": []
+          },
+          {
+            "Name": "EPhase",
+            "ID": 100012,
+            "Items": []
+          },
+          {
+            "Name": "ETag",
+            "ID": 100013,
+            "Items": []
+          },
+          {
+            "Name": "EPhysicalLayer",
+            "ID": 100014,
+            "Items": []
+          },
+          {
+            "Name": "EVisibilityLayer",
+            "ID": 100015,
+            "Items": []
+          },
+          {
+            "Name": "EDataTable",
+            "ID": 100016,
+            "Items": []
+          }
+        ],
+        "Tuples": [
+          {
+            "Name": "Users",
+            "ID": 100001
+          },
+          {
+            "Name": "BossLevelRank_Value",
+            "ID": 100002
+          },
+          {
+            "Name": "BossLevelRank",
+            "ID": 100003
+          },
+          {
+            "Name": "GardenDPSRank_Value",
+            "ID": 100004
+          },
+          {
+            "Name": "GardenDPSRank",
+            "ID": 100005
+          },
+          {
+            "Name": "LifetimeCoinsRank_Value",
+            "ID": 100010
+          },
+          {
+            "Name": "LifetimeCoinsRank",
+            "ID": 100011
+          }
+        ]
+      }
+    },
+    {
+      "Path": "wehss29x.fcc",
+      "Symbol": {
+        "Components": [],
+        "Events": [],
+        "Graphs": [],
+        "Enums": [
+          {
+            "Name": "EPhase",
+            "ID": 100012,
+            "Items": []
+          },
+          {
+            "Name": "ETag",
+            "ID": 100013,
+            "Items": []
+          },
+          {
+            "Name": "EPhysicalLayer",
+            "ID": 100014,
+            "Items": []
+          },
+          {
+            "Name": "EVisibilityLayer",
+            "ID": 100015,
+            "Items": []
+          },
+          {
+            "Name": "EDataTable",
+            "ID": 100016,
+            "Items": []
+          }
+        ],
+        "Tuples": []
+      }
+    },
+    {
+      "Path": "BA9iBjOL.fcc",
+      "Symbol": {
+        "Components": [],
+        "Events": [],
+        "Graphs": [
+          {
+            "ID": "BA9iBjOL.whgog58btr-lx1724pg-3h0scyd2o43",
+            "Name": "__BA9iBjOLzooSpawn6Point6Auto6Closerneca__",
+            "Props": [],
+            "Funcs": []
+          }
+        ],
+        "Enums": [
+          {
+            "Name": "EPhase",
+            "ID": 100012,
+            "Items": []
+          },
+          {
+            "Name": "ETag",
+            "ID": 100013,
+            "Items": []
+          },
+          {
+            "Name": "EPhysicalLayer",
+            "ID": 100014,
+            "Items": []
+          },
+          {
+            "Name": "EVisibilityLayer",
+            "ID": 100015,
+            "Items": []
+          },
+          {
+            "Name": "EDataTable",
+            "ID": 100016,
+            "Items": []
+          }
+        ],
+        "Tuples": []
+      }
+    },
+    {
+      "Path": "sQGQ0ldo.fcc",
+      "Symbol": {
+        "Components": [],
+        "Events": [],
+        "Graphs": [],
+        "Enums": [
+          {
+            "Name": "EPhase",
+            "ID": 100012,
+            "Items": []
+          },
+          {
+            "Name": "ETag",
+            "ID": 100013,
+            "Items": []
+          },
+          {
+            "Name": "EPhysicalLayer",
+            "ID": 100014,
+            "Items": []
+          },
+          {
+            "Name": "EVisibilityLayer",
+            "ID": 100015,
+            "Items": []
+          },
+          {
+            "Name": "EDataTable",
+            "ID": 100016,
+            "Items": []
+          }
+        ],
+        "Tuples": []
+      }
+    }
+  ]
+}

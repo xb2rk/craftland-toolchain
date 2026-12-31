@@ -1,0 +1,94 @@
+
+
+
+
+
+
+
+
+//TODO: export resources enum in package
+
+
+
+
+
+enum ETag {
+    // Tag
+    Tag = "Tag"
+
+}
+
+
+enum EPhase {
+    // Start
+    Start = 362
+
+    // Preparation
+    Preparation = 2209
+
+    // Rounds
+    Rounds = 4213
+
+    // Rounds / InProgress
+    InProgress = 5888
+
+    // Rounds / LateProgress
+    LateProgress = 7522
+
+    // End
+    End = 9417
+
+}
+
+
+
+enum EPhysicalLayer {
+    // 0:Default
+    Default = 0
+
+    // 1:Aimable
+    Aimable = 1
+
+    // 2:Environment
+    Environment = 2
+
+    // 3:Trigger
+    Trigger = 3
+
+}
+
+
+enum EVisibilityLayer {
+    // 0:Default
+    Default = 0
+
+}
+
+
+enum EDataTable {
+    // BossLevelRank
+    BossLevelRank = "BossLevelRank"
+
+    // GardenDPSRank
+    GardenDPSRank = "GardenDPSRank"
+
+    // LifetimeCoinsRank
+    LifetimeCoinsRank = "LifetimeCoinsRank"
+
+    // Player
+    Player = "Player"
+
+    // Containers
+    Containers = "Containers"
+
+    // Analytics
+    Analytics = "Analytics"
+
+    // LiveOpsMetrics
+    LiveOpsMetrics = "LiveOpsMetrics"
+
+    // LiveOps
+    LiveOps = "LiveOps"
+
+}
+

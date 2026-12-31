@@ -16,8 +16,11 @@ import (
 )
 
 // Diagnostic parity sweep against the lab stock-oracle
-// matrix (env-gated: needs the stock release, the PVZ editor
-// pin under CRAFTLAND_PROJECTS_ROOT, and the lab fixtures).
+// matrix. The editor pin comes from
+// CRAFTLAND_PROJECTS_ROOT's PVZ snapshot when present and
+// from the vendored lab/stock-oracle/editor-pin otherwise,
+// so the sweep runs hermetically (CI included); it skips
+// only when neither pin exists.
 //
 // For every seed row where stock exited nonzero, the
 // candidate must reject with the same set of stock error
@@ -313,13 +316,26 @@ func TestStockDiagnosticParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	projectsRoot := os.Getenv("CRAFTLAND_PROJECTS_ROOT")
-	if projectsRoot == "" {
-		t.Skip("CRAFTLAND_PROJECTS_ROOT unset")
+	// Editor pin resolution: the live PVZ snapshot when
+	// CRAFTLAND_PROJECTS_ROOT points at one, else the
+	// vendored snapshot in lab/stock-oracle/editor-pin
+	// (hermetic mode: the sweep runs without any project
+	// checkout, CI included).
+	pvzEditor := ""
+	if projectsRoot := os.Getenv("CRAFTLAND_PROJECTS_ROOT"); projectsRoot != "" {
+		cand := filepath.Join(projectsRoot, "PlantsVsZombiesFCC", "Temp", "UGCLanguage", "editorGen")
+		if _, err := os.Stat(filepath.Join(cand, "EditorGenSymbol.json")); err == nil {
+			pvzEditor = cand
+		}
 	}
-	pvzEditor := filepath.Join(projectsRoot, "PlantsVsZombiesFCC", "Temp", "UGCLanguage", "editorGen")
-	if _, err := os.Stat(filepath.Join(pvzEditor, "EditorGenSymbol.json")); err != nil {
-		t.Skipf("PVZ editor pin unavailable at %s: %v", pvzEditor, err)
+	if pvzEditor == "" {
+		cand := filepath.Join(repoRoot, "lab", "stock-oracle", "editor-pin")
+		if _, err := os.Stat(filepath.Join(cand, "EditorGenSymbol.json")); err == nil {
+			pvzEditor = cand
+		}
+	}
+	if pvzEditor == "" {
+		t.Skip("no editor pin: set CRAFTLAND_PROJECTS_ROOT or vendor lab/stock-oracle/editor-pin")
 	}
 	seeds := loadOracleSeeds(t, repoRoot)
 	matrix := loadOracleMatrix(t, repoRoot)

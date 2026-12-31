@@ -1,0 +1,2344 @@
+import "StdLibrary.fcc" as StdLibrary
+import "Hud.fcc" as Hud
+
+
+
+
+// Users
+tuple Users {
+}
+
+// BossLevelRank_Value
+tuple BossLevelRank_Value {
+    // Value
+    Value int
+
+    // BossLevel
+    BossLevel int
+
+}
+
+// BossLevelRank
+tuple BossLevelRank {
+    // Rank
+    Rank int
+
+    // Key
+    Key string
+
+    // Value
+    Value BossLevelRank_Value
+
+}
+
+// GardenDPSRank_Value
+tuple GardenDPSRank_Value {
+    // Value
+    Value int
+
+    // GardenDPS
+    GardenDPS int
+
+}
+
+// GardenDPSRank
+tuple GardenDPSRank {
+    // Rank
+    Rank int
+
+    // Key
+    Key string
+
+    // Value
+    Value GardenDPSRank_Value
+
+}
+
+// LifetimeCoinsRank_Value
+tuple LifetimeCoinsRank_Value {
+    // Value
+    Value int
+
+    // LifetimeCoins
+    LifetimeCoins string
+
+}
+
+// LifetimeCoinsRank
+tuple LifetimeCoinsRank {
+    // Rank
+    Rank int
+
+    // Key
+    Key string
+
+    // Value
+    Value LifetimeCoinsRank_Value
+
+}
+
+
+// Component
+// Player
+// UI Widget Button
+partial component UIWidgetButton {
+    // LastPressedTime
+    LastPressedTime int
+
+    // Arg0
+    Arg0 int
+
+}
+
+// Collider
+partial component Collider {
+    // Arg0
+    Arg0 int
+
+}
+
+
+[element CustomUIAssetID]
+enum EResUI {
+    AbyssLevelSelectorUI
+    AbyssModeSelectorUI
+    AbyssResultUI
+    BossSelectorUI
+    BossUI
+    ChangelogUI
+    CollectionMetaUI
+    CollectionRewardUI
+    CollectionUI
+    DebugDataManagerUI
+    DebugItemManagerUI
+    DebugUIV2
+    FloatingTextHUD
+    GardenManageUI
+    HintDirection
+    InventoryHotbarUI
+    InventoryModalUI
+    InventoryUI
+    LeaderboardIngameUI
+    LeaderboardUI
+    LoadingScreenUI
+    MenuUI
+    MergeUI
+    MissionTrackingUI
+    MissionTrackingUIV2
+    MissionUI
+    ModalUI
+    OnHitHUD
+    OnboardingUI
+    OverviewUI
+    PillRewardHUD
+    PlantDetailBreakCompletedModalUI
+    PlantDetailBreakLevelModalUI
+    PlantDetailUI
+    PlantResultUI
+    ProgressionUI
+    RecycleUI
+    RewardUI
+    SeedShopUI
+    SeedShopUI2
+    ShopUI
+    TooltipUI
+    TradeUI
+    UpgradesUI
+    WalletHUD
+    WeaponUI
+    GardenManage2UI
+    AbyssHUD
+    DailyLoginUI
+    OverflowStorageUI
+}
+[element string]
+enum EResScene {
+    MainScene
+}
+[element PrefabID]
+enum EResPrefab {
+    AbyssHouse
+    BaseIcon
+    BloomVFX
+    BossChest
+    BreakCompletedModal
+    BreakLevelModal
+    Column
+    ConsumableEffect
+    Effect_AbyssShieldOrbit
+    Effect_PlantSlow
+    Garden
+    GardenGrowGacha
+    GiftTrigger
+    GlowVFX
+    ItemDropPrefab
+    LevelUpEffect
+    MonsterEffect_Aura
+    MonsterEffect_Gold
+    MonsterEffect_Item
+    MonsterEffect_Material
+    MonsterEffect_Tank
+    MonsterNode
+    MutationEffect_Diamond
+    MutationEffect_Frozen
+    MutationEffect_Gold
+    MutationEffect_Neon
+    PlantAttackEffect
+    Plant_0
+    Plant_00_Carrot_VFX_001
+    Plant_00_Carrot_VFX_002
+    Plant_01_Corn_VFX_001
+    Plant_01_Corn_VFX_002
+    Plant_02_Tomato_VFX_1
+    Plant_02_Tomato_VFX_2
+    Plant_03_Watermelon_VFX_1
+    Plant_03_Watermelon_VFX_2
+    Plant_04_Coconut_VFX_001
+    Plant_04_Coconut_VFX_002
+    Plant_05_Apple_VFX_001
+    Plant_05_Apple_VFX_002
+    Plant_06_Pear_VFX_1
+    Plant_06_Pear_VFX_2
+    Plant_07_Chili_VFX_1
+    Plant_07_Chili_VFX_2
+    Plant_08_Strawberry_VFX_1
+    Plant_08_Strawberry_VFX_2
+    Plant_09_Banana_VFX_1
+    Plant_09_Banana_VFX_2
+    Plant_1
+    Plant_10
+    Plant_11
+    Plant_11_Blueberry_VFX_1
+    Plant_11_Blueberry_VFX_2
+    Plant_2
+    Plant_3
+    Plant_4
+    Plant_5
+    Plant_6
+    Plant_7
+    Plant_8
+    Plant_9
+    PlantsZone
+    PlayerItem
+    RingVFX
+    Seed_Basic
+    Seed_Cracked
+    Seed_Dark
+    Seed_Fire
+    Seed_Light
+    Seed_Nature
+    Seed_Ultimate
+    Seed_Water
+    TeleportEffect
+    TempSeed
+    Tile
+    TreasureChest
+    UIProgression_ComingSoonNode
+    UIProgression_FeatureItemNode
+    UIProgression_ProgressionNew_Label
+    UIProgression_ShopNode
+    UseEffect
+    ZombieInfo
+    item_mutation_reroll
+    item_skill_reroll
+    item_watering_can
+    item_what
+    AbyssHousePulseArc
+    AbyssHousePulseImpact
+    FxAbyssFrostBody
+    SeedV2_GrowthLabel
+    SeedV2_OrbBasicAmber
+    SeedV2_OrbSprout
+    SeedV2_OrbFire
+    SeedV2_OrbBasicIvory
+    SeedV2_OrbBasicOlive
+    SeedV2_OrbCracked
+    SeedV2_OrbWater
+    SeedV2_OrbNature
+    SeedV2_OrbLight
+    SeedV2_OrbDark
+    SeedV2_OrbHybrid
+    SeedV2_OrbRecycle
+    SeedV2_OrbAbyss
+    SeedV2_OrbUltimate
+    SeedV2_OrbMystery
+    SeedV2_OrbTimer
+    SeedV2_ReadyRing
+    SeedV2_ReadySprout
+    SeedV2_ReadySproutWithRing
+    Monster_01_DarkKnight
+    Monster_02_HermitCrab
+    Monster_03_Slime
+    Monster_04_MadZombie
+    Monster_05_Skeleton
+    Monster_06_Zombie
+    Monster_07_SkeletonMage
+    Monster_08_Reaper
+    Monster_09_MadMummy
+    Monster_10_BladeSkeleton
+    Monster_11_DarkSlasher
+    Monster_12_EvilSkeleton
+    Monster_13_HelmetSlime
+}
+[element SpriteID]
+enum EResSprite {
+    BOX
+    But_Small_01
+    CONE
+    CYLINDER
+    Icon_Collection
+    Icon_Consumable
+    Icon_DigOut
+    Icon_Fusion_Shard
+    Icon_Garden
+    Icon_Gift
+    Icon_Grow
+    Icon_Harvest
+    Icon_InGarden
+    Icon_Info
+    Icon_Interact
+    Icon_Leaderboard
+    Icon_Manage
+    Icon_Mat_Dark
+    Icon_Mat_Fire
+    Icon_Mat_Fusion
+    Icon_Mat_Light
+    Icon_Mat_Nature
+    Icon_Mat_Water
+    Icon_Merge
+    Icon_Mission
+    Icon_Pin
+    Icon_PlantInfo
+    Icon_Planting
+    Icon_Put
+    Icon_QuickGarden
+    Icon_Rebirth
+    Icon_Recycle
+    Icon_Refresh
+    Icon_Seed_0
+    Icon_Seed_1
+    Icon_Seed_10
+    Icon_Seed_11
+    Icon_Seed_2
+    Icon_Seed_3
+    Icon_Seed_4
+    Icon_Seed_5
+    Icon_Seed_6
+    Icon_Seed_7
+    Icon_Seed_8
+    Icon_Seed_9
+    Icon_Seed_R0
+    Icon_Seed_R1
+    Icon_Seed_R2
+    Icon_Seed_R3
+    Icon_Seed_R4
+    Icon_Shop
+    Icon_ShopI
+    Icon_Swap
+    Icon_Trade
+    Icon_Unload
+    Icon_UnlockGarden
+    Icon_Upgrades
+    Icon_Uproot
+    Icon_buff_arms
+    Icon_gold
+    Icon_weapon_Bat
+    Icon_weapon_M1873
+    Icon_weapon_M1917
+    Icon_weapon_MP40
+    Icon_weapon_MP5
+    Icon_weapon_P90
+    Icon_weapon_Thompson
+    Icon_weapon_UMP
+    Icon_weapon_USP
+    Icon_weapon_UZI
+    Img_WindowBg01
+    Key_1
+    PLUS
+    Plant_00_Carrot
+    Plant_00_Carrot_Dark
+    Plant_00_Carrot_Fire
+    Plant_00_Carrot_Light
+    Plant_00_Carrot_Nature
+    Plant_00_Carrot_Water
+    Plant_01_Corn
+    Plant_01_Corn_Dark
+    Plant_01_Corn_Fire
+    Plant_01_Corn_Light
+    Plant_01_Corn_Nature
+    Plant_01_Corn_Water
+    Plant_02_Tomato
+    Plant_02_Tomato_Dark
+    Plant_02_Tomato_Fire
+    Plant_02_Tomato_Light
+    Plant_02_Tomato_Nature
+    Plant_02_Tomato_Water
+    Plant_03_Watermelon
+    Plant_03_Watermelon_Dark
+    Plant_03_Watermelon_Fire
+    Plant_03_Watermelon_Light
+    Plant_03_Watermelon_Nature
+    Plant_03_Watermelon_Water
+    Plant_04_Coconut
+    Plant_04_Coconut_Dark
+    Plant_04_Coconut_Fire
+    Plant_04_Coconut_Light
+    Plant_04_Coconut_Nature
+    Plant_04_Coconut_Water
+    Plant_05_Apple
+    Plant_05_Apple_Dark
+    Plant_05_Apple_Fire
+    Plant_05_Apple_Light
+    Plant_05_Apple_Nature
+    Plant_05_Apple_Water
+    Plant_06_Pear
+    Plant_06_Pear_Dark
+    Plant_06_Pear_Fire
+    Plant_06_Pear_Light
+    Plant_06_Pear_Nature
+    Plant_06_Pear_Water
+    Plant_07_Chili
+    Plant_07_Chili_Dark
+    Plant_07_Chili_Fire
+    Plant_07_Chili_Light
+    Plant_07_Chili_Nature
+    Plant_07_Chili_Water
+    Plant_08_Strawberry
+    Plant_08_Strawberry_Dark
+    Plant_08_Strawberry_Fire
+    Plant_08_Strawberry_Light
+    Plant_08_Strawberry_Nature
+    Plant_08_Strawberry_Water
+    Plant_09_Banana
+    Plant_09_Banana_Dark
+    Plant_09_Banana_Fire
+    Plant_09_Banana_Light
+    Plant_09_Banana_Nature
+    Plant_09_Banana_Water
+    Plant_10_Pineapple
+    Plant_10_Pineapple_Dark
+    Plant_10_Pineapple_Fire
+    Plant_10_Pineapple_Light
+    Plant_10_Pineapple_Nature
+    Plant_10_Pineapple_Water
+    Plant_11_Blueberry
+    Plant_11_Blueberry_Dark
+    Plant_11_Blueberry_Fire
+    Plant_11_Blueberry_Light
+    Plant_11_Blueberry_Nature
+    Plant_11_Blueberry_Water
+    RECYCLE
+    SPHERE
+    UNKNOWN
+    icon_attack_speed
+    icon_attack_speed_up
+    icon_backpack
+    icon_crit_chance
+    icon_crit_damage
+    icon_damage
+    icon_damage_up
+    icon_element_dark
+    icon_element_fire
+    icon_element_light
+    icon_element_nature
+    icon_element_water
+    icon_garden
+    icon_item_catalyst_t1
+    icon_item_catalyst_t10
+    icon_item_catalyst_t2
+    icon_item_catalyst_t3
+    icon_item_catalyst_t4
+    icon_item_catalyst_t5
+    icon_item_catalyst_t6
+    icon_item_catalyst_t7
+    icon_item_catalyst_t8
+    icon_item_catalyst_t9
+    icon_item_crit_tonic
+    icon_item_fertilizer
+    icon_item_fertilizer_small
+    icon_item_fertilizer_super
+    icon_item_mutation_applier
+    icon_item_mutation_diamond
+    icon_item_mutation_frozen
+    icon_item_mutation_neon
+    icon_item_mutation_reroll
+    icon_item_refresh_boss
+    icon_item_refresh_shop
+    icon_item_scope
+    icon_item_skill_applier
+    icon_item_skill_reroll
+    icon_item_watering_can
+    icon_item_watering_can_small
+    icon_lock
+    icon_mutation_diamond
+    icon_mutation_frozen
+    icon_mutation_gold
+    icon_mutation_neon
+    icon_mutation_normal
+    icon_pierce
+    icon_seed_dark_basic
+    icon_seed_dark_premium
+    icon_seed_dark_ultimate
+    icon_seed_fire_basic
+    icon_seed_fire_premium
+    icon_seed_fire_ultimate
+    icon_seed_light_basic
+    icon_seed_light_premium
+    icon_seed_light_ultimate
+    icon_seed_nature_basic
+    icon_seed_nature_premium
+    icon_seed_nature_ultimate
+    icon_seed_water_basic
+    icon_seed_water_premium
+    icon_seed_water_ultimate
+    icon_upgrade_atkspd
+    icon_upgrade_boss_health
+    icon_upgrade_boss_kill
+    icon_upgrade_boss_timer
+    icon_upgrade_cost_deduction
+    icon_upgrade_critchance
+    icon_upgrade_critdmg
+    icon_upgrade_damage
+    icon_upgrade_double_reward
+    icon_upgrade_growth
+    icon_upgrade_zombie_damage
+    icon_upgrade_zombie_kill
+    seed_random_basic
+    seed_random_common
+    seed_random_cracked
+    seed_random_epic
+    seed_random_hybrid
+    seed_random_legendary
+    seed_random_mythic
+    seed_random_rare
+    seed_random_sprout
+    seed_random_ultimate
+    seed_random_uncommon
+    skill_1
+    skill_adrenaline
+    skill_crit_shot
+    skill_execute
+    skill_extra_targets
+    skill_health
+    skill_hunter
+    skill_pierce
+    skill_powerful_shot
+    skill_rapid_fire
+    skill_rapid_fire2
+    skill_slow
+    skill_surge
+    Icon_Abyss
+    Icon_BossSelector
+    seed_abyss_i
+    seed_abyss_ii
+    seed_abyss_iii
+    seed_fixed_epic
+    seed_fixed_rare
+    seed_fixed_uncommon
+    seed_fixed_legendary
+    Icon_Daily
+    Icon_UnlockSlot
+    Icon_UnlockColumn
+}
+[element EffectID]
+enum EResEffect {
+    Effect_CastPulse
+    Effect_Clone
+    Effect_CurseExp
+    Effect_DustBurst
+    Effect_ExecuteBurst
+    Effect_HiderKill
+    Effect_Pixels
+    Effect_PoisonGas
+    Effect_RisingAura
+    Effect_SealRing
+    Effect_SmokeBurst
+    Effect_SpawnBurst
+    Effect_Star
+    Effect_Thunder
+}
+[element AudioID]
+enum EResSound {
+    BossAppear1
+    BossAppear2
+    GetCoin
+    M01_MUS_MainTheme_V1_Loop
+    M02_MUS_GoldAwakening_V1_Loop
+    M03_MUS_DiamondStorm_V1_Loop
+    M04_MUS_IceStorm_V1_Loop
+    M05_MUS_NeonStorm_V1_Loop
+    SFX_Combat_Hit_Kernel_v1
+    SFX_Combat_Hit_Melon_v1
+    SFX_Combat_Hit_Melon_v2
+    SFX_UI_Act_Chest_Open
+    SFX_UI_Act_ClaimCoins
+    SFX_UI_Act_Merge_Success
+    SFX_UI_Act_Pet_Deploy
+    SFX_UI_Act_Pet_GrabUp
+    SFX_UI_Act_PlantSeeds
+    SFX_UI_Act_Plant_BreakLevel
+    SFX_UI_Act_Plant_LevelUp
+    SFX_UI_Act_Reward_Gain
+    SFX_UI_Act_Reward_Gain2
+    SFX_UI_Act_Reward_Special
+    SFX_UI_Act_Shop_Entry
+    SFX_UI_Act_Shop_Purchase
+    SFX_UI_Act_Shop_Purchase_SoldOut
+    SFX_UI_Act_Teleport
+    SFX_UI_Clicked
+    SFX_UI_Clicked_2
+    SFX_UI_Clicked_3
+    SFX_UI_Merge_Sfx
+    SFX_UI_Sys_Failed
+    SFX_UI_Sys_HeadHint_Negative
+    SFX_UI_Sys_HeadHint_ShopRefreshed
+    SFX_UI_Sys_Pet_Deploy_Success
+    SFX_UI_Window_Close
+    SFX_UI_Window_Floating_Open
+    SFX_UI_Window_Open
+    SFX_Use_Failed
+    SFX_Use_Successfully
+}
+[element LevelObjectID]
+enum EResLevelObject {
+    Key
+}
+[element CsvID]
+enum EResCSV {
+    ActiveSkillData
+    BossChargeProgressionData
+    BossData
+    BossLootData
+    BossSkillFxData
+    BreakTierData
+    CollectionReward
+    ConsumableData
+    ElementData
+    ItemData
+    ItemPackData
+    ItemTooltipCatalog
+    MergeTierData
+    MissionData
+    MissionReward
+    MutationData
+    PassiveSkillData
+    PlantAttackVisualData
+    PlantData
+    PlantSkillFxData
+    ProgressionAccessData
+    ProgressionGateData
+    RecycleData
+    RecycleTierData
+    SeedData
+    SeedPoolData
+    ShopData
+    ShopSlotData
+    SkillPoolData
+    SpecialZombieData
+    TowerAbyssBossPhaseData
+    TowerAbyssFloorBossData
+    TowerAbyssFloorData
+    TowerAbyssFloorModifierData
+    TowerAbyssRewardData
+    TowerAbyssSeasonData
+    TowerAbyssWaveData
+    UpgradeData
+    WeaponData
+    ZombieData
+    ZombieVisualData
+    DailyLoginReward
+    BugCompensationData
+}
+[element TextureID]
+enum EResTexture {
+    effect_attack_speed
+    effect_crit_chance
+    effect_crit_damage
+    effect_damage
+    effect_pierce
+}
+[element MeshID]
+enum EResMesh {
+    BOX
+    CONE
+    CYLINDER
+    SPHERE
+}
+[element MaterialID]
+enum EResMaterial {
+    GardenLand0
+    GardenLand0_green
+    GardenLand1
+    GardenLand1_green
+    GardenLand2
+    GardenLand2_green
+    GardenLand_GreenOverlay
+}
+[element AnimationControllerID]
+enum EResAnimationController {
+    Key
+}
+[element entity]
+enum EResSceneMainScene {
+    GardenList
+    EmptyParentNode
+    DPSPivot
+    LevelPivot
+    MoneyPivot
+    SeedShop_New
+    RecycleNode
+    TowerGardenList
+    MainTPZone
+    TowerTPZone
+    BesideTowerTPZone
+}
+[element CustomUIWidgetID]
+enum EResUIAbyssLevelSelectorUI {
+    LevelSelectorNode
+    LevelSelectorGridNode
+    SelectedLevel_Icon
+    InfoNode
+    ItemNode
+}
+[element CustomUIWidgetID]
+enum EResUIAbyssModeSelectorUI {
+    ModeSelectorNode
+    SeasonGateNode
+    InfiniteGateNode
+}
+[element CustomUIWidgetID]
+enum EResUIAbyssResultUI {
+    AbyssResultNode
+    AbyssResult_TitleLabel
+    AbyssResult_TimeLabel
+    AbyssResultRewardNode
+    ItemNode
+    ReturnLobby_Btn
+    RetryFloor_Btn
+}
+[element CustomUIWidgetID]
+enum EResUIBossSelectorUI {
+    BossSelectorNode
+    BSGrid_Layout
+    ItemNode
+    RewardNode
+}
+[element CustomUIWidgetID]
+enum EResUIBossUI {
+    BossInfoNode
+    HPBarNode
+    TooltipNode
+    WarningNode
+    ZombieProgressionNode
+    AbyssHouseNode
+    HouseHP_Label
+    TimeNode
+    Time_Label
+    ArmourNode
+    ArmourFill
+    ArmourLabel
+}
+[element CustomUIWidgetID]
+enum EResUIChangelogUI {
+    ChangelogNode
+    ChangelogInfoNode
+    ChangelogInfo_Text
+    ChangelogFacebookNode
+}
+[element CustomUIWidgetID]
+enum EResUICollectionMetaUI {
+    CollectionRoot
+}
+[element CustomUIWidgetID]
+enum EResUICollectionRewardUI {
+    CollectionRewardRoot
+    CollectionReward_Layout
+}
+[element CustomUIWidgetID]
+enum EResUICollectionUI {
+    CollectionPlantRoot
+    CollectionPlantCategoryNode
+    CollectionPlantProgressNode
+    CollectionPlantGridNode
+    CategoryItem
+    ProgressItem
+    GridItem
+    Info_RewardItem
+    MutationItem
+    PageButtonNode
+    CollectionPlantInfoNode
+    CollectionPlantTooltipNode
+}
+[element CustomUIWidgetID]
+enum EResUIDebugDataManagerUI {
+    DataManagerNode
+    SheetInput
+    KeyInput
+    MapCodeInput
+    UUIDInput
+    ValueInput
+    ResultLabel
+    GetDataBtn
+    UpdateDataBtn
+    GetLiveOpsValueBtn
+    GetTopLevelUUIDsBtn
+    ResetLiveOpsBtn
+}
+[element CustomUIWidgetID]
+enum EResUIDebugItemManagerUI {
+    ItemGrantNode
+    ItemGrantTitleNode
+    ItemGrantCategoryNode
+    ItemGrantListNode
+    ItemGrantInfoNode
+    ItemGrantActionNode
+    ItemGrantList_Scroll
+    DebugPlantSettings_Scroll
+}
+[element CustomUIWidgetID]
+enum EResUIDebugUIV2 {
+    DebugNode
+    DebugQuickNode
+    ToggleDebug_Label
+    ToggleSpawnerBtnLabel
+    ToggleLevelBtnLabel
+    ResetCoinBtn
+    AddAllPlantsBtn
+    AddAllSeedsBtn
+    AddAllItemsBtn
+    ClearInventoryBtn
+    UnlockGardenBtn
+    LockGardenBtn
+    ClearGardenBtn
+    SeedsReadyBtn
+    FillBasicPlantsBtn
+    ApplyAllEffectBtn
+    ResetEffectBtn
+    ClearZombieBtn
+    UnlockAllBtn
+    UnlockMutationsBtn
+    ResetCollectionBtn
+    CompletedAllDailyBtn
+    CompletedAllWeeklyBtn
+    ResetOnboardingBtn
+    ToggleLevelBtn
+    MaxAllBtn
+    ResetUpgradesBtn
+    RefreshAllShopsBtn
+    ChangeRoomTimeBtn
+    ResetDataBtn
+    RunQaSetupBtn
+    RunUiStressBtn
+    Debug_ResultLabel
+    OpenDataMenuBtn
+    FxPreviousBtn
+    FxNextBtn
+    FxNextPlantBtn
+    FxStopBtn
+    AbyssUnlockAllBtn
+    AbyssThreeStarAllBtn
+    AbyssFailCurrentBtn
+    AbyssWin3StarBtn
+    AbyssResetProgressBtn
+    AbyssGodHouseBtn
+    PurgeUIBtn
+    OpenDailyLoginBtn
+    TestBigFloatBtn
+    TimeSkip10mBtn
+    QuickTimeNode
+    QuickTimeLabel
+    TimeStatusLabel
+    TimeButtonsRow
+    TimeSkip1hBtn
+    TimeSkip1dBtn
+    TimeRewind1dBtn
+    TimeSkip7dBtn
+    TimeResetBtn
+}
+[element CustomUIWidgetID]
+enum EResUIFloatingTextHUD {
+    FloatingTextNode
+}
+[element CustomUIWidgetID]
+enum EResUIGardenManageUI {
+    GardenManageNode
+    GardenManageTitleNode
+    DPSNode
+    PlantsLimitNode
+    ColumnHeaderLayout
+    ColItemNodeTemplate
+    GridLayout
+    CellNodeTemplate
+    NavNode
+    InfoPlantNode
+    InfoNode
+    InfoStatNode
+    InfoActionNode
+}
+[element CustomUIWidgetID]
+enum EResUIInventoryHotbarUI {
+    HotbarNode
+    HotbarNode_Layout
+    HotbarNode_SlotSelected
+}
+[element CustomUIWidgetID]
+enum EResUIInventoryUI {
+    InventoryNode
+    InventoryTitleNode
+    InventoryCategoryNode
+    InventoryGridNode
+    InventoryInfoNode
+    InventoryFooterNode
+    InventoryCategory_Selected
+    InventoryCategory_Layout
+    InventoryGrid_Layout
+    InventoryInfo_ItemNode
+    InventoryInfo_LockNode
+    InventoryInfo_EquipNode
+    PageButtonNode
+    FirstPageNode
+    PrevPageNode
+    NextPageNode
+    LastPageNode
+    PageButton_Text
+    ItemNode0
+    InventoryInfo_DetailNode
+}
+[element CustomUIWidgetID]
+enum EResUILeaderboardIngameUI {
+    LeaderboardNode
+    LeaderboardTitlenode
+    LeaderboardGridNode
+    RankNo1
+    RankNo2
+    RankNo3
+    CurrentRankNode
+}
+[element CustomUIWidgetID]
+enum EResUILeaderboardUI {
+    LeaderboardNode
+    Leaderboard_Rank
+    Leaderboard_Player
+    Leaderboard_Value
+}
+[element CustomUIWidgetID]
+enum EResUILoadingScreenUI {
+    LoadingScreenNode
+    LoadingScreen_ProgressBarNode
+    Progress_Fill
+    Progress_Anchor
+    Progress_Text
+    LoadingScreen_LoadingTipNode
+    LoadingTip_Label
+}
+[element CustomUIWidgetID]
+enum EResUIMenuUI {
+    MoreButton
+    TPGardenNode
+    CollectionNode
+    WeaponNode
+    MissionNode
+    UpgradesNode
+    ChangelogNode
+    ShopNotificationNode
+    EffectLayoutFacade
+    EffectNode
+    DailyLoginNode
+    ButtonLayoutNode
+    TPShopNode
+    MorePanelNode
+    MoreLayoutNode
+}
+[element CustomUIWidgetID]
+enum EResUIMergeUI {
+    MergeNode
+    MergeTitleNode
+    MergeInfoNode
+    PlantANode
+    PlantBNode
+    PlantResultNode
+    MergeInventoryNode
+    MergeInventory_Layout
+    ItemNode
+    LastPageNode
+    NextPageNode
+    PrevPageNode
+    FirstPageNode
+    PageButton_Text
+    MergeVFX
+}
+[element CustomUIWidgetID]
+enum EResUIMissionTrackingUI {
+    MissionDetailedNode
+    MissionCompactedNode
+}
+[element CustomUIWidgetID]
+enum EResUIMissionTrackingUIV2 {
+    MissionDetailedNode
+    MissionCompactedNode
+}
+[element CustomUIWidgetID]
+enum EResUIMissionUI {
+    MissionNode
+    MissionRewardNode
+    MissionListNode
+    Milestone_RewardLayout
+    Milestone_Item
+    MissionClaimAll_Btn
+}
+[element CustomUIWidgetID]
+enum EResUIModalUI {
+    ModalConfirmNode
+    ModalItemNode
+}
+[element CustomUIWidgetID]
+enum EResUIOnboardingUI {
+    AnchorSlotA
+    AnchorSlotB
+    AnchorHotbarSlot1
+    AnchorHotbarSlot2
+    AnchorLevelUp
+    AnchorMerge
+}
+[element CustomUIWidgetID]
+enum EResUIOverviewUI {
+    AButtonNode
+    BButtonNode
+    PlantInfoNode
+    SwapInfoNode
+}
+[element CustomUIWidgetID]
+enum EResUIPillRewardHUD {
+    RewardPopupNode
+    RewardPopup_ItemNode
+    RewardPopup_Rarity
+    RewardPopup_Icon
+    RewardPopup_Label
+}
+[element CustomUIWidgetID]
+enum EResUIPlantDetailUI {
+    PlantDetailNode
+    PlantDetailTitleNode
+    PlantDetailInfoNode
+    PlantDetailFooterNode
+    PlantDetailPlantNode
+    PlantDetailCategoryNode
+    PlantDetailSkillInfoNode
+    LevelModal
+    PlantEffectNode
+    EffectItemNode
+}
+[element CustomUIWidgetID]
+enum EResUIPlantResultUI {
+    PlantResultNode
+    PlantResultTItleNode
+    PlantResultAvatarNode
+    AvatarNode
+    PlantResultDetailNode
+    PlantResultPopupNode
+}
+[element CustomUIWidgetID]
+enum EResUIProgressionUI {
+    ProgressionNode
+    ProgressionTitleNode
+    ProgressionInfoNode
+    ProgressionScrollNode
+    FeatureItemNode
+    ComingSoonNode
+    ProgressionLayoutNode
+    HideNode
+}
+[element CustomUIWidgetID]
+enum EResUIRecycleUI {
+    RecycleNode
+    RecycleTitleNode
+    RecycleMainNode
+    RecycleMain_InfoNode
+    Info_BonusNode
+    Info_ProgressBar
+    RecycleMain_FooterNode
+    RecycleGridNode
+    PageButtonNode
+}
+[element CustomUIWidgetID]
+enum EResUIRewardUI {
+    Reward_TitleLabel
+    Reward_Layout
+    ItemNode
+    RewardNode
+    Reward_DescLabel
+}
+[element CustomUIWidgetID]
+enum EResUISeedShopUI {
+    SeedShopNode
+    SeedShopTitleNode
+    SeedShopItemNode
+    SeedShopItemLayout
+    SeedShopItemScroll
+    ShopItemNode_1
+}
+[element CustomUIWidgetID]
+enum EResUISeedShopUI2 {
+    ShopNode
+    ShopTitleNode
+    ShopCategoryNode
+    ShopGrid_Layout
+    ShopInfoNode
+    ShopInfoBuyNode
+    ShopGrid_Scroll
+    ShopItemNode
+}
+[element CustomUIWidgetID]
+enum EResUITooltipUI {
+    TooltipNode
+    TooltipTitleNode
+    TooltipInfoNode
+    TooltipInfo_CountLabel
+    ItemNode
+    TooltipInfo_Layout
+}
+[element CustomUIWidgetID]
+enum EResUIUpgradesUI {
+    UpgradesNode
+    UpgradesTitleNode
+    UpgradesCategoryNode
+    UpgradesCategory_Layout
+    UpgradesGridNode
+    UpgradesGrid_Layout
+    UpgradesItemNode
+    UpgradesCategoryItemNode
+}
+[element CustomUIWidgetID]
+enum EResUIWalletHUD {
+    WalletNode
+    Wallet_DropLabel
+    Wallet_Label
+}
+[element CustomUIWidgetID]
+enum EResUIWeaponUI {
+    WeaponNode
+    WeaponTitleNode
+    WeaponGridNode
+    WeaponGrid_Layout
+    ItemNode
+}
+[element CustomUIWidgetID]
+enum EResUIGardenManage2UI {
+    GardenManageNode
+    DPSNode
+    PlantsLimitNode
+    GridNode
+    GridLayout
+    LayoutNode
+    SelectedNode_BG
+    SelectedNode_BG2
+    NavNode
+    InfoNode
+    InfoActionNode
+    DPSLayout
+}
+[element CustomUIWidgetID]
+enum EResUIAbyssHUD {
+    AbyssHUDNode
+    Objective1Label
+    Objective2Label
+    Objective3Label
+    AbyssReturnNode
+}
+[element CustomUIWidgetID]
+enum EResUIDailyLoginUI {
+    DailyLoginNode
+    DailyLogin_BGCloseBtn
+    DailyLogin_DayGrid
+    DailyLogin_TitleLabel
+    DailyLogin_CloseBtn
+    DailyLogin_ClaimBtn
+    DailyLogin_ClaimBtnLabel
+}
+[element CustomUIWidgetID]
+enum EResUIOverflowStorageUI {
+    Key
+    Key_1
+    Key_2
+    Key_3
+    Key_4
+    OverflowRoot
+    OverflowTitleBarNode
+    OverflowStorageNode
+    OverflowStorageLayout
+    ItemNodeStorage_Template
+    OverflowStoragePageStrip
+    OverflowBagNode
+    OverflowBagLayout
+    ItemNodeBag_Template
+    OverflowBagPageStrip
+    OverflowTransferBtn
+}
+enum EResKeyUI {
+    AbyssLevelSelectorUI = "AbyssLevelSelectorUI"
+    AbyssModeSelectorUI = "AbyssModeSelectorUI"
+    AbyssResultUI = "AbyssResultUI"
+    BossSelectorUI = "BossSelectorUI"
+    BossUI = "BossUI"
+    ChangelogUI = "ChangelogUI"
+    CollectionMetaUI = "CollectionMetaUI"
+    CollectionRewardUI = "CollectionRewardUI"
+    CollectionUI = "CollectionUI"
+    DebugDataManagerUI = "DebugDataManagerUI"
+    DebugItemManagerUI = "DebugItemManagerUI"
+    DebugUIV2 = "DebugUIV2"
+    FloatingTextHUD = "FloatingTextHUD"
+    GardenManageUI = "GardenManageUI"
+    HintDirection = "HintDirection"
+    InventoryHotbarUI = "InventoryHotbarUI"
+    InventoryModalUI = "InventoryModalUI"
+    InventoryUI = "InventoryUI"
+    LeaderboardIngameUI = "LeaderboardIngameUI"
+    LeaderboardUI = "LeaderboardUI"
+    LoadingScreenUI = "LoadingScreenUI"
+    MenuUI = "MenuUI"
+    MergeUI = "MergeUI"
+    MissionTrackingUI = "MissionTrackingUI"
+    MissionTrackingUIV2 = "MissionTrackingUIV2"
+    MissionUI = "MissionUI"
+    ModalUI = "ModalUI"
+    OnHitHUD = "OnHitHUD"
+    OnboardingUI = "OnboardingUI"
+    OverviewUI = "OverviewUI"
+    PillRewardHUD = "PillRewardHUD"
+    PlantDetailBreakCompletedModalUI = "PlantDetailBreakCompletedModalUI"
+    PlantDetailBreakLevelModalUI = "PlantDetailBreakLevelModalUI"
+    PlantDetailUI = "PlantDetailUI"
+    PlantResultUI = "PlantResultUI"
+    ProgressionUI = "ProgressionUI"
+    RecycleUI = "RecycleUI"
+    RewardUI = "RewardUI"
+    SeedShopUI = "SeedShopUI"
+    SeedShopUI2 = "SeedShopUI2"
+    ShopUI = "ShopUI"
+    TooltipUI = "TooltipUI"
+    TradeUI = "TradeUI"
+    UpgradesUI = "UpgradesUI"
+    WalletHUD = "WalletHUD"
+    WeaponUI = "WeaponUI"
+    GardenManage2UI = "GardenManage2UI"
+    AbyssHUD = "AbyssHUD"
+    DailyLoginUI = "DailyLoginUI"
+    OverflowStorageUI = "OverflowStorageUI"
+}
+enum EResKeyScene {
+    MainScene = "MainScene"
+}
+enum EResKeyPrefab {
+    AbyssHouse = "AbyssHouse"
+    BaseIcon = "BaseIcon"
+    BloomVFX = "BloomVFX"
+    BossChest = "BossChest"
+    BreakCompletedModal = "BreakCompletedModal"
+    BreakLevelModal = "BreakLevelModal"
+    Column = "Column"
+    ConsumableEffect = "ConsumableEffect"
+    Effect_AbyssShieldOrbit = "Effect_AbyssShieldOrbit"
+    Effect_PlantSlow = "Effect_PlantSlow"
+    Garden = "Garden"
+    GardenGrowGacha = "GardenGrowGacha"
+    GiftTrigger = "GiftTrigger"
+    GlowVFX = "GlowVFX"
+    ItemDropPrefab = "ItemDropPrefab"
+    LevelUpEffect = "LevelUpEffect"
+    MonsterEffect_Aura = "MonsterEffect_Aura"
+    MonsterEffect_Gold = "MonsterEffect_Gold"
+    MonsterEffect_Item = "MonsterEffect_Item"
+    MonsterEffect_Material = "MonsterEffect_Material"
+    MonsterEffect_Tank = "MonsterEffect_Tank"
+    MonsterNode = "MonsterNode"
+    MutationEffect_Diamond = "MutationEffect_Diamond"
+    MutationEffect_Frozen = "MutationEffect_Frozen"
+    MutationEffect_Gold = "MutationEffect_Gold"
+    MutationEffect_Neon = "MutationEffect_Neon"
+    PlantAttackEffect = "PlantAttackEffect"
+    Plant_0 = "Plant_0"
+    Plant_00_Carrot_VFX_001 = "Plant_00_Carrot_VFX_001"
+    Plant_00_Carrot_VFX_002 = "Plant_00_Carrot_VFX_002"
+    Plant_01_Corn_VFX_001 = "Plant_01_Corn_VFX_001"
+    Plant_01_Corn_VFX_002 = "Plant_01_Corn_VFX_002"
+    Plant_02_Tomato_VFX_1 = "Plant_02_Tomato_VFX_1"
+    Plant_02_Tomato_VFX_2 = "Plant_02_Tomato_VFX_2"
+    Plant_03_Watermelon_VFX_1 = "Plant_03_Watermelon_VFX_1"
+    Plant_03_Watermelon_VFX_2 = "Plant_03_Watermelon_VFX_2"
+    Plant_04_Coconut_VFX_001 = "Plant_04_Coconut_VFX_001"
+    Plant_04_Coconut_VFX_002 = "Plant_04_Coconut_VFX_002"
+    Plant_05_Apple_VFX_001 = "Plant_05_Apple_VFX_001"
+    Plant_05_Apple_VFX_002 = "Plant_05_Apple_VFX_002"
+    Plant_06_Pear_VFX_1 = "Plant_06_Pear_VFX_1"
+    Plant_06_Pear_VFX_2 = "Plant_06_Pear_VFX_2"
+    Plant_07_Chili_VFX_1 = "Plant_07_Chili_VFX_1"
+    Plant_07_Chili_VFX_2 = "Plant_07_Chili_VFX_2"
+    Plant_08_Strawberry_VFX_1 = "Plant_08_Strawberry_VFX_1"
+    Plant_08_Strawberry_VFX_2 = "Plant_08_Strawberry_VFX_2"
+    Plant_09_Banana_VFX_1 = "Plant_09_Banana_VFX_1"
+    Plant_09_Banana_VFX_2 = "Plant_09_Banana_VFX_2"
+    Plant_1 = "Plant_1"
+    Plant_10 = "Plant_10"
+    Plant_11 = "Plant_11"
+    Plant_11_Blueberry_VFX_1 = "Plant_11_Blueberry_VFX_1"
+    Plant_11_Blueberry_VFX_2 = "Plant_11_Blueberry_VFX_2"
+    Plant_2 = "Plant_2"
+    Plant_3 = "Plant_3"
+    Plant_4 = "Plant_4"
+    Plant_5 = "Plant_5"
+    Plant_6 = "Plant_6"
+    Plant_7 = "Plant_7"
+    Plant_8 = "Plant_8"
+    Plant_9 = "Plant_9"
+    PlantsZone = "PlantsZone"
+    PlayerItem = "PlayerItem"
+    RingVFX = "RingVFX"
+    Seed_Basic = "Seed_Basic"
+    Seed_Cracked = "Seed_Cracked"
+    Seed_Dark = "Seed_Dark"
+    Seed_Fire = "Seed_Fire"
+    Seed_Light = "Seed_Light"
+    Seed_Nature = "Seed_Nature"
+    Seed_Ultimate = "Seed_Ultimate"
+    Seed_Water = "Seed_Water"
+    TeleportEffect = "TeleportEffect"
+    TempSeed = "TempSeed"
+    Tile = "Tile"
+    TreasureChest = "TreasureChest"
+    UIProgression_ComingSoonNode = "UIProgression_ComingSoonNode"
+    UIProgression_FeatureItemNode = "UIProgression_FeatureItemNode"
+    UIProgression_ProgressionNew_Label = "UIProgression_ProgressionNew_Label"
+    UIProgression_ShopNode = "UIProgression_ShopNode"
+    UseEffect = "UseEffect"
+    ZombieInfo = "ZombieInfo"
+    item_mutation_reroll = "item_mutation_reroll"
+    item_skill_reroll = "item_skill_reroll"
+    item_watering_can = "item_watering_can"
+    item_what = "item_what"
+    AbyssHousePulseArc = "AbyssHousePulseArc"
+    AbyssHousePulseImpact = "AbyssHousePulseImpact"
+    FxAbyssFrostBody = "FxAbyssFrostBody"
+    SeedV2_GrowthLabel = "SeedV2_GrowthLabel"
+    SeedV2_OrbBasicAmber = "SeedV2_OrbBasicAmber"
+    SeedV2_OrbSprout = "SeedV2_OrbSprout"
+    SeedV2_OrbFire = "SeedV2_OrbFire"
+    SeedV2_OrbBasicIvory = "SeedV2_OrbBasicIvory"
+    SeedV2_OrbBasicOlive = "SeedV2_OrbBasicOlive"
+    SeedV2_OrbCracked = "SeedV2_OrbCracked"
+    SeedV2_OrbWater = "SeedV2_OrbWater"
+    SeedV2_OrbNature = "SeedV2_OrbNature"
+    SeedV2_OrbLight = "SeedV2_OrbLight"
+    SeedV2_OrbDark = "SeedV2_OrbDark"
+    SeedV2_OrbHybrid = "SeedV2_OrbHybrid"
+    SeedV2_OrbRecycle = "SeedV2_OrbRecycle"
+    SeedV2_OrbAbyss = "SeedV2_OrbAbyss"
+    SeedV2_OrbUltimate = "SeedV2_OrbUltimate"
+    SeedV2_OrbMystery = "SeedV2_OrbMystery"
+    SeedV2_OrbTimer = "SeedV2_OrbTimer"
+    SeedV2_ReadyRing = "SeedV2_ReadyRing"
+    SeedV2_ReadySprout = "SeedV2_ReadySprout"
+    SeedV2_ReadySproutWithRing = "SeedV2_ReadySproutWithRing"
+    Monster_01_DarkKnight = "Monster_01_DarkKnight"
+    Monster_02_HermitCrab = "Monster_02_HermitCrab"
+    Monster_03_Slime = "Monster_03_Slime"
+    Monster_04_MadZombie = "Monster_04_MadZombie"
+    Monster_05_Skeleton = "Monster_05_Skeleton"
+    Monster_06_Zombie = "Monster_06_Zombie"
+    Monster_07_SkeletonMage = "Monster_07_SkeletonMage"
+    Monster_08_Reaper = "Monster_08_Reaper"
+    Monster_09_MadMummy = "Monster_09_MadMummy"
+    Monster_10_BladeSkeleton = "Monster_10_BladeSkeleton"
+    Monster_11_DarkSlasher = "Monster_11_DarkSlasher"
+    Monster_12_EvilSkeleton = "Monster_12_EvilSkeleton"
+    Monster_13_HelmetSlime = "Monster_13_HelmetSlime"
+}
+enum EResKeySprite {
+    BOX = "BOX"
+    But_Small_01 = "But_Small_01"
+    CONE = "CONE"
+    CYLINDER = "CYLINDER"
+    Icon_Collection = "Icon_Collection"
+    Icon_Consumable = "Icon_Consumable"
+    Icon_DigOut = "Icon_DigOut"
+    Icon_Fusion_Shard = "Icon_Fusion_Shard"
+    Icon_Garden = "Icon_Garden"
+    Icon_Gift = "Icon_Gift"
+    Icon_Grow = "Icon_Grow"
+    Icon_Harvest = "Icon_Harvest"
+    Icon_InGarden = "Icon_InGarden"
+    Icon_Info = "Icon_Info"
+    Icon_Interact = "Icon_Interact"
+    Icon_Leaderboard = "Icon_Leaderboard"
+    Icon_Manage = "Icon_Manage"
+    Icon_Mat_Dark = "Icon_Mat_Dark"
+    Icon_Mat_Fire = "Icon_Mat_Fire"
+    Icon_Mat_Fusion = "Icon_Mat_Fusion"
+    Icon_Mat_Light = "Icon_Mat_Light"
+    Icon_Mat_Nature = "Icon_Mat_Nature"
+    Icon_Mat_Water = "Icon_Mat_Water"
+    Icon_Merge = "Icon_Merge"
+    Icon_Mission = "Icon_Mission"
+    Icon_Pin = "Icon_Pin"
+    Icon_PlantInfo = "Icon_PlantInfo"
+    Icon_Planting = "Icon_Planting"
+    Icon_Put = "Icon_Put"
+    Icon_QuickGarden = "Icon_QuickGarden"
+    Icon_Rebirth = "Icon_Rebirth"
+    Icon_Recycle = "Icon_Recycle"
+    Icon_Refresh = "Icon_Refresh"
+    Icon_Seed_0 = "Icon_Seed_0"
+    Icon_Seed_1 = "Icon_Seed_1"
+    Icon_Seed_10 = "Icon_Seed_10"
+    Icon_Seed_11 = "Icon_Seed_11"
+    Icon_Seed_2 = "Icon_Seed_2"
+    Icon_Seed_3 = "Icon_Seed_3"
+    Icon_Seed_4 = "Icon_Seed_4"
+    Icon_Seed_5 = "Icon_Seed_5"
+    Icon_Seed_6 = "Icon_Seed_6"
+    Icon_Seed_7 = "Icon_Seed_7"
+    Icon_Seed_8 = "Icon_Seed_8"
+    Icon_Seed_9 = "Icon_Seed_9"
+    Icon_Seed_R0 = "Icon_Seed_R0"
+    Icon_Seed_R1 = "Icon_Seed_R1"
+    Icon_Seed_R2 = "Icon_Seed_R2"
+    Icon_Seed_R3 = "Icon_Seed_R3"
+    Icon_Seed_R4 = "Icon_Seed_R4"
+    Icon_Shop = "Icon_Shop"
+    Icon_ShopI = "Icon_ShopI"
+    Icon_Swap = "Icon_Swap"
+    Icon_Trade = "Icon_Trade"
+    Icon_Unload = "Icon_Unload"
+    Icon_UnlockGarden = "Icon_UnlockGarden"
+    Icon_Upgrades = "Icon_Upgrades"
+    Icon_Uproot = "Icon_Uproot"
+    Icon_buff_arms = "Icon_buff_arms"
+    Icon_gold = "Icon_gold"
+    Icon_weapon_Bat = "Icon_weapon_Bat"
+    Icon_weapon_M1873 = "Icon_weapon_M1873"
+    Icon_weapon_M1917 = "Icon_weapon_M1917"
+    Icon_weapon_MP40 = "Icon_weapon_MP40"
+    Icon_weapon_MP5 = "Icon_weapon_MP5"
+    Icon_weapon_P90 = "Icon_weapon_P90"
+    Icon_weapon_Thompson = "Icon_weapon_Thompson"
+    Icon_weapon_UMP = "Icon_weapon_UMP"
+    Icon_weapon_USP = "Icon_weapon_USP"
+    Icon_weapon_UZI = "Icon_weapon_UZI"
+    Img_WindowBg01 = "Img_WindowBg01"
+    Key_1 = "Key_1"
+    PLUS = "PLUS"
+    Plant_00_Carrot = "Plant_00_Carrot"
+    Plant_00_Carrot_Dark = "Plant_00_Carrot_Dark"
+    Plant_00_Carrot_Fire = "Plant_00_Carrot_Fire"
+    Plant_00_Carrot_Light = "Plant_00_Carrot_Light"
+    Plant_00_Carrot_Nature = "Plant_00_Carrot_Nature"
+    Plant_00_Carrot_Water = "Plant_00_Carrot_Water"
+    Plant_01_Corn = "Plant_01_Corn"
+    Plant_01_Corn_Dark = "Plant_01_Corn_Dark"
+    Plant_01_Corn_Fire = "Plant_01_Corn_Fire"
+    Plant_01_Corn_Light = "Plant_01_Corn_Light"
+    Plant_01_Corn_Nature = "Plant_01_Corn_Nature"
+    Plant_01_Corn_Water = "Plant_01_Corn_Water"
+    Plant_02_Tomato = "Plant_02_Tomato"
+    Plant_02_Tomato_Dark = "Plant_02_Tomato_Dark"
+    Plant_02_Tomato_Fire = "Plant_02_Tomato_Fire"
+    Plant_02_Tomato_Light = "Plant_02_Tomato_Light"
+    Plant_02_Tomato_Nature = "Plant_02_Tomato_Nature"
+    Plant_02_Tomato_Water = "Plant_02_Tomato_Water"
+    Plant_03_Watermelon = "Plant_03_Watermelon"
+    Plant_03_Watermelon_Dark = "Plant_03_Watermelon_Dark"
+    Plant_03_Watermelon_Fire = "Plant_03_Watermelon_Fire"
+    Plant_03_Watermelon_Light = "Plant_03_Watermelon_Light"
+    Plant_03_Watermelon_Nature = "Plant_03_Watermelon_Nature"
+    Plant_03_Watermelon_Water = "Plant_03_Watermelon_Water"
+    Plant_04_Coconut = "Plant_04_Coconut"
+    Plant_04_Coconut_Dark = "Plant_04_Coconut_Dark"
+    Plant_04_Coconut_Fire = "Plant_04_Coconut_Fire"
+    Plant_04_Coconut_Light = "Plant_04_Coconut_Light"
+    Plant_04_Coconut_Nature = "Plant_04_Coconut_Nature"
+    Plant_04_Coconut_Water = "Plant_04_Coconut_Water"
+    Plant_05_Apple = "Plant_05_Apple"
+    Plant_05_Apple_Dark = "Plant_05_Apple_Dark"
+    Plant_05_Apple_Fire = "Plant_05_Apple_Fire"
+    Plant_05_Apple_Light = "Plant_05_Apple_Light"
+    Plant_05_Apple_Nature = "Plant_05_Apple_Nature"
+    Plant_05_Apple_Water = "Plant_05_Apple_Water"
+    Plant_06_Pear = "Plant_06_Pear"
+    Plant_06_Pear_Dark = "Plant_06_Pear_Dark"
+    Plant_06_Pear_Fire = "Plant_06_Pear_Fire"
+    Plant_06_Pear_Light = "Plant_06_Pear_Light"
+    Plant_06_Pear_Nature = "Plant_06_Pear_Nature"
+    Plant_06_Pear_Water = "Plant_06_Pear_Water"
+    Plant_07_Chili = "Plant_07_Chili"
+    Plant_07_Chili_Dark = "Plant_07_Chili_Dark"
+    Plant_07_Chili_Fire = "Plant_07_Chili_Fire"
+    Plant_07_Chili_Light = "Plant_07_Chili_Light"
+    Plant_07_Chili_Nature = "Plant_07_Chili_Nature"
+    Plant_07_Chili_Water = "Plant_07_Chili_Water"
+    Plant_08_Strawberry = "Plant_08_Strawberry"
+    Plant_08_Strawberry_Dark = "Plant_08_Strawberry_Dark"
+    Plant_08_Strawberry_Fire = "Plant_08_Strawberry_Fire"
+    Plant_08_Strawberry_Light = "Plant_08_Strawberry_Light"
+    Plant_08_Strawberry_Nature = "Plant_08_Strawberry_Nature"
+    Plant_08_Strawberry_Water = "Plant_08_Strawberry_Water"
+    Plant_09_Banana = "Plant_09_Banana"
+    Plant_09_Banana_Dark = "Plant_09_Banana_Dark"
+    Plant_09_Banana_Fire = "Plant_09_Banana_Fire"
+    Plant_09_Banana_Light = "Plant_09_Banana_Light"
+    Plant_09_Banana_Nature = "Plant_09_Banana_Nature"
+    Plant_09_Banana_Water = "Plant_09_Banana_Water"
+    Plant_10_Pineapple = "Plant_10_Pineapple"
+    Plant_10_Pineapple_Dark = "Plant_10_Pineapple_Dark"
+    Plant_10_Pineapple_Fire = "Plant_10_Pineapple_Fire"
+    Plant_10_Pineapple_Light = "Plant_10_Pineapple_Light"
+    Plant_10_Pineapple_Nature = "Plant_10_Pineapple_Nature"
+    Plant_10_Pineapple_Water = "Plant_10_Pineapple_Water"
+    Plant_11_Blueberry = "Plant_11_Blueberry"
+    Plant_11_Blueberry_Dark = "Plant_11_Blueberry_Dark"
+    Plant_11_Blueberry_Fire = "Plant_11_Blueberry_Fire"
+    Plant_11_Blueberry_Light = "Plant_11_Blueberry_Light"
+    Plant_11_Blueberry_Nature = "Plant_11_Blueberry_Nature"
+    Plant_11_Blueberry_Water = "Plant_11_Blueberry_Water"
+    RECYCLE = "RECYCLE"
+    SPHERE = "SPHERE"
+    UNKNOWN = "UNKNOWN"
+    icon_attack_speed = "icon_attack_speed"
+    icon_attack_speed_up = "icon_attack_speed_up"
+    icon_backpack = "icon_backpack"
+    icon_crit_chance = "icon_crit_chance"
+    icon_crit_damage = "icon_crit_damage"
+    icon_damage = "icon_damage"
+    icon_damage_up = "icon_damage_up"
+    icon_element_dark = "icon_element_dark"
+    icon_element_fire = "icon_element_fire"
+    icon_element_light = "icon_element_light"
+    icon_element_nature = "icon_element_nature"
+    icon_element_water = "icon_element_water"
+    icon_garden = "icon_garden"
+    icon_item_catalyst_t1 = "icon_item_catalyst_t1"
+    icon_item_catalyst_t10 = "icon_item_catalyst_t10"
+    icon_item_catalyst_t2 = "icon_item_catalyst_t2"
+    icon_item_catalyst_t3 = "icon_item_catalyst_t3"
+    icon_item_catalyst_t4 = "icon_item_catalyst_t4"
+    icon_item_catalyst_t5 = "icon_item_catalyst_t5"
+    icon_item_catalyst_t6 = "icon_item_catalyst_t6"
+    icon_item_catalyst_t7 = "icon_item_catalyst_t7"
+    icon_item_catalyst_t8 = "icon_item_catalyst_t8"
+    icon_item_catalyst_t9 = "icon_item_catalyst_t9"
+    icon_item_crit_tonic = "icon_item_crit_tonic"
+    icon_item_fertilizer = "icon_item_fertilizer"
+    icon_item_fertilizer_small = "icon_item_fertilizer_small"
+    icon_item_fertilizer_super = "icon_item_fertilizer_super"
+    icon_item_mutation_applier = "icon_item_mutation_applier"
+    icon_item_mutation_diamond = "icon_item_mutation_diamond"
+    icon_item_mutation_frozen = "icon_item_mutation_frozen"
+    icon_item_mutation_neon = "icon_item_mutation_neon"
+    icon_item_mutation_reroll = "icon_item_mutation_reroll"
+    icon_item_refresh_boss = "icon_item_refresh_boss"
+    icon_item_refresh_shop = "icon_item_refresh_shop"
+    icon_item_scope = "icon_item_scope"
+    icon_item_skill_applier = "icon_item_skill_applier"
+    icon_item_skill_reroll = "icon_item_skill_reroll"
+    icon_item_watering_can = "icon_item_watering_can"
+    icon_item_watering_can_small = "icon_item_watering_can_small"
+    icon_lock = "icon_lock"
+    icon_mutation_diamond = "icon_mutation_diamond"
+    icon_mutation_frozen = "icon_mutation_frozen"
+    icon_mutation_gold = "icon_mutation_gold"
+    icon_mutation_neon = "icon_mutation_neon"
+    icon_mutation_normal = "icon_mutation_normal"
+    icon_pierce = "icon_pierce"
+    icon_seed_dark_basic = "icon_seed_dark_basic"
+    icon_seed_dark_premium = "icon_seed_dark_premium"
+    icon_seed_dark_ultimate = "icon_seed_dark_ultimate"
+    icon_seed_fire_basic = "icon_seed_fire_basic"
+    icon_seed_fire_premium = "icon_seed_fire_premium"
+    icon_seed_fire_ultimate = "icon_seed_fire_ultimate"
+    icon_seed_light_basic = "icon_seed_light_basic"
+    icon_seed_light_premium = "icon_seed_light_premium"
+    icon_seed_light_ultimate = "icon_seed_light_ultimate"
+    icon_seed_nature_basic = "icon_seed_nature_basic"
+    icon_seed_nature_premium = "icon_seed_nature_premium"
+    icon_seed_nature_ultimate = "icon_seed_nature_ultimate"
+    icon_seed_water_basic = "icon_seed_water_basic"
+    icon_seed_water_premium = "icon_seed_water_premium"
+    icon_seed_water_ultimate = "icon_seed_water_ultimate"
+    icon_upgrade_atkspd = "icon_upgrade_atkspd"
+    icon_upgrade_boss_health = "icon_upgrade_boss_health"
+    icon_upgrade_boss_kill = "icon_upgrade_boss_kill"
+    icon_upgrade_boss_timer = "icon_upgrade_boss_timer"
+    icon_upgrade_cost_deduction = "icon_upgrade_cost_deduction"
+    icon_upgrade_critchance = "icon_upgrade_critchance"
+    icon_upgrade_critdmg = "icon_upgrade_critdmg"
+    icon_upgrade_damage = "icon_upgrade_damage"
+    icon_upgrade_double_reward = "icon_upgrade_double_reward"
+    icon_upgrade_growth = "icon_upgrade_growth"
+    icon_upgrade_zombie_damage = "icon_upgrade_zombie_damage"
+    icon_upgrade_zombie_kill = "icon_upgrade_zombie_kill"
+    seed_random_basic = "seed_random_basic"
+    seed_random_common = "seed_random_common"
+    seed_random_cracked = "seed_random_cracked"
+    seed_random_epic = "seed_random_epic"
+    seed_random_hybrid = "seed_random_hybrid"
+    seed_random_legendary = "seed_random_legendary"
+    seed_random_mythic = "seed_random_mythic"
+    seed_random_rare = "seed_random_rare"
+    seed_random_sprout = "seed_random_sprout"
+    seed_random_ultimate = "seed_random_ultimate"
+    seed_random_uncommon = "seed_random_uncommon"
+    skill_1 = "skill_1"
+    skill_adrenaline = "skill_adrenaline"
+    skill_crit_shot = "skill_crit_shot"
+    skill_execute = "skill_execute"
+    skill_extra_targets = "skill_extra_targets"
+    skill_health = "skill_health"
+    skill_hunter = "skill_hunter"
+    skill_pierce = "skill_pierce"
+    skill_powerful_shot = "skill_powerful_shot"
+    skill_rapid_fire = "skill_rapid_fire"
+    skill_rapid_fire2 = "skill_rapid_fire2"
+    skill_slow = "skill_slow"
+    skill_surge = "skill_surge"
+    Icon_Abyss = "Icon_Abyss"
+    Icon_BossSelector = "Icon_BossSelector"
+    seed_abyss_i = "seed_abyss_i"
+    seed_abyss_ii = "seed_abyss_ii"
+    seed_abyss_iii = "seed_abyss_iii"
+    seed_fixed_epic = "seed_fixed_epic"
+    seed_fixed_rare = "seed_fixed_rare"
+    seed_fixed_uncommon = "seed_fixed_uncommon"
+    seed_fixed_legendary = "seed_fixed_legendary"
+    Icon_Daily = "Icon_Daily"
+    Icon_UnlockSlot = "Icon_UnlockSlot"
+    Icon_UnlockColumn = "Icon_UnlockColumn"
+}
+enum EResKeyEffect {
+    Effect_CastPulse = "Effect_CastPulse"
+    Effect_Clone = "Effect_Clone"
+    Effect_CurseExp = "Effect_CurseExp"
+    Effect_DustBurst = "Effect_DustBurst"
+    Effect_ExecuteBurst = "Effect_ExecuteBurst"
+    Effect_HiderKill = "Effect_HiderKill"
+    Effect_Pixels = "Effect_Pixels"
+    Effect_PoisonGas = "Effect_PoisonGas"
+    Effect_RisingAura = "Effect_RisingAura"
+    Effect_SealRing = "Effect_SealRing"
+    Effect_SmokeBurst = "Effect_SmokeBurst"
+    Effect_SpawnBurst = "Effect_SpawnBurst"
+    Effect_Star = "Effect_Star"
+    Effect_Thunder = "Effect_Thunder"
+}
+enum EResKeySound {
+    BossAppear1 = "BossAppear1"
+    BossAppear2 = "BossAppear2"
+    GetCoin = "GetCoin"
+    M01_MUS_MainTheme_V1_Loop = "M01_MUS_MainTheme_V1_Loop"
+    M02_MUS_GoldAwakening_V1_Loop = "M02_MUS_GoldAwakening_V1_Loop"
+    M03_MUS_DiamondStorm_V1_Loop = "M03_MUS_DiamondStorm_V1_Loop"
+    M04_MUS_IceStorm_V1_Loop = "M04_MUS_IceStorm_V1_Loop"
+    M05_MUS_NeonStorm_V1_Loop = "M05_MUS_NeonStorm_V1_Loop"
+    SFX_Combat_Hit_Kernel_v1 = "SFX_Combat_Hit_Kernel_v1"
+    SFX_Combat_Hit_Melon_v1 = "SFX_Combat_Hit_Melon_v1"
+    SFX_Combat_Hit_Melon_v2 = "SFX_Combat_Hit_Melon_v2"
+    SFX_UI_Act_Chest_Open = "SFX_UI_Act_Chest_Open"
+    SFX_UI_Act_ClaimCoins = "SFX_UI_Act_ClaimCoins"
+    SFX_UI_Act_Merge_Success = "SFX_UI_Act_Merge_Success"
+    SFX_UI_Act_Pet_Deploy = "SFX_UI_Act_Pet_Deploy"
+    SFX_UI_Act_Pet_GrabUp = "SFX_UI_Act_Pet_GrabUp"
+    SFX_UI_Act_PlantSeeds = "SFX_UI_Act_PlantSeeds"
+    SFX_UI_Act_Plant_BreakLevel = "SFX_UI_Act_Plant_BreakLevel"
+    SFX_UI_Act_Plant_LevelUp = "SFX_UI_Act_Plant_LevelUp"
+    SFX_UI_Act_Reward_Gain = "SFX_UI_Act_Reward_Gain"
+    SFX_UI_Act_Reward_Gain2 = "SFX_UI_Act_Reward_Gain2"
+    SFX_UI_Act_Reward_Special = "SFX_UI_Act_Reward_Special"
+    SFX_UI_Act_Shop_Entry = "SFX_UI_Act_Shop_Entry"
+    SFX_UI_Act_Shop_Purchase = "SFX_UI_Act_Shop_Purchase"
+    SFX_UI_Act_Shop_Purchase_SoldOut = "SFX_UI_Act_Shop_Purchase_SoldOut"
+    SFX_UI_Act_Teleport = "SFX_UI_Act_Teleport"
+    SFX_UI_Clicked = "SFX_UI_Clicked"
+    SFX_UI_Clicked_2 = "SFX_UI_Clicked_2"
+    SFX_UI_Clicked_3 = "SFX_UI_Clicked_3"
+    SFX_UI_Merge_Sfx = "SFX_UI_Merge_Sfx"
+    SFX_UI_Sys_Failed = "SFX_UI_Sys_Failed"
+    SFX_UI_Sys_HeadHint_Negative = "SFX_UI_Sys_HeadHint_Negative"
+    SFX_UI_Sys_HeadHint_ShopRefreshed = "SFX_UI_Sys_HeadHint_ShopRefreshed"
+    SFX_UI_Sys_Pet_Deploy_Success = "SFX_UI_Sys_Pet_Deploy_Success"
+    SFX_UI_Window_Close = "SFX_UI_Window_Close"
+    SFX_UI_Window_Floating_Open = "SFX_UI_Window_Floating_Open"
+    SFX_UI_Window_Open = "SFX_UI_Window_Open"
+    SFX_Use_Failed = "SFX_Use_Failed"
+    SFX_Use_Successfully = "SFX_Use_Successfully"
+}
+enum EResKeyLevelObject {
+    Key = "Key"
+}
+enum EResKeyCSV {
+    ActiveSkillData = "ActiveSkillData"
+    BossChargeProgressionData = "BossChargeProgressionData"
+    BossData = "BossData"
+    BossLootData = "BossLootData"
+    BossSkillFxData = "BossSkillFxData"
+    BreakTierData = "BreakTierData"
+    CollectionReward = "CollectionReward"
+    ConsumableData = "ConsumableData"
+    ElementData = "ElementData"
+    ItemData = "ItemData"
+    ItemPackData = "ItemPackData"
+    ItemTooltipCatalog = "ItemTooltipCatalog"
+    MergeTierData = "MergeTierData"
+    MissionData = "MissionData"
+    MissionReward = "MissionReward"
+    MutationData = "MutationData"
+    PassiveSkillData = "PassiveSkillData"
+    PlantAttackVisualData = "PlantAttackVisualData"
+    PlantData = "PlantData"
+    PlantSkillFxData = "PlantSkillFxData"
+    ProgressionAccessData = "ProgressionAccessData"
+    ProgressionGateData = "ProgressionGateData"
+    RecycleData = "RecycleData"
+    RecycleTierData = "RecycleTierData"
+    SeedData = "SeedData"
+    SeedPoolData = "SeedPoolData"
+    ShopData = "ShopData"
+    ShopSlotData = "ShopSlotData"
+    SkillPoolData = "SkillPoolData"
+    SpecialZombieData = "SpecialZombieData"
+    TowerAbyssBossPhaseData = "TowerAbyssBossPhaseData"
+    TowerAbyssFloorBossData = "TowerAbyssFloorBossData"
+    TowerAbyssFloorData = "TowerAbyssFloorData"
+    TowerAbyssFloorModifierData = "TowerAbyssFloorModifierData"
+    TowerAbyssRewardData = "TowerAbyssRewardData"
+    TowerAbyssSeasonData = "TowerAbyssSeasonData"
+    TowerAbyssWaveData = "TowerAbyssWaveData"
+    UpgradeData = "UpgradeData"
+    WeaponData = "WeaponData"
+    ZombieData = "ZombieData"
+    ZombieVisualData = "ZombieVisualData"
+    DailyLoginReward = "DailyLoginReward"
+    BugCompensationData = "BugCompensationData"
+}
+enum EResKeyTexture {
+    effect_attack_speed = "effect_attack_speed"
+    effect_crit_chance = "effect_crit_chance"
+    effect_crit_damage = "effect_crit_damage"
+    effect_damage = "effect_damage"
+    effect_pierce = "effect_pierce"
+}
+enum EResKeyMesh {
+    BOX = "BOX"
+    CONE = "CONE"
+    CYLINDER = "CYLINDER"
+    SPHERE = "SPHERE"
+}
+enum EResKeyMaterial {
+    GardenLand0 = "GardenLand0"
+    GardenLand0_green = "GardenLand0_green"
+    GardenLand1 = "GardenLand1"
+    GardenLand1_green = "GardenLand1_green"
+    GardenLand2 = "GardenLand2"
+    GardenLand2_green = "GardenLand2_green"
+    GardenLand_GreenOverlay = "GardenLand_GreenOverlay"
+}
+enum EResKeyAnimationController {
+    Key = "Key"
+}
+enum EResKeyMainScene {
+    GardenList = "GardenList"
+    EmptyParentNode = "EmptyParentNode"
+    DPSPivot = "DPSPivot"
+    LevelPivot = "LevelPivot"
+    MoneyPivot = "MoneyPivot"
+    SeedShop_New = "SeedShop_New"
+    RecycleNode = "RecycleNode"
+    TowerGardenList = "TowerGardenList"
+    MainTPZone = "MainTPZone"
+    TowerTPZone = "TowerTPZone"
+    BesideTowerTPZone = "BesideTowerTPZone"
+}
+enum EResKeyAbyssLevelSelectorUI {
+    LevelSelectorNode = "LevelSelectorNode"
+    LevelSelectorGridNode = "LevelSelectorGridNode"
+    SelectedLevel_Icon = "SelectedLevel_Icon"
+    InfoNode = "InfoNode"
+    ItemNode = "ItemNode"
+}
+enum EResKeyAbyssModeSelectorUI {
+    ModeSelectorNode = "ModeSelectorNode"
+    SeasonGateNode = "SeasonGateNode"
+    InfiniteGateNode = "InfiniteGateNode"
+}
+enum EResKeyAbyssResultUI {
+    AbyssResultNode = "AbyssResultNode"
+    AbyssResult_TitleLabel = "AbyssResult_TitleLabel"
+    AbyssResult_TimeLabel = "AbyssResult_TimeLabel"
+    AbyssResultRewardNode = "AbyssResultRewardNode"
+    ItemNode = "ItemNode"
+    ReturnLobby_Btn = "ReturnLobby_Btn"
+    RetryFloor_Btn = "RetryFloor_Btn"
+}
+enum EResKeyBossSelectorUI {
+    BossSelectorNode = "BossSelectorNode"
+    BSGrid_Layout = "BSGrid_Layout"
+    ItemNode = "ItemNode"
+    RewardNode = "RewardNode"
+}
+enum EResKeyBossUI {
+    BossInfoNode = "BossInfoNode"
+    HPBarNode = "HPBarNode"
+    TooltipNode = "TooltipNode"
+    WarningNode = "WarningNode"
+    ZombieProgressionNode = "ZombieProgressionNode"
+    AbyssHouseNode = "AbyssHouseNode"
+    HouseHP_Label = "HouseHP_Label"
+    TimeNode = "TimeNode"
+    Time_Label = "Time_Label"
+    ArmourNode = "ArmourNode"
+    ArmourFill = "ArmourFill"
+    ArmourLabel = "ArmourLabel"
+}
+enum EResKeyChangelogUI {
+    ChangelogNode = "ChangelogNode"
+    ChangelogInfoNode = "ChangelogInfoNode"
+    ChangelogInfo_Text = "ChangelogInfo_Text"
+    ChangelogFacebookNode = "ChangelogFacebookNode"
+}
+enum EResKeyCollectionMetaUI {
+    CollectionRoot = "CollectionRoot"
+}
+enum EResKeyCollectionRewardUI {
+    CollectionRewardRoot = "CollectionRewardRoot"
+    CollectionReward_Layout = "CollectionReward_Layout"
+}
+enum EResKeyCollectionUI {
+    CollectionPlantRoot = "CollectionPlantRoot"
+    CollectionPlantCategoryNode = "CollectionPlantCategoryNode"
+    CollectionPlantProgressNode = "CollectionPlantProgressNode"
+    CollectionPlantGridNode = "CollectionPlantGridNode"
+    CategoryItem = "CategoryItem"
+    ProgressItem = "ProgressItem"
+    GridItem = "GridItem"
+    Info_RewardItem = "Info_RewardItem"
+    MutationItem = "MutationItem"
+    PageButtonNode = "PageButtonNode"
+    CollectionPlantInfoNode = "CollectionPlantInfoNode"
+    CollectionPlantTooltipNode = "CollectionPlantTooltipNode"
+}
+enum EResKeyDebugDataManagerUI {
+    DataManagerNode = "DataManagerNode"
+    SheetInput = "SheetInput"
+    KeyInput = "KeyInput"
+    MapCodeInput = "MapCodeInput"
+    UUIDInput = "UUIDInput"
+    ValueInput = "ValueInput"
+    ResultLabel = "ResultLabel"
+    GetDataBtn = "GetDataBtn"
+    UpdateDataBtn = "UpdateDataBtn"
+    GetLiveOpsValueBtn = "GetLiveOpsValueBtn"
+    GetTopLevelUUIDsBtn = "GetTopLevelUUIDsBtn"
+    ResetLiveOpsBtn = "ResetLiveOpsBtn"
+}
+enum EResKeyDebugItemManagerUI {
+    ItemGrantNode = "ItemGrantNode"
+    ItemGrantTitleNode = "ItemGrantTitleNode"
+    ItemGrantCategoryNode = "ItemGrantCategoryNode"
+    ItemGrantListNode = "ItemGrantListNode"
+    ItemGrantInfoNode = "ItemGrantInfoNode"
+    ItemGrantActionNode = "ItemGrantActionNode"
+    ItemGrantList_Scroll = "ItemGrantList_Scroll"
+    DebugPlantSettings_Scroll = "DebugPlantSettings_Scroll"
+}
+enum EResKeyDebugUIV2 {
+    DebugNode = "DebugNode"
+    DebugQuickNode = "DebugQuickNode"
+    ToggleDebug_Label = "ToggleDebug_Label"
+    ToggleSpawnerBtnLabel = "ToggleSpawnerBtnLabel"
+    ToggleLevelBtnLabel = "ToggleLevelBtnLabel"
+    ResetCoinBtn = "ResetCoinBtn"
+    AddAllPlantsBtn = "AddAllPlantsBtn"
+    AddAllSeedsBtn = "AddAllSeedsBtn"
+    AddAllItemsBtn = "AddAllItemsBtn"
+    ClearInventoryBtn = "ClearInventoryBtn"
+    UnlockGardenBtn = "UnlockGardenBtn"
+    LockGardenBtn = "LockGardenBtn"
+    ClearGardenBtn = "ClearGardenBtn"
+    SeedsReadyBtn = "SeedsReadyBtn"
+    FillBasicPlantsBtn = "FillBasicPlantsBtn"
+    ApplyAllEffectBtn = "ApplyAllEffectBtn"
+    ResetEffectBtn = "ResetEffectBtn"
+    ClearZombieBtn = "ClearZombieBtn"
+    UnlockAllBtn = "UnlockAllBtn"
+    UnlockMutationsBtn = "UnlockMutationsBtn"
+    ResetCollectionBtn = "ResetCollectionBtn"
+    CompletedAllDailyBtn = "CompletedAllDailyBtn"
+    CompletedAllWeeklyBtn = "CompletedAllWeeklyBtn"
+    ResetOnboardingBtn = "ResetOnboardingBtn"
+    ToggleLevelBtn = "ToggleLevelBtn"
+    MaxAllBtn = "MaxAllBtn"
+    ResetUpgradesBtn = "ResetUpgradesBtn"
+    RefreshAllShopsBtn = "RefreshAllShopsBtn"
+    ChangeRoomTimeBtn = "ChangeRoomTimeBtn"
+    ResetDataBtn = "ResetDataBtn"
+    RunQaSetupBtn = "RunQaSetupBtn"
+    RunUiStressBtn = "RunUiStressBtn"
+    Debug_ResultLabel = "Debug_ResultLabel"
+    OpenDataMenuBtn = "OpenDataMenuBtn"
+    FxPreviousBtn = "FxPreviousBtn"
+    FxNextBtn = "FxNextBtn"
+    FxNextPlantBtn = "FxNextPlantBtn"
+    FxStopBtn = "FxStopBtn"
+    AbyssUnlockAllBtn = "AbyssUnlockAllBtn"
+    AbyssThreeStarAllBtn = "AbyssThreeStarAllBtn"
+    AbyssFailCurrentBtn = "AbyssFailCurrentBtn"
+    AbyssWin3StarBtn = "AbyssWin3StarBtn"
+    AbyssResetProgressBtn = "AbyssResetProgressBtn"
+    AbyssGodHouseBtn = "AbyssGodHouseBtn"
+    PurgeUIBtn = "PurgeUIBtn"
+    OpenDailyLoginBtn = "OpenDailyLoginBtn"
+    TestBigFloatBtn = "TestBigFloatBtn"
+    TimeSkip10mBtn = "TimeSkip10mBtn"
+    QuickTimeNode = "QuickTimeNode"
+    QuickTimeLabel = "QuickTimeLabel"
+    TimeStatusLabel = "TimeStatusLabel"
+    TimeButtonsRow = "TimeButtonsRow"
+    TimeSkip1hBtn = "TimeSkip1hBtn"
+    TimeSkip1dBtn = "TimeSkip1dBtn"
+    TimeRewind1dBtn = "TimeRewind1dBtn"
+    TimeSkip7dBtn = "TimeSkip7dBtn"
+    TimeResetBtn = "TimeResetBtn"
+}
+enum EResKeyFloatingTextHUD {
+    FloatingTextNode = "FloatingTextNode"
+}
+enum EResKeyGardenManageUI {
+    GardenManageNode = "GardenManageNode"
+    GardenManageTitleNode = "GardenManageTitleNode"
+    DPSNode = "DPSNode"
+    PlantsLimitNode = "PlantsLimitNode"
+    ColumnHeaderLayout = "ColumnHeaderLayout"
+    ColItemNodeTemplate = "ColItemNodeTemplate"
+    GridLayout = "GridLayout"
+    CellNodeTemplate = "CellNodeTemplate"
+    NavNode = "NavNode"
+    InfoPlantNode = "InfoPlantNode"
+    InfoNode = "InfoNode"
+    InfoStatNode = "InfoStatNode"
+    InfoActionNode = "InfoActionNode"
+}
+enum EResKeyInventoryHotbarUI {
+    HotbarNode = "HotbarNode"
+    HotbarNode_Layout = "HotbarNode_Layout"
+    HotbarNode_SlotSelected = "HotbarNode_SlotSelected"
+}
+enum EResKeyInventoryUI {
+    InventoryNode = "InventoryNode"
+    InventoryTitleNode = "InventoryTitleNode"
+    InventoryCategoryNode = "InventoryCategoryNode"
+    InventoryGridNode = "InventoryGridNode"
+    InventoryInfoNode = "InventoryInfoNode"
+    InventoryFooterNode = "InventoryFooterNode"
+    InventoryCategory_Selected = "InventoryCategory_Selected"
+    InventoryCategory_Layout = "InventoryCategory_Layout"
+    InventoryGrid_Layout = "InventoryGrid_Layout"
+    InventoryInfo_ItemNode = "InventoryInfo_ItemNode"
+    InventoryInfo_LockNode = "InventoryInfo_LockNode"
+    InventoryInfo_EquipNode = "InventoryInfo_EquipNode"
+    PageButtonNode = "PageButtonNode"
+    FirstPageNode = "FirstPageNode"
+    PrevPageNode = "PrevPageNode"
+    NextPageNode = "NextPageNode"
+    LastPageNode = "LastPageNode"
+    PageButton_Text = "PageButton_Text"
+    ItemNode0 = "ItemNode0"
+    InventoryInfo_DetailNode = "InventoryInfo_DetailNode"
+}
+enum EResKeyLeaderboardIngameUI {
+    LeaderboardNode = "LeaderboardNode"
+    LeaderboardTitlenode = "LeaderboardTitlenode"
+    LeaderboardGridNode = "LeaderboardGridNode"
+    RankNo1 = "RankNo1"
+    RankNo2 = "RankNo2"
+    RankNo3 = "RankNo3"
+    CurrentRankNode = "CurrentRankNode"
+}
+enum EResKeyLeaderboardUI {
+    LeaderboardNode = "LeaderboardNode"
+    Leaderboard_Rank = "Leaderboard_Rank"
+    Leaderboard_Player = "Leaderboard_Player"
+    Leaderboard_Value = "Leaderboard_Value"
+}
+enum EResKeyLoadingScreenUI {
+    LoadingScreenNode = "LoadingScreenNode"
+    LoadingScreen_ProgressBarNode = "LoadingScreen_ProgressBarNode"
+    Progress_Fill = "Progress_Fill"
+    Progress_Anchor = "Progress_Anchor"
+    Progress_Text = "Progress_Text"
+    LoadingScreen_LoadingTipNode = "LoadingScreen_LoadingTipNode"
+    LoadingTip_Label = "LoadingTip_Label"
+}
+enum EResKeyMenuUI {
+    MoreButton = "MoreButton"
+    TPGardenNode = "TPGardenNode"
+    CollectionNode = "CollectionNode"
+    WeaponNode = "WeaponNode"
+    MissionNode = "MissionNode"
+    UpgradesNode = "UpgradesNode"
+    ChangelogNode = "ChangelogNode"
+    ShopNotificationNode = "ShopNotificationNode"
+    EffectLayoutFacade = "EffectLayoutFacade"
+    EffectNode = "EffectNode"
+    DailyLoginNode = "DailyLoginNode"
+    ButtonLayoutNode = "ButtonLayoutNode"
+    TPShopNode = "TPShopNode"
+    MorePanelNode = "MorePanelNode"
+    MoreLayoutNode = "MoreLayoutNode"
+}
+enum EResKeyMergeUI {
+    MergeNode = "MergeNode"
+    MergeTitleNode = "MergeTitleNode"
+    MergeInfoNode = "MergeInfoNode"
+    PlantANode = "PlantANode"
+    PlantBNode = "PlantBNode"
+    PlantResultNode = "PlantResultNode"
+    MergeInventoryNode = "MergeInventoryNode"
+    MergeInventory_Layout = "MergeInventory_Layout"
+    ItemNode = "ItemNode"
+    LastPageNode = "LastPageNode"
+    NextPageNode = "NextPageNode"
+    PrevPageNode = "PrevPageNode"
+    FirstPageNode = "FirstPageNode"
+    PageButton_Text = "PageButton_Text"
+    MergeVFX = "MergeVFX"
+}
+enum EResKeyMissionTrackingUI {
+    MissionDetailedNode = "MissionDetailedNode"
+    MissionCompactedNode = "MissionCompactedNode"
+}
+enum EResKeyMissionTrackingUIV2 {
+    MissionDetailedNode = "MissionDetailedNode"
+    MissionCompactedNode = "MissionCompactedNode"
+}
+enum EResKeyMissionUI {
+    MissionNode = "MissionNode"
+    MissionRewardNode = "MissionRewardNode"
+    MissionListNode = "MissionListNode"
+    Milestone_RewardLayout = "Milestone_RewardLayout"
+    Milestone_Item = "Milestone_Item"
+    MissionClaimAll_Btn = "MissionClaimAll_Btn"
+}
+enum EResKeyModalUI {
+    ModalConfirmNode = "ModalConfirmNode"
+    ModalItemNode = "ModalItemNode"
+}
+enum EResKeyOnboardingUI {
+    AnchorSlotA = "AnchorSlotA"
+    AnchorSlotB = "AnchorSlotB"
+    AnchorHotbarSlot1 = "AnchorHotbarSlot1"
+    AnchorHotbarSlot2 = "AnchorHotbarSlot2"
+    AnchorLevelUp = "AnchorLevelUp"
+    AnchorMerge = "AnchorMerge"
+}
+enum EResKeyOverviewUI {
+    AButtonNode = "AButtonNode"
+    BButtonNode = "BButtonNode"
+    PlantInfoNode = "PlantInfoNode"
+    SwapInfoNode = "SwapInfoNode"
+}
+enum EResKeyPillRewardHUD {
+    RewardPopupNode = "RewardPopupNode"
+    RewardPopup_ItemNode = "RewardPopup_ItemNode"
+    RewardPopup_Rarity = "RewardPopup_Rarity"
+    RewardPopup_Icon = "RewardPopup_Icon"
+    RewardPopup_Label = "RewardPopup_Label"
+}
+enum EResKeyPlantDetailUI {
+    PlantDetailNode = "PlantDetailNode"
+    PlantDetailTitleNode = "PlantDetailTitleNode"
+    PlantDetailInfoNode = "PlantDetailInfoNode"
+    PlantDetailFooterNode = "PlantDetailFooterNode"
+    PlantDetailPlantNode = "PlantDetailPlantNode"
+    PlantDetailCategoryNode = "PlantDetailCategoryNode"
+    PlantDetailSkillInfoNode = "PlantDetailSkillInfoNode"
+    LevelModal = "LevelModal"
+    PlantEffectNode = "PlantEffectNode"
+    EffectItemNode = "EffectItemNode"
+}
+enum EResKeyPlantResultUI {
+    PlantResultNode = "PlantResultNode"
+    PlantResultTItleNode = "PlantResultTItleNode"
+    PlantResultAvatarNode = "PlantResultAvatarNode"
+    AvatarNode = "AvatarNode"
+    PlantResultDetailNode = "PlantResultDetailNode"
+    PlantResultPopupNode = "PlantResultPopupNode"
+}
+enum EResKeyProgressionUI {
+    ProgressionNode = "ProgressionNode"
+    ProgressionTitleNode = "ProgressionTitleNode"
+    ProgressionInfoNode = "ProgressionInfoNode"
+    ProgressionScrollNode = "ProgressionScrollNode"
+    FeatureItemNode = "FeatureItemNode"
+    ComingSoonNode = "ComingSoonNode"
+    ProgressionLayoutNode = "ProgressionLayoutNode"
+    HideNode = "HideNode"
+}
+enum EResKeyRecycleUI {
+    RecycleNode = "RecycleNode"
+    RecycleTitleNode = "RecycleTitleNode"
+    RecycleMainNode = "RecycleMainNode"
+    RecycleMain_InfoNode = "RecycleMain_InfoNode"
+    Info_BonusNode = "Info_BonusNode"
+    Info_ProgressBar = "Info_ProgressBar"
+    RecycleMain_FooterNode = "RecycleMain_FooterNode"
+    RecycleGridNode = "RecycleGridNode"
+    PageButtonNode = "PageButtonNode"
+}
+enum EResKeyRewardUI {
+    Reward_TitleLabel = "Reward_TitleLabel"
+    Reward_Layout = "Reward_Layout"
+    ItemNode = "ItemNode"
+    RewardNode = "RewardNode"
+    Reward_DescLabel = "Reward_DescLabel"
+}
+enum EResKeySeedShopUI {
+    SeedShopNode = "SeedShopNode"
+    SeedShopTitleNode = "SeedShopTitleNode"
+    SeedShopItemNode = "SeedShopItemNode"
+    SeedShopItemLayout = "SeedShopItemLayout"
+    SeedShopItemScroll = "SeedShopItemScroll"
+    ShopItemNode_1 = "ShopItemNode_1"
+}
+enum EResKeySeedShopUI2 {
+    ShopNode = "ShopNode"
+    ShopTitleNode = "ShopTitleNode"
+    ShopCategoryNode = "ShopCategoryNode"
+    ShopGrid_Layout = "ShopGrid_Layout"
+    ShopInfoNode = "ShopInfoNode"
+    ShopInfoBuyNode = "ShopInfoBuyNode"
+    ShopGrid_Scroll = "ShopGrid_Scroll"
+    ShopItemNode = "ShopItemNode"
+}
+enum EResKeyTooltipUI {
+    TooltipNode = "TooltipNode"
+    TooltipTitleNode = "TooltipTitleNode"
+    TooltipInfoNode = "TooltipInfoNode"
+    TooltipInfo_CountLabel = "TooltipInfo_CountLabel"
+    ItemNode = "ItemNode"
+    TooltipInfo_Layout = "TooltipInfo_Layout"
+}
+enum EResKeyUpgradesUI {
+    UpgradesNode = "UpgradesNode"
+    UpgradesTitleNode = "UpgradesTitleNode"
+    UpgradesCategoryNode = "UpgradesCategoryNode"
+    UpgradesCategory_Layout = "UpgradesCategory_Layout"
+    UpgradesGridNode = "UpgradesGridNode"
+    UpgradesGrid_Layout = "UpgradesGrid_Layout"
+    UpgradesItemNode = "UpgradesItemNode"
+    UpgradesCategoryItemNode = "UpgradesCategoryItemNode"
+}
+enum EResKeyWalletHUD {
+    WalletNode = "WalletNode"
+    Wallet_DropLabel = "Wallet_DropLabel"
+    Wallet_Label = "Wallet_Label"
+}
+enum EResKeyWeaponUI {
+    WeaponNode = "WeaponNode"
+    WeaponTitleNode = "WeaponTitleNode"
+    WeaponGridNode = "WeaponGridNode"
+    WeaponGrid_Layout = "WeaponGrid_Layout"
+    ItemNode = "ItemNode"
+}
+enum EResKeyGardenManage2UI {
+    GardenManageNode = "GardenManageNode"
+    DPSNode = "DPSNode"
+    PlantsLimitNode = "PlantsLimitNode"
+    GridNode = "GridNode"
+    GridLayout = "GridLayout"
+    LayoutNode = "LayoutNode"
+    SelectedNode_BG = "SelectedNode_BG"
+    SelectedNode_BG2 = "SelectedNode_BG2"
+    NavNode = "NavNode"
+    InfoNode = "InfoNode"
+    InfoActionNode = "InfoActionNode"
+    DPSLayout = "DPSLayout"
+}
+enum EResKeyAbyssHUD {
+    AbyssHUDNode = "AbyssHUDNode"
+    Objective1Label = "Objective1Label"
+    Objective2Label = "Objective2Label"
+    Objective3Label = "Objective3Label"
+    AbyssReturnNode = "AbyssReturnNode"
+}
+enum EResKeyDailyLoginUI {
+    DailyLoginNode = "DailyLoginNode"
+    DailyLogin_BGCloseBtn = "DailyLogin_BGCloseBtn"
+    DailyLogin_DayGrid = "DailyLogin_DayGrid"
+    DailyLogin_TitleLabel = "DailyLogin_TitleLabel"
+    DailyLogin_CloseBtn = "DailyLogin_CloseBtn"
+    DailyLogin_ClaimBtn = "DailyLogin_ClaimBtn"
+    DailyLogin_ClaimBtnLabel = "DailyLogin_ClaimBtnLabel"
+}
+enum EResKeyOverflowStorageUI {
+    Key = "Key"
+    Key_1 = "Key_1"
+    Key_2 = "Key_2"
+    Key_3 = "Key_3"
+    Key_4 = "Key_4"
+    OverflowRoot = "OverflowRoot"
+    OverflowTitleBarNode = "OverflowTitleBarNode"
+    OverflowStorageNode = "OverflowStorageNode"
+    OverflowStorageLayout = "OverflowStorageLayout"
+    ItemNodeStorage_Template = "ItemNodeStorage_Template"
+    OverflowStoragePageStrip = "OverflowStoragePageStrip"
+    OverflowBagNode = "OverflowBagNode"
+    OverflowBagLayout = "OverflowBagLayout"
+    ItemNodeBag_Template = "ItemNodeBag_Template"
+    OverflowBagPageStrip = "OverflowBagPageStrip"
+    OverflowTransferBtn = "OverflowTransferBtn"
+}
+// OnTappedButton(player Player, button Entity)
+[platform_client]
+[platform_server]
+event OnTappedButton( player entity<Player>,  button entity<Entity>)
+
+
+[platform_server]
+[platform_client]
+declare static graph Res {
+    UI Map<EResKeyUI, CustomUIAssetID>
+    Scene Map<EResKeyScene, string>
+    Prefab Map<EResKeyPrefab, PrefabID>
+    Sprite Map<EResKeySprite, SpriteID>
+    Effect Map<EResKeyEffect, EffectID>
+    Sound Map<EResKeySound, AudioID>
+    LevelObject Map<EResKeyLevelObject, LevelObjectID>
+    CSV Map<EResKeyCSV, CsvID>
+    Texture Map<EResKeyTexture, TextureID>
+    Mesh Map<EResKeyMesh, MeshID>
+    Material Map<EResKeyMaterial, MaterialID>
+    AnimationController Map<EResKeyAnimationController, AnimationControllerID>
+    MainScene Map<EResKeyMainScene, entity>
+    AbyssLevelSelectorUI Map<EResKeyAbyssLevelSelectorUI, CustomUIWidgetID>
+    AbyssModeSelectorUI Map<EResKeyAbyssModeSelectorUI, CustomUIWidgetID>
+    AbyssResultUI Map<EResKeyAbyssResultUI, CustomUIWidgetID>
+    BossSelectorUI Map<EResKeyBossSelectorUI, CustomUIWidgetID>
+    BossUI Map<EResKeyBossUI, CustomUIWidgetID>
+    ChangelogUI Map<EResKeyChangelogUI, CustomUIWidgetID>
+    CollectionMetaUI Map<EResKeyCollectionMetaUI, CustomUIWidgetID>
+    CollectionRewardUI Map<EResKeyCollectionRewardUI, CustomUIWidgetID>
+    CollectionUI Map<EResKeyCollectionUI, CustomUIWidgetID>
+    DebugDataManagerUI Map<EResKeyDebugDataManagerUI, CustomUIWidgetID>
+    DebugItemManagerUI Map<EResKeyDebugItemManagerUI, CustomUIWidgetID>
+    DebugUIV2 Map<EResKeyDebugUIV2, CustomUIWidgetID>
+    FloatingTextHUD Map<EResKeyFloatingTextHUD, CustomUIWidgetID>
+    GardenManageUI Map<EResKeyGardenManageUI, CustomUIWidgetID>
+    InventoryHotbarUI Map<EResKeyInventoryHotbarUI, CustomUIWidgetID>
+    InventoryUI Map<EResKeyInventoryUI, CustomUIWidgetID>
+    LeaderboardIngameUI Map<EResKeyLeaderboardIngameUI, CustomUIWidgetID>
+    LeaderboardUI Map<EResKeyLeaderboardUI, CustomUIWidgetID>
+    LoadingScreenUI Map<EResKeyLoadingScreenUI, CustomUIWidgetID>
+    MenuUI Map<EResKeyMenuUI, CustomUIWidgetID>
+    MergeUI Map<EResKeyMergeUI, CustomUIWidgetID>
+    MissionTrackingUI Map<EResKeyMissionTrackingUI, CustomUIWidgetID>
+    MissionTrackingUIV2 Map<EResKeyMissionTrackingUIV2, CustomUIWidgetID>
+    MissionUI Map<EResKeyMissionUI, CustomUIWidgetID>
+    ModalUI Map<EResKeyModalUI, CustomUIWidgetID>
+    OnboardingUI Map<EResKeyOnboardingUI, CustomUIWidgetID>
+    OverviewUI Map<EResKeyOverviewUI, CustomUIWidgetID>
+    PillRewardHUD Map<EResKeyPillRewardHUD, CustomUIWidgetID>
+    PlantDetailUI Map<EResKeyPlantDetailUI, CustomUIWidgetID>
+    PlantResultUI Map<EResKeyPlantResultUI, CustomUIWidgetID>
+    ProgressionUI Map<EResKeyProgressionUI, CustomUIWidgetID>
+    RecycleUI Map<EResKeyRecycleUI, CustomUIWidgetID>
+    RewardUI Map<EResKeyRewardUI, CustomUIWidgetID>
+    SeedShopUI Map<EResKeySeedShopUI, CustomUIWidgetID>
+    SeedShopUI2 Map<EResKeySeedShopUI2, CustomUIWidgetID>
+    TooltipUI Map<EResKeyTooltipUI, CustomUIWidgetID>
+    UpgradesUI Map<EResKeyUpgradesUI, CustomUIWidgetID>
+    WalletHUD Map<EResKeyWalletHUD, CustomUIWidgetID>
+    WeaponUI Map<EResKeyWeaponUI, CustomUIWidgetID>
+    GardenManage2UI Map<EResKeyGardenManage2UI, CustomUIWidgetID>
+    AbyssHUD Map<EResKeyAbyssHUD, CustomUIWidgetID>
+    DailyLoginUI Map<EResKeyDailyLoginUI, CustomUIWidgetID>
+    OverflowStorageUI Map<EResKeyOverflowStorageUI, CustomUIWidgetID>
+}
+
+
+enum ETag {
+    // Tag
+    Tag = "Tag"
+
+}
+
+
+enum EPhase {
+    // Start
+    Start = 362
+
+    // Preparation
+    Preparation = 2209
+
+    // Rounds
+    Rounds = 4213
+
+    // Rounds / InProgress
+    InProgress = 5888
+
+    // Rounds / LateProgress
+    LateProgress = 7522
+
+    // End
+    End = 9417
+
+}
+
+
+
+enum EPhysicalLayer {
+    // 0:Default
+    Default = 0
+
+    // 1:Aimable
+    Aimable = 1
+
+    // 2:Environment
+    Environment = 2
+
+    // 3:Trigger
+    Trigger = 3
+
+}
+
+
+enum EVisibilityLayer {
+    // 0:Default
+    Default = 0
+
+}
+
+
+enum EDataTable {
+    // BossLevelRank
+    BossLevelRank = "BossLevelRank"
+
+    // GardenDPSRank
+    GardenDPSRank = "GardenDPSRank"
+
+    // LifetimeCoinsRank
+    LifetimeCoinsRank = "LifetimeCoinsRank"
+
+    // Player
+    Player = "Player"
+
+    // Containers
+    Containers = "Containers"
+
+    // Analytics
+    Analytics = "Analytics"
+
+    // LiveOpsMetrics
+    LiveOpsMetrics = "LiveOpsMetrics"
+
+    // LiveOps
+    LiveOps = "LiveOps"
+
+}
+
