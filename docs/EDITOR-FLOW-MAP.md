@@ -1027,3 +1027,24 @@ phải dùng một project copy tí hon chuyên dụng.
    c. Run/GameApp: kẹt 0% nằm ở đoạn join sau khi tải xong (mục 14) — đào mốc
    join-ready trong wasm GameApp (symbols/strings trong `.data`) đối chiếu
    log GS/client của debug session; phần này nằm ngoài tầm JS editor thuần.
+10. Audit static spec trên stock đang cài — ĐÃ LÀM (2026-12-31):
+    `diagnose` của asar-v2 chạy trên `app.real.asar` 1.20.4830487 thật cho
+    **108 MATCH / 0 MISS** (baseline `8080e9cb…`), tức toàn bộ selection hiện
+    tại còn áp được nguyên văn lên stock mới. Lưu ý phạm vi: diagnose chỉ
+    chứng minh anchor còn khớp, không chứng minh ứng viên build đạt cổng
+    bundle/gameview; và hai project đo trong mục 14 là DigAPet và
+    **Steal-An-Egg** (bản clone), không phải StealAPet gốc — các module trial
+    không có tên project trong logic (chỉ có trong comment). `[obs]`
+11. Ứng viên cải tiến còn lại, xếp theo lợi ích/độ rủi ro sau các số đo trên:
+    a. Promote `gif-prepare-trial` sau cổng hình ảnh menu dùng GIF (lợi ích đã
+    đo: open −~10–25 s, atlas −64 s mỗi build trên Steal-An-Egg).
+    b. Song song hoá `packageAtlas` theo atlas (giới hạn 4, giữ nguyên thứ tự
+    push): chỉ còn giá trị cold/GIF-off vì GIF trial đã đưa atlas warm về
+    4,5 s.
+    c. Song song hoá `pacPcklet` ở tầng ensure platform-variant: chỉ lợi cho
+    cold build (one-time), warm `visit` 17 s gần như toàn bộ là công việc
+    JS tuần tự trong `visitResources` — song song hoá vòng lặp đó đụng
+    shared collector nên rủi ro cao nhất trong nhóm này.
+    d. llf stateless-parallel (stat/fingerprint/prepare): chi phí mở còn lại
+    lớn nhất (loop 11–28 s tùy lượt), cần thiết kế riêng theo nguyên tắc
+    mục 13.
