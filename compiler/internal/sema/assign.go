@@ -2,7 +2,6 @@ package sema
 
 import (
 	"craftland/compiler/internal/dialect"
-	"craftland/compiler/internal/frontend/ast"
 )
 
 // isKnownType reports whether h carries a resolved type that
@@ -77,8 +76,6 @@ type CompatCtx struct {
 	Kind        CompatKind
 	InContainer bool
 	Builtin     bool // call: builtin erased-collection rules
-	Compound    bool // graph field compound assignment
-	Op          ast.BinaryOp
 	External    bool // graph field external target
 }
 
@@ -107,10 +104,13 @@ func CallCompat(builtin bool) CompatCtx {
 	return CompatCtx{Kind: CompatCallArg, Builtin: builtin}
 }
 
-// GraphFieldCompat is the graph-field write context, plain or
-// compound by op (external editor fields reject all writes).
-func GraphFieldCompat(op ast.BinaryOp, compound, external bool) CompatCtx {
-	return CompatCtx{Kind: CompatGraphField, Compound: compound, Op: op, External: external}
+// GraphFieldCompat is the plain graph-field write context
+// (external editor fields reject all writes). Compound
+// graph-field writes are typed by TypeCompound
+// (compound.go), the single owner for compound verdicts;
+// this context only answers plain fit.
+func GraphFieldCompat(external bool) CompatCtx {
+	return CompatCtx{Kind: CompatGraphField, External: external}
 }
 
 // CompatibleValue reports whether arg may be written to want
@@ -121,23 +121,16 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 		if ctx.External {
 			return false
 		}
-		if arg.Form.Kind == FormNil && !ctx.Compound {
+		if arg.Form.Kind == FormNil {
 			return r.NilAssignable(want)
 		}
 		if !arg.Type.Valid() {
 			return false
 		}
-		if !ctx.Compound && r.valueConstructorFits(want, arg) {
+		if r.valueConstructorFits(want, arg) {
 			return true
 		}
-		if !ctx.Compound {
-			return r.typeFits(want, arg.Type, ctx.InContainer)
-		}
-		if !compoundWantOK(ctx.Op, want) {
-			return false
-		}
-		result, ok := r.BinaryResultMode(ctx.Op, RuntimeValue(want), arg, true)
-		return ok && r.typeFits(want, result, ctx.InContainer)
+		return r.typeFits(want, arg.Type, ctx.InContainer)
 	case CompatCallArg:
 		if r.valueConstructorFits(want, arg) {
 			return true

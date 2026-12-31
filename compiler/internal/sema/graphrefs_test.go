@@ -313,7 +313,14 @@ func TestGraphFieldWriteModes(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	i, i64, f, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinInt64), sc(dialect.BuiltinFloat), sc(dialect.BuiltinString)
 	write := func(fieldType TypeHandle, value CastValue, op ast.BinaryOp, compound, external bool) bool {
-		return reg.CompatibleValue(fieldType, value, GraphFieldCompat(op, compound, external))
+		if compound {
+			site := SiteValue
+			if external {
+				site = SiteEditorExternal
+			}
+			return reg.TypeCompound(CompoundInput{Op: op, Site: site, Target: RuntimeValue(fieldType), TargetType: fieldType, Value: value}).OK
+		}
+		return reg.CompatibleValue(fieldType, value, GraphFieldCompat(external))
 	}
 
 	if !write(i, rv(i), ast.OpAdd, false, false) {

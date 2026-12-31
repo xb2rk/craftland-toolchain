@@ -26,6 +26,7 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 	// The operator matrices (carrier comparisons are the
 	// operand classes their rows key on).
 	"sema/operator_matrix.go": {"*": "operator typing matrix (ordered rows + operand classification) lives here by design"},
+	"sema/compound.go":        {"*": "compound assignment ordered rows (TypeCompound verdicts) live here by design"},
 	"emit/operators.go":       {"*": "operator wire matrix (opcode/compound-mode/vector/unary tables) lives here by design"},
 	// Identity/vocabulary helpers, not behavior dispatch.
 	"emit/types.go": {

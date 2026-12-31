@@ -73,14 +73,6 @@ var arithCarriersPlain = []dialect.BuiltinType{
 	dialect.BuiltinNumber, dialect.BuiltinBigFloat,
 }
 
-// compoundArithWant is the exact-scalar want-carrier set the
-// graph-field compound gate admits for arithmetic ops
-// (assign.go, via compoundWantOK).
-var compoundArithWant = []dialect.BuiltinType{
-	dialect.BuiltinInt, dialect.BuiltinInt64, dialect.BuiltinFloat,
-	dialect.BuiltinNumber, dialect.BuiltinBigFloat,
-}
-
 // orderCarriers is the carrier set that may be ordered:
 // numeric carriers, reached exactly or via the scalar-carrier
 // chain (int-backed enums order; string-backed do not).
@@ -498,93 +490,6 @@ func isCompoundAssign(op ast.AssignOp) bool {
 	return op != ast.AssignOpEq
 }
 
-// Compound decision predicates for check_stmt: the checker
-// only consumes verdicts; every carrier/operator comparison
-// behind a compound diagnostic lives in this matrix
-// (archguard single-owner ratchet). Stock probes
-// 2026-12-31 (batch 4) pin each predicate.
-
-// CompoundEnumAcceptable reports the stock compound-mode
-// enum flow: an int-carrier enum value combines into an int
-// target or a same-enum target under arithmetic compound
-// assignment (expression-mode enum arithmetic still rejects).
-func (r *Registry) CompoundEnumAcceptable(op ast.BinaryOp, vv CastValue, targetT TypeHandle) bool {
-	if binaryOpFamily[op] != famArith {
-		return false
-	}
-	id, isNamed := namedTarget(vv.Type)
-	if !isNamed || id.Kind != KindEnum {
-		return false
-	}
-	carrier, ok := r.ScalarCarrier(vv.Type)
-	if !ok || carrier != dialect.BuiltinInt {
-		return false
-	}
-	if tc, ok := scalarCarrierOf(targetT); ok && tc == dialect.BuiltinInt {
-		return true
-	}
-	if tid, isNamed := namedTarget(targetT); isNamed && tid == id {
-		return true
-	}
-	return false
-}
-
-// IsBigFloatType reports whether t resolves (through
-// named/define chains) to the BigFloat carrier.
-func (r *Registry) IsBigFloatType(t TypeHandle) bool {
-	carrier, ok := r.ScalarCarrier(t)
-	return ok && carrier == dialect.BuiltinBigFloat
-}
-
-// CompoundModOnBigFloatTarget reports the compound-only
-// BigFloat % folding (expression mode stays
-// NonNumericForArithmetic).
-func (r *Registry) CompoundModOnBigFloatTarget(op ast.BinaryOp, targetT TypeHandle) bool {
-	return op == ast.OpMod && r.IsBigFloatType(targetT)
-}
-
-// CompoundTargetScalarOrEnum reports whether a compound
-// target is a scalar or enum type: only for those does a
-// value that does not fit the target fold into the
-// assignment check — tuple/entity/list targets report the
-// operator error instead.
-func CompoundTargetScalarOrEnum(t TypeHandle) bool {
-	if _, ok := scalarCarrierOf(t); ok {
-		return true
-	}
-	id, isNamed := namedTarget(t)
-	return isNamed && id.Kind == KindEnum
-}
-
-// IndexedStringElementRejectsOp reports the indexed-compound
-// exception: string elements under non-+ operators report
-// the operator error instead of folding into the assignment
-// check.
-func (r *Registry) IndexedStringElementRejectsOp(targetT TypeHandle, op ast.BinaryOp) bool {
-	carrier, ok := r.ScalarCarrier(targetT)
-	return ok && carrier == dialect.BuiltinString && op != ast.OpAdd
-}
-
-// compoundWantOK is the graph-field compound gate (assign.go):
-// the want carrier must be an exact numeric scalar for
-// arithmetic ops, exact int for bitwise ops. String want
-// under + is admitted (stock probe 2026-12-30: self, alias,
-// and postfix graph-field string += all compile to
-// Get+Connect+Set shapes; BinaryResultMode still gates the
-// argument to string). The gate lives in the matrix.
-func compoundWantOK(op ast.BinaryOp, want TypeHandle) bool {
-	c, ok := scalarCarrierOf(want)
-	if !ok {
-		return false
-	}
-	switch binaryOpFamily[op] {
-	case famArith:
-		if c == dialect.BuiltinString {
-			return op == ast.OpAdd
-		}
-		return slices.Contains(compoundArithWant, c)
-	case famBitwise:
-		return c == dialect.BuiltinInt
-	}
-	return false
-}
+// Compound assignment verdicts live in compound.go
+// (TypeCompound ordered rows); this matrix owns only
+// expression-mode typing.

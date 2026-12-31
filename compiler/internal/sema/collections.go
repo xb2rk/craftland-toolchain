@@ -2,7 +2,6 @@ package sema
 
 import (
 	"craftland/compiler/internal/dialect"
-	"craftland/compiler/internal/frontend/ast"
 )
 
 // Collection typing ports bind/collection_ir.go (audit
@@ -171,26 +170,9 @@ func (r *Registry) MapLiteralResult(expected TypeHandle, entries [][2]CastValue)
 	return expected, true
 }
 
-// IndexedCompoundOK types an indexed compound update: key and the
-// incoming value must fit, the compound operation computes in
-// compound mode (int64 arithmetic allowed), and the result
-// must fit the element type again.
-func (r *Registry) IndexedCompoundOK(base TypeHandle, key, value CastValue, op ast.BinaryOp) bool {
-	_, keyType, elem, ok := r.Decompose(base)
-	if !ok || (!key.Type.Valid() && key.Form.Kind != FormNil) ||
-		(!value.Type.Valid() && value.Form.Kind != FormNil) {
-		return false
-	}
-	if !r.CompatibleValue(keyType, key, AssignCompat(false)) ||
-		!r.CompatibleValue(elem, value, AssignCompat(false)) {
-		return false
-	}
-	result, ok := r.BinaryResultMode(op, RuntimeValue(elem), value, true)
-	if !ok {
-		return false
-	}
-	return r.CompatibleValue(elem, RuntimeValue(result), AssignCompat(false))
-}
+// Indexed compound updates are typed by TypeCompound
+// (compound.go, SiteIndexed): key fit, compound-mode binary
+// typing and result re-fit are its ordered rows.
 
 // needsTempCapture reports whether an indexed-update address
 // operand (base or key) must be captured into a temp slot

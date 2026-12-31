@@ -206,14 +206,13 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 	}
 }
 
-// TestGraphFieldCompoundGate pins the compoundWantOK move:
-// the graph-field compound gate verdicts are unchanged after
-// moving from assign.go's switch into the operator matrix —
-// including the string-want restriction for non-string args
-// (plain BinaryResultMode would concat, the graph-field gate
-// rejects). String += string is accepted per stock probe
-// 2026-12-30 (Connect shapes on self/alias/postfix writes).
-func TestGraphFieldCompoundGate(t *testing.T) {
+// TestGraphFieldCompoundVerdicts pins the compound row
+// verdicts for graph-field targets (SiteValue): string
+// targets concat with int/string args (stock probe
+// 2026-12-30), bitwise on non-int targets folds into a
+// result mismatch, int64 arithmetic accepts in compound
+// mode.
+func TestGraphFieldCompoundVerdicts(t *testing.T) {
 	reg, _ := opFixture(t)
 	i, i64, f, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinInt64), sc(dialect.BuiltinFloat), sc(dialect.BuiltinString)
 	cases := []struct {
@@ -227,13 +226,13 @@ func TestGraphFieldCompoundGate(t *testing.T) {
 		{"int &= int", ast.OpBitAnd, i, i, true},
 		{"string += int concat (stock)", ast.OpAdd, s, i, true},
 		{"string += string concat", ast.OpAdd, s, s, true},
-		{"float &= int gate rejects", ast.OpBitAnd, f, i, false},
-		{"int64 &= int gate rejects", ast.OpBitAnd, i64, i, false},
+		{"float &= int rejects (bitwise fold)", ast.OpBitAnd, f, i, false},
+		{"int64 &= int rejects (bitwise fold)", ast.OpBitAnd, i64, i, false},
 	}
 	for _, tc := range cases {
-		got := reg.CompatibleValue(tc.want, rv(tc.arg), GraphFieldCompat(tc.op, true, false))
-		if got != tc.ok {
-			t.Errorf("%s: CompatibleValue=%v, want %v", tc.desc, got, tc.ok)
+		v := reg.TypeCompound(CompoundInput{Op: tc.op, Site: SiteValue, Target: RuntimeValue(tc.want), TargetType: tc.want, Value: rv(tc.arg)})
+		if v.OK != tc.ok {
+			t.Errorf("%s: verdict OK=%v (fail=%v rule=%s), want %v", tc.desc, v.OK, v.Fail, v.Rule, tc.ok)
 		}
 	}
 }

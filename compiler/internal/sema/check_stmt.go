@@ -1,8 +1,6 @@
 package sema
 
 import (
-	"slices"
-
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
@@ -471,23 +469,19 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 			}
 		}
 		compound := isCompoundAssign(st.Op)
-		var op ast.BinaryOp
-		if compound {
-			op, _ = st.Op.Binary()
-		}
 		// An invalid target type on a non-editor field was
 		// already diagnosed at the member; editor fields have
 		// no snapshot type yet and still reject via the core.
 		if !targetT.Valid() && !editor {
 			return
 		}
-		// Non-editor compound graph-field writes share the
-		// compound categorization below with local targets
-		// (stock probes 2026-12-31: string -= is the
-		// operator error, enum += enum accepts); plain and
-		// editor writes go through the write-mode core.
+		// Plain writes and editor/external writes (plain or
+		// compound) go through the plain-fit core. Non-editor
+		// compound writes fall through to the unified
+		// compound typing below (compound.go), sharing the
+		// categorization with local targets.
 		if !compound || editor {
-			if !c.reg.CompatibleValue(targetT, vv, GraphFieldCompat(op, compound, editor)) {
+			if !c.reg.CompatibleValue(targetT, vv, GraphFieldCompat(editor)) {
 				c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 			}
 			return
@@ -507,72 +501,61 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		c.diag(RuleSemaOperandInvalid, st.Span(), "unknown compound op %v", st.Op)
 		return
 	}
-	// Indexed compound update: element rule + temp capture.
-	// Capture fact mirrors the syntactic shape rule
+	// Unified compound typing (compound.go): one verdict for
+	// local/member/graph-field targets and one for indexed
+	// elements; this checker only renders it.
+	in := CompoundInput{Op: op, Site: SiteValue, Target: tv, TargetType: targetT, Value: vv}
+	if idx, isIndex := st.Target.(*ast.IndexExpr); isIndex {
+		in.Site = SiteIndexed
+		in.Base = c.valueOf(idx.Object).Type
+		in.Key = c.valueOf(idx.Index)
+		// The indexed binary types against the element
+		// value, not the index-read result (which may be
+		// the element type only on a good key).
+		if _, _, elem, ok := c.reg.Decompose(in.Base); ok {
+			in.Target = RuntimeValue(elem)
+			in.TargetType = elem
+		}
+	}
+	c.renderCompoundVerdict(st, op, in, c.reg.TypeCompound(in))
+	// Indexed temp capture mirrors the syntactic shape rule
 	// (lower allocates $modify slots per operand by the same
 	// shapes): an operand needs a temp unless it is a literal
 	// or ident-literal that can be re-read cheaply.
 	if idx, isIndex := st.Target.(*ast.IndexExpr); isIndex {
-		// IndexedCompoundOK decomposes the base collection;
-		// tv.Type is the index-read element type, not the base.
-		if !c.reg.IndexedCompoundOK(c.valueOf(idx.Object).Type, c.valueOf(idx.Index), vv, op) && targetT.Valid() && !c.indexKeyMismatch(idx) {
-			// Stock folds indexed compound failures into
-			// the assignment check, except string elements
-			// under non-+ operators (operator error).
-			if c.reg.IndexedStringElementRejectsOp(targetT, op) {
-				c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: arithmetic ('%s' on %s and %s)", binaryOpText(op), c.typeName(targetT), c.typeNameOf(vv))
-			} else {
-				c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeNameOf(vv), c.typeName(targetT))
-			}
-		}
 		if needsTempShape(idx.Object) || needsTempShape(idx.Index) {
 			if r, ok := c.res.ByNode[st]; ok {
 				r.TempCapture = true
 				c.record(st, r)
 			}
 		}
+	}
+}
+
+// renderCompoundVerdict turns a TypeCompound verdict into
+// the single diagnostic for this statement (anchor: the
+// statement span). FailKeyNotFit renders nothing: the index
+// check already diagnosed the bracket.
+func (c *checker) renderCompoundVerdict(st *ast.AssignStmt, op ast.BinaryOp, in CompoundInput, v CompoundVerdict) {
+	if v.OK || v.Fail == FailKeyNotFit {
 		return
 	}
-	// Vector targets reject arithmetic compound updates in
-	// stock (NonNumericForArithmetic) even where the vector
-	// ABI would type the binary expression.
-	if binaryOpFamily[op] == famArith {
-		if carrier, ok := c.reg.ScalarCarrier(targetT); ok && slices.Contains(vectorCarriers, carrier) {
-			c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: arithmetic ('%s' on %s and %s)", binaryOpText(op), c.typeNameOf(tv), c.typeNameOf(vv))
-			return
-		}
-	}
-	res, ok := c.reg.BinaryResultMode(op, tv, vv, true)
-	if !ok {
-		cat := binaryInvalidCategory(op, classifyOpnd(c.reg, tv), classifyOpnd(c.reg, vv))
-		switch {
-		case cat == "bitwise":
-			// Stock folds bitwise/shift compound failures
-			// into the assignment check (result type int
-			// vs the target type).
-			c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result int, target %s", c.typeName(targetT))
-		case c.reg.CompoundEnumAcceptable(op, vv, targetT):
-			// Int-carrier enum values flow into int (or
-			// same-enum) targets under arithmetic compound
-			// assignment in stock.
-			return
-		case c.reg.CompoundModOnBigFloatTarget(op, targetT):
-			// % on a BigFloat target folds into the
-			// assignment check in stock compound mode
-			// (expression mode stays NonNumeric).
-			c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result int, target %s", c.typeName(targetT))
-		case targetT.Valid() && CompoundTargetScalarOrEnum(targetT) && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
-			!c.reg.CompatibleValue(targetT, vv, AssignCompat(false)):
-			// The value itself does not fit the target:
-			// stock reports the assignment, not the operator.
-			c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeNameOf(vv), c.typeName(targetT))
-		default:
-			c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", cat, binaryOpText(op), c.typeNameOf(tv), c.typeNameOf(vv))
-		}
+	// An invalid indexed element type was already diagnosed
+	// at the index read; do not cascade.
+	if in.Site == SiteIndexed && !in.TargetType.Valid() {
 		return
 	}
-	if targetT.Valid() && !c.reg.CompatibleValue(targetT, RuntimeValue(res), AssignCompat(false)) {
-		c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeName(res), c.typeName(targetT))
+	targetT := in.TargetType
+	vv := in.Value
+	switch v.Fail {
+	case FailExternalTarget:
+		c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
+	case FailValueNotFit:
+		c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeNameOf(vv), c.typeName(targetT))
+	case FailResultNotFit:
+		c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeName(v.Result), c.typeName(targetT))
+	case FailOperatorInvalid:
+		c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", v.Category, binaryOpText(op), c.typeNameOf(in.Target), c.typeNameOf(vv))
 	}
 }
 

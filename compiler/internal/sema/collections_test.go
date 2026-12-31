@@ -197,28 +197,36 @@ func TestIndexedCompoundAndCapture(t *testing.T) {
 	i, i64, s := sc(dialect.BuiltinInt), sc(dialect.BuiltinInt64), sc(dialect.BuiltinString)
 
 	// Compound mode allows int64 arithmetic on indexed updates.
-	if !reg.IndexedCompoundOK(listTypeOf(i64), rv(i), rv(i), ast.OpAdd) {
+	indexedOK := func(base TypeHandle, key, value CastValue, op ast.BinaryOp) bool {
+		_, _, elem, ok := reg.Decompose(base)
+		if !ok {
+			return false
+		}
+		v := reg.TypeCompound(CompoundInput{Op: op, Site: SiteIndexed, Target: RuntimeValue(elem), TargetType: elem, Value: value, Base: base, Key: key})
+		return v.OK
+	}
+	if !indexedOK(listTypeOf(i64), rv(i), rv(i), ast.OpAdd) {
 		t.Errorf("List<int64> += int must accept in compound mode")
 	}
-	if !reg.IndexedCompoundOK(listTypeOf(i64), rv(i), rv(i), ast.OpMod) {
+	if !indexedOK(listTypeOf(i64), rv(i), rv(i), ast.OpMod) {
 		// % is arithmetic: compound allows it for int64/int.
 		t.Errorf("compound %% must accept int64/int")
 	}
-	if reg.IndexedCompoundOK(listTypeOf(i), rv(i), rv(s), ast.OpAdd) {
+	if indexedOK(listTypeOf(i), rv(i), rv(s), ast.OpAdd) {
 		t.Errorf("List<int> += string must reject (concat result not assignable)")
 	}
-	if reg.IndexedCompoundOK(listTypeOf(i), rv(s), rv(i), ast.OpAdd) {
+	if indexedOK(listTypeOf(i), rv(s), rv(i), ast.OpAdd) {
 		t.Errorf("bad key type must reject compound update")
 	}
-	if reg.IndexedCompoundOK(listTypeOf(i), rv(i), rv(s), ast.OpSub) {
+	if indexedOK(listTypeOf(i), rv(i), rv(s), ast.OpSub) {
 		t.Errorf("string operand must reject compound sub")
 	}
 	// Nil value in a string-element compound concat (stock
 	// probe 2026-12-30: List<string>[0] += nil compiles).
-	if !reg.IndexedCompoundOK(listTypeOf(s), rv(i), NilCastValue(), ast.OpAdd) {
+	if !indexedOK(listTypeOf(s), rv(i), NilCastValue(), ast.OpAdd) {
 		t.Errorf("List<string> += nil must accept (stock concat)")
 	}
-	if reg.IndexedCompoundOK(listTypeOf(i), rv(i), NilCastValue(), ast.OpAdd) {
+	if indexedOK(listTypeOf(i), rv(i), NilCastValue(), ast.OpAdd) {
 		t.Errorf("List<int> += nil must reject")
 	}
 
@@ -329,8 +337,8 @@ static graph I {
 }
 
 // TestCheckerIndexedCompoundAtCheckerSite pins the checker
-// wiring: IndexedCompoundOK takes the base collection type,
-// not the index-read element type.
+// wiring: the indexed compound verdict types against the
+// decomposed element type, not the index-read result.
 func TestCheckerIndexedCompoundAtCheckerSite(t *testing.T) {
 	src := `
 static graph G {

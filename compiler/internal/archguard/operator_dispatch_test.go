@@ -22,7 +22,8 @@ import (
 // forces the table to stay honest as code moves.
 var operatorDispatchAllowlist = map[string]map[string]string{
 	// The operator matrices themselves.
-	"sema/operator_matrix.go": {"*": "operator typing matrix (ordered binary/unary rows, op-family + promotion tables, compound want gate) lives here by design"},
+	"sema/operator_matrix.go": {"*": "operator typing matrix (ordered binary/unary rows, op-family + promotion tables) lives here by design"},
+	"sema/compound.go":        {"*": "compound assignment ordered rows (TypeCompound verdicts) live here by design"},
 	"emit/operators.go":       {"*": "operator wire matrix (opcode table, assign-base/token/vector-token/unary-shape tables, setter modes) lives here by design"},
 	// Vector ABI name tables are data keyed by ast.BinaryOp;
 	// vector binary typing rows live in sema/operator_matrix.go.
