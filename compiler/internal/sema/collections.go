@@ -76,17 +76,42 @@ func (r *Registry) Decompose(h TypeHandle) (FamilyKind, TypeHandle, TypeHandle, 
 	return FamilyNone, TypeHandle{}, TypeHandle{}, false
 }
 
-// IndexReadType types a collection index read: the base must
-// decompose and the key must be assignable to the key type.
-func (r *Registry) IndexReadType(base TypeHandle, key CastValue) (TypeHandle, bool) {
+// IndexFail classifies an index-read verdict.
+type IndexFail int
+
+const (
+	IndexOK IndexFail = iota
+	IndexNotCollection
+	IndexKeyInvalid // key has no usable type (and is not nil)
+	IndexKeyNotFit  // key type does not fit the key type
+)
+
+// IndexVerdict is the structured answer for an index read:
+// the element type flows whenever the base decomposes, even
+// when the key does not fit, so downstream checks can
+// continue without cascading.
+type IndexVerdict struct {
+	Elem    TypeHandle
+	KeyType TypeHandle
+	Fail    IndexFail
+}
+
+// IndexVerdictOf types a collection index read: the base
+// must decompose and the key must be assignable to the key
+// type. Single derivation point shared by the index check
+// and the assignment cascade guard.
+func (r *Registry) IndexVerdictOf(base TypeHandle, key CastValue) IndexVerdict {
 	_, keyType, elem, ok := r.Decompose(base)
-	if !ok || (!key.Type.Valid() && key.Form.Kind != FormNil) {
-		return TypeHandle{}, false
+	if !ok {
+		return IndexVerdict{Fail: IndexNotCollection}
+	}
+	if !key.Type.Valid() && key.Form.Kind != FormNil {
+		return IndexVerdict{Elem: elem, KeyType: keyType, Fail: IndexKeyInvalid}
 	}
 	if !r.CompatibleValue(keyType, key, AssignCompat(false)) {
-		return TypeHandle{}, false
+		return IndexVerdict{Elem: elem, KeyType: keyType, Fail: IndexKeyNotFit}
 	}
-	return elem, true
+	return IndexVerdict{Elem: elem, KeyType: keyType, Fail: IndexOK}
 }
 
 // indexWriteOK reports whether writing value at key is legal:

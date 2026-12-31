@@ -55,23 +55,26 @@ func TestIndexReadWrite(t *testing.T) {
 	i, s, f := sc(dialect.BuiltinInt), sc(dialect.BuiltinString), sc(dialect.BuiltinFloat)
 	obj := sc(dialect.BuiltinObject)
 
-	elem, ok := reg.IndexReadType(listTypeOf(i), rv(i))
-	if !ok || !SameType(elem, i) {
-		t.Errorf("List<int>[int] = %+v/%v, want int", elem, ok)
+	read := func(base TypeHandle, key CastValue) IndexVerdict {
+		return reg.IndexVerdictOf(base, key)
 	}
-	if _, ok := reg.IndexReadType(listTypeOf(i), rv(s)); ok {
-		t.Errorf("List<int>[string] must reject")
+	v := read(listTypeOf(i), rv(i))
+	if v.Fail != IndexOK || !SameType(v.Elem, i) {
+		t.Errorf("List<int>[int] = %+v, want int elem OK", v)
 	}
-	elem, ok = reg.IndexReadType(MapType(s, byName("Mood")), rv(s))
-	if !ok || !SameType(elem, byName("Mood")) {
-		t.Errorf("Map<string,Mood>[string] = %+v/%v", elem, ok)
+	if got := read(listTypeOf(i), rv(s)); got.Fail != IndexKeyNotFit {
+		t.Errorf("List<int>[string] = %+v, want key-not-fit", got)
+	}
+	v = read(MapType(s, byName("Mood")), rv(s))
+	if v.Fail != IndexOK || !SameType(v.Elem, byName("Mood")) {
+		t.Errorf("Map<string,Mood>[string] = %+v", v)
 	}
 	// Int-backed enum key fits the int list index via Assignable.
-	if _, ok := reg.IndexReadType(listTypeOf(i), rv(byName("PlainRank"))); !ok {
-		t.Errorf("List<int>[PlainRank] must accept via enum carrier")
+	if got := read(listTypeOf(i), rv(byName("PlainRank"))); got.Fail != IndexOK {
+		t.Errorf("List<int>[PlainRank] = %+v, want accept via enum carrier", got)
 	}
-	if _, ok := reg.IndexReadType(byName("Pair"), rv(i)); ok {
-		t.Errorf("tuple index is not a collection read")
+	if got := read(byName("Pair"), rv(i)); got.Fail != IndexNotCollection {
+		t.Errorf("tuple index = %+v, want not-a-collection", got)
 	}
 
 	if !reg.indexWriteOK(listTypeOf(i), rv(i), rv(i)) {
@@ -93,11 +96,11 @@ func TestIndexReadWrite(t *testing.T) {
 	}
 	// Nil keys bind per key assignability (stock probe
 	// 2026-12-30): string keys accept nil, int keys reject.
-	if _, ok := reg.IndexReadType(MapType(s, i), NilCastValue()); !ok {
-		t.Errorf("Map<string,int>[nil] read must accept")
+	if got := reg.IndexVerdictOf(MapType(s, i), NilCastValue()); got.Fail != IndexOK {
+		t.Errorf("Map<string,int>[nil] read = %+v, want accept", got)
 	}
-	if _, ok := reg.IndexReadType(MapType(i, s), NilCastValue()); ok {
-		t.Errorf("Map<int,string>[nil] read must reject")
+	if got := reg.IndexVerdictOf(MapType(i, s), NilCastValue()); got.Fail != IndexKeyNotFit {
+		t.Errorf("Map<int,string>[nil] read = %+v, want key-not-fit", got)
 	}
 	if !reg.indexWriteOK(MapType(s, i), NilCastValue(), rv(i)) {
 		t.Errorf("Map<string,int>[nil]=int must accept")

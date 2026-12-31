@@ -180,38 +180,51 @@ func (r *Registry) castable(target TypeHandle, value CastValue) bool {
 	return r.Cast(target, value).OK
 }
 
-// castRejectCategory names why a cast was rejected when the
-// reason is presentationally distinct in stock (stock maps
-// each to its own error code): an enum item cast across
-// basic types, a literal cast to object, or any non-object
-// source cast to a tuple. Empty means the generic reject
-// path (no rule accepted) applies. Category only — the
-// verdict is unchanged.
-func castRejectCategory(r *Registry, target TypeHandle, value CastValue) string {
+// CastReject classifies why a cast was rejected when the
+// reason is presentationally distinct in stock (each maps
+// to its own error code): an enum item cast across basic
+// types, a literal cast to object, or any non-object source
+// cast to a tuple. CastRejectGeneric means no rule accepted
+// and no distinct stock code exists. Classification only —
+// the verdict is unchanged.
+type CastReject int
+
+const (
+	CastRejectGeneric CastReject = iota
+	CastRejectComponent
+	CastRejectTupleSource
+	CastRejectEnumDiff
+	CastRejectLiteralObject
+	CastRejectLiteralList
+)
+
+// castRejectKind returns the typed rejection class for a
+// cast no rule accepted.
+func castRejectKind(r *Registry, target TypeHandle, value CastValue) CastReject {
 	tf := r.FactsOf(target)
 	// Component targets reject every source with stock's
 	// dedicated code, including enum items and literals.
 	if tf.NamedOK && tf.Named.Kind == KindComponent {
-		return "component"
+		return CastRejectComponent
 	}
 	if tf.NamedOK && tf.Named.Kind == KindTuple {
-		return "tuple-source"
+		return CastRejectTupleSource
 	}
 	if value.Form.Kind == FormEnumValue {
 		enumCarrier, eok := enumItemCarrier(r, value)
 		if eok && tf.CarrierOK && enumCarrier != tf.Carrier {
-			return "enum-diff"
+			return CastRejectEnumDiff
 		}
 	}
 	if value.Form.Kind == FormLiteral || value.Form.Kind == FormNil {
 		if tf.CarrierOK && tf.Carrier == dialect.BuiltinObject {
-			return "literal-object"
+			return CastRejectLiteralObject
 		}
 		if target.Class == TypeList {
-			return "literal-list"
+			return CastRejectLiteralList
 		}
 	}
-	return ""
+	return CastRejectGeneric
 }
 
 // enumItemCarrier resolves an enum item's carrier the way

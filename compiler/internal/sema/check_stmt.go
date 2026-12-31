@@ -417,15 +417,7 @@ func (c *checker) indexKeyMismatch(idx *ast.IndexExpr) bool {
 	if idx == nil {
 		return false
 	}
-	_, keyType, _, ok := c.reg.Decompose(c.valueOf(idx.Object).Type)
-	if !ok {
-		return false
-	}
-	kv := c.valueOf(idx.Index)
-	if !kv.Type.Valid() && kv.Form.Kind != FormNil {
-		return false
-	}
-	return !c.reg.CompatibleValue(keyType, kv, AssignCompat(false))
+	return c.reg.IndexVerdictOf(c.valueOf(idx.Object).Type, c.valueOf(idx.Index)).Fail == IndexKeyNotFit
 }
 
 // assignableTargetShape reports whether an assignment

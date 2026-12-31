@@ -150,35 +150,35 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 			val := c.valueOf(v.Value)
 			cr := c.reg.Cast(target, val)
 			if !cr.OK {
-				cat := castRejectCategory(c.reg, target, val)
+				reject := castRejectKind(c.reg, target, val)
 				// Stock anchors component/tuple cast
 				// failures at the target type token, except
 				// literal sources which anchor at the literal.
 				span := v.Span()
-				if (cat == "component" || cat == "tuple-source") && val.Form.Kind != FormLiteral && v.Type.Span().StartLine > 0 {
+				if (reject == CastRejectComponent || reject == CastRejectTupleSource) && val.Form.Kind != FormLiteral && v.Type.Span().StartLine > 0 {
 					span = v.Type.Span()
 				}
-				switch cat {
-				case "component":
+				switch reject {
+				case CastRejectComponent:
 					name := ""
 					if id, isNamed := namedTarget(target); isNamed {
 						name = id.Name
 					}
 					c.diagk(RuleSemaOperandInvalid, DiagKindCastComponent, span, "The component type cannot be used as the target type. It is recommended to use entity<%s> instead.", name)
-				case "literal-object":
+				case CastRejectLiteralObject:
 					name := "object"
 					if id, isNamed := namedTarget(target); isNamed {
 						name = id.Name
 					}
 					c.diagk(RuleSemaOperandInvalid, DiagKindCastNotSupport, v.Span(), "Features not yet supported by the compiler:%s", name)
-				case "literal-list":
+				case CastRejectLiteralList:
 					c.diagk(RuleSemaOperandInvalid, DiagKindCastNotSupport, v.Span(), "Features not yet supported by the compiler:List")
-				case "tuple-source":
+				case CastRejectTupleSource:
 					c.diagk(RuleSemaOperandInvalid, DiagKindCastTupleSource, span, "Tuple cast source type invalid, target tuple %s only accepts object or List<object>, actual %s", c.reg.typeIdentity(target), c.reg.typeIdentity(val.Type))
-				case "":
-					c.diagk(RuleSemaOperandInvalid, DiagKindCastGeneric, v.Span(), "cast rejected: cannot cast %s to %s", c.typeNameOf(val), c.typeName(target))
+				case CastRejectEnumDiff:
+					c.diagk(RuleSemaOperandInvalid, DiagKindCastEnumDiff, v.Span(), "cast rejected: enum-diff")
 				default:
-					c.diagk(RuleSemaOperandInvalid, DiagKindCastEnumDiff, v.Span(), "cast rejected: %s", cat)
+					c.diagk(RuleSemaOperandInvalid, DiagKindCastGeneric, v.Span(), "cast rejected: cannot cast %s to %s", c.typeNameOf(val), c.typeName(target))
 				}
 			}
 			if val.Form.Kind == FormLiteral || val.Form.Kind == FormNil {
@@ -209,32 +209,29 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 	case *ast.IndexExpr:
 		objT := c.checkExpr(v.Object)
 		c.checkExpr(v.Index)
-		res, ok := c.reg.IndexReadType(objT, c.valueOf(v.Index))
-		if !ok {
+		verdict := c.reg.IndexVerdictOf(objT, c.valueOf(v.Index))
+		switch verdict.Fail {
+		case IndexOK:
+			c.recordType(v, verdict.Elem)
+			return verdict.Elem
+		case IndexKeyNotFit:
 			// Stock folds a wrong key type into the
 			// assignment check at the bracket, in every
 			// context (read, var-init, plain and compound
 			// assignment); the element type still flows so
 			// downstream checks do not cascade.
-			if _, keyType, elem, decompOK := c.reg.Decompose(objT); decompOK {
-				kv := c.valueOf(v.Index)
-				if (kv.Type.Valid() || kv.Form.Kind == FormNil) &&
-					!c.reg.CompatibleValue(keyType, kv, AssignCompat(false)) {
-					span := v.BracketSpan
-					if span.StartLine == 0 {
-						span = v.Span()
-					}
-					c.diagk(RuleSemaAssignMismatch, DiagKindIndexKey, span, "index key does not fit expected type %s: actual %s", c.typeName(keyType), c.typeNameOf(kv))
-					c.recordType(v, elem)
-					return elem
-				}
+			span := v.BracketSpan
+			if span.StartLine == 0 {
+				span = v.Span()
 			}
+			c.diagk(RuleSemaAssignMismatch, DiagKindIndexKey, span, "index key does not fit expected type %s: actual %s", c.typeName(verdict.KeyType), c.typeNameOf(c.valueOf(v.Index)))
+			c.recordType(v, verdict.Elem)
+			return verdict.Elem
+		default:
 			c.diagk(RuleSemaOperandInvalid, DiagKindIndexInvalid, v.Span(), "index read invalid: cannot index %s with %s", c.typeName(objT), c.typeNameOf(c.valueOf(v.Index)))
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
 		}
-		c.recordType(v, res)
-		return res
 	case *ast.GenericPostfixExpr:
 		return c.checkGenericPostfix(v)
 	case *ast.CallExpr:
