@@ -1159,3 +1159,37 @@ GFile, inventory từng file, gameview) theo mục 13.4 — không bật theo c�
   4830487 bằng selection hiện tại ra thư mục tạm (diagnose đã MATCH
   108/108), chạy verify invariants và inventory diff với bản đang deploy;
   nếu lệch thì dừng mọi wiring cho tới khi rõ nguyên nhân.
+
+## 17. E2 equivalence harness — kết quả lượt đầu trên DigAPet (2026-12-31)
+
+Harness là `scripts/recon/inventory-snapshot.mjs`: chụp inventory đã sắp xếp
+(sha256 + size từng file) của `Cache/packages`, `Cache/Atlas`, `Cache/Gif`,
+`Cache/*.info` và bundle Debug. Trên DigAPet: đổi tên `Cache` thành
+`Cache.bak-e2` (437 MB, còn nguyên tại chỗ), mở lạnh rebuild toàn bộ, Run
+lạnh #1, Run ấm #2 cùng một cửa sổ:
+
+- Mở lạnh: `LoadProject` 171,1 s (`ve()` 130,1 s). Run#1: `tx:build` 207,0 s
+  (`visit` 151,2 s với PVR 491 + ETC2 482 spawn, `atlas` 41,5 s). Run#2 ấm:
+  `tx:build` chỉ 17,2 s bên trong span transaction `build` đo được 324,9 s —
+  transaction mở từ lần start đầu (~09:30:37Z) nhưng `_OnBuild` thực chất
+  chạy 09:35:47–09:36:02Z; khoảng trống trùng thời điểm cửa sổ mất focus.
+- Trước cold vs sau cold#1: cùng 448 file và dung lượng gần như y hệt
+  (Atlas −65 byte, packages −2 byte trên tổng 165 MB), nhưng chỉ 97 file
+  giữ nguyên hash: 274 file `.info` đổi hash cùng size, 3 file đổi size
+  (gồm bundle), và 70 file thuộc 7 thư mục atlas mang id mới hoàn toàn —
+  tức id atlas được cấp lại ngẫu nhiên khi rebuild lạnh, còn nội dung các
+  `.pck` trong packages và toàn bộ `Cache/Gif` giữ nguyên hash.
+- Cold#1 vs warm#2 (mức sàn nhiễu từng lần build): 434/448 file giống hệt;
+  lệch chỉ gồm bundle, 9 file `Cache/Atlas/*.info` đổi hash cùng size và 2
+  file package xuất hiện thêm ở lượt ấm. Đây là định nghĩa equivalence
+  dùng được cho E3: so inventory theo từng file, loại `.info` và bundle
+  khỏi tiêu chí pass, chuẩn hoá thư mục atlas theo tập hash nội dung thay
+  vì tên thư mục.
+- Giả thuyết unfocus-throttle: khoảng trống 310 s của transaction ở warm#2
+  và các agg gap bất thường trước đây khớp với cơ chế Chromium throttle
+  timer/rAF của cửa sổ không focus; spec trial `no-throttle` (thêm
+  `backgroundThrottling:!1` vào webPreferences trong `background.js`,
+  anchor còn khớp trên 4830487, chưa được chọn) là ứng viên trực tiếp cho
+  hiện tượng "alt-tab ra là run/compile đứng, quay lại thì autosave dồn
+  một loạt" — cần một lượt A/B có chủ đích (chạy build rồi alt-tab ra 60 s)
+  trước khi wire. `[obs]`
