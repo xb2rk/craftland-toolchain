@@ -260,6 +260,17 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 		}
 		val := c.checkExprFull(v.Value)
 		res := Resolved{Type: target, HasType: target.Valid()}
+		if !val.Type.Valid() && val.Form.Kind != FormNil {
+			// The cast operand already failed at its own
+			// site (unresolved name/member, failed
+			// operator): stock adds no cast diagnostic,
+			// and the cast result stays invalid so the
+			// enclosing decl-init Nil cascade fires.
+			c.record(v, Resolved{})
+			ret := val
+			ret.Type = TypeHandle{}
+			return valBinding(ret)
+		}
 		if ok {
 			cr := c.reg.cast(target, val)
 			if !cr.OK {
@@ -478,7 +489,7 @@ func (c *checker) resolveIdentBinding(v *ast.IdentExpr, expected *TypeHandle) bi
 		c.record(v, Resolved{Type: h, HasType: true})
 		return binding{Type: h, Value: RuntimeValue(h)}
 	}
-	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.Span(), "unresolved name %s", name)
+	c.diagUnresolvedName(name, v.Span())
 	c.record(v, Resolved{})
 	return binding{Fail: bindUnresolved, Value: RuntimeValue(TypeHandle{})}
 }

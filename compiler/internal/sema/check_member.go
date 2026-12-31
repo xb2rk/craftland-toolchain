@@ -3,6 +3,7 @@ package sema
 import (
 	"path/filepath"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
 )
@@ -186,7 +187,13 @@ func (c *checker) resolveMemberValue(v *ast.MemberExpr, expected *TypeHandle) bi
 		return b
 	}
 
-	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "unresolved member %s", v.Name)
+	// Same per-function unresolved gate as bare names: a
+	// failed head already consumed the function's one
+	// unresolved diagnostic (stock probes 2026-12-31 u2).
+	if !c.unresolvedSeen {
+		c.unresolvedSeen = true
+		c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "unresolved member %s", v.Name)
+	}
 	c.record(v, Resolved{})
 	return binding{Fail: bindUnresolved, Value: RuntimeValue(TypeHandle{})}
 }
@@ -288,6 +295,39 @@ func (c *checker) memberFuncValue(owner SymbolID, name string, expected *TypeHan
 	return FuncType(sig.Async, sig.Params, sig.Result, sig.HasResult), cands[idx].Slot, true
 }
 
+// enumMissKey scopes the per-(file, function, enum)
+// member-miss cap.
+type enumMissKey struct {
+	mod  Module
+	enum SymbolID
+	fn   contract.Span
+}
+
+// diagEnumMemberMiss reports a missing enum member at
+// most once per (current file module, function, enum):
+// later misses of the same enum in the same function
+// stay silent, but each function reports its own first
+// miss (stock probes 2026-12-31 e1/e3/f1-f3). The
+// invalid-typed value still cascades downstream at
+// later uses.
+func (c *checker) diagEnumMemberMiss(enumID SymbolID, typeName, member string, span contract.Span) {
+	if enumID.Module.Path != "" || enumID.Name != "" {
+		if c.enumMissSeen == nil {
+			c.enumMissSeen = map[enumMissKey]bool{}
+		}
+		key := enumMissKey{mod: c.mod, enum: enumID, fn: c.fnSpan}
+		if c.enumMissSeen[key] {
+			return
+		}
+		c.enumMissSeen[key] = true
+	}
+	// An enum miss is also a function-abort unresolved
+	// failure: later decl-init cascades in this function
+	// stay silent (probes 2026-12-31 e1/e3).
+	c.unresolvedSeen = true
+	c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, span, "enum %s has no member %s", typeName, member)
+}
+
 // enumMemberBinding resolves Type.Member against an enum
 // type handle and records the RefEnumValue + element-enum
 // fact. qualified marks three-part (Alias.Enum.Member)
@@ -297,7 +337,8 @@ func (c *checker) memberFuncValue(owner SymbolID, name string, expected *TypeHan
 func (c *checker) enumMemberBinding(v *ast.MemberExpr, typeName string, enumType TypeHandle, qualified bool) binding {
 	item, ok := c.resolveEnumItem(typeName, v.Name, c.localShadowed(typeName))
 	if !ok {
-		c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.NameSpan, "enum %s has no member %s", typeName, v.Name)
+		enumID, _ := namedTarget(enumType)
+		c.diagEnumMemberMiss(enumID, typeName, v.Name, v.NameSpan)
 		c.record(v, Resolved{})
 		return binding{Fail: bindNoMember, Value: RuntimeValue(TypeHandle{})}
 	}

@@ -4373,6 +4373,21 @@
       "lib": "enum Wide {\n  Overflow = 2147483648\n}\n",
       "errors": 1,
       "span": "Assets/Lib.fcc:2:2"
+    },
+    {
+      "id": "unresolved-twice-same-func",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int {\n    var a int = Nope1\n    var b int = Nope2\n    return a + b\n  }\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:4:16"
+    },
+    {
+      "id": "enum-miss-twice-same-func",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int {\n    var a int = Lib.E.Nope as int\n    var b int = Lib.E.Nope as int\n    return a + b\n  }\n}\n",
+      "lib": "enum E {\n  A\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:5:22"
     }
   ]
 }

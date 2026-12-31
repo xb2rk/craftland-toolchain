@@ -176,7 +176,23 @@ func sortedShownDiagnostics(diags []contract.Diagnostic) []contract.Diagnostic {
 			cmp.Compare(a.Message, b.Message),
 		)
 	})
-	return shown
+	// Stock caps presented errors at 20 (probes
+	// 2026-12-31: 30-func/30-file broken inputs print
+	// exactly 20 Error_ records); warnings are uncapped.
+	// The internal bag stays complete (fail-closed logic
+	// is unaffected); this only bounds presentation.
+	errs := 0
+	capped := shown[:0]
+	for _, d := range shown {
+		if d.Severity == contract.SeverityError {
+			errs++
+			if errs > 20 {
+				continue
+			}
+		}
+		capped = append(capped, d)
+	}
+	return capped
 }
 
 // RenderStockDiagnostics renders diags in stock shape without

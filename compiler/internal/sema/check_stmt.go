@@ -422,6 +422,7 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	var initT TypeHandle
 	if decl.Init != nil {
 		var vv CastValue
+		unresolvedBefore := c.unresolvedSeen
 		if hasDeclared {
 			vv = c.checkExprExpectedFull(decl.Init, declared)
 		} else {
@@ -435,13 +436,17 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 			// 2026-12-31: unresolved name, failed call, failed
 			// operator — all report "actually Nil"), unless
 			// the declared type accepts Nil (object targets).
+			// The cascade is also gated by the per-function
+			// unresolved abort: an initializer checked after
+			// the function's first unresolved failure does
+			// not cascade again (probe u6).
 			fitValue := vv
 			if !vv.Type.Valid() && vv.Form.Kind != FormNil {
 				fitValue = NilCastValue()
 			}
 			// Bitwise-rooted failures already reported their
 			// fold diags; stock adds no Nil cascade for them.
-			if !vv.Form.BitwiseFailed && !c.reg.compatibleValue(declared, fitValue, AssignCompat(false)) {
+			if !vv.Form.BitwiseFailed && !unresolvedBefore && !c.reg.compatibleValue(declared, fitValue, AssignCompat(false)) {
 				span := decl.NameSpan
 				if span.StartLine == 0 {
 					span = decl.Init.Span()

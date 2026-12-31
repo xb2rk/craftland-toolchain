@@ -93,7 +93,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 					c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 					return RuntimeValue(TypeHandle{})
 				} else {
-					c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, id.Span(), "unresolved name %s", id.Name)
+					c.diagUnresolvedName(id.Name, id.Span())
 				}
 				c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 				return RuntimeValue(TypeHandle{})

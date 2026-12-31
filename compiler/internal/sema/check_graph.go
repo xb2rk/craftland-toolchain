@@ -171,6 +171,7 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 	}
 	c.graph = g
 	c.litErrSeen = false
+	c.unresolvedSeen = false
 	c.fields = map[string]fieldInfo{}
 	// Platform context is the enclosing graph's decorator
 	// platform: call/property points
@@ -339,6 +340,7 @@ func (c *checker) checkGraphMemberDuplicates(g *ast.GraphDecl) {
 
 func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
 	c.litErrSeen = false
+	c.unresolvedSeen = false
 	savedFnName, savedFnSpan := c.fnName, c.fnSpan
 	c.fnName, c.fnSpan = fn.Name, fn.Span()
 	defer func() { c.fnName, c.fnSpan = savedFnName, savedFnSpan }()

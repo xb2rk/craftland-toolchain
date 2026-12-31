@@ -62,6 +62,20 @@ type checker struct {
 	// spellings in the same body never report (probes
 	// I4P12/I4P18).
 	litErrSeen bool
+	// unresolvedSeen caps unresolved-name diagnostics at
+	// the first per function (reset with litErrSeen):
+	// stock's binder aborts the function at the first
+	// unresolved name, so later failures in the same body
+	// (including second decl-init Nil cascades) stay
+	// silent (probes 2026-12-31 u1/u6/u8; two funcs each
+	// report their own first failure, u4).
+	unresolvedSeen bool
+	// enumMissSeen caps enum member-miss diagnostics at
+	// the first per (file module, function, enum): stock
+	// resolves enum members through a per-function cache,
+	// so later missing members of the same enum in the
+	// same function stay silent (probes 2026-12-31).
+	enumMissSeen map[enumMissKey]bool
 	// graphs resolves cross-graph field types (declared, then
 	// memoized on-demand inference via inferGraphField).
 	graphs *GraphResolver
@@ -271,6 +285,18 @@ func (c *checker) diag(rule contract.RuleID, span contract.Span, format string, 
 // presentation layer maps (rule, kind) to stock codes.
 func (c *checker) diagk(rule contract.RuleID, kind contract.DiagKind, span contract.Span, format string, args ...any) {
 	c.bag.ErrorKind(rule, kind, contract.PhaseSema, span, format, args...)
+}
+
+// diagUnresolvedName reports an unresolved bare name at
+// most once per function (unresolvedSeen): stock's binder
+// aborts the function at the first unresolved name, so
+// later failures in the same body stay silent.
+func (c *checker) diagUnresolvedName(name string, span contract.Span) {
+	if c.unresolvedSeen {
+		return
+	}
+	c.unresolvedSeen = true
+	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, span, "unresolved name %s", name)
 }
 
 // diagUncompilable reports an uncompilable literal at
