@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Phase 11.3 regen matrix: snapshot EditorGenSymbol.json every time its
+  Regen-matrix probe: snapshot EditorGenSymbol.json every time its
   content changes. Polls every 250ms; when a new SHA-256 appears and the
   file is stable across two consecutive polls (not mid-write), copies it to
   %TEMP%\fc11-symsnaps\<yyyyMMdd-HHmmss>-<hash8>.json and appends one JSONL

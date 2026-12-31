@@ -16,27 +16,17 @@ const v1Cli = join(repoRoot, "asar", "v1", "dist", "src", "cli.js");
 const v2Cli = join(repoRoot, "asar", "v2", "dist", "src", "cli.js");
 const catalogDir = join(repoRoot, "asar", "v2", "catalog");
 // SHA256 of the v1-equivalent candidate on frozen old stock: v1 active set
-// minus ui-controls-no-expand-on-hover (retired 2026-12-25), with the
-// wait-instead-of-block ui-build-run-busy-guard (2026-12-25, see SPEC-AUDIT.md).
+// minus ui-controls-no-expand-on-hover (retired), with the
+// wait-instead-of-block ui-build-run-busy-guard (see SPEC-AUDIT.md).
 // Earlier pins: 7e5dd798… (pre-retirement), 853b95ab… (post-retirement).
-// Re-pinned 2026-12-30 for the publish-route V||f||B label fix (194451d):
-// the only selected-spec change since 1a1dc0a2…, so the candidate change is
-// exactly that intentional label-expression change.
-// Re-pinned again 2026-12-30 (Phase 11.4) for the editorgen-stable-ids
-// bail-out warn (v1 oracle spec updated in the same commit): the candidate
-// change is exactly the fcBail console.warn additions in that one spec.
-// Re-pinned again 2026-12-30 (Phase 11.6) for ui-save-compile-guard joining
-// the selection on both sides (v1 spec activated in active.json, v2 port
-// added): the candidate change is exactly that one save-listener guard.
-// Re-pinned again 2026-12-30 (Phase 12.1) for io-fab-cache-skip joining the
-// selection on both sides (v2 promotion + v1 mirror spec): the candidate
-// change is exactly that one fab-import gate.
-// Re-pinned again 2026-12-30 (Phase 12.1) for io-prepare-persist joining the
-// selection on both sides: the candidate change is exactly the ve() memo.
-// Re-pinned back 2026-12-31 (Phase 12.1): io-prepare-persist reverted from
-// the selection on both sides after intermittent mesh glitches cured only
-// by clearing Temp/ProjectCache (suspected stale prepared results persisted
-// in prepared-memo.json); pin returns to the fab-skip-era candidate.
+// Pin history (each change was exactly the named selected-spec
+// change): publish-route V||f||B label fix; editorgen-stable-ids
+// bail-out warn; ui-save-compile-guard joining the selection;
+// io-fab-cache-skip joining the selection.
+// Do NOT re-add io-prepare-persist: its persisted ve() memo
+// caused intermittent mesh glitches cured only by clearing
+// Temp/ProjectCache (suspected stale prepared results in
+// prepared-memo.json).
 const V1_OLD_CANDIDATE_SHA256 = "2e4d0a58fa0ced072d0e0db80af2eaa4cce6e43440df7cb7ba3db2e90feb3121";
 
 function sha256File(p: string): string {

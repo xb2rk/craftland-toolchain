@@ -9,8 +9,7 @@ import (
 )
 
 func TestGeneratorVersionFromContract(t *testing.T) {
-	// Version source is the repo VERSION file (the old
-	// compiler/contract/contract.go home was V1-era layout).
+	// Version source is the repo VERSION file.
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "VERSION"), []byte("9.9.9-test\n"), 0o644); err != nil {
 		t.Fatal(err)

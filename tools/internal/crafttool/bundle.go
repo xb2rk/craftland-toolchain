@@ -20,8 +20,7 @@ import (
 
 // generatorVersion reads the repo VERSION file (crafttool
 // stays stdlib-only and must not import the compiler module).
-// compiler/contract/contract.go was the V1-era location and no
-// longer exists; VERSION is the single version source.
+// VERSION is the single version source.
 func generatorVersion(root string) (string, error) {
 	data, err := os.ReadFile(filepath.Join(root, "VERSION"))
 	if err != nil {
@@ -77,7 +76,7 @@ func cmdBundle(root string, args []string, stdout, stderr io.Writer) int {
 	}
 	binaries := []bundleBinary{
 		// The slot binary is the unified fccompile (dev CLI +
-		// Studio slot wrapper in one binary, as in V1): the
+		// Studio slot wrapper in one binary): the
 		// fccompile_external entry carries the version stamp,
 		// the plain fccompile entry is the same build unstamped.
 		{"fccompile_external", "./compiler/cmd/fccompile", "-X craftland/compiler/internal/studiowrap.Version=" + version},

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Phase 12.0 join: one timeline from lifecycle probe JSONL,
-compile-dedupe log and wrapper telemetry.
+"""One timeline from lifecycle probe JSONL, compile-dedupe log
+and wrapper telemetry.
 
 Sources (all in %TEMP% unless noted):
   fc12-lifecycle.jsonl   (trial-lifecycle-timing spec)

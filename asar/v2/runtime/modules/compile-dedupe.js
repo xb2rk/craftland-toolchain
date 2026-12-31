@@ -28,7 +28,7 @@
 // background editor compile. Note the save-time editor compile itself is
 // suppressed at the source by the ui-autosave-no-compile catalog spec.
 //
-// Pairing contract (Phase 11.5, docs/PHASE11-PAIRING.md): every spawn
+// Pairing contract: every spawn
 // also carries FCC_TRACE_ID (caller/publish-route value when present,
 // otherwise minted here per logical call; never minted for `-c`,
 // mirroring publish-route) and FCC_EDITORGEN_DIGEST (SHA-256 of the

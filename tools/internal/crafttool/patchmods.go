@@ -15,8 +15,8 @@ import (
 	"strings"
 )
 
-// Patchmods sync (Phase 11.6): Go port of the v1 loader sync
-// (asar/v1/src/loader/sync.ts). The installer path must not depend
+// Patchmods sync: Go port of the loader sync. The installer
+// path must not depend
 // on a built asar/v1 dist, so crafttool — the single install-path
 // owner — now owns syncing the _patchmods runtime layout
 // (manifest.json + modules/*.js) with the same semantics: dry-run

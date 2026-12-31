@@ -277,12 +277,11 @@ function Invoke-AsarInstall([string]$RepoRoot, [string]$Studio, [bool]$Apply) {
 }
 
 function Invoke-PatchmodsSync([string]$RepoRoot, [string]$Studio) {
-  # Phase 11.6: the _patchmods runtime is a separate deployable from
+  # The _patchmods runtime is a separate deployable from
   # app.asar (loader snippets in the candidate load modules from
   # LocalData/Utilities/_patchmods at editor startup). Installing
-  # only app.asar silently left a stale runtime behind (found in
-  # the 11.5 audit: installed copy dated 2026-12-25). Sync ownership
-  # lives in crafttool (Go port of the v1 loader-sync semantics:
+  # only app.asar silently leaves a stale runtime behind. Sync
+  # ownership lives in crafttool (loader-sync semantics:
   # hash-verifying, never deletes, dry-run default); this installer
   # is the explicit consent gate, hence --allow-live. asar/v1 is no
   # longer required on the install path (its remaining role is the

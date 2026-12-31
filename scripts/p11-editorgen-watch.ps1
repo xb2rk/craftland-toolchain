@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Phase 11.2 observatory: watch a project's editorGen output directory and
+  Observatory probe: watch a project's editorGen output directory and
   log every content change (file, size, SHA-256 prefix, mtime) as JSONL to
   %TEMP%\fc11-editorgen-watch.jsonl. Polls every 250ms.
 

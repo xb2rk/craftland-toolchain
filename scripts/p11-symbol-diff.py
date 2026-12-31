@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 11.3: structurally diff two EditorGenSymbol.json snapshots and
+"""Structurally diff two EditorGenSymbol.json snapshots and
 classify every differing leaf, so identity decisions rest on WHAT churns,
 not whole-file hash inequality.
 

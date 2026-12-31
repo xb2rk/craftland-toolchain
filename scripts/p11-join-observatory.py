@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Phase 11.2 join: correlate dedupe log, trial timing JSONL, editorGen
-watch log and wrapper telemetry by timestamp windows.
+"""Correlate dedupe log, trial timing JSONL, editorGen watch log
+and wrapper telemetry by timestamp windows.
 
 Inputs (all in %TEMP% unless noted):
   fc-compile-dedupe.log        (asar-v2 compile-dedupe runtime)
