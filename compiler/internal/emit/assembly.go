@@ -68,18 +68,8 @@ func (b *builder) tupleAssemblyOn() bool {
 	return b.deps.TupleAssembly
 }
 
-// assemblyCtx is the per-header input of emit-assembly's
-// decl-kind handler table: each row's Try
-// matches ctx.h.Kind and appends into ctx.acc in header order.
-type assemblyCtx struct {
-	b   *builder
-	f   *ir.File
-	h   ir.HeaderDecl
-	acc *assemblyAccum
-}
-
 // assemblyAccum collects one file's assembly sections in
-// emit order; rows append, the dispatcher renders.
+// emit order; assemblyHeader appends, the dispatcher renders.
 type assemblyAccum struct {
 	typeMap  []*wire.Msg
 	cmpProps []*wire.Msg
@@ -88,112 +78,65 @@ type assemblyAccum struct {
 	events   []*wire.Msg
 }
 
-// assemblyHeaderRows is emit's decl-kind handler table,
-// keyed by ir.HeaderKind (via contract.KeyedTable). Rows
-// match disjoint kinds, so order is provenance, not priority.
-var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
-	{Key: ir.HeaderEnum, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-enum", Why: "enum decl emits enum data + declare-1 type entry", Source: "assembly switch HeaderEnum; emit/assembly.go"},
-		Try: func(ctx assemblyCtx) (bool, bool) {
-			if ctx.h.Kind != ir.HeaderEnum {
-				return false, false
-			}
-			if em, um := ctx.b.emitEnumAssembly(ctx.h); em != nil {
-				ctx.acc.enums = append(ctx.acc.enums, em)
-				ctx.acc.typeMap = append(ctx.acc.typeMap, um)
-			}
-			return true, true
-		}}},
-	{Key: ir.HeaderDefine, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-define", Why: "define decl emits declare-1 type entry over its domain", Source: "assembly switch HeaderDefine; emit/assembly.go"},
-		Try: func(ctx assemblyCtx) (bool, bool) {
-			if ctx.h.Kind != ir.HeaderDefine {
-				return false, false
-			}
-			if um := ctx.b.emitDefineAssembly(ctx.h); um != nil {
-				ctx.acc.typeMap = append(ctx.acc.typeMap, um)
-			}
-			return true, true
-		}}},
-	{Key: ir.HeaderAlias, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-alias", Why: "alias decl emits the recursive alias entry tree", Source: "assembly switch HeaderAlias; emit/aliases.go"},
-		Try: func(ctx assemblyCtx) (bool, bool) {
-			if ctx.h.Kind != ir.HeaderAlias {
-				return false, false
-			}
-			if pl, ok := ctx.h.Payload.(*ir.AliasHeaderPayload); ok {
-				ctx.acc.typeMap = append(ctx.acc.typeMap, ctx.b.emitAliasEntries(pl.Type, ctx.h, ctx.f.Path+"#"+ctx.h.Name)...)
-			}
-			return true, true
-		}}},
-	{Key: ir.HeaderTuple, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-tuple", Why: "tuple decl emits declare-64 entry + props + comp layout, gated on the tuple-assembly contract", Source: "assembly switch HeaderTuple; emit/assembly.go"},
-		Try: func(ctx assemblyCtx) (bool, bool) {
-			if ctx.h.Kind != ir.HeaderTuple {
-				return false, false
-			}
-			if ctx.b.assemblyTypes != nil {
-				pl := ctx.h.Payload.(*ir.TupleHeaderPayload)
-				um, props, comp := ctx.b.emitTupleAssembly(ctx.h, pl.Fields)
-				if um != nil {
-					ctx.acc.typeMap = append(ctx.acc.typeMap, um)
-					ctx.acc.cmpProps = append(ctx.acc.cmpProps, props...)
-					ctx.acc.compList = append(ctx.acc.compList, comp)
-				}
-			}
-			return true, true
-		}}},
-	{Key: ir.HeaderComponent, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-component", Why: "component decl emits declare-2 entry over builtin+bases + props + comp layout", Source: "assembly switch HeaderComponent; emit/assembly.go"},
-		Try: func(ctx assemblyCtx) (bool, bool) {
-			if ctx.h.Kind != ir.HeaderComponent {
-				return false, false
-			}
-			pl := ctx.h.Payload.(*ir.ComponentHeaderPayload)
-			um, props, comp := ctx.b.emitComponentAssembly(ctx.h, pl)
+// assemblyHeader appends one header's assembly sections
+// into acc by direct switch on its kind, in header order.
+// It reports whether the kind has an assembly case (the
+// none kinds below carry no assembly declaration in stock
+// blobs; anything else is unsupported by the caller).
+func (b *builder) assemblyHeader(f *ir.File, h ir.HeaderDecl, acc *assemblyAccum) bool {
+	switch h.Kind {
+	case ir.HeaderEnum:
+		if em, um := b.emitEnumAssembly(h); em != nil {
+			acc.enums = append(acc.enums, em)
+			acc.typeMap = append(acc.typeMap, um)
+		}
+	case ir.HeaderDefine:
+		if um := b.emitDefineAssembly(h); um != nil {
+			acc.typeMap = append(acc.typeMap, um)
+		}
+	case ir.HeaderAlias:
+		if pl, ok := h.Payload.(*ir.AliasHeaderPayload); ok {
+			acc.typeMap = append(acc.typeMap, b.emitAliasEntries(pl.Type, h, f.Path+"#"+h.Name)...)
+		}
+	case ir.HeaderTuple:
+		if b.assemblyTypes != nil {
+			pl := h.Payload.(*ir.TupleHeaderPayload)
+			um, props, comp := b.emitTupleAssembly(h, pl.Fields)
 			if um != nil {
-				ctx.acc.typeMap = append(ctx.acc.typeMap, um)
-				ctx.acc.cmpProps = append(ctx.acc.cmpProps, props...)
-				ctx.acc.compList = append(ctx.acc.compList, comp)
+				acc.typeMap = append(acc.typeMap, um)
+				acc.cmpProps = append(acc.cmpProps, props...)
+				acc.compList = append(acc.compList, comp)
 			}
-			return true, true
-		}}},
-	{Key: ir.HeaderEvent, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-event", Why: "event decl emits custom-event entry with typed+named args", Source: "assembly switch HeaderEvent; emit/assembly.go"},
-		Try: func(ctx assemblyCtx) (bool, bool) {
-			if ctx.h.Kind != ir.HeaderEvent {
-				return false, false
-			}
-			if ev := ctx.b.emitEventAssembly(ctx.h); ev != nil {
-				ctx.acc.events = append(ctx.acc.events, ev)
-			}
-			return true, true
-		}}},
-	{Key: ir.HeaderFuncPoint, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-funcpoint-none", Why: "funcpoint decls carry no assembly declaration in stock blobs", Source: "assembly switch has no case"},
-		Try: func(ctx assemblyCtx) (bool, bool) {
-			return ctx.h.Kind == ir.HeaderFuncPoint, ctx.h.Kind == ir.HeaderFuncPoint
-		}}},
-	{Key: ir.HeaderFunc, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-func-none", Why: "func header decls carry no assembly declaration in stock blobs", Source: "assembly switch has no case"},
-		Try: func(ctx assemblyCtx) (bool, bool) {
-			return ctx.h.Kind == ir.HeaderFunc, ctx.h.Kind == ir.HeaderFunc
-		}}},
-	{Key: ir.HeaderDeclareGraph, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-declaregraph-none", Why: "declare-graph decls carry no assembly declaration in stock blobs", Source: "assembly switch has no case"},
-		Try: func(ctx assemblyCtx) (bool, bool) {
-			return ctx.h.Kind == ir.HeaderDeclareGraph, ctx.h.Kind == ir.HeaderDeclareGraph
-		}}},
+		}
+	case ir.HeaderComponent:
+		pl := h.Payload.(*ir.ComponentHeaderPayload)
+		um, props, comp := b.emitComponentAssembly(h, pl)
+		if um != nil {
+			acc.typeMap = append(acc.typeMap, um)
+			acc.cmpProps = append(acc.cmpProps, props...)
+			acc.compList = append(acc.compList, comp)
+		}
+	case ir.HeaderEvent:
+		if ev := b.emitEventAssembly(h); ev != nil {
+			acc.events = append(acc.events, ev)
+		}
+	case ir.HeaderFuncPoint, ir.HeaderFunc, ir.HeaderDeclareGraph:
+		// No assembly declaration in stock blobs.
+	default:
+		return false
+	}
+	return true
 }
 
-// assemblyHeaderTable is the keyed form of assemblyHeaderRows.
-var assemblyHeaderTable = contract.NewKeyedTable(assemblyHeaderRows)
-
 // AssemblyHeaderKinds lists the ir.HeaderKind values
-// emit-assembly's handler table handles, in table order.
-// Archguard proves this equal to ir.AllHeaderKinds.
+// assemblyHeader handles, in switch order. Archguard proves
+// this equal to ir.AllHeaderKinds.
 func AssemblyHeaderKinds() []ir.HeaderKind {
-	return assemblyHeaderTable.Keys()
+	return []ir.HeaderKind{
+		ir.HeaderEnum, ir.HeaderDefine, ir.HeaderAlias,
+		ir.HeaderTuple, ir.HeaderComponent, ir.HeaderEvent,
+		ir.HeaderFuncPoint, ir.HeaderFunc, ir.HeaderDeclareGraph,
+	}
 }
 
 // assemblyHeaderOrder is stock's TypeMap emission order
@@ -255,7 +198,7 @@ func (b *builder) emitAssemblyFile(f *ir.File) *wire.Msg {
 		if h.Kind == ir.HeaderAlias {
 			appendGroup()
 		}
-		if _, _, handled := assemblyHeaderTable.Run(h.Kind, assemblyCtx{b: b, f: f, h: h, acc: acc}); !handled {
+		if !b.assemblyHeader(f, h, acc) {
 			b.unsupported(h.Span, "header kind %v assembly unsupported", h.Kind)
 		}
 		if h.Kind != ir.HeaderAlias {

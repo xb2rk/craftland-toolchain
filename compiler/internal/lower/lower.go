@@ -330,203 +330,118 @@ func (l *lowerer) eventListener(ev *ast.EventListenerDecl) ir.EventListener {
 	return out
 }
 
-// headerCtx is the per-declaration input of the header row
-// table: each Try type-asserts ctx.d to its own ast decl type
-// and, on a match, fills ctx.out (kind, name, allocated symbol
-// ID, sealed payload) exactly as the former switch did.
-type headerCtx struct {
-	l   *lowerer
-	d   ast.Decl
-	out *ir.HeaderDecl
+// fillHeader lowers one header decl into out (kind, name,
+// allocated symbol ID, sealed payload) by direct switch on
+// the concrete decl type. It reports whether the decl kind
+// is a header kind lower handles.
+func (l *lowerer) fillHeader(d ast.Decl, out *ir.HeaderDecl) bool {
+	switch h := d.(type) {
+	case *ast.TupleDecl:
+		l.markHeader(out, ir.HeaderTuple, h.Name.Type.Name, sema.KindTuple)
+		p := &ir.TupleHeaderPayload{}
+		for i := range h.Fields {
+			p.Fields = append(p.Fields, l.field(&h.Fields[i]))
+		}
+		out.Payload = p
+	case *ast.ComponentDecl:
+		l.markHeader(out, ir.HeaderComponent, h.Name.Type.Name, sema.KindComponent)
+		p := &ir.ComponentHeaderPayload{Modifier: h.Modifier}
+		for _, dec := range h.Decorators {
+			if dec.Kind == ast.DecoratorCombine {
+				for _, bt := range dec.Types {
+					p.Bases = append(p.Bases, l.convertBySpan(bt))
+				}
+			}
+		}
+		for i := range h.Fields {
+			p.Fields = append(p.Fields, l.field(&h.Fields[i]))
+		}
+		out.Payload = p
+	case *ast.EnumDecl:
+		l.markHeader(out, ir.HeaderEnum, h.Name.Type.Name, sema.KindEnum)
+		p := &ir.EnumHeaderPayload{}
+		if car, ok := l.reg.ScalarCarrier(sema.NamedType(out.Symbol)); ok {
+			p.ElemCarrier = car
+		}
+		for _, m := range h.Members {
+			em := ir.EnumMemberIR{Name: m.Name, Span: m.Span_}
+			if m.Value != nil {
+				saved := l.frame
+				l.frame = nil
+				em.Value = l.expr(m.Value)
+				l.frame = saved
+			}
+			p.Members = append(p.Members, em)
+		}
+		out.Payload = p
+	case *ast.DefineTypeDecl:
+		l.markHeader(out, ir.HeaderDefine, h.Name.Name, sema.KindType)
+		p := &ir.DefineHeaderPayload{}
+		if h.Domain != nil {
+			p.Domain = l.convertBySpanPtr(h.Domain)
+		}
+		out.Payload = p
+	case *ast.DefineFuncPointDecl:
+		l.markHeader(out, ir.HeaderFuncPoint, h.Name.Name, sema.KindFuncPoint)
+		rs := l.sigOf(h)
+		p := &ir.FuncPointHeaderPayload{Func: l.funcTypeRef(rs, h.Sig, h.Span_)}
+		out.Payload = p
+	case *ast.AliasDecl:
+		l.markHeader(out, ir.HeaderAlias, h.Name, sema.KindAlias)
+		out.Payload = &ir.AliasHeaderPayload{Type: l.convertAlias(h.Type, l.file.Path+"#"+h.Name)}
+	case *ast.FuncHeaderDecl:
+		l.markHeader(out, ir.HeaderFunc, h.Name, sema.KindFunc)
+		rs := l.sigOf(h)
+		fn := &ir.Func{Name: h.Name, NameSpan: h.NameSpan, Async: h.Async, Span: h.Span_}
+		fn.Params = l.paramsFromResolved(rs, h.Sig, true)
+		fn.Result = l.resultFromSig(rs, h.Sig, h.Span_)
+		out.Payload = &ir.FuncHeaderPayload{Func: fn}
+	case *ast.EventHeaderDecl:
+		l.markHeader(out, ir.HeaderEvent, h.Name, sema.KindEvent)
+		p := &ir.EventHeaderPayload{}
+		for _, prm := range h.Params {
+			p.Params = append(p.Params, ir.Param{
+				Name: prm.Name, NameSpan: prm.NameSpan,
+				Type: l.convertBySpan(prm.Type), Slot: -1, Span: prm.Span_,
+			})
+		}
+		out.Payload = p
+	case *ast.DeclareGraphDecl:
+		l.markHeader(out, ir.HeaderDeclareGraph, h.Name, sema.KindGraph)
+		g := &ir.Graph{Name: h.Name, Static: h.Static, Module: l.mod.Path, Span: h.Span_}
+		for _, m := range h.Body {
+			switch mm := m.(type) {
+			case *ast.DeclarePropDecl:
+				f := ir.Field{Name: mm.Name, NameSpan: mm.NameSpan, Span: mm.Span_}
+				t := l.convertBySpan(mm.Type)
+				f.Type = &t
+				g.Fields = append(g.Fields, f)
+			case *ast.DeclareFuncDecl:
+				rs := l.sigOf(mm)
+				fn := ir.Func{Name: mm.Name, NameSpan: mm.NameSpan, Async: mm.Async, Span: mm.Span_}
+				fn.Params = l.paramsFromResolved(rs, mm.Sig, true)
+				fn.Result = l.resultFromSig(rs, mm.Sig, mm.Span_)
+				g.Funcs = append(g.Funcs, fn)
+			default:
+				l.diag(RuleLowerUnsupported, m.Span(), "unsupported declare member %T", m)
+			}
+		}
+		out.Payload = &ir.DeclareGraphHeaderPayload{Graph: g}
+	default:
+		return false
+	}
+	return true
 }
 
-// headerRows is lower's decl-kind handler table, keyed by
-// dialect.HeaderKind.
-// Rows match disjoint ast types, so order is provenance, not
-// priority.
-var headerRows = []contract.KeyedRow[ir.HeaderKind, headerCtx, bool]{
-	{Key: ir.HeaderTuple, Row: contract.Row[headerCtx, bool]{
-		Rule: contract.Rule{ID: "lower-header-tuple", Why: "tuple decl lowers to HeaderTuple with field payload", Source: "GRAMMAR §4 decl *ast.TupleDecl"},
-		Try: func(ctx headerCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.TupleDecl)
-			if !ok {
-				return false, false
-			}
-			l := ctx.l
-			l.markHeader(ctx.out, ir.HeaderTuple, h.Name.Type.Name, sema.KindTuple)
-			p := &ir.TupleHeaderPayload{}
-			for i := range h.Fields {
-				p.Fields = append(p.Fields, l.field(&h.Fields[i]))
-			}
-			ctx.out.Payload = p
-			return true, true
-		}}},
-	{Key: ir.HeaderComponent, Row: contract.Row[headerCtx, bool]{
-		Rule: contract.Rule{ID: "lower-header-component", Why: "component decl lowers to HeaderComponent incl [combine] bases", Source: "GRAMMAR §4 decl *ast.ComponentDecl"},
-		Try: func(ctx headerCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.ComponentDecl)
-			if !ok {
-				return false, false
-			}
-			l := ctx.l
-			l.markHeader(ctx.out, ir.HeaderComponent, h.Name.Type.Name, sema.KindComponent)
-			p := &ir.ComponentHeaderPayload{Modifier: h.Modifier}
-			for _, dec := range h.Decorators {
-				if dec.Kind == ast.DecoratorCombine {
-					for _, bt := range dec.Types {
-						p.Bases = append(p.Bases, l.convertBySpan(bt))
-					}
-				}
-			}
-			for i := range h.Fields {
-				p.Fields = append(p.Fields, l.field(&h.Fields[i]))
-			}
-			ctx.out.Payload = p
-			return true, true
-		}}},
-	{Key: ir.HeaderEnum, Row: contract.Row[headerCtx, bool]{
-		Rule: contract.Rule{ID: "lower-header-enum", Why: "enum decl lowers to HeaderEnum with member values", Source: "GRAMMAR §4 decl *ast.EnumDecl"},
-		Try: func(ctx headerCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.EnumDecl)
-			if !ok {
-				return false, false
-			}
-			l := ctx.l
-			l.markHeader(ctx.out, ir.HeaderEnum, h.Name.Type.Name, sema.KindEnum)
-			p := &ir.EnumHeaderPayload{}
-			if car, ok := l.reg.ScalarCarrier(sema.NamedType(ctx.out.Symbol)); ok {
-				p.ElemCarrier = car
-			}
-			for _, m := range h.Members {
-				em := ir.EnumMemberIR{Name: m.Name, Span: m.Span_}
-				if m.Value != nil {
-					saved := l.frame
-					l.frame = nil
-					em.Value = l.expr(m.Value)
-					l.frame = saved
-				}
-				p.Members = append(p.Members, em)
-			}
-			ctx.out.Payload = p
-			return true, true
-		}}},
-	{Key: ir.HeaderDefine, Row: contract.Row[headerCtx, bool]{
-		Rule: contract.Rule{ID: "lower-header-define", Why: "define decl lowers to HeaderDefine with domain type", Source: "GRAMMAR §4 decl *ast.DefineTypeDecl"},
-		Try: func(ctx headerCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.DefineTypeDecl)
-			if !ok {
-				return false, false
-			}
-			l := ctx.l
-			l.markHeader(ctx.out, ir.HeaderDefine, h.Name.Name, sema.KindType)
-			p := &ir.DefineHeaderPayload{}
-			if h.Domain != nil {
-				p.Domain = l.convertBySpanPtr(h.Domain)
-			}
-			ctx.out.Payload = p
-			return true, true
-		}}},
-	{Key: ir.HeaderFuncPoint, Row: contract.Row[headerCtx, bool]{
-		Rule: contract.Rule{ID: "lower-header-funcpoint", Why: "funcpoint decl lowers to HeaderFuncPoint with resolved signature", Source: "GRAMMAR §4 decl *ast.DefineFuncPointDecl"},
-		Try: func(ctx headerCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.DefineFuncPointDecl)
-			if !ok {
-				return false, false
-			}
-			l := ctx.l
-			l.markHeader(ctx.out, ir.HeaderFuncPoint, h.Name.Name, sema.KindFuncPoint)
-			rs := l.sigOf(h)
-			p := &ir.FuncPointHeaderPayload{Func: l.funcTypeRef(rs, h.Sig, h.Span_)}
-			ctx.out.Payload = p
-			return true, true
-		}}},
-	{Key: ir.HeaderAlias, Row: contract.Row[headerCtx, bool]{
-		Rule: contract.Rule{ID: "lower-header-alias", Why: "alias decl lowers to HeaderAlias with converted alias type", Source: "GRAMMAR §4 decl *ast.AliasDecl"},
-		Try: func(ctx headerCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.AliasDecl)
-			if !ok {
-				return false, false
-			}
-			l := ctx.l
-			l.markHeader(ctx.out, ir.HeaderAlias, h.Name, sema.KindAlias)
-			ctx.out.Payload = &ir.AliasHeaderPayload{Type: l.convertAlias(h.Type, l.file.Path+"#"+h.Name)}
-			return true, true
-		}}},
-	{Key: ir.HeaderFunc, Row: contract.Row[headerCtx, bool]{
-		Rule: contract.Rule{ID: "lower-header-func", Why: "func header lowers to HeaderFunc signature (no body)", Source: "GRAMMAR §4 decl *ast.FuncHeaderDecl"},
-		Try: func(ctx headerCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.FuncHeaderDecl)
-			if !ok {
-				return false, false
-			}
-			l := ctx.l
-			l.markHeader(ctx.out, ir.HeaderFunc, h.Name, sema.KindFunc)
-			rs := l.sigOf(h)
-			fn := &ir.Func{Name: h.Name, NameSpan: h.NameSpan, Async: h.Async, Span: h.Span_}
-			fn.Params = l.paramsFromResolved(rs, h.Sig, true)
-			fn.Result = l.resultFromSig(rs, h.Sig, h.Span_)
-			ctx.out.Payload = &ir.FuncHeaderPayload{Func: fn}
-			return true, true
-		}}},
-	{Key: ir.HeaderEvent, Row: contract.Row[headerCtx, bool]{
-		Rule: contract.Rule{ID: "lower-header-event", Why: "event header lowers to HeaderEvent params", Source: "GRAMMAR §4 decl *ast.EventHeaderDecl"},
-		Try: func(ctx headerCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.EventHeaderDecl)
-			if !ok {
-				return false, false
-			}
-			l := ctx.l
-			l.markHeader(ctx.out, ir.HeaderEvent, h.Name, sema.KindEvent)
-			p := &ir.EventHeaderPayload{}
-			for _, prm := range h.Params {
-				p.Params = append(p.Params, ir.Param{
-					Name: prm.Name, NameSpan: prm.NameSpan,
-					Type: l.convertBySpan(prm.Type), Slot: -1, Span: prm.Span_,
-				})
-			}
-			ctx.out.Payload = p
-			return true, true
-		}}},
-	{Key: ir.HeaderDeclareGraph, Row: contract.Row[headerCtx, bool]{
-		Rule: contract.Rule{ID: "lower-header-declaregraph", Why: "declare graph lowers to HeaderDeclareGraph with prop/func members", Source: "GRAMMAR §4 decl *ast.DeclareGraphDecl"},
-		Try: func(ctx headerCtx) (bool, bool) {
-			h, ok := ctx.d.(*ast.DeclareGraphDecl)
-			if !ok {
-				return false, false
-			}
-			l := ctx.l
-			l.markHeader(ctx.out, ir.HeaderDeclareGraph, h.Name, sema.KindGraph)
-			g := &ir.Graph{Name: h.Name, Static: h.Static, Module: l.mod.Path, Span: h.Span_}
-			for _, m := range h.Body {
-				switch mm := m.(type) {
-				case *ast.DeclarePropDecl:
-					f := ir.Field{Name: mm.Name, NameSpan: mm.NameSpan, Span: mm.Span_}
-					t := l.convertBySpan(mm.Type)
-					f.Type = &t
-					g.Fields = append(g.Fields, f)
-				case *ast.DeclareFuncDecl:
-					rs := l.sigOf(mm)
-					fn := ir.Func{Name: mm.Name, NameSpan: mm.NameSpan, Async: mm.Async, Span: mm.Span_}
-					fn.Params = l.paramsFromResolved(rs, mm.Sig, true)
-					fn.Result = l.resultFromSig(rs, mm.Sig, mm.Span_)
-					g.Funcs = append(g.Funcs, fn)
-				default:
-					l.diag(RuleLowerUnsupported, m.Span(), "unsupported declare member %T", m)
-				}
-			}
-			ctx.out.Payload = &ir.DeclareGraphHeaderPayload{Graph: g}
-			return true, true
-		}}},
-}
-
-// headerTable is the keyed form of headerRows.
-var headerTable = contract.NewKeyedTable(headerRows)
-
-// HeaderKinds lists the ir.HeaderKind values lower's header
-// table handles, in table order. Archguard proves this equal
-// to ir.AllHeaderKinds.
+// HeaderKinds lists the ir.HeaderKind values fillHeader
+// handles, in switch order. Archguard proves this equal to
+// ir.AllHeaderKinds.
 func HeaderKinds() []ir.HeaderKind {
-	return headerTable.Keys()
+	return []ir.HeaderKind{
+		ir.HeaderTuple, ir.HeaderComponent, ir.HeaderEnum,
+		ir.HeaderDefine, ir.HeaderFuncPoint, ir.HeaderAlias,
+		ir.HeaderFunc, ir.HeaderEvent, ir.HeaderDeclareGraph,
+	}
 }
 
 func (l *lowerer) markHeader(out *ir.HeaderDecl, kind ir.HeaderKind, name string, symKind sema.Kind) {
@@ -566,12 +481,9 @@ func (l *lowerer) stampHeaderPropIDs(h *ir.HeaderDecl) {
 
 func (l *lowerer) header(d ast.Decl) (ir.HeaderDecl, bool) {
 	out := ir.HeaderDecl{Span: d.Span()}
-	ctx := headerCtx{l: l, d: d, out: &out}
-	if kind, ok := ast.DeclKindOf(d); ok {
-		if _, _, handled := headerTable.Run(kind, ctx); handled {
-			l.stampHeaderPropIDs(&out)
-			return out, true
-		}
+	if l.fillHeader(d, &out) {
+		l.stampHeaderPropIDs(&out)
+		return out, true
 	}
 	l.diag(RuleLowerUnsupported, d.Span(), "unsupported header decl %T", d)
 	return out, false

@@ -482,12 +482,9 @@ var fieldRatchet = map[string]int{
 	"emit.EmittedAssembly":      2,
 	"emit.EmittedGraph":         2,
 	"emit.Deps":                 7, // Generics pre-pass internalised +Debug (stock -d log-strip gate)
-	"emit.assemblyCtx":          4, // decl-kind handler ctx
 	"emit.assemblyAccum":        5, // per-file assembly sections
-	// (Deleted wrapper rows are replaced by keyed tables on
-	// contract.KeyedRow — do not resurrect per-kind wrappers.)
-	"lower.headerCtx":     3, // header handler ctx
-	"sema.headerCheckCtx": 2, // header-check ctx
+	// (Header dispatch is direct switches per stage; the
+	// former ctx structs and keyed tables are deleted.)
 	// carrier behavior: table keys/ctx at landing size; facts
 	// stay on dialect.Carrier (cap 17 unchanged).
 	"emit.encodeKey": 2,
