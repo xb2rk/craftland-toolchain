@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/frontend/ast"
 )
 
@@ -120,6 +121,27 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			msg = fmt.Sprintf("call to %s does not bind: ambiguous (%d candidates)", name, n)
 		case c.callModeRejected(cands, len(args), mode, ctx):
 			msg += fmt.Sprintf(": mode %s not accepted", mode)
+			// Stock splits mode failures by async shape
+			// (probes 2026-12-31): start/wait on a
+			// non-async callee is AsyncCallFuncWithNotAsync;
+			// an async callee reached without async
+			// context (plain/expression call from a sync
+			// caller, or builtin async start from sync)
+			// is FuncDefMissAsync naming the caller.
+			if mode == CallStart || mode == CallWait {
+				if anyAsyncCandidate(cands) {
+					kind = DiagKindFuncDefMissAsync
+					diagSpan = c.callerSpan(diagSpan)
+					msg = fmt.Sprintf("A function with an asynchronous process must be declared as async: %s", c.callerDisplay())
+				} else {
+					kind = DiagKindAsyncCallNotAsync
+					msg = "A non-async function cannot be declared with an async call."
+				}
+			} else if anyAsyncCandidate(cands) {
+				kind = DiagKindFuncDefMissAsync
+				diagSpan = c.callerSpan(diagSpan)
+				msg = fmt.Sprintf("A function with an asynchronous process must be declared as async: %s", c.callerDisplay())
+			}
 		case c.callArityMismatch(cands, callArgs, mode):
 			msg += ": arity"
 			kind = DiagKindCallArity
@@ -188,6 +210,41 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 
 // calleeIdent unwraps parens (and a generic postfix head) to
 // the identifier naming a zero-candidate callee, or nil.
+// anyAsyncCandidate reports whether any gathered
+// candidate is async (mode-failure classification).
+func anyAsyncCandidate(cands []Candidate) bool {
+	for _, cand := range cands {
+		if cand.Async {
+			return true
+		}
+	}
+	return false
+}
+
+// callerSpan returns the enclosing function's span for
+// FuncDefMissAsync diagnostics (stock anchors at the
+// caller's func keyword), falling back to the call span
+// outside any function body.
+func (c *checker) callerSpan(fallback contract.Span) contract.Span {
+	if c.fnSpan.StartLine > 0 {
+		return c.fnSpan
+	}
+	return fallback
+}
+
+// callerDisplay names the enclosing function for
+// FuncDefMissAsync messages: the func name, AnonFunc:L:C
+// inside anon funcs, else the enclosing graph name.
+func (c *checker) callerDisplay() string {
+	if c.fnName != "" {
+		return c.fnName
+	}
+	if c.graph != nil {
+		return c.graph.Name
+	}
+	return "<unknown>"
+}
+
 func calleeIdent(e ast.Expr) *ast.IdentExpr {
 	switch v := e.(type) {
 	case *ast.IdentExpr:

@@ -221,83 +221,86 @@ func (c *checker) checkReturn(st *ast.ReturnStmt) {
 	c.checkExprExpected(st.Value, rc.result)
 }
 
-// bodyHasValuedReturn reports whether a function body holds
-// at least one `return <value>` statement anywhere — nested
-// blocks and nested anon-func bodies included (stock
+// bodyHasAnyReturn reports whether a function body holds
+// at least one return statement anywhere — nested blocks
+// and nested anon-func bodies included (stock
 // Error_MissingReturn is syntactic: an if-only or
-// while-only return satisfies it, and a return inside an
-// anon func counts for the enclosing named func; anon
-// funcs themselves are exempt, probes 2026-12-30).
-func bodyHasValuedReturn(b *ast.BlockStmt) bool {
-	return b != nil && stmtsHaveValuedReturn(b.Stmts)
+// while-only return satisfies it, a bare return satisfies
+// it too and is diagnosed separately as MustReturnValue,
+// and a return inside an anon func counts for the
+// enclosing named func; anon funcs themselves are exempt,
+// probes 2026-12-30).
+func bodyHasAnyReturn(b *ast.BlockStmt) bool {
+	return b != nil && stmtsHaveReturn(b.Stmts, false)
 }
 
-func stmtsHaveValuedReturn(stmts []ast.Stmt) bool {
+func stmtsHaveReturn(stmts []ast.Stmt, valuedOnly bool) bool {
 	for _, s := range stmts {
-		if stmtHasValuedReturn(s) {
+		if stmtHasReturn(s, valuedOnly) {
 			return true
 		}
 	}
 	return false
 }
 
-func stmtHasValuedReturn(s ast.Stmt) bool {
+func stmtHasReturn(s ast.Stmt, valuedOnly bool) bool {
 	switch st := s.(type) {
 	case *ast.BlockStmt:
-		return stmtsHaveValuedReturn(st.Stmts)
+		return stmtsHaveReturn(st.Stmts, valuedOnly)
 	case *ast.ReturnStmt:
-		return st.Value != nil
+		return st.Value != nil || !valuedOnly
 	case *ast.IfStmt:
-		if blockHasValuedReturn(st.Then) {
+		if blockHasReturn(st.Then, valuedOnly) {
 			return true
 		}
-		return st.Else != nil && stmtHasValuedReturn(st.Else)
+		return st.Else != nil && stmtHasReturn(st.Else, valuedOnly)
 	case *ast.WhileStmt:
-		return blockHasValuedReturn(st.Body)
+		return blockHasReturn(st.Body, valuedOnly)
 	case *ast.ForStmt:
-		return blockHasValuedReturn(st.Body)
+		return blockHasReturn(st.Body, valuedOnly)
 	case *ast.SwitchStmt:
 		for _, cl := range st.Clauses {
-			if stmtsHaveValuedReturn(cl.Body) {
+			if stmtsHaveReturn(cl.Body, valuedOnly) {
 				return true
 			}
 		}
 		return false
 	case *ast.VarDeclStmt:
-		return st.Decl != nil && exprHasValuedReturn(st.Decl.Init)
+		return st.Decl != nil && exprHasReturn(st.Decl.Init, valuedOnly)
 	case *ast.AssignStmt:
-		return exprHasValuedReturn(st.Target) || exprHasValuedReturn(st.Value)
+		return exprHasReturn(st.Target, valuedOnly) || exprHasReturn(st.Value, valuedOnly)
 	case *ast.FuncPointAssignStmt:
-		return exprHasValuedReturn(st.Target) || exprHasValuedReturn(st.Value)
+		return exprHasReturn(st.Target, valuedOnly) || exprHasReturn(st.Value, valuedOnly)
 	case *ast.SelfModifyStmt:
-		return exprHasValuedReturn(st.Target)
+		return exprHasReturn(st.Target, valuedOnly)
 	case *ast.CallStmt:
-		if exprHasValuedReturn(st.Callee) {
+		if exprHasReturn(st.Callee, valuedOnly) {
 			return true
 		}
 		for _, a := range st.Args {
-			if exprHasValuedReturn(a) {
+			if exprHasReturn(a, valuedOnly) {
 				return true
 			}
 		}
 		return false
 	case *ast.ExprStmt:
-		return exprHasValuedReturn(st.Expr)
+		return exprHasReturn(st.Expr, valuedOnly)
 	}
 	return false
 }
 
-func blockHasValuedReturn(b *ast.BlockStmt) bool {
-	return b != nil && stmtsHaveValuedReturn(b.Stmts)
+func blockHasReturn(b *ast.BlockStmt, valuedOnly bool) bool {
+	return b != nil && stmtsHaveReturn(b.Stmts, valuedOnly)
 }
 
-// exprHasValuedReturn reports whether an expression subtree
-// holds an anon func whose body contains a valued return.
-func exprHasValuedReturn(e ast.Expr) bool {
+// exprHasReturn reports whether an expression subtree
+// holds an anon func whose body contains a (valued, when
+// valuedOnly) return.
+func exprHasReturn(e ast.Expr, valuedOnly bool) bool {
 	found := false
 	ast.WalkExpr(e, func(n ast.Expr) bool {
 		if af, ok := n.(*ast.AnonFuncExpr); ok {
-			if blockHasValuedReturn(af.Body) {
+			if blockHasReturn(af.Body, valuedOnly) {
 				found = true
 			}
 			return false
@@ -305,6 +308,92 @@ func exprHasValuedReturn(e ast.Expr) bool {
 		return true
 	})
 	return found
+}
+
+// checkOutParamsAssigned enforces stock's
+// Error_OutParamMissAssignment presence rule: every out
+// parameter must be assigned somewhere in the body (any
+// path counts — probes 2026-12-31: branch-only and
+// compound assignments satisfy it; never-assigned rejects
+// at the parameter's decl span).
+func (c *checker) checkOutParamsAssigned(sig ResolvedSig, body *ast.BlockStmt) {
+	if body == nil {
+		return
+	}
+	for _, p := range sig.Params {
+		if !p.Out {
+			continue
+		}
+		if !outParamAssigned(body, p.Name) {
+			c.diagk(RuleSemaCallMode, DiagKindOutParamMiss, p.DeclSpan,
+				"The out parameter '%s' must be assigned a value before function returns. Fix: Add an assignment like '%s = value' somewhere in the function body", p.Name, p.Name)
+		}
+	}
+}
+
+// outParamAssigned reports whether any assignment in the
+// body targets the named variable (root ident of the
+// target; nested anon bodies do not count — their locals
+// are their own).
+func outParamAssigned(body *ast.BlockStmt, name string) bool {
+	return body != nil && stmtsAssignTo(body.Stmts, name)
+}
+
+func stmtsAssignTo(stmts []ast.Stmt, name string) bool {
+	for _, s := range stmts {
+		if stmtAssignsTo(s, name) {
+			return true
+		}
+	}
+	return false
+}
+
+func stmtAssignsTo(s ast.Stmt, name string) bool {
+	switch st := s.(type) {
+	case *ast.BlockStmt:
+		return stmtsAssignTo(st.Stmts, name)
+	case *ast.AssignStmt:
+		return targetRootName(st.Target) == name
+	case *ast.FuncPointAssignStmt:
+		return targetRootName(st.Target) == name
+	case *ast.SelfModifyStmt:
+		return targetRootName(st.Target) == name
+	case *ast.IfStmt:
+		if st.Then != nil && stmtsAssignTo(st.Then.Stmts, name) {
+			return true
+		}
+		return st.Else != nil && stmtAssignsTo(st.Else, name)
+	case *ast.WhileStmt:
+		return st.Body != nil && stmtsAssignTo(st.Body.Stmts, name)
+	case *ast.ForStmt:
+		return st.Body != nil && stmtsAssignTo(st.Body.Stmts, name)
+	case *ast.SwitchStmt:
+		for _, cl := range st.Clauses {
+			if stmtsAssignTo(cl.Body, name) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// targetRootName returns the root identifier name of an
+// assignment target (member/index/paren chains unwrap to
+// their object root).
+func targetRootName(e ast.Expr) string {
+	switch t := e.(type) {
+	case *ast.IdentExpr:
+		return t.Name
+	case *ast.MemberExpr:
+		return targetRootName(t.Object)
+	case *ast.IndexExpr:
+		return targetRootName(t.Object)
+	case *ast.ParenExpr:
+		return targetRootName(t.Value)
+	case *ast.GenericPostfixExpr:
+		return targetRootName(t.Object)
+	}
+	return ""
 }
 
 func (c *checker) checkVarDecl(decl *ast.VarDecl) {

@@ -50,7 +50,7 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 	c.record(d, Resolved{})
 	switch h := d.(type) {
 	case *ast.FuncHeaderDecl:
-		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async)
+		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async, true)
 	case *ast.EventHeaderDecl:
 		for _, p := range h.Params {
 			c.checkDomainType(p.Type)
@@ -126,14 +126,14 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 		}
 	case *ast.DefineFuncPointDecl:
 		c.checkDomainType(ast.DomainType{Type: h.Name})
-		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async)
+		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async, false)
 	case *ast.DeclareGraphDecl:
 		for _, m := range h.Body {
 			switch mm := m.(type) {
 			case *ast.DeclarePropDecl:
 				c.checkDomainType(mm.Type)
 			case *ast.DeclareFuncDecl:
-				c.res.Sigs[mm] = c.resolveSignature(mm.Sig, mm.Async)
+				c.res.Sigs[mm] = c.resolveSignature(mm.Sig, mm.Async, true)
 			default:
 				c.diag(RuleSemaUnhandled, m.Span(), "unhandled %s", humanConstruct(m))
 			}

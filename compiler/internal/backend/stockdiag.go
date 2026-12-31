@@ -80,15 +80,21 @@ var stockCodeByRuleKind = map[stockRuleKindKey]string{
 	{sema.RuleSemaAssignMismatch, sema.DiagKindReadonly}:          "Error_Readonly",
 	{sema.RuleSemaAssignMismatch, sema.DiagKindUnsupportedTarget}: "Error_UnknownAssignmentTargetType",
 
-	{sema.RuleSemaReturnMismatch, sema.DiagKindMustReturn}:  "Error_MustReturnValue",
-	{sema.RuleSemaReturnMismatch, sema.DiagKindAsyncReturn}: "Error_NoReturnInAsyncFunc",
-	{sema.RuleSemaReturnMismatch, sema.DiagKindVoidReturn}:  "Error_NoReturnTypeDeclared",
+	{sema.RuleSemaReturnMismatch, sema.DiagKindMustReturn}:    "Error_MustReturnValue",
+	{sema.RuleSemaReturnMismatch, sema.DiagKindMissingReturn}: "Error_MissingReturn",
+	{sema.RuleSemaReturnMismatch, sema.DiagKindAsyncReturn}:   "Error_NoReturnInAsyncFunc",
+	{sema.RuleSemaReturnMismatch, sema.DiagKindVoidReturn}:    "Error_NoReturnTypeDeclared",
 
 	{sema.RuleSemaJumpOutsideLoop, sema.DiagKindBreak}:    "Error_MisplacedBreak",
 	{sema.RuleSemaJumpOutsideLoop, sema.DiagKindContinue}: "Error_MisplacedContinue",
 
-	{sema.RuleSemaCallMode, sema.DiagKindListenerArity}: "Error_ArgsCountMissMatch",
-	{sema.RuleSemaCallMode, sema.DiagKindOutParam}:      "Error_DefaultValueOnOutParam",
+	{sema.RuleSemaCallMode, sema.DiagKindListenerArity}:        "Error_ArgsCountMissMatch",
+	{sema.RuleSemaCallMode, sema.DiagKindOutParam}:             "Error_DefaultValueOnOutParam",
+	{sema.RuleSemaCallMode, sema.DiagKindRequiredAfterDefault}: "Error_RequiredParamAfterDefault",
+	{sema.RuleSemaCallMode, sema.DiagKindDefaultNotSupported}:  "Error_NotSupportFeature",
+	{sema.RuleSemaCallMode, sema.DiagKindOutParamMiss}:         "Error_OutParamMissAssignment",
+	{sema.RuleSemaCallMode, sema.DiagKindAsyncCallNotAsync}:    "Error_AsyncCallFuncWithNotAsync",
+	{sema.RuleSemaCallMode, sema.DiagKindFuncDefMissAsync}:     "Error_FuncDefMissAsync",
 
 	{sema.RuleSemaCallNone, sema.DiagKindCallMemberNonstatic}: "Error_CallMemberNotStatic",
 	{sema.RuleSemaCallNone, sema.DiagKindCallArity}:           "Error_ArgsCountMissMatch",

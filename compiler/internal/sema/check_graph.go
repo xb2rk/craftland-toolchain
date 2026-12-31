@@ -210,7 +210,10 @@ func (c *checker) checkGraphMemberDuplicates(g *ast.GraphDecl) {
 
 func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
 	c.litErrSeen = false
-	sig := c.resolveSignature(fn.Sig, fn.Async)
+	savedFnName, savedFnSpan := c.fnName, c.fnSpan
+	c.fnName, c.fnSpan = fn.Name, fn.Span()
+	defer func() { c.fnName, c.fnSpan = savedFnName, savedFnSpan }()
+	sig := c.resolveSignature(fn.Sig, fn.Async, true)
 	c.res.Sigs[fn] = sig
 	c.pushScope()
 	for _, p := range sig.Params {
@@ -224,11 +227,13 @@ func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
 		c.checkBlockShared(fn.Body)
 		// Stock Error_MissingReturn (probe 2026-12-30): a
 		// result-declared named func needs at least one
-		// syntactic valued return in its body (nested anon
-		// returns count; see bodyHasValuedReturn).
-		if sig.HasResult && !bodyHasValuedReturn(fn.Body) {
-			c.diagk(RuleSemaReturnMismatch, DiagKindMustReturn, fn.Span(), "missing return statement in function %s", fn.Name)
+		// syntactic return in its body (nested anon returns
+		// count; a bare return satisfies this check and is
+		// diagnosed separately as Error_MustReturnValue).
+		if sig.HasResult && !bodyHasAnyReturn(fn.Body) {
+			c.diagk(RuleSemaReturnMismatch, DiagKindMissingReturn, fn.Span(), "missing return statement in function %s", fn.Name)
 		}
+		c.checkOutParamsAssigned(sig, fn.Body)
 	}
 	c.loops = savedLoops
 	c.rets = c.rets[:len(c.rets)-1]
@@ -351,8 +356,13 @@ func paramDeclSpan(p ast.ParamWithOut) contract.Span {
 
 // resolveSignature resolves every type position of a signature
 // and checks default values. Defaults are checked with no
-// frame (they are basic literals by grammar).
-func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
+// frame (they are basic literals by grammar). allowDefaults
+// is false for anonymous funcs and funcpoint types, where
+// stock rejects defaulted parameters outright
+// (Error_NotSupportFeature, probes 2026-12-31); a required
+// parameter after a defaulted one rejects in every context
+// (Error_RequiredParamAfterDefault).
+func (c *checker) resolveSignature(sig ast.Signature, async bool, allowDefaults bool) ResolvedSig {
 	out := ResolvedSig{Async: async}
 	// GRAMMAR §4.7 + stock Error_NoReturnInAsyncFunc (lab
 	// S017): an async func must not declare a result type;
@@ -360,6 +370,7 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 	if async && sig.Result != nil {
 		c.diagk(RuleSemaReturnMismatch, DiagKindAsyncReturn, sig.Result.Span(), "async func must not declare a result type")
 	}
+	seenDefault := false
 	for _, p := range sig.Params {
 		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, DeclSpan: paramDeclSpan(p), Out: p.Out}
 		h, ok := c.resolveType(p.Type)
@@ -368,7 +379,14 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 		} else {
 			rp.Type, rp.HasType = h, true
 		}
+		if p.Default == nil && seenDefault {
+			c.diagk(RuleSemaCallMode, DiagKindRequiredAfterDefault, p.NameSpan, "Required parameter '%s' cannot follow a parameter with a default value", p.Name)
+		}
 		if p.Default != nil {
+			seenDefault = true
+			if !allowDefaults {
+				c.diagk(RuleSemaCallMode, DiagKindDefaultNotSupported, p.NameSpan, "Features not yet supported by the compiler:default parameters in anonymous functions or func point types")
+			}
 			rp.HasDefault = true
 			// Stock: out params cannot carry defaults
 			// (Error_DefaultValueOnOutParam, probe

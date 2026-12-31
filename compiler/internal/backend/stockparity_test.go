@@ -85,7 +85,6 @@ var stockParityDivergences = map[string]string{
 	"v1invalid_invalid-type-projection":      divInvalidCorpus,
 	"v1carrier_AliasSibling":                 divCodeOnly,
 	"v1carrier_CastWidth":                    divEditorEnum,
-	"v1carrier_ReturnMissing":                divSpanAnchor,
 	"v1carrier_ReturnUndeclared":             divSpanAnchor,
 	"v1carrier_accept":                       divStockAccepts,
 	"v1corpus_duplicateevent":                divStockAccepts,

@@ -532,7 +532,7 @@ func isEntityType(h TypeHandle) bool {
 // Its signature is its own; expected (when the context knows
 // the func type) only supplies the return contract.
 func (c *checker) checkAnonFunc(v *ast.AnonFuncExpr, expected *TypeHandle) TypeHandle {
-	sig := c.resolveSignature(v.Sig, v.Async)
+	sig := c.resolveSignature(v.Sig, v.Async, false)
 	r := sig
 	if expected != nil && expected.Valid() && expected.Class == TypeFunc {
 		if p, ok := expected.Payload.(*FuncTypePayload); ok && p.HasResult && !r.HasResult {
@@ -554,9 +554,15 @@ func (c *checker) checkAnonFunc(v *ast.AnonFuncExpr, expected *TypeHandle) TypeH
 	}
 	// bindFunctionBody: anon func async follows signature.
 	c.rets = append(c.rets, retCtx{result: r.Result, hasResult: r.HasResult, async: sig.Async})
+	savedFnName, savedFnSpan := c.fnName, c.fnSpan
+	aspan := v.Span()
+	c.fnName = fmt.Sprintf("AnonFunc:%d:%d", aspan.StartLine, aspan.StartCol-1)
+	c.fnSpan = aspan
 	if v.Body != nil {
 		c.checkBlockShared(v.Body)
+		c.checkOutParamsAssigned(sig, v.Body)
 	}
+	c.fnName, c.fnSpan = savedFnName, savedFnSpan
 	c.rets = c.rets[:len(c.rets)-1]
 	c.scopes = savedScopes
 	t := funcHandleFromSig(r)

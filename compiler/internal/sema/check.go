@@ -65,6 +65,12 @@ type checker struct {
 	// graphs resolves cross-graph field types (declared, then
 	// memoized on-demand inference via inferGraphField).
 	graphs *GraphResolver
+	// fnName/fnSpan name the innermost enclosing function
+	// for async-call diagnostics (stock
+	// Error_FuncDefMissAsync names the caller); anon funcs
+	// render as AnonFunc:line:col.
+	fnName string
+	fnSpan contract.Span
 }
 
 // CheckProgram walks already-parsed files once and records a
@@ -197,9 +203,10 @@ const (
 	DiagKindResultNotFit      contract.DiagKind = "result_not_fit"
 
 	// RuleSemaReturnMismatch shapes.
-	DiagKindMustReturn  contract.DiagKind = "must_return"
-	DiagKindAsyncReturn contract.DiagKind = "async_return"
-	DiagKindVoidReturn  contract.DiagKind = "void_return"
+	DiagKindMustReturn    contract.DiagKind = "must_return"
+	DiagKindMissingReturn contract.DiagKind = "missing_return"
+	DiagKindAsyncReturn   contract.DiagKind = "async_return"
+	DiagKindVoidReturn    contract.DiagKind = "void_return"
 
 	// RuleSemaJumpOutsideLoop shapes.
 	DiagKindBreak    contract.DiagKind = "break"
@@ -211,8 +218,13 @@ const (
 	DiagKindCallGeneric         contract.DiagKind = "call_generic"
 
 	// RuleSemaCallMode shapes.
-	DiagKindListenerArity contract.DiagKind = "listener_arity"
-	DiagKindOutParam      contract.DiagKind = "out_param"
+	DiagKindListenerArity        contract.DiagKind = "listener_arity"
+	DiagKindOutParam             contract.DiagKind = "out_param"
+	DiagKindRequiredAfterDefault contract.DiagKind = "required_after_default"
+	DiagKindDefaultNotSupported  contract.DiagKind = "default_not_supported"
+	DiagKindOutParamMiss         contract.DiagKind = "out_param_miss"
+	DiagKindAsyncCallNotAsync    contract.DiagKind = "async_call_not_async"
+	DiagKindFuncDefMissAsync     contract.DiagKind = "func_def_miss_async"
 
 	// RuleSemaUnresolvedName shapes.
 	DiagKindUndefined       contract.DiagKind = "undefined"

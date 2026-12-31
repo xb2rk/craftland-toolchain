@@ -882,6 +882,62 @@
       "id": "fp-unnamed-param-type",
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  M Map<int, func(int, out var int) bool> = {1: F1}\n  func F1(n int, out var r int) bool { r = n\n    return true }\n  func Run() int { return 0 }\n}\n"
+    },
+    {
+      "id": "oa-miss-assign",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func F(out var a int, out var b int) bool {\n    a = 1\n    return true\n  }\n  func Run() int { return 0 }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:24"
+    },
+    {
+      "id": "oa-assign-in-branch",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func F(n int, out var r int) bool {\n    if n > 0 {\n      r = n\n    }\n    return true\n  }\n  func Run() int { return 0 }\n}\n"
+    },
+    {
+      "id": "rd-required-after-default",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func F(a int = 1, b int) int { return b }\n  func Run() int { return F(1, 2) }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:20"
+    },
+    {
+      "id": "rd-anon-default",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int {\n    var f = func(a int = 1, b int) int { return b }\n    return 0\n  }\n}\n",
+      "errors": 2,
+      "span": "Assets/Main.fcg:4:17"
+    },
+    {
+      "id": "ac-start-sync",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func F() int { return 1 }\n  func Run() int {\n    start F()\n    return 0\n  }\n}\n",
+      "errors": 1
+    },
+    {
+      "id": "ac-plain-async",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  async func F() { }\n  func Run() int {\n    F()\n    return 0\n  }\n}\n",
+      "errors": 1
+    },
+    {
+      "id": "ac-start-async-sync",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  async func F() { }\n  func Run() int {\n    start F()\n    return 0\n  }\n}\n"
+    },
+    {
+      "id": "mr-no-return",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func F() int {\n    var x int = 1\n  }\n  func Run() int { return 0 }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:2"
+    },
+    {
+      "id": "mr-bare-return",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func F() int {\n    return\n  }\n  func Run() int { return 0 }\n}\n",
+      "errors": 1
     }
   ]
 }
