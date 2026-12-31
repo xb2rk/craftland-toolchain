@@ -117,10 +117,13 @@ func EnumItemValue(h TypeHandle, base dialect.BuiltinType, hasBase, isString, ed
 // CastResult is the cast decision. When HasLiteralZero is set,
 // the literal reads the zero slot of LiteralZero instead of
 // its written text;
-// otherwise a literal operand keeps its text.
+// otherwise a literal operand keeps its text. Reject is the
+// typed failure class when OK is false (CastRejectGeneric
+// when no distinct stock code exists).
 type CastResult struct {
 	OK             bool
 	Rule           CastRuleID
+	Reject         CastReject
 	LiteralZero    dialect.BuiltinType
 	HasLiteralZero bool
 }
@@ -157,18 +160,21 @@ var castRules = []contract.Row[castCtx, CastResult]{
 // declared/enum-scalar rules; snapshot-only enums join with
 // the wire-ID metadata work.
 func (r *Registry) Cast(target TypeHandle, value CastValue) CastResult {
+	rejected := func() CastResult {
+		return CastResult{Reject: castRejectKind(r, target, value)}
+	}
 	if !target.Valid() {
-		return CastResult{}
+		return rejected()
 	}
 	if value.Form.Kind != FormNil && !value.Type.Valid() {
-		return CastResult{}
+		return rejected()
 	}
 	if value.Form.Composite {
-		return CastResult{}
+		return rejected()
 	}
 	res, rule, ok := contract.RunOrdered(castCtx{reg: r, target: target, value: value}, castRules)
 	if !ok {
-		return CastResult{}
+		return rejected()
 	}
 	res.Rule = CastRuleID(rule.ID)
 	return res

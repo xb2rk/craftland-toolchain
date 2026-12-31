@@ -52,7 +52,7 @@ type CompatKind uint8
 const (
 	CompatAssign     CompatKind = iota // plain assign/init/tuple-field
 	CompatCallArg                      // call argument
-	CompatGraphField                   // graph-field write (plain or compound)
+	CompatGraphField                   // plain graph-field write (compound goes through TypeCompound)
 )
 
 // CompatCtx parameterizes value compatibility by write context.
@@ -93,22 +93,16 @@ func GraphFieldCompat(external bool) CompatCtx {
 
 // CompatibleValue reports whether arg may be written to want
 // under ctx. Single owner for write-site compatibility (F).
+// Plain assigns and plain graph-field writes share one
+// prefix (nil → constructor fit → type fit); graph fields
+// add only the external-editor guard. Call arguments keep
+// their own branch: erased-collection and func-signature
+// rules have no plain-write equivalent.
 func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx) bool {
+	if ctx.Kind == CompatGraphField && ctx.External {
+		return false
+	}
 	switch ctx.Kind {
-	case CompatGraphField:
-		if ctx.External {
-			return false
-		}
-		if arg.Form.Kind == FormNil {
-			return r.NilAssignable(want)
-		}
-		if !arg.Type.Valid() {
-			return false
-		}
-		if r.valueConstructorFits(want, arg) {
-			return true
-		}
-		return r.typeFits(want, arg.Type, ctx.InContainer)
 	case CompatCallArg:
 		if r.valueConstructorFits(want, arg) {
 			return true
@@ -147,7 +141,7 @@ func (r *Registry) CompatibleValue(want TypeHandle, arg CastValue, ctx CompatCtx
 			}
 		}
 		return false
-	default: // CompatAssign
+	default: // CompatAssign + plain CompatGraphField (external handled above)
 		if arg.Form.Kind == FormNil {
 			return r.NilAssignable(want)
 		}

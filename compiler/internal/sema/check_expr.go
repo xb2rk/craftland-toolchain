@@ -149,7 +149,7 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 			val := c.valueOf(v.Value)
 			cr := c.reg.Cast(target, val)
 			if !cr.OK {
-				reject := castRejectKind(c.reg, target, val)
+				reject := cr.Reject
 				// Stock anchors component/tuple cast
 				// failures at the target type token, except
 				// literal sources which anchor at the literal.

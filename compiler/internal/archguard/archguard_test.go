@@ -433,7 +433,7 @@ var fieldRatchet = map[string]int{
 	// at landing size.
 	"sema.ValueForm":          9, // +Composite gate; +EnumEditor; +CtorTarget/HasCtor; LiteralText -> typed Literal
 	"sema.CastValue":          2,
-	"sema.CastResult":         4,
+	"sema.CastResult":         5, // +Reject typed failure class riding the verdict
 	"sema.CallParam":          3,
 	"sema.Candidate":          9,
 	"sema.CallArg":            2,
