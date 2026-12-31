@@ -290,10 +290,16 @@ func TestVisibleBuiltinCandidates(t *testing.T) {
 	inLib2 := Candidate{Module: "Lib2.fcc"}
 	inOther := Candidate{Module: "Other.fcc"}
 
-	// Single candidate passes through untouched.
+	// Single candidate in an unimported module is filtered:
+	// bare builtin names require importing their module.
 	vis, amb := reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inOther})
+	if amb || len(vis) != 0 {
+		t.Fatalf("single unimported = %v/%v, want 0/false", vis, amb)
+	}
+	// Single candidate in an imported module passes through.
+	vis, amb = reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inLib})
 	if amb || len(vis) != 1 {
-		t.Fatalf("single passthrough = %v/%v, want 1/false", vis, amb)
+		t.Fatalf("single imported = %v/%v, want 1/false", vis, amb)
 	}
 	// Two candidates in one imported module stay.
 	vis, amb = reg.VisibleBuiltinCandidates(from, "Length", []Candidate{inLib, inLib})

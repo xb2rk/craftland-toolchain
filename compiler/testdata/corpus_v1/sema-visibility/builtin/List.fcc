@@ -1,0 +1,2 @@
+func New(length int, capacity int) List<object>
+func Length(target List<object>) int

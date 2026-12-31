@@ -3,6 +3,7 @@ package lower_test
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"craftland/compiler/internal/alloc"
@@ -32,6 +33,9 @@ func parseAt(t *testing.T, paths ...string) []*ast.File {
 			Path:  p,
 			Bytes: b,
 		}, bag)
+		if f != nil && strings.HasPrefix(p, "builtin/") {
+			f.Path = filepath.Base(p)
+		}
 		if f == nil || bag.HasErrors() {
 			t.Fatalf("fixture %s must parse cleanly (%d diags)", p, len(bag.Items()))
 		}

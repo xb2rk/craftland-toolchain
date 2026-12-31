@@ -1,3 +1,4 @@
+import "Lib.fcc" as Lib
 [element string]
 enum Mood {
   Calm = "calm"

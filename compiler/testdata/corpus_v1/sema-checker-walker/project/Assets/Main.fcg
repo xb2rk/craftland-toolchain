@@ -1,5 +1,6 @@
 import "./Other.fcg" as Other
 import "./Types.fcc" as Types
+import "Lib.fcc" as Lib
 
 graph Main {
   Score int = 1

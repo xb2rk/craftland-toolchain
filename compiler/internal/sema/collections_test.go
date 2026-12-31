@@ -285,7 +285,8 @@ static graph G {
 	}
 
 	// Bare List.New with no import of List.fcc: qualified
-	// import is alias-only, so the call must not bind.
+	// import is alias-only, so the head name is undefined
+	// (stock reports exactly the undefined 'List', once).
 	bare := parse("Assets/B.fcg", `
 static graph B {
   func Make() List<int> {
@@ -296,14 +297,14 @@ static graph B {
 `, 4)
 	regBare := Build([]*ast.File{bare}, []*ast.File{bl}, nil, nil)
 	resBare := CheckProgram(regBare, []*ast.File{bare}, PlatformGate{})
-	foundBind := false
+	foundUnresolved := false
 	for _, d := range resBare.Diags.Items() {
-		if strings.Contains(d.Message, "does not bind") {
-			foundBind = true
+		if strings.Contains(d.Message, "unresolved name List") {
+			foundUnresolved = true
 		}
 	}
-	if !foundBind {
-		t.Fatalf("bare List.New without import must not bind; diags=%v", resBare.Diags.Items())
+	if !foundUnresolved {
+		t.Fatalf("bare List.New without import must report unresolved List; diags=%v", resBare.Diags.Items())
 	}
 
 	// Project-tier impostor: a project List.fcc New must not

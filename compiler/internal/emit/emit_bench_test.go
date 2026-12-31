@@ -34,6 +34,9 @@ func BenchmarkEmitPipeline(b *testing.B) {
 			}
 			bag := &contract.Bag{}
 			f := parser.ParseFile(source.File{ID: contract.FileID(i + 1), Path: p, Bytes: data}, bag)
+			if f != nil && len(p) > 8 && p[:8] == "builtin/" {
+				f.Path = filepath.Base(p)
+			}
 			if f == nil || bag.HasErrors() {
 				b.Fatalf("fixture %s parse: %d diags", p, len(bag.Items()))
 			}

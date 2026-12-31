@@ -21,6 +21,12 @@ func buildCheckerFixture(t *testing.T) (*Registry, []*ast.File, *ast.File) {
 	root := filepath.Join(checkerFixtureRoot)
 	project := parseFixtureAt(t, root, "project/Assets/Types.fcc", "project/Assets/Other.fcg", "project/Assets/Main.fcg")
 	builtin := parseFixtureAt(t, root, "builtin/Lib.fcc")
+	// Builtin modules are keyed by bare file name in the
+	// real loader; mirror that so the import in Main.fcg
+	// resolves this stub.
+	for _, f := range builtin {
+		f.Path = filepath.Base(f.Path)
+	}
 	reg := Build(project, builtin, nil, nil)
 	var main *ast.File
 	for _, f := range project {

@@ -1,0 +1,6 @@
+define CollectionID : string
+define WeaponSkinID : CollectionID
+enum EmoteType {
+	None
+	One
+}

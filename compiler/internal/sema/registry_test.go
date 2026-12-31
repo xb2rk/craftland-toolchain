@@ -163,14 +163,22 @@ func TestRegistryResolveAmbiguity(t *testing.T) {
 
 // Prelude is a per-call fallback, not a
 // name table: an unimported builtin enum resolves only when the
-// caller allows prelude, and never through a qualifier.
+// caller allows prelude, and never through a qualifier. From a
+// PROJECT module the builtin-enum fallback is gated off
+// entirely (stock requires importing the owning module), while
+// from a builtin module it still applies.
 func TestRegistryPreludeFallback(t *testing.T) {
 	reg := buildFixtureRegistry(t)
 	types := reg.SourceModule("project/Types.fcc") // does not import StdLibrary
 
 	res := reg.Resolve(types, OriginBuiltin, KindEnum, "ScoreKind", true)
+	if res.Status != LookupNotFound {
+		t.Fatalf("project-module prelude enum = %+v, want NotFound (import required)", res.Status)
+	}
+	builtin := reg.SourceModule("StdLibrary.fcc")
+	res = reg.Resolve(builtin, OriginBuiltin, KindEnum, "ScoreKind", true)
 	if res.Status != LookupFound {
-		t.Fatalf("prelude enum = %+v, want Found", res.Status)
+		t.Fatalf("builtin-origin prelude enum = %+v, want Found", res.Status)
 	}
 	res = reg.Resolve(types, OriginBuiltin, KindEnum, "ScoreKind", false)
 	if res.Status != LookupNotFound {
@@ -341,7 +349,7 @@ func TestRegistryMoreBranches(t *testing.T) {
 		&ast.EventListenerDecl{Segments: []string{"Seg", "Tick"}},
 	}}}
 	reg := Build([]*ast.File{g}, []*ast.File{
-		enumFile("B1.fcc", "DupEnum"), enumFile("B2.fcc", "DupEnum"),
+		enumFile("B1.fcc", "DupEnum"), enumFile("B2.fcc", "DupEnum"), enumFile("B3.fcc", "OtherEnum"),
 	}, nil, nil)
 	ents := reg.Entries(KindGraph, "G")
 	members := reg.MembersOf(ents[0].Symbol.ID)
@@ -349,6 +357,10 @@ func TestRegistryMoreBranches(t *testing.T) {
 		t.Fatalf("listener member = %+v", members)
 	}
 	res := reg.Resolve(reg.SourceModule("project/G.fcg"), OriginBuiltin, KindEnum, "DupEnum", true)
+	if res.Status != LookupNotFound {
+		t.Fatalf("project-module enum prelude = %+v (%d), want NotFound (import required)", res.Status, len(res.Candidates))
+	}
+	res = reg.Resolve(reg.SourceModule("B3.fcc"), OriginBuiltin, KindEnum, "DupEnum", true)
 	if res.Status != LookupAmbiguous || len(res.Candidates) != 2 {
 		t.Fatalf("ambiguous prelude fallback = %+v (%d), want Ambiguous/2", res.Status, len(res.Candidates))
 	}
@@ -395,6 +407,8 @@ partial component Foo {
 }
 `)
 	graph := parse(3, "Assets/G.fcg", `
+import "StdLibrary.fcc" as StdLibrary
+import "Extra.fcc" as Extra
 static graph G {
   func Run(e entity<Foo>) int {
     return e<Foo>.A + e<Foo>.B

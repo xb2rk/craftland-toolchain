@@ -1,0 +1,1 @@
+func Length(target string) int

@@ -1,0 +1,162 @@
+{
+  "comment": "Visibility verdicts probed against stock fccompile (OB56 1.14.1) 2026-12-31: bare builtin funcs/types resolve only through an imported owning module (any alias form); qualified calls resolve through that alias only; unknown heads/members report a single undefined diagnostic at the name span. Project-lib cases use Lib.fcc (enum Mood) imported as ./Lib.fcc. expect=accept/reject at the sema layer; errors pins the exact error count when set; span pins the first error location (line:col0).",
+  "cases": [
+    {
+      "id": "bare-tostring-no-import",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:44",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() string { return ToString(1) } }"
+    },
+    {
+      "id": "bare-tostring-import-convert",
+      "expect": "accept",
+      "main": "import \"Convert.fcc\" as Conv\nstatic graph G { func Run() string { return ToString(1) } }"
+    },
+    {
+      "id": "qualified-tostring",
+      "expect": "accept",
+      "main": "import \"Convert.fcc\" as Conv\nstatic graph G { func Run() string { return Conv.ToString(1) } }"
+    },
+    {
+      "id": "bare-tostring-other-import",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:3:44",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph G { func Run() string { return ToString(1) } }"
+    },
+    {
+      "id": "qualified-wrong-module",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:55",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() string { return StdLibrary.ToString(1) } }"
+    },
+    {
+      "id": "bare-unknown-func",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:41",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() int { return NoSuchBuiltinThing(1) } }"
+    },
+    {
+      "id": "bare-listnew-no-import",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:39",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() { var xs = List.New(0, 1) } }"
+    },
+    {
+      "id": "listlib-new-arity",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:39",
+      "main": "import \"List.fcc\" as ListLib\nstatic graph G { func Run() { var xs = ListLib.New() } }"
+    },
+    {
+      "id": "bare-listnew-after-import",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:39",
+      "main": "import \"List.fcc\" as ListLib\nstatic graph G { func Run() { var xs = List.New(0, 1) } }"
+    },
+    {
+      "id": "convert-dot-no-import",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:44",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() string { return Convert.ToString(1) } }"
+    },
+    {
+      "id": "unknown-head-member",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:41",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() int { return Foo.Bar(1) } }"
+    },
+    {
+      "id": "stdlib-unknown-member",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:52",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() int { return StdLibrary.NoSuchThing(1) } }"
+    },
+    {
+      "id": "bare-builtin-enum-type-no-import",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:36",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() { var x EmoteType } }"
+    },
+    {
+      "id": "bare-builtin-enum-type-imported",
+      "expect": "accept",
+      "main": "import \"Collection.fcc\" as C\nstatic graph G { func Run() { var x EmoteType } }"
+    },
+    {
+      "id": "qualified-builtin-enum-type",
+      "expect": "accept",
+      "main": "import \"Collection.fcc\" as C\nstatic graph G { func Run() { var x C.EmoteType } }"
+    },
+    {
+      "id": "bare-builtin-define-no-import",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() { var x WeaponSkinID } }"
+    },
+    {
+      "id": "enum-as-tuple-literal",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:38",
+      "main": "import \"Collection.fcc\" as C\nstatic graph G { func Run() { var x = EmoteType {} } }"
+    },
+    {
+      "id": "alias-enum-member",
+      "expect": "accept",
+      "lib": "enum Mood {\n  Happy\n  Sad\n}",
+      "main": "import \"./Lib.fcc\" as L\nstatic graph G { func Run() Mood { return L.Mood.Happy } }"
+    },
+    {
+      "id": "bare-enum-after-import",
+      "expect": "accept",
+      "lib": "enum Mood {\n  Happy\n  Sad\n}",
+      "main": "import \"./Lib.fcc\" as L\nstatic graph G { func Run() Mood { return Mood.Happy } }"
+    },
+    {
+      "id": "alias-as-enum-type",
+      "expect": "accept",
+      "lib": "enum Mood {\n  Happy\n  Sad\n}",
+      "main": "import \"./Lib.fcc\" as L\nstatic graph G { func Run() { var m L.Mood = L.Mood.Happy } }"
+    },
+    {
+      "id": "bare-enum-member-missing",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:47",
+      "lib": "enum Mood {\n  Happy\n  Sad\n}",
+      "main": "import \"./Lib.fcc\" as L\nstatic graph G { func Run() Mood { return Mood.Nope } }"
+    },
+    {
+      "id": "alias-enum-member-missing",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:49",
+      "lib": "enum Mood {\n  Happy\n  Sad\n}",
+      "main": "import \"./Lib.fcc\" as L\nstatic graph G { func Run() Mood { return L.Mood.Nope } }"
+    },
+    {
+      "id": "alias-unknown-func-member",
+      "expect": "reject",
+      "errors": 1,
+      "span": "Assets/Main.fcg:2:43",
+      "lib": "enum Mood {\n  Happy\n  Sad\n}",
+      "main": "import \"./Lib.fcc\" as L\nstatic graph G { func Run() int { return L.NoSuchFunc() } }"
+    },
+    {
+      "id": "bare-enum-no-import",
+      "expect": "reject",
+      "lib": "enum Mood {\n  Happy\n  Sad\n}",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph G { func Run() Mood { return Mood.Happy } }"
+    }
+  ]
+}

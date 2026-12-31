@@ -1,0 +1,2 @@
+func ToString(target object) string
+func NumToString(value Number, style string) string

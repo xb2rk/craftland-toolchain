@@ -31,6 +31,9 @@ func parseFixtureFiles(t *testing.T, paths ...string) []*ast.File {
 		}
 		bag := &contract.Bag{}
 		f := parser.ParseFile(source.File{ID: contract.FileID(i + 1), Path: p, Bytes: data}, bag)
+		if f != nil && strings.HasPrefix(p, "builtin/") {
+			f.Path = filepath.Base(p)
+		}
 		if f == nil || bag.HasErrors() {
 			t.Fatalf("fixture %s parse: %d diags", p, len(bag.Items()))
 		}

@@ -403,6 +403,7 @@ define WidgetID : object
 func TakeID(id WidgetID) int
 `
 	editorSrc := `
+import "Lib.fcc" as Lib
 [element WidgetID]
 enum EResUI {
     DialogBox
@@ -410,6 +411,7 @@ enum EResUI {
 `
 	graphSrc := `
 import "EditorGenLib.fcc" as EditorLib
+import "Lib.fcc" as Lib
 
 static graph G {
   func Pick() int {
@@ -448,6 +450,7 @@ define WidgetID : AssetConfigID
 func TakeID(id WidgetID) int
 `
 	editorSrc := `
+import "Lib.fcc" as Lib
 [element WidgetID]
 enum EResUI {
     DialogBox
@@ -456,6 +459,7 @@ enum EResUI {
 `
 	graphSrc := `
 import "EditorGenLib.fcc" as EditorLib
+import "Lib.fcc" as Lib
 
 static graph G {
   func Pick() int {
