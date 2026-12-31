@@ -90,8 +90,8 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 	for _, a := range in.Assemblies {
 		items = append(items, encodedItem{path: a.Path, kind: "assembly"})
 	}
-	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(items), func(_, i int) {
-		it := &items[i]
+	items = parallel.Map(context.Background(), parallel.DefaultWorkers(), len(items), func(i int) (it encodedItem) {
+		it = items[i]
 		id, err := EditorBlobID(in.Editor, it.path)
 		if err != nil {
 			it.blobErr = err
@@ -118,6 +118,7 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 		}
 		it.name = name
 		it.payload = wire.WrapBlob(wire.EncodeMsg(msg))
+		return
 	})
 	for _, it := range items {
 		if it.blobErr != nil {
@@ -186,9 +187,8 @@ func WriteBundle(outDir string, b Bundle) error {
 	// tree): run them on the pool and report the first failure
 	// in sorted-name order, so the error is deterministic.
 	names := b.Names()
-	errs := make([]error, len(names))
-	parallel.ForContext(context.Background(), parallel.DefaultWorkers(), len(names), func(_, i int) {
-		errs[i] = os.WriteFile(filepath.Join(stage, names[i]), b.Files[names[i]], 0o644)
+	errs := parallel.Map(context.Background(), parallel.DefaultWorkers(), len(names), func(i int) error {
+		return os.WriteFile(filepath.Join(stage, names[i]), b.Files[names[i]], 0o644)
 	})
 	for _, err := range errs {
 		if err != nil {

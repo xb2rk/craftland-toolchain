@@ -39,7 +39,23 @@ func Effective(workers int) int {
 	return workers
 }
 
+// Map runs fn(i) for every index in [0, jobs) on the pool
+// and returns the per-index results in index order — the
+// ordered-map shape every pipeline stage merges back
+// deterministically. On context cancellation unclaimed
+// slots keep their zero value.
+func Map[T any](ctx context.Context, workers, jobs int, fn func(i int) T) []T {
+	out := make([]T, max(0, jobs))
+	ForContext(ctx, workers, jobs, func(_, i int) {
+		out[i] = fn(i)
+	})
+	return out
+}
+
 // ForContext runs fn(worker, index) for every index in [0, jobs).
+// It is the claiming primitive under Map; production sites
+// should prefer Map and reach for ForContext only when work
+// is not index-result shaped.
 // Work is claimed atomically so uneven per-item sizes self-balance;
 // results are written into caller-owned per-index slots and merged
 // by the caller in canonical order, so worker count never changes

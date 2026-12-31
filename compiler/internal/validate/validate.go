@@ -133,12 +133,14 @@ func inventoryGraphs(files map[string][]byte, manifest assembly.ScriptManifest, 
 	// and the graphsByID table rebuild
 	// in sorted-gid order below.
 	inventoryGids := contract.SortedKeys(manifest.GraphID2Path)
-	decoded := make([]*wire.Msg, len(inventoryGids))
-	decodeBags := make([]*contract.Bag, len(inventoryGids))
-	parallel.ForContext(context.Background(), parallel.Effective(workers), len(inventoryGids), func(_, i int) {
+	type invResult struct {
+		msg *wire.Msg
+		bag *contract.Bag
+	}
+	results := parallel.Map(context.Background(), parallel.Effective(workers), len(inventoryGids), func(i int) (out invResult) {
 		gid := inventoryGids[i]
-		localBag := &contract.Bag{}
-		defer func() { decodeBags[i] = localBag }()
+		out.bag = &contract.Bag{}
+		localBag := out.bag
 		fail := func(rule contract.RuleID, format string, args ...any) {
 			localBag.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
 		}
@@ -172,13 +174,14 @@ func inventoryGraphs(files map[string][]byte, manifest assembly.ScriptManifest, 
 			fail(RuleInventory, "validate: graph %s (%s) carries ID %q", gid, rel, got)
 			return
 		}
-		decoded[i] = g
+		out.msg = g
+		return out
 	})
 	graphsByID := map[string]*wire.Msg{}
 	for i, gid := range inventoryGids {
-		bag.Merge(decodeBags[i])
-		if decoded[i] != nil {
-			graphsByID[gid] = decoded[i]
+		bag.Merge(results[i].bag)
+		if results[i].msg != nil {
+			graphsByID[gid] = results[i].msg
 		}
 	}
 	for _, name := range contract.SortedKeys(files) {
@@ -202,12 +205,14 @@ func (t *symbolTables) checkScriptDepend(files map[string][]byte, manifest assem
 	// tables/files read-only; the allowed set is built locally),
 	// so this loop fans out the same way.
 	depGids := contract.SortedKeys(manifest.ScriptDepend)
-	allowedSlots := make([]map[dialect.ID]bool, len(depGids))
-	depBags := make([]*contract.Bag, len(depGids))
-	parallel.ForContext(context.Background(), parallel.Effective(workers), len(depGids), func(_, i int) {
+	type depResult struct {
+		allowed map[dialect.ID]bool
+		bag     *contract.Bag
+	}
+	results := parallel.Map(context.Background(), parallel.Effective(workers), len(depGids), func(i int) (out depResult) {
 		gid := depGids[i]
-		localBag := &contract.Bag{}
-		defer func() { depBags[i] = localBag }()
+		out.bag = &contract.Bag{}
+		localBag := out.bag
 		fail := func(rule contract.RuleID, format string, args ...any) {
 			localBag.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
 		}
@@ -268,13 +273,14 @@ func (t *symbolTables) checkScriptDepend(files map[string][]byte, manifest assem
 				allowed[id] = true
 			}
 		}
-		allowedSlots[i] = allowed
+		out.allowed = allowed
+		return out
 	})
 	allowedProps := map[string]map[dialect.ID]bool{}
 	for i, gid := range depGids {
-		bag.Merge(depBags[i])
-		if allowedSlots[i] != nil {
-			allowedProps[gid] = allowedSlots[i]
+		bag.Merge(results[i].bag)
+		if results[i].allowed != nil {
+			allowedProps[gid] = results[i].allowed
 		}
 	}
 	return allowedProps
@@ -291,14 +297,13 @@ func (t *symbolTables) checkAllGraphs(graphsByID map[string]*wire.Msg, manifest 
 	// identical for any worker count.
 	members := graphMembersOf(graphsByID)
 	gids := contract.SortedKeys(graphsByID)
-	graphBags := make([]*contract.Bag, len(gids))
-	parallel.ForContext(context.Background(), parallel.Effective(opts.Workers), len(gids), func(_, i int) {
+	graphBags := parallel.Map(context.Background(), parallel.Effective(opts.Workers), len(gids), func(i int) *contract.Bag {
 		b := &contract.Bag{}
 		gfail := func(rule contract.RuleID, format string, args ...any) {
 			b.Errorf(rule, contract.PhaseValidate, contract.Span{}, format, args...)
 		}
 		t.checkGraph(gids[i], graphsByID[gids[i]], manifest, members, allowedProps[gids[i]], opts, gfail)
-		graphBags[i] = b
+		return b
 	})
 	for _, b := range graphBags {
 		bag.Merge(b)

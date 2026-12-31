@@ -103,18 +103,19 @@ func parseAll(files []source.File, bag *contract.Bag, workers int) []*ast.File {
 	for i := range files {
 		files[i].ID = contract.FileID(i + 1)
 	}
-	slots := make([]*ast.File, len(files))
-	bags := make([]*contract.Bag, len(files))
-	parallel.ForContext(context.Background(), parallel.Effective(workers), len(files), func(_, i int) {
+	type parsed struct {
+		file *ast.File
+		bag  *contract.Bag
+	}
+	results := parallel.Map(context.Background(), parallel.Effective(workers), len(files), func(i int) parsed {
 		b := &contract.Bag{}
-		slots[i] = parser.ParseFile(files[i], b)
-		bags[i] = b
+		return parsed{file: parser.ParseFile(files[i], b), bag: b}
 	})
 	out := make([]*ast.File, 0, len(files))
-	for i := range files {
-		bag.Merge(bags[i])
-		if slots[i] != nil {
-			out = append(out, slots[i])
+	for _, r := range results {
+		bag.Merge(r.bag)
+		if r.file != nil {
+			out = append(out, r.file)
 		}
 	}
 	return out
@@ -316,17 +317,18 @@ func (p *pipeline) assemble() *Result {
 	// facts, so rows fan out on the pool into per-index slots
 	// and merge in graph order.
 	graphs := p.graphRes.Graphs
-	rowSlots := make([]assembly.DependencyRow, len(graphs))
-	rowBags := make([]*contract.Bag, len(graphs))
-	parallel.ForContext(context.Background(), parallel.Effective(p.req.Workers), len(graphs), func(_, i int) {
+	type graphRow struct {
+		row assembly.DependencyRow
+		bag *contract.Bag
+	}
+	rowResults := parallel.Map(context.Background(), parallel.Effective(p.req.Workers), len(graphs), func(i int) graphRow {
 		row, rowBag := idx.GraphRow(graphs[i].Msg, factsByFile[graphs[i].Path], p.roles)
-		rowSlots[i] = row
-		rowBags[i] = rowBag
+		return graphRow{row: row, bag: rowBag}
 	})
 	rows := map[string]assembly.DependencyRow{}
 	for i, g := range graphs {
-		p.bag.Merge(rowBags[i])
-		rows[g.Path] = rowSlots[i]
+		p.bag.Merge(rowResults[i].bag)
+		rows[g.Path] = rowResults[i].row
 	}
 	if p.bag.HasErrors() {
 		return p.abort("graphrow")

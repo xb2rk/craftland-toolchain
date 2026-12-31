@@ -34,8 +34,7 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, workers int, bag 
 		msg *wire.Msg
 		bag *contract.Bag
 	}
-	slots := make([]decoded, len(names))
-	parallel.ForContext(context.Background(), parallel.Effective(workers), len(names), func(_, i int) {
+	results := parallel.Map(context.Background(), parallel.Effective(workers), len(names), func(i int) decoded {
 		name := names[i]
 		b := &contract.Bag{}
 		m := wire.DecodeBlob(files[name], wire.MsgAssembly)
@@ -44,11 +43,11 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, workers int, bag 
 		} else if err := checkUnknown(m); err != nil {
 			b.Errorf(RuleUnknownField, contract.PhaseValidate, contract.Span{}, "validate: assembly %s: %v", name, err)
 		}
-		slots[i] = decoded{msg: m, bag: b}
+		return decoded{msg: m, bag: b}
 	})
 	for i, name := range names {
-		bag.Merge(slots[i].bag)
-		m := slots[i].msg
+		bag.Merge(results[i].bag)
+		m := results[i].msg
 		if m == nil {
 			continue
 		}

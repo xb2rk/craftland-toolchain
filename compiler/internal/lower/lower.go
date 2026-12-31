@@ -77,25 +77,26 @@ func LowerProject(files []*ast.File, res *sema.CheckResult, reg *sema.Registry, 
 			byIdent[key] = sym.ID
 		}
 	}
-	slots := make([]*ir.File, len(files))
-	bags := make([]*contract.Bag, len(files))
-	parallel.ForContext(context.Background(), parallel.Effective(workers), len(files), func(_, i int) {
+	type lowered struct {
+		file *ir.File
+		bag  *contract.Bag
+	}
+	results := parallel.Map(context.Background(), parallel.Effective(workers), len(files), func(i int) lowered {
 		f := files[i]
 		if f == nil {
-			return
+			return lowered{}
 		}
 		l := &lowerer{
 			reg: reg, res: res, al: al, bag: &contract.Bag{},
 			bySymbol: bySymbol, byIdent: byIdent,
 		}
-		slots[i] = l.fileDecl(f)
-		bags[i] = l.bag
+		return lowered{file: l.fileDecl(f), bag: l.bag}
 	})
 	var out []*ir.File
-	for i := range files {
-		bag.Merge(bags[i])
-		if slots[i] != nil {
-			out = append(out, slots[i])
+	for _, r := range results {
+		bag.Merge(r.bag)
+		if r.file != nil {
+			out = append(out, r.file)
 		}
 	}
 	return out, bag

@@ -37,27 +37,28 @@ const (
 // Results stay sorted by path.
 func EmitAssemblies(files []*ir.File, deps Deps, workers int) ([]EmittedAssembly, *contract.Bag) {
 	base := newBuilder(files, &deps)
-	bags := make([]*contract.Bag, len(files))
-	msgs := make([]*wire.Msg, len(files))
-	parallel.ForContext(context.Background(), parallel.Effective(workers), len(files), func(_, i int) {
+	type emitted struct {
+		msg *wire.Msg
+		bag *contract.Bag
+	}
+	results := parallel.Map(context.Background(), parallel.Effective(workers), len(files), func(i int) emitted {
 		f := files[i]
 		if f == nil {
-			return
+			return emitted{}
 		}
 		isHeader := strings.HasSuffix(f.Path, ".fcc") || strings.HasSuffix(f.Path, ".fcgt")
 		if !isHeader && len(f.Headers) == 0 {
-			return
+			return emitted{}
 		}
 		b := base.cloneForFile()
-		msgs[i] = b.emitAssemblyFile(f)
-		bags[i] = b.bag
+		return emitted{msg: b.emitAssemblyFile(f), bag: b.bag}
 	})
 	bag := &contract.Bag{}
 	var out []EmittedAssembly
 	for i, f := range files {
-		bag.Merge(bags[i])
-		if msgs[i] != nil {
-			out = append(out, EmittedAssembly{Path: f.Path, Msg: msgs[i]})
+		bag.Merge(results[i].bag)
+		if results[i].msg != nil {
+			out = append(out, EmittedAssembly{Path: f.Path, Msg: results[i].msg})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })

@@ -174,22 +174,23 @@ func newBuilder(files []*ir.File, deps *Deps) *builder {
 // any worker count.
 func EmitGraphs(files []*ir.File, deps Deps, workers int) Result {
 	base := newBuilder(files, &deps)
-	bags := make([]*contract.Bag, len(files))
-	msgs := make([]*wire.Msg, len(files))
-	parallel.ForContext(context.Background(), parallel.Effective(workers), len(files), func(_, i int) {
+	type emitted struct {
+		msg *wire.Msg
+		bag *contract.Bag
+	}
+	results := parallel.Map(context.Background(), parallel.Effective(workers), len(files), func(i int) emitted {
 		f := files[i]
 		if f == nil || f.Graph == nil {
-			return
+			return emitted{}
 		}
 		b := base.cloneForFile()
-		msgs[i] = b.emitGraph(f)
-		bags[i] = b.bag
+		return emitted{msg: b.emitGraph(f), bag: b.bag}
 	})
 	res := Result{Diags: &contract.Bag{}}
 	for i, f := range files {
-		if bags[i] != nil { // graph file (Bag slot set even if Msg were nil)
-			res.Diags.Merge(bags[i])
-			res.Graphs = append(res.Graphs, EmittedGraph{Path: f.Path, Msg: msgs[i]})
+		if results[i].bag != nil { // graph file (Bag set even if Msg were nil)
+			res.Diags.Merge(results[i].bag)
+			res.Graphs = append(res.Graphs, EmittedGraph{Path: f.Path, Msg: results[i].msg})
 		}
 	}
 	return res
