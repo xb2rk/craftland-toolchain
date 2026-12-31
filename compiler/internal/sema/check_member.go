@@ -171,17 +171,8 @@ func (c *checker) recordGraphHead(id *ast.IdentExpr, tgt GraphTarget) {
 // the first overload.
 func (c *checker) memberFuncValue(owner SymbolID, name string, expected *TypeHandle) (TypeHandle, int, bool) {
 	var cands []FuncValueCandidate
-	slot := 0
-	for _, m := range c.reg.MembersOf(owner) {
-		if m.ID.Kind != KindFunc {
-			continue
-		}
-		if m.ID.Name == name {
-			if cand, ok := c.reg.CandidateFromDecl(m.ID); ok {
-				cands = append(cands, FuncValueCandidate{Slot: slot, Sig: candToFuncPayload(cand)})
-			}
-		}
-		slot++
+	for _, gf := range c.reg.GraphFuncCandidates(owner, name) {
+		cands = append(cands, FuncValueCandidate{Slot: gf.slot, Sig: candToFuncPayload(gf.cand)})
 	}
 	if len(cands) == 0 {
 		return TypeHandle{}, -1, false

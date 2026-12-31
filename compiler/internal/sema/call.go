@@ -264,6 +264,36 @@ func isBasicLitDefault(e ast.Expr) bool {
 	return false
 }
 
+// graphFunc is one named graph func candidate plus its
+// graph-local slot (index among the owner's funcs).
+type graphFunc struct {
+	cand Candidate
+	slot int
+}
+
+// GraphFuncCandidates is the single owner scan for "funcs
+// named name declared on owner": members in declaration
+// order, CandidateFromDecl facts, func-local slots. Value
+// disambiguation and call gathering both consume it — the
+// per-consumer differences (platform stamping at call
+// position, recording) stay at the consumers.
+func (r *Registry) GraphFuncCandidates(owner SymbolID, name string) []graphFunc {
+	var out []graphFunc
+	slot := 0
+	for _, m := range r.MembersOf(owner) {
+		if m.ID.Kind != KindFunc {
+			continue
+		}
+		if m.ID.Name == name {
+			if cand, ok := r.CandidateFromDecl(m.ID); ok {
+				out = append(out, graphFunc{cand: cand, slot: slot})
+			}
+		}
+		slot++
+	}
+	return out
+}
+
 // FuncValueCandidate is one named function usable as a value,
 // with its graph-local slot (index among the graph's funcs in
 // declaration order, bindFunctionValue).

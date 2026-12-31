@@ -424,18 +424,9 @@ func (c *checker) checkFuncValueIdent(v *ast.IdentExpr, expected *TypeHandle) (T
 	}
 	var cands []FuncValueCandidate
 	var targets []SymbolID
-	slot := 0
-	for _, m := range c.reg.MembersOf(c.graphID) {
-		if m.ID.Kind != KindFunc {
-			continue
-		}
-		if m.ID.Name == v.Name {
-			if cand, ok := c.reg.CandidateFromDecl(m.ID); ok {
-				cands = append(cands, FuncValueCandidate{Slot: slot, Sig: candToFuncPayload(cand)})
-				targets = append(targets, m.ID)
-			}
-		}
-		slot++
+	for _, gf := range c.reg.GraphFuncCandidates(c.graphID, v.Name) {
+		cands = append(cands, FuncValueCandidate{Slot: gf.slot, Sig: candToFuncPayload(gf.cand)})
+		targets = append(targets, gf.cand.Target)
 	}
 	if len(cands) == 0 {
 		return TypeHandle{}, false

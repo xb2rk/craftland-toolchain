@@ -456,19 +456,10 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 	// local branch).
 	if c.hasGraph {
 		var own []Candidate
-		slot := 0
 		var slots []int
-		for _, m := range c.reg.MembersOf(c.graphID) {
-			if m.ID.Kind != KindFunc {
-				continue
-			}
-			if m.ID.Name == id.Name {
-				if cand, ok := c.reg.CandidateFromDecl(m.ID); ok {
-					own = append(own, cand)
-					slots = append(slots, slot)
-				}
-			}
-			slot++
+		for _, gf := range c.reg.GraphFuncCandidates(c.graphID, id.Name) {
+			own = append(own, gf.cand)
+			slots = append(slots, gf.slot)
 		}
 		if len(own) == 1 {
 			t := funcHandleFromCand(own[0])
@@ -658,21 +649,17 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 		return nil, false
 	}
 	var cands []Candidate
-	for _, mem := range c.reg.MembersOf(owner) {
-		if mem.ID.Kind != KindFunc || mem.ID.Name != m.Name {
-			continue
+	for _, gf := range c.reg.GraphFuncCandidates(owner, m.Name) {
+		cand := gf.cand
+		if _, isDeclare := c.reg.declOf(cand.Target).(*ast.DeclareFuncDecl); isDeclare {
+			cand.Platform = c.declPlatform(owner)
+		} else if cand.Platform == PlatformAny && owner.Kind == KindGraph && owner != c.graphID {
+			// Cross-graph typed receivers carry the
+			// containing graph's platform (stock probe
+			// 2026-12-30); own-graph calls stay Any.
+			cand.Platform = c.declPlatform(owner)
 		}
-		if cand, ok2 := c.reg.CandidateFromDecl(mem.ID); ok2 {
-			if _, isDeclare := c.reg.declOf(mem.ID).(*ast.DeclareFuncDecl); isDeclare {
-				cand.Platform = c.declPlatform(owner)
-			} else if cand.Platform == PlatformAny && owner.Kind == KindGraph && owner != c.graphID {
-				// Cross-graph typed receivers carry the
-				// containing graph's platform (stock probe
-				// 2026-12-30); own-graph calls stay Any.
-				cand.Platform = c.declPlatform(owner)
-			}
-			cands = append(cands, cand)
-		}
+		cands = append(cands, cand)
 	}
 	c.recordCalleeMember(m, cands)
 	return cands, false

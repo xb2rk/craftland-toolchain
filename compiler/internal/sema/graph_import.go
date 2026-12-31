@@ -48,25 +48,39 @@ func (r *Registry) graphInModule(mod Module, instance bool) (SymbolID, bool) {
 	return SymbolID{}, false
 }
 
-// ResolveGraphImport resolves a qualifier to a graph in the
-// target module. Rules: empty qualifier
-// fails; a shadowed local qualifier fails for static lookups;
-// the owner graph itself resolves in-file; otherwise the
-// qualifier must be the alias of exactly one library import
-// (part imports with Ident set never qualify) whose target is
-// a project.fcg file.
-func (r *Registry) ResolveGraphImport(from Module, owner, qualifier string, instance, shadowed bool) (GraphTarget, bool) {
+// graphHead is both projections of one qualifier: the
+// instance and the static graph it names. Value positions
+// prefer instance, call positions accept static only — one
+// lookup serves both, consumers pick.
+type graphHead struct {
+	Instance    GraphTarget
+	HasInstance bool
+	Static      GraphTarget
+	HasStatic   bool
+}
+
+// GraphHead resolves a qualifier to the graphs it names.
+// Rules: empty qualifier resolves nothing; a shadowed local
+// qualifier loses the static projection only; the owner
+// graph itself resolves in-file; otherwise the qualifier
+// must be the alias of exactly one library import (part
+// imports with Ident set never qualify) whose target is a
+// project.fcg file.
+func (r *Registry) GraphHead(from Module, owner, qualifier string, shadowed bool) graphHead {
+	var h graphHead
 	if qualifier == "" {
-		return GraphTarget{}, false
-	}
-	if !instance && shadowed {
-		return GraphTarget{}, false
+		return h
 	}
 	if owner != "" && qualifier == owner {
-		if gid, ok := r.graphNamed(from, qualifier, instance); ok {
-			return GraphTarget{Module: from, Graph: gid, Static: !instance, Self: true}, true
+		if gid, ok := r.graphNamed(from, qualifier, true); ok {
+			h.Instance, h.HasInstance = GraphTarget{Module: from, Graph: gid, Self: true}, true
 		}
-		return GraphTarget{}, false
+		if !shadowed {
+			if gid, ok := r.graphNamed(from, qualifier, false); ok {
+				h.Static, h.HasStatic = GraphTarget{Module: from, Graph: gid, Static: true, Self: true}, true
+			}
+		}
+		return h
 	}
 	var target Module
 	found := false
@@ -75,22 +89,36 @@ func (r *Registry) ResolveGraphImport(from Module, owner, qualifier string, inst
 			continue
 		}
 		if found || im.decl.Name != "" {
-			return GraphTarget{}, false
+			return graphHead{}
 		}
 		target = im.module
 		found = true
 		if target.Origin != OriginProject || filepath.Ext(target.Path) != ".fcg" {
-			return GraphTarget{}, false
+			return graphHead{}
 		}
 	}
 	if !found {
-		return GraphTarget{}, false
+		return h
 	}
-	gid, ok := r.graphInModule(target, instance)
-	if !ok {
-		return GraphTarget{}, false
+	if gid, ok := r.graphInModule(target, true); ok {
+		h.Instance, h.HasInstance = GraphTarget{Module: target, Graph: gid, Self: target == from}, true
 	}
-	return GraphTarget{Module: target, Graph: gid, Static: !instance, Self: target == from}, true
+	if !shadowed {
+		if gid, ok := r.graphInModule(target, false); ok {
+			h.Static, h.HasStatic = GraphTarget{Module: target, Graph: gid, Static: true, Self: target == from}, true
+		}
+	}
+	return h
+}
+
+// ResolveGraphImport resolves a qualifier to one projection
+// (instance or static) of its graph head.
+func (r *Registry) ResolveGraphImport(from Module, owner, qualifier string, instance, shadowed bool) (GraphTarget, bool) {
+	h := r.GraphHead(from, owner, qualifier, shadowed)
+	if instance {
+		return h.Instance, h.HasInstance
+	}
+	return h.Static, h.HasStatic
 }
 
 // ResolvePartImportGraph resolves a qualifier bound by exactly
