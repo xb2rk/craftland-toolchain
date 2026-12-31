@@ -18,7 +18,8 @@ import (
 // for the winner, so failed candidates cannot leak locals.
 func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr, mode CallMode) CastValue {
 	diagsBeforeCallee := len(c.bag.Items())
-	cands, pkgAmbiguous := c.gatherCallees(callee)
+	cb := c.resolveCalleeBinding(callee)
+	cands, pkgAmbiguous := cb.Cands, cb.BuiltinAmbig
 	gatherDiagged := len(c.bag.Items()) > diagsBeforeCallee
 	argVals := make([]CastValue, len(args))
 	for i, a := range args {
@@ -407,15 +408,16 @@ func calleeName(e ast.Expr) string {
 	return ""
 }
 
-// gatherCallees returns the candidate set for a callee shape
-// and whether the builtin package rule made the name ambiguous
-// before argument checks.
-func (c *checker) gatherCallees(callee ast.Expr) ([]Candidate, bool) {
+// resolveCalleeBinding resolves a callee shape to its
+// candidate binding. BuiltinAmbig reports the builtin
+// package ambiguity that stock surfaces before argument
+// checks.
+func (c *checker) resolveCalleeBinding(callee ast.Expr) binding {
 	switch cal := callee.(type) {
 	case *ast.IdentExpr:
-		return c.gatherIdentCallees(cal)
+		return c.resolveIdentCallee(cal)
 	case *ast.MemberExpr:
-		return c.gatherMemberCallees(cal)
+		return c.resolveMemberCallee(cal)
 	case *ast.GenericPostfixExpr:
 		c.checkExpr(cal.Object)
 		for _, a := range cal.Args {
@@ -424,39 +426,27 @@ func (c *checker) gatherCallees(callee ast.Expr) ([]Candidate, bool) {
 			}
 		}
 		if id, ok := cal.Object.(*ast.IdentExpr); ok {
-			return c.gatherIdentCallees(id)
+			return c.resolveIdentCallee(id)
 		}
-		return nil, false
+		return binding{Fail: bindUnresolved}
 	case *ast.ParenExpr:
-		return c.gatherCallees(cal.Value)
+		return c.resolveCalleeBinding(cal.Value)
 	default:
 		t := c.checkExpr(callee)
-		if p, ok := t.Payload.(*FuncTypePayload); ok && t.Valid() {
-			return []Candidate{{
-				Async: p.Async, HasResult: p.HasResult, Result: p.Result,
-				Params: func() []CallParam {
-					var ps []CallParam
-					for _, prm := range p.Params {
-						ps = append(ps, CallParam{Type: prm.Type, Out: prm.Out})
-					}
-					return ps
-				}(),
-			}}, false
-		}
-		return nil, false
+		return binding{Cands: candFromFuncType(t)}
 	}
 }
 
-func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
+func (c *checker) resolveIdentCallee(id *ast.IdentExpr) binding {
 	// Func-typed local/field first.
 	if _, isLocal := c.lookupLocal(id.Name); isLocal {
 		t := c.checkExpr(id)
-		return c.candFromValueType(t), false
+		return binding{Cands: c.candFromValueType(t)}
 	}
 	if c.fields != nil {
 		if _, isField := c.fields[id.Name]; isField {
 			t := c.checkExpr(id)
-			return c.candFromValueType(t), false
+			return binding{Cands: c.candFromValueType(t)}
 		}
 	}
 	// Own-graph funcs shadow everything (callCandidates
@@ -476,7 +466,7 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 			c.record(id, Resolved{Type: t, HasType: true})
 		}
 		if len(own) > 0 {
-			return own, false
+			return binding{Cands: own}
 		}
 	}
 	// Visible project/editor header funcs.
@@ -487,7 +477,7 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 				cand.Builtin = origin == OriginBuiltin
 				t := funcHandleFromCand(cand)
 				c.record(id, Resolved{Ref: NewFuncValueRef(cand.Target, -1), HasRef: true, Type: t, HasType: true})
-				return []Candidate{cand}, false
+				return binding{Cands: []Candidate{cand}}
 			}
 		}
 	}
@@ -507,7 +497,7 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 		visible, ambiguous := c.reg.VisibleBuiltinCandidates(c.mod, id.Name, builtin)
 		if ambiguous {
 			c.record(id, Resolved{})
-			return nil, true
+			return binding{Fail: bindAmbiguous, BuiltinAmbig: true}
 		}
 		if len(visible) == 1 {
 			t := funcHandleFromCand(visible[0])
@@ -516,10 +506,10 @@ func (c *checker) gatherIdentCallees(id *ast.IdentExpr) ([]Candidate, bool) {
 			t := funcHandleFromCand(visible[0])
 			c.record(id, Resolved{Type: t, HasType: true})
 		}
-		return visible, false
+		return binding{Cands: visible}
 	}
 	c.record(id, Resolved{})
-	return nil, false
+	return binding{Fail: bindUnresolved}
 }
 
 // candFromValueType builds the indirect-call candidate for a
@@ -583,28 +573,30 @@ func funcHandleFromCand(cand Candidate) TypeHandle {
 	return FuncType(cand.Async, candToFuncPayload(cand).Params, cand.Result, cand.HasResult)
 }
 
-func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
+func (c *checker) resolveMemberCallee(m *ast.MemberExpr) binding {
 	// Import-alias qualified: Other.Func(...) / Lib.Func(...).
 	if id, ok := m.Object.(*ast.IdentExpr); ok && !c.localShadowed(id.Name) {
-		if im, isAlias := c.importAliasOf(id.Name); isAlias {
-			if im.Module.Origin == OriginProject && filepath.Ext(im.Module.Path) == ".fcg" {
-				owner := c.ownerName()
-				// Direct calls resolve static graphs only
-				// (stock Error_CallMemberNotStatic for
-				// instance graphs, probe 2026-12-30); field
-				// reads through the same alias still bind
-				// instance graphs.
-				if tgt, ok2 := c.reg.ResolveGraphImport(c.mod, owner, id.Name, false, false); ok2 {
-					c.recordGraphHead(id, tgt)
-					cands := c.reg.ProjectCandidates(tgt, m.Name)
-					c.recordCalleeMember(m, cands)
-					return cands, false
-				}
-				if _, ok2 := c.reg.ResolveGraphImport(c.mod, owner, id.Name, true, false); ok2 {
-					c.record(id, Resolved{})
-					c.diagk(RuleSemaCallNone, DiagKindCallMemberNonstatic, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
-					return nil, false
-				}
+		// Direct calls resolve static graphs only (stock
+		// Error_CallMemberNotStatic for instance graphs,
+		// probe 2026-12-30); field reads through the same
+		// alias still bind instance graphs (member value
+		// resolver). One GraphHead lookup serves both: the
+		// call position picks the static projection. The
+		// lib-import gate stays: an own-graph name is not an
+		// alias and reaches the type-head step below instead.
+		if im, isAlias := c.importAliasOf(id.Name); isAlias &&
+			im.Module.Origin == OriginProject && filepath.Ext(im.Module.Path) == ".fcg" {
+			gh := c.reg.GraphHead(c.mod, c.ownerName(), id.Name, false)
+			if gh.HasStatic {
+				c.recordGraphHead(id, gh.Static)
+				cands := c.reg.ProjectCandidates(gh.Static, m.Name)
+				c.recordCalleeMember(m, cands)
+				return binding{Cands: cands}
+			}
+			if gh.HasInstance {
+				c.record(id, Resolved{})
+				c.diagk(RuleSemaCallNone, DiagKindCallMemberNonstatic, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
+				return binding{Fail: bindNonstatic}
 			}
 		}
 		// Stock-library qualified calls (e.g. ListLib.New where
@@ -625,11 +617,11 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 			}
 			c.record(id, Resolved{})
 			c.recordCalleeMember(m, cands)
-			return cands, false
+			return binding{Cands: cands}
 		}
 		if _, isAlias := c.importAliasOf(id.Name); isAlias {
 			c.record(id, Resolved{})
-			return nil, false
+			return binding{Fail: bindUnresolved}
 		}
 		// Graph type head: GraphName.Func(...). Instance
 		// graphs reject direct calls here too (the static
@@ -639,13 +631,13 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 				if gd, isGraph := c.reg.declOf(target).(*ast.GraphDecl); isGraph && !gd.Static {
 					c.recordRefType(id, h)
 					c.diagk(RuleSemaCallNone, DiagKindCallMemberNonstatic, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
-					return nil, false
+					return binding{Fail: bindNonstatic}
 				}
 				c.recordRefType(id, h)
 				tgt := GraphTarget{Module: target.Module, Graph: target}
 				cands := c.reg.ProjectCandidates(tgt, m.Name)
 				c.recordCalleeMember(m, cands)
-				return cands, false
+				return binding{Cands: cands}
 			}
 		}
 	}
@@ -653,7 +645,7 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 	objT := c.checkExpr(m.Object)
 	owner, ok := c.memberOwnerOf(objT, m.Object)
 	if !ok {
-		return nil, false
+		return binding{Fail: bindUnresolved}
 	}
 	var cands []Candidate
 	for _, gf := range c.reg.GraphFuncCandidates(owner, m.Name) {
@@ -669,7 +661,7 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 		cands = append(cands, cand)
 	}
 	c.recordCalleeMember(m, cands)
-	return cands, false
+	return binding{Cands: cands}
 }
 
 // memberOwnerOf finds the named owner whose members m may call
