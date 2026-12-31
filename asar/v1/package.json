@@ -1,6 +1,6 @@
 {
   "name": "@craftland/asar-toolchain",
-  "version": "0.1.0-dev",
+  "version": "1.0.0",
   "private": true,
   "description": "Clean-room TypeScript ASAR patch/loader toolchain for Craftland Studio.",
   "engines": {

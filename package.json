@@ -1,6 +1,6 @@
 {
   "name": "craftland-toolchain-tooling",
-  "version": "0.1.0-dev",
+  "version": "1.0.0",
   "private": true,
   "description": "Root formatting tooling for the craftland-toolchain monorepo.",
   "packageManager": "npm@12.0.2",

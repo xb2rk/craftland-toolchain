@@ -26,7 +26,7 @@
           "name": "fccompile.exe",
           "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E",
           "version": "OB56 1.14.1",
-          "note": "current installed stock; differs from profiles.json pin"
+          "note": "slot occupant: stock bytes, or our wrapper once installed (stock then verified via fccompile.real.exe sibling pin)"
         },
         {
           "name": "fccompile.real.exe",

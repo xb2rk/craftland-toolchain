@@ -96,6 +96,20 @@ func checkReferences(root string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("references: %s missing at %s (%w)", ref.ID, resolved, err)
 		}
 		fmt.Fprintf(stdout, "[ok]      ref:%s %s\n", ref.ID, resolved)
+		// Hash every pinned file first. A slot directory can
+		// hold our wrapper under the stock binary's name while
+		// the verified stock bytes live in the backup sibling
+		// (installer-owned *.real.exe): when a sibling file in
+		// the same reference verifies the same pin, a mismatch
+		// on this file is the expected alternate occupant, not
+		// drift. A mismatch no sibling verifies is drift.
+		type pinnedFile struct {
+			name   string
+			sha256 string
+			pin    string
+		}
+		var pinned []pinnedFile
+		verifiedBy := map[string]string{}
 		for _, f := range ref.Files {
 			if f.SHA256 == "" {
 				continue
@@ -104,10 +118,23 @@ func checkReferences(root string, stdout, stderr io.Writer) error {
 			if err != nil {
 				return fmt.Errorf("references: %s/%s: %w", ref.ID, f.Name, err)
 			}
-			if !strings.EqualFold(sum, f.SHA256) {
-				return fmt.Errorf("references: %s/%s hash drift: got %s want %s", ref.ID, f.Name, sum, f.SHA256)
+			pinned = append(pinned, pinnedFile{name: f.Name, sha256: sum, pin: strings.ToLower(f.SHA256)})
+			if strings.EqualFold(sum, f.SHA256) {
+				if _, seen := verifiedBy[strings.ToLower(f.SHA256)]; !seen {
+					verifiedBy[strings.ToLower(f.SHA256)] = f.Name
+				}
 			}
-			fmt.Fprintf(stdout, "[ok]      ref:%s/%s sha256=%s\n", ref.ID, f.Name, sum)
+		}
+		for _, f := range pinned {
+			if strings.EqualFold(f.sha256, f.pin) {
+				fmt.Fprintf(stdout, "[ok]      ref:%s/%s sha256=%s\n", ref.ID, f.name, f.sha256)
+				continue
+			}
+			if sibling, ok := verifiedBy[f.pin]; ok {
+				fmt.Fprintf(stdout, "[warn]    ref:%s/%s sha256=%s (pin verified by %s; slot alternate occupant)\n", ref.ID, f.name, f.sha256, sibling)
+				continue
+			}
+			return fmt.Errorf("references: %s/%s hash drift: got %s want %s", ref.ID, f.name, f.sha256, f.pin)
 		}
 	}
 	return nil
