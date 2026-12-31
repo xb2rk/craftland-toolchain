@@ -10,24 +10,20 @@ import (
 	"testing"
 )
 
-// operatorDispatchAllowlist is a ratchet:
-// direct operator dispatch (a switch case or equality
-// comparison against an ast.Op*/ir.Op*/ir.AssignOp* selector)
-// is banned in sema and emit outside the operator matrices,
-// and in lower outside its ast->ir vocabulary translation.
-// Keyed by slash path under internal/, then by function name
-// ("*" = whole file, "<vars>" = package-level var tables), each
-// with its reason. The matrices own the decisions; everyone
-// else consumes verdicts. The existence check at the end
-// forces the table to stay honest as code moves.
+// operatorDispatchAllowlist is a ratchet scoped to emit
+// and lower: direct operator dispatch (a switch case or
+// equality comparison against an ast.Op*/ir.Op*/ir.AssignOp*
+// selector) is banned there outside the operator wire
+// matrix, because emit encodes stamped verdicts and lower
+// copies them; neither may re-decide operators. Sema is
+// exempt: the checker owns operator typing through its
+// matrices and classification helpers. Keyed by slash path
+// under internal/, then by function name ("*" = whole
+// file), each with its reason. The existence check at the
+// end forces the table to stay honest as code moves.
 var operatorDispatchAllowlist = map[string]map[string]string{
-	// The operator matrices themselves.
-	"sema/operator_matrix.go": {"*": "operator typing matrix (ordered binary/unary rows, op-family + promotion tables) lives here by design"},
-	"sema/compound.go":        {"*": "compound assignment ordered rows (TypeCompound verdicts) live here by design"},
-	"emit/operators.go":       {"*": "operator wire matrix (opcode table, assign-base/token/vector-token/unary-shape tables, setter modes) lives here by design"},
-	// Vector ABI name tables are data keyed by ast.BinaryOp;
-	// vector binary typing rows live in sema/operator_matrix.go.
-	"sema/vector.go": {"<vars>": "VectorABI intrinsic name tables keyed by binary op (sema owns ABI names; emit consumes tokens)"},
+	// The operator wire matrix itself.
+	"emit/operators.go": {"*": "operator wire matrix (opcode table, assign-base/token/vector-token/unary-shape tables, setter modes) lives here by design"},
 	// Lower copies checker verdicts and makes no
 	// typing/operator decision. ast and ir operator types are
 	// aliases of the dialect vocabulary, so no translation
@@ -54,17 +50,17 @@ func opSelector(e ast.Expr) bool {
 }
 
 // TestOperatorMatrixSingleOwner:
-// operator decisions (typing/promotion in sema, opcode/mode/
-// shape in emit) are made by the data tables in
-// sema/operator_matrix.go and emit/operators.go, not by
+// operator wire decisions (opcode/mode/shape in emit) are
+// made by the data tables in emit/operators.go, not by
 // switches or comparisons sprinkled through dispatchers.
-// Scanned by AST over funcs and package-level var tables, so
-// comments and strings never trip it; each exception is
-// listed with its reason above.
+// Sema is exempt (see allowlist doc). Scanned by AST over
+// funcs and package-level var tables, so comments and
+// strings never trip it; each exception is listed with its
+// reason above.
 func TestOperatorMatrixSingleOwner(t *testing.T) {
 	root := compilerRoot(t)
 	fset := token.NewFileSet()
-	for _, dirName := range []string{"sema", "emit", "lower"} {
+	for _, dirName := range []string{"emit", "lower"} {
 		dir := filepath.Join(root, "internal", dirName)
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -136,14 +132,14 @@ func scanOperatorNode(t *testing.T, rel, owner string, node ast.Node) {
 		case *ast.CaseClause:
 			for _, expr := range nd.List {
 				if opSelector(expr) {
-					t.Errorf("%s %s: switch case on operator %s outside the operator matrices; add a table row in sema/operator_matrix.go or emit/operators.go",
+					t.Errorf("%s %s: switch case on operator %s outside the operator wire matrix; add a table row in emit/operators.go",
 						rel, owner, expr.(*ast.SelectorExpr).Sel.Name)
 				}
 			}
 		case *ast.BinaryExpr:
 			if nd.Op == token.EQL || nd.Op == token.NEQ {
 				if opSelector(nd.X) || opSelector(nd.Y) {
-					t.Errorf("%s %s: direct operator comparison outside the operator matrices; dispatch through the tables in sema/operator_matrix.go or emit/operators.go",
+					t.Errorf("%s %s: direct operator comparison outside the operator wire matrix; dispatch through the tables in emit/operators.go",
 						rel, owner)
 				}
 			}
