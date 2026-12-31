@@ -2,9 +2,7 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
-	"strconv"
 	"strings"
 
 	"craftland/compiler/internal/alloc"
@@ -436,50 +434,11 @@ func manifestInput(reg *sema.Registry, tables assembly.SymbolTables, elements *s
 			in.EnumIDs[j.name] = j.id
 		}
 	}
-	// Element-enum manifest values in recorder encounter
-	// order (stock order is deterministic encounter order):
-	// group resolved values by enum type, preserving
-	// first-reference order, keys joined to numeric enum IDs
-	// when available.
-	if elements != nil && resolved != nil {
-		groups := map[string][]any{}
-		seenVal := map[string]map[any]bool{}
-		var keyOrder []string
-		for _, req := range elements.Order() {
-			v, ok := resolved[req.Key()]
-			if !ok {
-				continue // DeriveFacts reports unresolved fail-closed
-			}
-			key := req.Type
-			if id, ok := in.EnumIDs[key]; ok {
-				key = strconv.FormatInt(int64(id), 10)
-			}
-			var val any
-			if v.IsString {
-				val = v.Str
-			} else {
-				val = v.Integer
-			}
-			if seenVal[key] == nil {
-				seenVal[key] = map[any]bool{}
-			}
-			if seenVal[key][val] {
-				continue
-			}
-			seenVal[key][val] = true
-			if _, exists := groups[key]; !exists {
-				keyOrder = append(keyOrder, key)
-			}
-			groups[key] = append(groups[key], val)
-		}
-		if len(groups) > 0 {
-			in.ElementEnumValueIDs = map[string]json.RawMessage{}
-			for _, k := range keyOrder {
-				if data, err := json.Marshal(groups[k]); err == nil {
-					in.ElementEnumValueIDs[k] = data
-				}
-			}
-		}
+	// Element-enum grouping is assembly's shape (encounter
+	// order, dedupe, numeric-key join); session derives the
+	// EnumIDs join above and the resolved values only.
+	if groups := assembly.GroupElementEnumValues(elements, resolved, in.EnumIDs); groups != nil {
+		in.ElementEnumValueIDs = groups
 	}
 	modules := map[string]bool{}
 	for _, mod := range reg.TopoOrder() {

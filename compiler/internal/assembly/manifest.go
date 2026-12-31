@@ -12,6 +12,7 @@ import (
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/emit"
 	"craftland/compiler/internal/ir"
+	"craftland/compiler/internal/sema"
 	"craftland/compiler/internal/toolchain"
 )
 
@@ -119,6 +120,28 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		}
 		return ids, okAll
 	}
+	// finalizeRow applies the shared row ending: direct
+	// import blob IDs union into the row's dependency-path
+	// Scripts (from GraphRow), then sorted + compacted.
+	// Stock instead repeats the import list x3 verbatim
+	// (stock probe) — a recorded intentional delta (matrix
+	// manifest-scripts-order); validate.link requires
+	// graph-link targets present, which the union gives.
+	// PartialPropItems defaults to {} (stock rows never
+	// carry null).
+	finalizeRow := func(srcPath string, row DependencyRow) DependencyRow {
+		if in != nil && len(in.ScriptImports[srcPath]) > 0 {
+			if ids, okAll := importIDs(srcPath, in.ScriptImports[srcPath]); okAll {
+				row.Scripts = append(row.Scripts, ids...)
+				sort.Strings(row.Scripts)
+				row.Scripts = slices.Compact(row.Scripts)
+			}
+		}
+		if row.PartialPropItems == nil {
+			row.PartialPropItems = map[string][]uint64{}
+		}
+		return row
+	}
 	seenIDs := map[string]string{}
 	for _, g := range graphs {
 		id, err := GraphID(ed, g.Path)
@@ -132,26 +155,7 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		}
 		seenIDs[id] = g.Path
 		m.GraphID2Path[id] = DisplayPath(g.Path)
-		row := rows[g.Path]
-		if in != nil && len(in.ScriptImports[g.Path]) > 0 {
-			// Direct import blob IDs union into the row's
-			// dependency-path Scripts (from GraphRow), then
-			// sorted + compacted. Stock instead repeats the
-			// import list x3 verbatim (stock probe) — a recorded
-			// intentional delta (matrix
-			// manifest-scripts-order); validate.link requires
-			// graph-link targets present, which the union gives.
-			ids, okAll := importIDs(g.Path, in.ScriptImports[g.Path])
-			if okAll {
-				row.Scripts = append(row.Scripts, ids...)
-				sort.Strings(row.Scripts)
-				row.Scripts = slices.Compact(row.Scripts)
-			}
-		}
-		if row.PartialPropItems == nil {
-			// Stock rows always carry {} here, never null.
-			row.PartialPropItems = map[string][]uint64{}
-		}
+		row := finalizeRow(g.Path, rows[g.Path])
 		if rowNonEmpty(row) {
 			m.ScriptDepend[id] = row
 		}
@@ -168,17 +172,7 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		if f == nil || f.Graph != nil {
 			continue
 		}
-		row := rows[f.Path]
-		if in != nil && len(in.ScriptImports[f.Path]) > 0 {
-			if ids, okAll := importIDs(f.Path, in.ScriptImports[f.Path]); okAll {
-				row.Scripts = append(row.Scripts, ids...)
-				sort.Strings(row.Scripts)
-				row.Scripts = slices.Compact(row.Scripts)
-			}
-		}
-		if row.PartialPropItems == nil {
-			row.PartialPropItems = map[string][]uint64{}
-		}
+		row := finalizeRow(f.Path, rows[f.Path])
 		if !rowNonEmpty(row) {
 			continue
 		}
@@ -251,6 +245,59 @@ func BuildManifest(files []*ir.File, graphs []emit.EmittedGraph, rows map[string
 		m.ElementEnumValueIDs[key] = data
 	}
 	return m, bag
+}
+
+// GroupElementEnumValues groups resolved element-enum
+// values by enum type in recorder encounter order (stock
+// order is deterministic encounter order), deduped per key,
+// with keys joined to numeric enum IDs when available.
+// Returns nil when nothing resolves. Session owns the
+// EnumIDs join and the resolved-value derivation; assembly
+// owns the grouping shape BuildManifest consumes.
+func GroupElementEnumValues(elements *sema.ElementEnumRecorder, resolved map[string]sema.ElementEnumValue, enumIDs map[string]dialect.ID) map[string]json.RawMessage {
+	if elements == nil || resolved == nil {
+		return nil
+	}
+	groups := map[string][]any{}
+	seenVal := map[string]map[any]bool{}
+	var keyOrder []string
+	for _, req := range elements.Order() {
+		v, ok := resolved[req.Key()]
+		if !ok {
+			continue // DeriveFacts reports unresolved fail-closed
+		}
+		key := req.Type
+		if id, ok := enumIDs[key]; ok {
+			key = strconv.FormatInt(int64(id), 10)
+		}
+		var val any
+		if v.IsString {
+			val = v.Str
+		} else {
+			val = v.Integer
+		}
+		if seenVal[key] == nil {
+			seenVal[key] = map[any]bool{}
+		}
+		if seenVal[key][val] {
+			continue
+		}
+		seenVal[key][val] = true
+		if _, exists := groups[key]; !exists {
+			keyOrder = append(keyOrder, key)
+		}
+		groups[key] = append(groups[key], val)
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+	out := map[string]json.RawMessage{}
+	for _, k := range keyOrder {
+		if data, err := json.Marshal(groups[k]); err == nil {
+			out[k] = data
+		}
+	}
+	return out
 }
 
 func rowNonEmpty(r DependencyRow) bool {
