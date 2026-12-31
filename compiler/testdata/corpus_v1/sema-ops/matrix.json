@@ -1132,6 +1132,1065 @@
       "lib": "component Comp {\n  X int = 0\n}\n",
       "errors": 1,
       "span": "Assets/Main.fcg:5:23"
+    },
+    {
+      "id": "gx-decl-intlit-to-int",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intlit-to-int64",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intlit-to-float",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intlit-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intlit-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-intlit-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intlit-to-number",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intlit-to-bigfloat",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intlit-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-intlit-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-intlit-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-intlit-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = 1\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatlit-to-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatlit-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatlit-to-float",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatlit-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatlit-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatlit-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatlit-to-number",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatlit-to-bigfloat",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatlit-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatlit-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatlit-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatlit-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = 1.5\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-float",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-stringlit-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-stringlit-to-number",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-bigfloat",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringlit-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = \"s\"\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boollit-to-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boollit-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boollit-to-float",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boollit-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-boollit-to-bool",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-boollit-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-boollit-to-number",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boollit-to-bigfloat",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boollit-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boollit-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boollit-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boollit-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = true\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-nillit-to-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-nillit-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-nillit-to-float",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-nillit-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-nillit-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-nillit-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-nillit-to-number",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-nillit-to-bigfloat",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-nillit-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-nillit-to-listint",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-nillit-to-mapstringint",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-nillit-to-tuple",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = nil\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intvar-to-int",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intvar-to-int64",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intvar-to-float",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intvar-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intvar-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-intvar-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intvar-to-number",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intvar-to-bigfloat",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-intvar-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-intvar-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-intvar-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-intvar-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = n\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatvar-to-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatvar-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatvar-to-float",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatvar-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatvar-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatvar-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatvar-to-number",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatvar-to-bigfloat",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-floatvar-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatvar-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatvar-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-floatvar-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = f\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-float",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-stringvar-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-stringvar-to-number",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-bigfloat",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-stringvar-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = s\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boolvar-to-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boolvar-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boolvar-to-float",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boolvar-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-boolvar-to-bool",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-boolvar-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-boolvar-to-number",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boolvar-to-bigfloat",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boolvar-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boolvar-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boolvar-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-boolvar-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = b\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-enumvar-to-int",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-enumvar-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-enumvar-to-float",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-enumvar-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-enumvar-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-enumvar-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-enumvar-to-number",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-enumvar-to-bigfloat",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-enumvar-to-enum",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-enumvar-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-enumvar-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-enumvar-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = e\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-float",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-objectvar-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-objectvar-to-number",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-bigfloat",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-listint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-objectvar-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = o\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-listvar-to-int",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-listvar-to-int64",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v int64 = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-listvar-to-float",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v float = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-listvar-to-string",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v string = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-listvar-to-bool",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v bool = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-listvar-to-object",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v object = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-listvar-to-number",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Number = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-listvar-to-bigfloat",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v BigFloat = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-listvar-to-enum",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.E = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-listvar-to-listint",
+      "expect": "accept",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v List<int> = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n"
+    },
+    {
+      "id": "gx-decl-listvar-to-mapstringint",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Map<string, int> = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gx-decl-listvar-to-tuple",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run(n int, f float, s string, b bool, e Lib.E, o object, xs List<int>) int {\n    var v Lib.Pair = xs\n    return 0\n  }\n}\n",
+      "lib": "enum E {\n  A\n  B\n}\ntuple Pair {\n  X int\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:8"
+    },
+    {
+      "id": "gc-void-call-value",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func V() { }\n  func Run() int {\n    var x = V()\n    return 0\n  }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:5:12"
     }
   ]
 }

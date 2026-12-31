@@ -6,7 +6,7 @@ import (
 )
 
 // nilAssignable reports whether nil may be assigned to a
-// target of type want: string, Type,
+// target of type want: string, Number, Type,
 // Color, and object carriers, aliases, function types,
 // tuples, and components are nullable; a define type is
 // nullable unless declared [notnull]; enums and numeric/bool
@@ -22,11 +22,14 @@ func (r *Registry) nilAssignable(want TypeHandle) bool {
 	}
 	switch p := want.Payload.(type) {
 	case *ScalarTypePayload:
-		// Stock probe (OB56): string and object accept nil in
-		// var-init/assign positions; int/float/bool/int64 do not.
+		// Stock probe (OB56): string, Number and object accept
+		// nil in var-init/assign positions (Number via the
+		// generator matrix gx-decl-nillit-to-number);
+		// int/float/bool/int64 do not.
 		return want.Class == TypeScalar &&
 			(p.Carrier == dialect.BuiltinString || p.Carrier == dialect.BuiltinTypeType ||
-				p.Carrier == dialect.BuiltinColor || p.Carrier == dialect.BuiltinObject)
+				p.Carrier == dialect.BuiltinColor || p.Carrier == dialect.BuiltinObject ||
+				p.Carrier == dialect.BuiltinNumber)
 	case *NamedTypePayload:
 		switch p.Target.Kind {
 		case KindAlias, KindFuncPoint, KindTuple, KindComponent:

@@ -134,6 +134,12 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			msg = fmt.Sprintf("call to %s does not bind: ambiguous (%d candidates)", name, n)
 		case c.callModeRejected(cands, len(args), mode, ctx):
 			msg += fmt.Sprintf(": mode %s not accepted", mode)
+			// Expression-position call to a result-less
+			// callee is stock's ValueFuncNonValue.
+			if mode == CallExpression && len(cands) > 0 && !cands[0].HasResult {
+				kind = DiagKindValueFuncNonValue
+				msg = fmt.Sprintf("Function '%s' is declared to return a value but doesn't have a return statement. Add a return statement with appropriate value type", name)
+			}
 			// Stock splits mode failures by async shape
 			// (probes 2026-12-31): start/wait on a
 			// non-async callee is AsyncCallFuncWithNotAsync;
@@ -141,7 +147,9 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			// context (plain/expression call from a sync
 			// caller, or builtin async start from sync)
 			// is FuncDefMissAsync naming the caller.
-			if mode == CallStart || mode == CallWait {
+			if kind == DiagKindValueFuncNonValue {
+				// already classified above
+			} else if mode == CallStart || mode == CallWait {
 				if anyAsyncCandidate(cands) {
 					kind = DiagKindFuncDefMissAsync
 					diagSpan = c.callerSpan(diagSpan)

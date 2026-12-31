@@ -68,7 +68,11 @@ func init() {
 				if !ok || c.want.Class != TypeScalar || wp.Carrier != dialect.BuiltinNumber {
 					return false, false
 				}
-				if ac, ok := scalarCarrierOf(c.actual); ok {
+				// Registry.ScalarCarrier walks enums/defines
+				// to their storage carrier (plain enums
+				// reach Number through their int base;
+				// gx-decl-enumvar-to-number).
+				if ac, ok := c.r.ScalarCarrier(c.actual); ok {
 					switch ac {
 					case dialect.BuiltinInt, dialect.BuiltinInt64, dialect.BuiltinFloat, dialect.BuiltinNumber, dialect.BuiltinBigFloat:
 						return true, true
@@ -187,6 +191,15 @@ func init() {
 			Try: func(c assignCtx) (bool, bool) {
 				p, ok := c.actual.Payload.(*NamedTypePayload)
 				if !ok || p.Target.Kind != KindEnum || c.seen[p.Target] {
+					return false, false
+				}
+				// Only [element T] enums flow through their
+				// element type; plain enums reach targets
+				// only via the carrier row above (stock
+				// rejects plain enum -> int64/float/
+				// BigFloat widens, generator matrix
+				// gx-decl-enumvar-to-*).
+				if info, ok := c.r.infoOf(p.Target); !ok || !info.EnumHasElement {
 					return false, false
 				}
 				elem, ok := c.r.enumElementHandle(c.actual)

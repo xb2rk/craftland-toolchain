@@ -109,6 +109,7 @@ var stockCodeByRuleKind = map[stockRuleKindKey]string{
 	{sema.RuleSemaCallNone, sema.DiagKindCallMemberNonstatic}: "Error_CallMemberNotStatic",
 	{sema.RuleSemaCallNone, sema.DiagKindCallArity}:           "Error_ArgsCountMissMatch",
 	{sema.RuleSemaCallNone, sema.DiagKindCallUndefAPI}:        "Error_CallUndefAPI",
+	{sema.RuleSemaCallNone, sema.DiagKindValueFuncNonValue}:   "Error_ValueFuncNonValue",
 	{sema.RuleSemaCallNone, sema.DiagKindNotAGraph}:           "Error_NotAGraph",
 
 	{sema.RuleSemaImport, sema.DiagKindPackageAliasDuplicate}: "Error_PackageAliasDuplicate",
