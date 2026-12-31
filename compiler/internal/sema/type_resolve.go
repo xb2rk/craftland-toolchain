@@ -221,6 +221,8 @@ func (r *Registry) buildDeclIndex() {
 		r.memberSymbols[owner] = mems
 	}
 	r.graphFirst = map[graphFirstKey]SymbolID{}
+	// declOf stays here: graphFirst is indexed before
+	// buildDeclInfo runs, so DeclInfo facts do not exist yet.
 	for i := range r.symbols {
 		s := &r.symbols[i]
 		if s.ID.Kind != KindGraph || s.ID.Owner != "" {

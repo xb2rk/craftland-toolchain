@@ -20,6 +20,12 @@ type DeclInfo struct {
 	// Static/Platform describe graph and callable decls.
 	Static   bool
 	Platform Platform
+	// GraphDecl/DeclareGraphDecl/DeclareFunc mark the
+	// concrete AST decl forms whose Static/platform facts
+	// consumers read without re-asserting the decl node.
+	GraphDecl        bool
+	DeclareGraphDecl bool
+	DeclareFunc      bool
 	// Fields holds member field facts in declaration order
 	// for graph, declare-graph, component, and tuple owners.
 	Fields []DeclFieldFact
@@ -94,10 +100,12 @@ func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 		info.Candidate, info.HasCandidate = r.buildCandidate(id, d.Sig, d.Async, PlatformFromDecorators(d.Decorators))
 		info.Platform = PlatformFromDecorators(d.Decorators)
 	case *ast.DeclareFuncDecl:
+		info.DeclareFunc = true
 		info.Candidate, info.HasCandidate = r.buildCandidate(id, d.Sig, d.Async, PlatformAny)
 	case *ast.DefineFuncPointDecl:
 		info.Candidate, info.HasCandidate = r.buildCandidate(id, d.Sig, d.Async, PlatformAny)
 	case *ast.GraphDecl:
+		info.GraphDecl = true
 		info.Static = d.Static
 		info.Platform = GraphPlatform(d.Decorators)
 		for _, m := range d.Body {
@@ -108,6 +116,7 @@ func (r *Registry) computeDeclInfo(id SymbolID, decl ast.Node) DeclInfo {
 			info.Fields = append(info.Fields, r.fieldFact(id.Module, fd, false))
 		}
 	case *ast.DeclareGraphDecl:
+		info.DeclareGraphDecl = true
 		info.Static = d.Static
 		for _, m := range d.Body {
 			p, ok := m.(*ast.DeclarePropDecl)

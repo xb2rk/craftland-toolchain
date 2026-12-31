@@ -413,7 +413,7 @@ var fieldRatchet = map[string]int{
 	"sema.ResolvedImport": 2,
 	"sema.LookupResult":   3,
 	"sema.Registry":       17, // +compBases (cross-origin union) +editorGraphs/editorEnums +wireIDs (mirror/editor wire-ID join) +mirror (storage erased-name joins) +declIndex (declOf index) +alloc (identity oracle) +hasEditor (receiver return gate) +memberSymbols/graphFirst (lookup indexes) +implicitEnums (reviewed element-enum table) +declInfos (Build-time normalized decl facts)
-	"sema.DeclInfo":       12,
+	"sema.DeclInfo":       15, // +GraphDecl/DeclareGraphDecl/DeclareFunc concrete-form flags
 	"sema.DeclFieldFact":  7,
 	// sema Ref union: envelope is kind+payload only; each
 	// family adds its payload cap here, never a field on Ref.
@@ -446,9 +446,9 @@ var fieldRatchet = map[string]int{
 	"sema.LoopState":            1,
 	"sema.OutputDecl":           3,
 	"sema.OutputBuffer":         2,
-	"sema.CollectionABI":        4,
-	"sema.VectorABI":            4,
-	"sema.AxisABI":              2,
+	"dialect.CollectionABI":     4, // ABI specs are dialect data, not sema state
+	"dialect.VectorABI":         4,
+	"dialect.AxisABI":           2,
 	"sema.NamedValue":           2,
 	"sema.TupleFieldValue":      6,
 	"sema.defaultGuard":         1,

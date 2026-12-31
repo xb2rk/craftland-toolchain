@@ -161,8 +161,8 @@ func (r *Registry) ResolvePartImportGraph(from Module, qualifier string) (GraphT
 		if s.ID.Module != target {
 			continue
 		}
-		if d, ok := r.declOf(s.ID).(*ast.DeclareGraphDecl); ok {
-			return GraphTarget{Module: target, Graph: s.ID, Static: d.Static, Self: target == from}, true
+		if info, ok := r.infoOf(s.ID); ok && info.DeclareGraphDecl {
+			return GraphTarget{Module: target, Graph: s.ID, Static: info.Static, Self: target == from}, true
 		}
 	}
 	return GraphTarget{}, false

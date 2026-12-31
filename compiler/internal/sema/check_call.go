@@ -628,7 +628,7 @@ func (c *checker) resolveMemberCallee(m *ast.MemberExpr) binding {
 		// check lives in ProjectCandidates' caller).
 		if h, ok2 := c.resolveType(ast.DomainType{Type: ast.TypeRef{Kind: ast.TypeNamed, Name: id.Name}}); ok2 {
 			if target, isNamed := namedTarget(h); isNamed && target.Kind == KindGraph {
-				if gd, isGraph := c.reg.declOf(target).(*ast.GraphDecl); isGraph && !gd.Static {
+				if info, isGraph := c.reg.infoOf(target); isGraph && info.GraphDecl && !info.Static {
 					c.recordRefType(id, h)
 					c.diagk(RuleSemaCallNone, DiagKindCallMemberNonstatic, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
 					return binding{Fail: bindNonstatic}
@@ -650,7 +650,7 @@ func (c *checker) resolveMemberCallee(m *ast.MemberExpr) binding {
 	var cands []Candidate
 	for _, gf := range c.reg.GraphFuncCandidates(owner, m.Name) {
 		cand := gf.cand
-		if _, isDeclare := c.reg.declOf(cand.Target).(*ast.DeclareFuncDecl); isDeclare {
+		if info, isDeclare := c.reg.infoOf(cand.Target); isDeclare && info.DeclareFunc {
 			cand.Platform = c.declPlatform(owner)
 		} else if cand.Platform == PlatformAny && owner.Kind == KindGraph && owner != c.graphID {
 			// Cross-graph typed receivers carry the

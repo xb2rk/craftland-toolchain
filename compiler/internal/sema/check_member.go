@@ -165,8 +165,8 @@ func (c *checker) resolveMemberValue(v *ast.MemberExpr, expected *TypeHandle) bi
 			switch head.namedTarget.Kind {
 			case KindGraph:
 				tgt := GraphTarget{Module: head.namedTarget.Module, Graph: head.namedTarget}
-				if d, ok2 := c.reg.declOf(head.namedTarget).(*ast.GraphDecl); ok2 {
-					tgt.Static = d.Static
+				if info, ok2 := c.reg.infoOf(head.namedTarget); ok2 && info.GraphDecl {
+					tgt.Static = info.Static
 				}
 				c.recordRefType(head.id, h)
 				return c.graphMemberTail(v, head.id.Name, tgt, false, false, true, expected)
@@ -423,8 +423,8 @@ func (c *checker) memberOfNamedBinding(v *ast.MemberExpr, target SymbolID, expec
 		}
 	case KindGraph:
 		tgt := GraphTarget{Module: target.Module, Graph: target}
-		if d, ok := c.reg.declOf(target).(*ast.GraphDecl); ok {
-			tgt.Static = d.Static
+		if info, ok := c.reg.infoOf(target); ok && info.GraphDecl {
+			tgt.Static = info.Static
 		}
 		if ft, ok := c.graphFieldType(tgt, v.Name); ok {
 			b := valueBinding(NewGraphFieldRef(target, v.Name, false), true, ft)

@@ -17,16 +17,12 @@ import (
 // intrinsics as operator tokens. Vector binary typing lives
 // in the operator matrix (operator_matrix.go, op-vector-abi
 // row); dialect specs key intrinsics by this token.
+var binaryTokens = map[ast.BinaryOp]string{
+	ast.OpAdd: "+", ast.OpSub: "-", ast.OpMul: "*",
+}
+
 func binaryToken(op ast.BinaryOp) string {
-	switch op {
-	case ast.OpAdd:
-		return "+"
-	case ast.OpSub:
-		return "-"
-	case ast.OpMul:
-		return "*"
-	}
-	return ""
+	return binaryTokens[op]
 }
 
 // VectorArity returns the literal arity of a vector carrier
