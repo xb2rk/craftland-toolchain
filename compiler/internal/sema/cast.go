@@ -188,6 +188,14 @@ func (r *Registry) castable(target TypeHandle, value CastValue) bool {
 // path (no rule accepted) applies. Category only — the
 // verdict is unchanged.
 func castRejectCategory(r *Registry, target TypeHandle, value CastValue) string {
+	// Component targets reject every source with stock's
+	// dedicated code, including enum items and literals.
+	if id, isNamed := namedTarget(target); isNamed && id.Kind == KindComponent {
+		return "component"
+	}
+	if id, isNamed := namedTarget(target); isNamed && id.Kind == KindTuple {
+		return "tuple-source"
+	}
 	if value.Form.Kind == FormEnumValue {
 		enumCarrier, eok := enumItemCarrier(r, value)
 		targetCarrier, tok := r.ScalarCarrier(target)
@@ -195,13 +203,13 @@ func castRejectCategory(r *Registry, target TypeHandle, value CastValue) string 
 			return "enum-diff"
 		}
 	}
-	if value.Form.Kind == FormLiteral {
+	if value.Form.Kind == FormLiteral || value.Form.Kind == FormNil {
 		if carrier, ok := r.ScalarCarrier(target); ok && carrier == dialect.BuiltinObject {
 			return "literal-object"
 		}
-	}
-	if id, isNamed := namedTarget(target); isNamed && id.Kind == KindTuple {
-		return "tuple-source"
+		if target.Class == TypeList {
+			return "literal-list"
+		}
 	}
 	return ""
 }

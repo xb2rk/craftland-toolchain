@@ -103,7 +103,12 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		res, ok := c.reg.UnaryResult(v.Op, c.valueOf(v.Value))
 		_ = ot
 		if !ok {
-			c.diag(RuleSemaOperandInvalid, v.Span(), "unary operand invalid: '%s' on %s%s", unaryOpText(v.Op), c.typeNameOf(c.valueOf(v.Value)), unaryExpectedText(v.Op))
+			ov := c.valueOf(v.Value)
+			if cat := unaryInvalidCategory(v.Op, classifyOpnd(c.reg, ov)); cat != "generic" {
+				c.diag(RuleSemaOperandInvalid, v.Span(), "unary operand invalid: %s ('%s' on %s%s)", cat, unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
+			} else {
+				c.diag(RuleSemaOperandInvalid, v.Span(), "unary operand invalid: '%s' on %s%s", unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
+			}
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
 		}
@@ -119,11 +124,16 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		c.checkExpr(v.Right)
 		res, ok := c.reg.BinaryResult(v.Op, c.valueOf(v.Left), c.valueOf(v.Right))
 		if !ok {
+			cat := binaryInvalidCategory(v.Op, classifyOpnd(c.reg, c.valueOf(v.Left)), classifyOpnd(c.reg, c.valueOf(v.Right)))
 			span := v.Span()
-			if v.OpSpan.StartLine > 0 {
+			if cat == "bitwise" {
+				// Stock anchors bitwise/shift failures at
+				// the left operand, not the operator.
+				span = v.Left.Span()
+			} else if v.OpSpan.StartLine > 0 {
 				span = v.OpSpan
 			}
-			c.diag(RuleSemaOperandInvalid, span, "binary operands invalid: %s ('%s' on %s and %s)", binaryInvalidCategory(v.Op, classifyOpnd(c.reg, c.valueOf(v.Left)), classifyOpnd(c.reg, c.valueOf(v.Right))), binaryOpText(v.Op), c.typeNameOf(c.valueOf(v.Left)), c.typeNameOf(c.valueOf(v.Right)))
+			c.diag(RuleSemaOperandInvalid, span, "binary operands invalid: %s ('%s' on %s and %s)", cat, binaryOpText(v.Op), c.typeNameOf(c.valueOf(v.Left)), c.typeNameOf(c.valueOf(v.Right)))
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
 		}
@@ -140,12 +150,31 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 			val := c.valueOf(v.Value)
 			cr := c.reg.Cast(target, val)
 			if !cr.OK {
-				switch cat := castRejectCategory(c.reg, target, val); cat {
+				cat := castRejectCategory(c.reg, target, val)
+				// Stock anchors component/tuple cast
+				// failures at the target type token, except
+				// literal sources which anchor at the literal.
+				span := v.Span()
+				if (cat == "component" || cat == "tuple-source") && val.Form.Kind != FormLiteral && v.Type.Span().StartLine > 0 {
+					span = v.Type.Span()
+				}
+				switch cat {
+				case "component":
+					name := ""
+					if id, isNamed := namedTarget(target); isNamed {
+						name = id.Name
+					}
+					c.diag(RuleSemaOperandInvalid, span, "The component type cannot be used as the target type. It is recommended to use entity<%s> instead.", name)
 				case "literal-object":
-					// Stock sentence for casts to object.
-					c.diag(RuleSemaOperandInvalid, v.Span(), "Features not yet supported by the compiler:object")
+					name := "object"
+					if id, isNamed := namedTarget(target); isNamed {
+						name = id.Name
+					}
+					c.diag(RuleSemaOperandInvalid, v.Span(), "Features not yet supported by the compiler:%s", name)
+				case "literal-list":
+					c.diag(RuleSemaOperandInvalid, v.Span(), "Features not yet supported by the compiler:List")
 				case "tuple-source":
-					c.diag(RuleSemaOperandInvalid, v.Span(), "Tuple cast source type invalid, target tuple %s only accepts object or List<object>, actual %s", c.reg.typeIdentity(target), c.reg.typeIdentity(val.Type))
+					c.diag(RuleSemaOperandInvalid, span, "Tuple cast source type invalid, target tuple %s only accepts object or List<object>, actual %s", c.reg.typeIdentity(target), c.reg.typeIdentity(val.Type))
 				case "":
 					c.diag(RuleSemaOperandInvalid, v.Span(), "cast rejected: cannot cast %s to %s", c.typeNameOf(val), c.typeName(target))
 				default:

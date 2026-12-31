@@ -138,6 +138,16 @@ func StockErrorCode(d contract.Diagnostic) (string, bool) {
 			return "Error_NonBoolForLogic", true
 		case strings.HasPrefix(msg, "binary operands invalid: vector"):
 			return "Error_UnknownVectorArithmeticType", true
+		case strings.HasPrefix(msg, "binary operands invalid: bitwise"):
+			return "Error_AssignmentTypeNotMatch", true
+		case strings.HasPrefix(msg, "unary operand invalid: arithmetic"):
+			return "Error_NonNumericForArithmetic", true
+		case strings.HasPrefix(msg, "unary operand invalid: vector"):
+			return "Error_UnknownVectorArithmeticType", true
+		case strings.HasPrefix(msg, "unary operand invalid: bitwise"):
+			return "Error_AssignmentTypeNotMatch", true
+		case strings.HasPrefix(msg, "The component type cannot be used as the target type"):
+			return "Error_AsTypeToComponent", true
 		case strings.HasPrefix(msg, "cast rejected: enum-diff"):
 			return "Error_AsTypeToDiffEnum", true
 		case strings.HasPrefix(msg, "Features not yet supported by the compiler:"):

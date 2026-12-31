@@ -320,7 +320,11 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 		if hasDeclared {
 			if vv := c.valueOf(decl.Init); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 				!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
-				c.diag(RuleSemaAssignMismatch, decl.Init.Span(), "initializer does not fit declared type %s of %s: actual %s", c.typeName(declared), decl.Name, c.typeNameOf(vv))
+				span := decl.NameSpan
+				if span.StartLine == 0 {
+					span = decl.Init.Span()
+				}
+				c.diag(RuleSemaAssignMismatch, span, "initializer does not fit declared type %s of %s: actual %s", c.typeName(declared), decl.Name, c.typeNameOf(vv))
 			}
 		}
 	}

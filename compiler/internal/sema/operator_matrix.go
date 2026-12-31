@@ -193,10 +193,27 @@ func unaryExpectedText(op ast.UnaryOp) string {
 		return " (expected int, float, Number, or BigFloat)"
 	case ast.OpBitNot:
 		return " (expected int)"
-	case ast.OpPos:
-		return " (expected a usable non-int64 type)"
 	}
 	return ""
+}
+
+// unaryInvalidCategory names why a unary operation was
+// rejected, by operator family (vector operands win for
+// arithmetic): stock maps each family to a distinct error
+// code (bitwise folds into the assignment check), so the
+// diagnostic message carries the category for presentation
+// mapping — the verdict itself is unchanged.
+func unaryInvalidCategory(op ast.UnaryOp, oc opndClass) string {
+	switch op {
+	case ast.OpBitNot:
+		return "bitwise"
+	case ast.OpNeg:
+		if oc.isVector() {
+			return "vector"
+		}
+		return "arithmetic"
+	}
+	return "generic"
 }
 
 // unaryOpText spells a unary operator for diagnostics.
@@ -215,19 +232,20 @@ func unaryOpText(op ast.UnaryOp) string {
 }
 
 func binaryInvalidCategory(op ast.BinaryOp, lc, rc opndClass) string {
-	if lc.isVector() || rc.isVector() {
-		return "vector"
-	}
 	switch op {
+	case ast.OpBitAnd, ast.OpBitOr, ast.OpBitXor, ast.OpShl, ast.OpShr:
+		// Bitwise/shift failures fold into the assignment
+		// check in stock even for vector operands.
+		return "bitwise"
 	case ast.OpEq, ast.OpNeq, ast.OpLt, ast.OpLte, ast.OpGt, ast.OpGte:
 		return "comparison"
 	case ast.OpAnd, ast.OpOr:
 		return "logic"
-	case ast.OpBitAnd, ast.OpBitOr, ast.OpBitXor, ast.OpShl, ast.OpShr:
-		return "bitwise"
-	default:
-		return "arithmetic"
 	}
+	if lc.isVector() || rc.isVector() {
+		return "vector"
+	}
+	return "arithmetic"
 }
 
 func (c opndClass) numeric(allowInt64 bool) bool {
@@ -429,10 +447,9 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 			Source: "stock probes s6_up_* (+ behaves like -; do not restrict)",
 		},
 		Try: func(c unOpCtx) (TypeHandle, bool) {
-			// Int64-carrier operands stay rejected (audit
-			// 15.2 pin; Int64 is not a nameable user type
-			// in stock either, probes 2026-12-30).
-			if c.op == ast.OpPos && c.oc.valid && c.oc.exact != dialect.BuiltinInt64 {
+			// Stock probe (2026-12-31): unary + on int64
+			// accepts (identity), unlike unary -.
+			if c.op == ast.OpPos && c.oc.valid {
 				return c.operand.Type, true
 			}
 			return TypeHandle{}, false
