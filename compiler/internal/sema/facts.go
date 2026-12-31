@@ -23,6 +23,12 @@ import (
 //   - Named: the handle is a named type; Kind is its
 //     declaration kind.
 //   - Collection: List/Map decomposition (key/elem types).
+//   - Func: the inline signature payload, when present.
+//   - GenericArgs: entity<...> arguments (bare entity has
+//     the entity family with no args).
+//   - Children: structural child handles in declaration
+//     order (collection parts, func params/result, generic
+//     args) for identity/interning walks.
 
 // TypeFacts is the precomputed classification of one
 // TypeHandle.
@@ -47,6 +53,10 @@ type TypeFacts struct {
 	Family       dialect.GenericFamily
 	KeyType      TypeHandle
 	ElemType     TypeHandle
+
+	Func        *FuncTypePayload
+	GenericArgs []TypeHandle
+	Children    []TypeHandle
 }
 
 // FactsOf classifies t. It is the only place that combines
@@ -74,6 +84,26 @@ func (r *Registry) FactsOf(t TypeHandle) TypeFacts {
 	f.ScalarOrEnum = f.ExactOK || f.IsEnum
 	if fam, key, elem, ok := r.Decompose(t); ok {
 		f.IsCollection, f.Family, f.KeyType, f.ElemType = true, fam, key, elem
+		switch fam {
+		case dialect.FamilyList:
+			f.Children = []TypeHandle{elem}
+		case dialect.FamilyMap:
+			f.Children = []TypeHandle{key, elem}
+		}
+	}
+	if fp, ok := t.Payload.(*FuncTypePayload); ok && t.Class == TypeFunc {
+		f.Func = fp
+		for _, prm := range fp.Params {
+			f.Children = append(f.Children, prm.Type)
+		}
+		if fp.HasResult {
+			f.Children = append(f.Children, fp.Result)
+		}
+	}
+	if gp, ok := t.Payload.(*GenericTypePayload); ok && t.Class == TypeGeneric {
+		f.Family = gp.Family
+		f.GenericArgs = gp.Args
+		f.Children = append(f.Children, gp.Args...)
 	}
 	return f
 }

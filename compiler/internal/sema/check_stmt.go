@@ -380,16 +380,8 @@ func (c *checker) writeTargetReadonly(target ast.Expr) bool {
 }
 
 func (c *checker) graphFieldReadonly(graph SymbolID, name string) bool {
-	gd, ok := c.reg.declOf(graph).(*ast.GraphDecl)
-	if !ok {
-		return false
-	}
-	for i := range gd.Body {
-		if fd, ok2 := gd.Body[i].(*ast.FieldDecl); ok2 && fd.Name == name {
-			return fieldIsReadonly(fd)
-		}
-	}
-	return false
+	fact, ok := c.reg.fieldFactIn(graph, name)
+	return ok && fact.Readonly
 }
 
 // targetDisplay names an assignment target for diagnostics:

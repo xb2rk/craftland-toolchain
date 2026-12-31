@@ -126,9 +126,8 @@ func TestEntityReturnPreInternedByInternWalk(t *testing.T) {
 	al := alloc.New(dialect.IDFloor, nil)
 	reg.AttachAllocator(al)
 	reg.AllocateNamedSymbols(al)
-	res := &CheckResult{ByNode: map[ast.Node]Resolved{
-		node: {Type: h, HasType: true},
-	}}
+	res := &CheckResult{TypeOrder: []TypeHandle{h}}
+	_ = node
 	reg.InternDerivedTypes(res)
 	al.FreezeTypes()
 

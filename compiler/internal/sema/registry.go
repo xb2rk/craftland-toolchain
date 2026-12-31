@@ -140,6 +140,11 @@ type Registry struct {
 	graphFirst    map[graphFirstKey]SymbolID
 	imports       map[Module][]resolvedImport
 	modules       map[Module]bool
+	// declInfos holds the normalized per-symbol fact rows
+	// parallel to symbols, computed at Build after imports
+	// resolve (decl_info.go). Nil for hand-assembled
+	// registries that never ran Build.
+	declInfos []DeclInfo
 	// compBases caches [combine] bases per component name,
 	// precomputed at Build (the registry is immutable after).
 	compBases map[string][]TypeHandle
@@ -267,16 +272,9 @@ func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *
 	for _, p := range raw {
 		r.imports[p.from] = append(r.imports[p.from], resolvedImport{module: r.resolveImport(p.from, p.decl), decl: p.decl})
 	}
-	// Precompute [combine] bases per component name now that
-	// imports are resolved (queries stay pure lookups).
-	r.compBases = map[string][]TypeHandle{}
-	for key := range r.entries {
-		if key.kind == KindComponent {
-			r.compBases[key.name] = r.computeComponentBases(key.name)
-		}
-	}
-	r.joinEditorTables(ed)
 	r.buildDeclIndex()
+	r.buildDeclInfo()
+	r.joinEditorTables(ed)
 	return r
 }
 

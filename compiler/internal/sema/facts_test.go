@@ -51,6 +51,24 @@ func TestFactsOf(t *testing.T) {
 	if fl.ExactOK || fl.ScalarOrEnum {
 		t.Errorf("collection must not claim scalar facts: %+v", fl)
 	}
+	if len(fl.Children) != 1 || !SameType(fl.Children[0], strH) {
+		t.Errorf("List<string> children = %+v, want [string]", fl.Children)
+	}
+
+	// Func and generic views expose signature/args/children
+	// for derived identity and lower conversion.
+	fnH := FuncType(false, []ParamType{{Type: intH}}, strH, true)
+	ff := reg.FactsOf(fnH)
+	if ff.Func == nil || !ff.Func.HasResult || len(ff.Children) != 2 ||
+		!SameType(ff.Children[0], intH) || !SameType(ff.Children[1], strH) {
+		t.Errorf("func facts = %+v", ff)
+	}
+	entH := GenericType(dialect.FamilyEntity, []TypeHandle{mood})
+	fe2 := reg.FactsOf(entH)
+	if fe2.Family != dialect.FamilyEntity || len(fe2.GenericArgs) != 1 ||
+		len(fe2.Children) != 1 || !SameType(fe2.Children[0], mood) {
+		t.Errorf("entity facts = %+v", fe2)
+	}
 
 	fu := reg.FactsOf(TypeHandle{})
 	if fu.Valid || fu.ExactOK || fu.CarrierOK || fu.NamedOK || fu.IsCollection {

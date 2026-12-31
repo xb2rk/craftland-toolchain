@@ -239,48 +239,17 @@ func (r *Registry) VisibleBuiltinCandidates(from Module, name string, cands []Ca
 	return visible, false
 }
 
-// CandidateFromDecl builds a candidate from a registered
-// callable declaration (func, func header, declare func, or
-// funcpoint). Parameter/result types resolve from the
-// declaration's module; HasDefault is set only for basicLit
-// defaults (GRAMMAR §6.3), so non-literal defaults fail to
-// fill during matching, as in.
+// CandidateFromDecl returns the candidate precomputed into
+// the target's DeclInfo at Build (func, func header,
+// declare func, or funcpoint). The returned Params slice is
+// a copy; callers may stamp Builtin/Platform on the result.
 func (r *Registry) CandidateFromDecl(target SymbolID) (Candidate, bool) {
-	from := target.Module
-	var sig ast.Signature
-	var async bool
-	var platform Platform
-	switch d := r.declOf(target).(type) {
-	case *ast.FuncDecl:
-		sig, async, platform = d.Sig, d.Async, PlatformFromDecorators(d.Decorators)
-	case *ast.FuncHeaderDecl:
-		sig, async, platform = d.Sig, d.Async, PlatformFromDecorators(d.Decorators)
-	case *ast.DeclareFuncDecl:
-		// Declare members carry no decorator slot in the AST;
-		// their declaring graph's platform applies (checker).
-		sig, async = d.Sig, d.Async
-	case *ast.DefineFuncPointDecl:
-		sig, async = d.Sig, d.Async
-	default:
+	info, ok := r.infoOf(target)
+	if !ok || !info.HasCandidate {
 		return Candidate{}, false
 	}
-	cand := Candidate{Target: target, HasTarget: true, Module: target.Module.Path, Async: async, Platform: platform}
-	for _, p := range sig.Params {
-		h, ok := r.ResolveType(from, p.Type)
-		if !ok {
-			return Candidate{}, false
-		}
-		cand.Params = append(cand.Params, CallParam{
-			Type: h, Out: p.Out, HasDefault: isBasicLitDefault(p.Default),
-		})
-	}
-	if sig.Result != nil {
-		h, ok := r.ResolveType(from, *sig.Result)
-		if !ok {
-			return Candidate{}, false
-		}
-		cand.Result, cand.HasResult = h, true
-	}
+	cand := info.Candidate
+	cand.Params = append([]CallParam(nil), cand.Params...)
 	return cand, true
 }
 

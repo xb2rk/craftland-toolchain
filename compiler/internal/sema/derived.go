@@ -33,26 +33,20 @@ import (
 // for function shapes. ok is false for scalars, named types,
 // and shapes deferred to later families.
 func (r *Registry) DerivedKey(h TypeHandle) (string, bool) {
-	switch p := h.Payload.(type) {
-	case *ListTypePayload:
-		if h.Class != TypeList {
-			return "", false
+	f := r.FactsOf(h)
+	if f.IsCollection {
+		switch f.Family {
+		case dialect.FamilyList:
+			return "List" + jsonStrings([]string{r.typeIdentity(f.ElemType)}), true
+		case dialect.FamilyMap:
+			return "Map" + jsonStrings([]string{r.typeIdentity(f.KeyType), r.typeIdentity(f.ElemType)}), true
 		}
-		return "List" + jsonStrings([]string{r.typeIdentity(p.Elem)}), true
-	case *MapTypePayload:
-		if h.Class != TypeMap {
-			return "", false
-		}
-		return "Map" + jsonStrings([]string{r.typeIdentity(p.Key), r.typeIdentity(p.Elem)}), true
-	case *FuncTypePayload:
-		if h.Class != TypeFunc {
-			return "", false
-		}
+	}
+	if f.Func != nil {
 		return r.FuncClassKey(h)
-	case *NamedTypePayload:
-		if p.Target.Kind == KindFuncPoint {
-			return r.FuncClassKey(h)
-		}
+	}
+	if f.NamedOK && f.Named.Kind == KindFuncPoint {
+		return r.FuncClassKey(h)
 	}
 	return "", false
 }
@@ -68,15 +62,12 @@ func jsonStrings(parts []string) string {
 // key by structural JSON identity (async, per-parameter type
 // identities, result identity — parameter names excluded).
 func (r *Registry) FuncClassKey(h TypeHandle) (string, bool) {
-	switch p := h.Payload.(type) {
-	case *NamedTypePayload:
-		if h.Class == TypeNamed && p.Target.Kind == KindFuncPoint {
-			return "runtime:func-declaration:" + p.Target.Module.Path + ":" + p.Target.Name, true
-		}
-	case *FuncTypePayload:
-		if h.Class == TypeFunc {
-			return "runtime:func:" + r.signatureIdentity(p), true
-		}
+	f := r.FactsOf(h)
+	if f.NamedOK && f.Named.Kind == KindFuncPoint {
+		return "runtime:func-declaration:" + f.Named.Module.Path + ":" + f.Named.Name, true
+	}
+	if f.Func != nil {
+		return "runtime:func:" + r.signatureIdentity(f.Func), true
 	}
 	return "", false
 }
@@ -108,26 +99,33 @@ func (r *Registry) signatureIdentity(p *FuncTypePayload) string {
 // already compares them) — matching, whose per-parameter
 // identity strings also omit the out flag.
 func (r *Registry) typeIdentity(h TypeHandle) string {
-	switch p := h.Payload.(type) {
-	case *ScalarTypePayload:
-		return p.Carrier.Name()
-	case *NamedTypePayload:
-		return namedKindSpelling(p.Target.Kind) + ":" + p.Target.Module.Path + ":" + p.Target.Name
-	case *ListTypePayload:
-		return "List<int," + r.typeIdentity(p.Elem) + ">"
-	case *MapTypePayload:
-		return "Map<" + r.typeIdentity(p.Key) + "," + r.typeIdentity(p.Elem) + ">"
-	case *FuncTypePayload:
-		return r.signatureIdentity(p)
-	case *GenericTypePayload:
-		if p.Family == dialect.FamilyEntity && len(p.Args) == 0 {
-			return "entity"
+	f := r.FactsOf(h)
+	if f.ExactOK {
+		return f.ExactCarrier.Name()
+	}
+	if f.NamedOK {
+		return namedKindSpelling(f.Named.Kind) + ":" + f.Named.Module.Path + ":" + f.Named.Name
+	}
+	if f.IsCollection {
+		switch f.Family {
+		case dialect.FamilyList:
+			return "List<int," + r.typeIdentity(f.ElemType) + ">"
+		case dialect.FamilyMap:
+			return "Map<" + r.typeIdentity(f.KeyType) + "," + r.typeIdentity(f.ElemType) + ">"
 		}
-		parts := make([]string, len(p.Args))
-		for i, a := range p.Args {
+	}
+	if f.Func != nil {
+		return r.signatureIdentity(f.Func)
+	}
+	if f.Family == dialect.FamilyEntity && len(f.GenericArgs) == 0 && h.Class == TypeGeneric {
+		return "entity"
+	}
+	if h.Class == TypeGeneric {
+		parts := make([]string, len(f.GenericArgs))
+		for i, a := range f.GenericArgs {
 			parts[i] = r.typeIdentity(a)
 		}
-		return p.Family.String() + "<" + strings.Join(parts, ",") + ">"
+		return f.Family.String() + "<" + strings.Join(parts, ",") + ">"
 	}
 	return ""
 }
@@ -162,83 +160,77 @@ func (r *Registry) DerivedTypeID(h TypeHandle) (dialect.ID, bool) {
 	if !h.Valid() || r.alloc == nil {
 		return 0, false
 	}
-	switch p := h.Payload.(type) {
-	case *ScalarTypePayload:
-		row, ok := dialect.CarrierOf(p.Carrier)
-		if !ok || !row.HasPin {
-			return 0, false
-		}
-		return dialect.ID(row.Pin), true
-	case *NamedTypePayload:
-		if p.Target.Kind == KindFuncPoint {
+	f := r.FactsOf(h)
+	if f.ExactOK {
+		return pinID(f.ExactCarrier)
+	}
+	if f.NamedOK {
+		target := f.Named
+		if target.Kind == KindFuncPoint {
 			key, _ := r.FuncClassKey(h)
 			id := r.alloc.InternType(key, alloc.DerivedFunc, nil)
 			return id, id != 0
 		}
-		if id, ok := r.alloc.TypeID(p.Target.String()); ok && id != 0 {
+		if id, ok := r.alloc.TypeID(target.String()); ok && id != 0 {
 			return id, true
 		}
 		// Builtin/editor parts carry stock wire IDs from the
 		// mirror/editor tables (wire_ids.go), not allocations.
-		if id, ok := r.wireIDs[p.Target]; ok && id != 0 {
+		if id, ok := r.wireIDs[target]; ok && id != 0 {
 			return id, true
 		}
 		return 0, false
-	case *ListTypePayload:
-		// All-object collapse: erased families
-		// carry the pinned assembly family ID, never an
-		// interned derived entry.
-		if isObjectScalar(p.Elem) {
-			return dialect.ID(dialect.AssemblyFamilyList), true
+	}
+	if f.IsCollection {
+		// All-object collapse: erased families carry the
+		// pinned assembly family ID, never an interned
+		// derived entry.
+		switch f.Family {
+		case dialect.FamilyList:
+			if isObjectScalar(f.ElemType) {
+				return dialect.ID(dialect.AssemblyFamilyList), true
+			}
+		case dialect.FamilyMap:
+			if isObjectScalar(f.KeyType) && isObjectScalar(f.ElemType) {
+				return dialect.ID(dialect.AssemblyFamilyMap), true
+			}
 		}
-		elemID, ok := r.DerivedTypeID(p.Elem)
-		if !ok {
-			return 0, false
-		}
-		key, _ := r.DerivedKey(h)
-		id := r.alloc.InternType(key, alloc.DerivedList, []dialect.ID{elemID})
-		return id, id != 0
-	case *MapTypePayload:
-		if isObjectScalar(p.Key) && isObjectScalar(p.Elem) {
-			return dialect.ID(dialect.AssemblyFamilyMap), true
-		}
-		keyID, ok := r.DerivedTypeID(p.Key)
-		if !ok {
-			return 0, false
-		}
-		elemID, ok := r.DerivedTypeID(p.Elem)
-		if !ok {
-			return 0, false
+		partIDs := make([]dialect.ID, 0, len(f.Children))
+		for _, child := range f.Children {
+			id, ok := r.DerivedTypeID(child)
+			if !ok {
+				return 0, false
+			}
+			partIDs = append(partIDs, id)
 		}
 		key, _ := r.DerivedKey(h)
-		id := r.alloc.InternType(key, alloc.DerivedMap, []dialect.ID{keyID, elemID})
+		kind := alloc.DerivedList
+		if f.Family == dialect.FamilyMap {
+			kind = alloc.DerivedMap
+		}
+		id := r.alloc.InternType(key, kind, partIDs)
 		return id, id != 0
-	case *FuncTypePayload:
+	}
+	if f.Func != nil {
 		key, _ := r.FuncClassKey(h)
 		id := r.alloc.InternType(key, alloc.DerivedFunc, nil)
 		return id, id != 0
-	case *GenericTypePayload:
-		if p.Family != dialect.FamilyEntity {
-			return 0, false
-		}
-		if len(p.Args) == 0 {
+	}
+	if h.Class == TypeGeneric && f.Family == dialect.FamilyEntity {
+		if len(f.GenericArgs) == 0 {
 			// Bare entity: dialect pin 240, never interned
 			// (stock probe, #38 item 1).
-			row, ok := dialect.CarrierOf(dialect.BuiltinEntity)
-			if !ok || !row.HasPin {
-				return 0, false
-			}
-			return dialect.ID(row.Pin), true
+			return pinID(dialect.BuiltinEntity)
 		}
-		if len(p.Args) != 1 {
+		if len(f.GenericArgs) != 1 {
 			return 0, false
 		}
-		if arg, ok := p.Args[0].Payload.(*NamedTypePayload); ok && arg.Target.Kind == KindGraph {
-			id := r.alloc.InternType(entityDerivedKey(arg.Target.Module.Path, arg.Target.Name), alloc.DerivedEntity, nil)
+		if argFacts := r.FactsOf(f.GenericArgs[0]); argFacts.NamedOK && argFacts.Named.Kind == KindGraph {
+			id := r.alloc.InternType(entityDerivedKey(argFacts.Named.Module.Path, argFacts.Named.Name), alloc.DerivedEntity, nil)
 			return id, id != 0
 		}
 		// falls back to the inner type's own ID.
-		return r.DerivedTypeID(p.Args[0])
+		return r.DerivedTypeID(f.GenericArgs[0])
 	}
 	return 0, false
 }

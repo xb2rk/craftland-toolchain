@@ -33,12 +33,8 @@ func hasElementDecorator(ds []ast.Decorator) (ast.Decorator, bool) {
 // declaration shares the name (any origin: builtin abstract
 // bases satisfy editor partials, e.g. Player).
 func (c *checker) componentHasBase(name string) bool {
-	for i := range c.reg.symbols {
-		s := c.reg.symbols[i]
-		if s.ID.Kind != KindComponent || s.ID.Name != name {
-			continue
-		}
-		if cd, ok := c.reg.declOf(s.ID).(*ast.ComponentDecl); ok && cd.Modifier != "partial" {
+	for _, e := range c.reg.ComponentEntries(name) {
+		if info, ok := c.reg.infoOf(e.ID); ok && info.HasNonPartialBase {
 			return true
 		}
 	}

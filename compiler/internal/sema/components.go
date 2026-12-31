@@ -57,17 +57,35 @@ func (r *Registry) FieldDecl(owner SymbolID, name string) (SymbolID, *ast.FieldD
 }
 
 func (r *Registry) fieldDeclIn(owner SymbolID, name string) (*ast.FieldDecl, bool) {
-	for _, m := range r.MembersOf(owner) {
-		if m.ID.Kind != KindField || m.ID.Name != name {
+	info, ok := r.infoOf(owner)
+	if !ok {
+		return nil, false
+	}
+	for _, f := range info.Fields {
+		if f.Name != name {
 			continue
 		}
-		fd, ok := m.Decl.(*ast.FieldDecl)
-		if !ok || fd.Type == nil {
+		if f.Decl == nil || f.Decl.Type == nil {
 			return nil, false
 		}
-		return fd, true
+		return f.Decl, true
 	}
 	return nil, false
+}
+
+// fieldFactIn returns the precomputed fact for one field of
+// owner, if the owner declares it.
+func (r *Registry) fieldFactIn(owner SymbolID, name string) (DeclFieldFact, bool) {
+	info, ok := r.infoOf(owner)
+	if !ok {
+		return DeclFieldFact{}, false
+	}
+	for _, f := range info.Fields {
+		if f.Name == name {
+			return f, true
+		}
+	}
+	return DeclFieldFact{}, false
 }
 
 // FieldPlatform derives a field's platform from the declaring
@@ -88,16 +106,11 @@ func (r *Registry) FieldPlatform(owner SymbolID, name string) Platform {
 }
 
 func (r *Registry) fieldPlatformIn(owner SymbolID, name string) (Platform, bool) {
-	for _, m := range r.MembersOf(owner) {
-		if m.ID.Kind != KindField || m.ID.Name != name {
-			continue
-		}
-		if fd, ok := m.Decl.(*ast.FieldDecl); ok {
-			return PlatformFromDecorators(fd.Decorators), true
-		}
-		return PlatformAny, true
+	fact, ok := r.fieldFactIn(owner, name)
+	if !ok {
+		return PlatformAny, false
 	}
-	return PlatformAny, false
+	return fact.Platform, true
 }
 
 // ComponentBases returns the [combine …] bases of a component
@@ -105,28 +118,4 @@ func (r *Registry) fieldPlatformIn(owner SymbolID, name string) (Platform, bool)
 // by name across tiers; BS.ComponentBases).
 func (r *Registry) ComponentBases(name string) []TypeHandle {
 	return r.compBases[name]
-}
-
-// computeComponentBases resolves [combine …] bases of every
-// registered part of one component name. Each base is resolved
-// from its declaring module.
-func (r *Registry) computeComponentBases(name string) []TypeHandle {
-	var out []TypeHandle
-	for _, e := range r.ComponentEntries(name) {
-		d, ok := r.declOf(e.ID).(*ast.ComponentDecl)
-		if !ok {
-			continue
-		}
-		for _, dec := range d.Decorators {
-			if dec.Kind != ast.DecoratorCombine {
-				continue
-			}
-			for _, bt := range dec.Types {
-				if h, ok := r.ResolveType(e.ID.Module, bt); ok {
-					out = append(out, h)
-				}
-			}
-		}
-	}
-	return out
 }

@@ -3,7 +3,6 @@ package sema
 import (
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/dialect"
-	"craftland/compiler/internal/frontend/ast"
 )
 
 // CastRuleID names one acceptance rule of the cast matrix.
@@ -292,17 +291,18 @@ func (r *Registry) sameOrNominal(want, actual TypeHandle) bool {
 	return SameType(want, actual) || r.sameMirrorNamed(want, actual) || r.nominalAssignable(want, actual)
 }
 
-// enumElementHandle resolves a named enum's storage base type.
+// enumElementHandle resolves a named enum's storage base
+// type from its DeclInfo row.
 func (r *Registry) enumElementHandle(h TypeHandle) (TypeHandle, bool) {
 	p, ok := h.Payload.(*NamedTypePayload)
 	if !ok || p.Target.Kind != KindEnum {
 		return TypeHandle{}, false
 	}
-	d, ok := r.declOf(p.Target).(*ast.EnumDecl)
-	if !ok {
+	info, ok := r.infoOf(p.Target)
+	if !ok || !info.HasEnumBase {
 		return TypeHandle{}, false
 	}
-	return r.enumBaseHandle(d, p.Target.Module)
+	return info.EnumBase, true
 }
 
 // enumStorageCarrier is enumScalar: only int/string storage.
@@ -438,31 +438,16 @@ func (r *Registry) acceptsValue(target TypeHandle, arg CastValue) bool {
 	if !ok || p.Target.Module.Origin != OriginBuiltin {
 		return false
 	}
-	var decs []ast.Decorator
-	switch d := r.declOf(p.Target).(type) {
-	case *ast.EnumDecl:
-		decs = d.Decorators
-	case *ast.DefineTypeDecl:
-		decs = d.Decorators
-	default:
+	info, hasInfo := r.infoOf(p.Target)
+	if !hasInfo {
 		return false
 	}
-	from := p.Target.Module
-	for _, dec := range decs {
-		if dec.Kind != ast.DecoratorAccept {
-			continue
+	for _, accepted := range info.Accepts {
+		if r.sameOrNominal(accepted, arg.Type) {
+			return true
 		}
-		for _, dt := range dec.Types {
-			accepted, ok := r.ResolveType(from, dt)
-			if !ok {
-				continue
-			}
-			if r.sameOrNominal(accepted, arg.Type) {
-				return true
-			}
-			if elem, ok := r.enumElementHandle(arg.Type); ok && r.sameOrNominal(accepted, elem) {
-				return true
-			}
+		if elem, ok := r.enumElementHandle(arg.Type); ok && r.sameOrNominal(accepted, elem) {
+			return true
 		}
 	}
 	return false

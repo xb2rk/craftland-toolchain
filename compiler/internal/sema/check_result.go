@@ -76,4 +76,10 @@ type CheckResult struct {
 	// declared types) are keyed by span for lower to copy
 	// without re-resolving spellings.
 	TypesBySpan map[contract.Span]TypeHandle
+	// TypeOrder lists every type handle the checker
+	// recorded, in encounter order (node verdicts and type
+	// positions interleaved as checking produced them).
+	// InternDerivedTypes walks it directly instead of
+	// re-sorting the side-maps by span.
+	TypeOrder []TypeHandle
 }

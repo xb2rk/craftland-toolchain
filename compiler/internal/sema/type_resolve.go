@@ -275,11 +275,11 @@ func (r *Registry) ScalarCarrier(h TypeHandle) (dialect.BuiltinType, bool) {
 			seen[p.Target] = true
 			switch d := r.declOf(p.Target).(type) {
 			case *ast.EnumDecl:
-				base, ok := r.enumBaseHandle(d, p.Target.Module)
-				if !ok {
+				info, hasInfo := r.infoOf(p.Target)
+				if !hasInfo || !info.HasEnumBase {
 					return 0, false
 				}
-				h = base
+				h = info.EnumBase
 			case *ast.DefineTypeDecl:
 				if d.Domain == nil {
 					return 0, false

@@ -226,10 +226,11 @@ func (r *Registry) ResolveEnumItem(from Module, typeName, member string, shadowe
 	if id.Module.Origin == OriginEditor && memberDecl.Value == nil {
 		return ResolvedEnumItem{}, false
 	}
-	base, ok := r.enumBaseHandle(d, id.Module)
-	if !ok {
+	info, hasInfo := r.infoOf(id)
+	if !hasInfo || !info.HasEnumBase {
 		return ResolvedEnumItem{}, false
 	}
+	base := info.EnumBase
 	out := ResolvedEnumItem{Enum: id, Name: member, Base: base, Value: enumMemberValue(d, member)}
 	if enumElementDecorator(d) != nil && id.Module.Origin == OriginBuiltin {
 		out.ElementBacked = true
@@ -290,20 +291,8 @@ func (c *checker) resolveEnumItem(typeName, member string, shadowed bool) (Resol
 // BuiltInUIType's [element Type] is excluded on every
 // project that references it).
 func (r *Registry) elementTypeIsDefine(enum SymbolID) bool {
-	d, ok := r.declOf(enum).(*ast.EnumDecl)
-	if !ok {
-		return false
-	}
-	et := enumElementDecorator(d)
-	if et == nil {
-		return false
-	}
-	h, ok := r.ResolveType(r.SourceModule(enum.Module.Path), *et)
-	if !ok {
-		return false
-	}
-	_, isNamed := h.Payload.(*NamedTypePayload)
-	return isNamed
+	info, ok := r.infoOf(enum)
+	return ok && info.EnumElementIsDefine
 }
 
 // ElementEnumRequest is one implicit builtin element-enum

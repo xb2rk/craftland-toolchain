@@ -1,7 +1,5 @@
 package sema
 
-import "craftland/compiler/internal/frontend/ast"
-
 // Graph field typing: declared types read straight from the
 // owning graph's declaration; untyped fields (no declared
 // type) are inferred by checking the owning graph's field
@@ -69,49 +67,24 @@ func (gr *GraphResolver) FieldType(target GraphTarget, name string) (TypeHandle,
 // Declare graphs (EditorGenLib) carry their property types
 // in source: DeclarePropDecl members resolve the same way.
 func (r *Registry) GraphFieldType(target GraphTarget, name string) (TypeHandle, bool) {
-	if d, ok := r.declOf(target.Graph).(*ast.DeclareGraphDecl); ok {
-		var found TypeHandle
-		seen := false
-		for _, m := range d.Body {
-			p, ok := m.(*ast.DeclarePropDecl)
-			if !ok || p.Name != name {
-				continue
-			}
-			if seen {
-				return TypeHandle{}, false
-			}
-			seen = true
-			h, ok := r.ResolveType(target.Module, p.Type)
-			if !ok {
-				return TypeHandle{}, false
-			}
-			found = h
-		}
-		return found, seen
-	}
-	d, ok := r.declOf(target.Graph).(*ast.GraphDecl)
+	info, ok := r.infoOf(target.Graph)
 	if !ok {
 		return TypeHandle{}, false
 	}
 	var found TypeHandle
 	seen := false
-	for i := range d.Body {
-		f, ok := d.Body[i].(*ast.FieldDecl)
-		if !ok || f.Name != name {
+	for _, f := range info.Fields {
+		if f.Name != name {
 			continue
 		}
 		if seen {
 			return TypeHandle{}, false
 		}
 		seen = true
-		if f.Type == nil {
+		if !f.HasType {
 			return TypeHandle{}, false
 		}
-		h, ok := r.ResolveType(target.Module, *f.Type)
-		if !ok {
-			return TypeHandle{}, false
-		}
-		found = h
+		found = f.Type
 	}
 	return found, seen
 }

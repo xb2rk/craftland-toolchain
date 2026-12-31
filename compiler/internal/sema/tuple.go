@@ -13,47 +13,38 @@ import (
 // the tuple declaration's module, as resolves them against
 // the declaration file.
 
-// tupleDeclOf returns the TupleDecl for a named tuple handle.
-func (r *Registry) tupleDeclOf(h TypeHandle) (*ast.TupleDecl, SymbolID, bool) {
+// tupleInfo returns the DeclInfo row for a named tuple
+// handle (field types resolved at Build).
+func (r *Registry) tupleInfo(h TypeHandle) (SymbolID, DeclInfo, bool) {
 	p, ok := h.Payload.(*NamedTypePayload)
 	if !ok || p.Target.Kind != KindTuple {
-		return nil, SymbolID{}, false
+		return SymbolID{}, DeclInfo{}, false
 	}
-	d, ok := r.declOf(p.Target).(*ast.TupleDecl)
-	return d, p.Target, ok
-}
-
-func (r *Registry) resolveFieldType(from Module, f ast.FieldDecl) (TypeHandle, bool) {
-	if f.Type == nil {
-		return TypeHandle{}, false
-	}
-	return r.ResolveType(from, *f.Type)
+	info, ok := r.infoOf(p.Target)
+	return p.Target, info, ok
 }
 
 // TupleFieldType resolves one tuple field by name: its type
 // and declaration slot (index among declared fields). Duplicate
 // declared names and untyped fields reject, as in.
 func (r *Registry) TupleFieldType(base TypeHandle, name string) (TypeHandle, int, bool) {
-	d, target, ok := r.tupleDeclOf(base)
+	_, info, ok := r.tupleInfo(base)
 	if !ok {
 		return TypeHandle{}, 0, false
 	}
-	from := target.Module
 	var found TypeHandle
 	foundSlot := -1
-	for i := range d.Fields {
-		f := &d.Fields[i]
+	for i, f := range info.Fields {
 		if f.Name != name {
 			continue
 		}
 		if foundSlot >= 0 {
 			return TypeHandle{}, 0, false // duplicate declaration
 		}
-		fh, ok := r.resolveFieldType(from, *f)
-		if !ok {
+		if !f.HasType {
 			return TypeHandle{}, 0, false
 		}
-		found, foundSlot = fh, i
+		found, foundSlot = f.Type, i
 	}
 	if foundSlot < 0 {
 		return TypeHandle{}, 0, false
@@ -87,11 +78,10 @@ type TupleFieldValue struct {
 // names reject; present overrides must be assignable to the
 // field type (nil only where the field type is nullable).
 func (r *Registry) TupleLiteralPlan(target TypeHandle, overrides []NamedValue) ([]TupleFieldValue, bool) {
-	d, id, ok := r.tupleDeclOf(target)
+	_, info, ok := r.tupleInfo(target)
 	if !ok {
 		return nil, false
 	}
-	from := id.Module
 	byName := make(map[string]CastValue, len(overrides))
 	for _, ov := range overrides {
 		if ov.Name == "" {
@@ -102,15 +92,14 @@ func (r *Registry) TupleLiteralPlan(target TypeHandle, overrides []NamedValue) (
 		}
 		byName[ov.Name] = ov.Value
 	}
-	plan := make([]TupleFieldValue, 0, len(d.Fields))
-	for i := range d.Fields {
-		f := &d.Fields[i]
-		fh, ok := r.resolveFieldType(from, *f)
-		if !ok {
+	plan := make([]TupleFieldValue, 0, len(info.Fields))
+	for i, f := range info.Fields {
+		if !f.HasType {
 			return nil, false
 		}
+		fh := f.Type
 		fv := TupleFieldValue{
-			Name: f.Name, Type: fh, Slot: i, HasDefault: f.Init != nil,
+			Name: f.Name, Type: fh, Slot: i, HasDefault: f.Default != nil,
 		}
 		if ov, present := byName[f.Name]; present {
 			if !r.CompatibleValue(fh, ov, AssignCompat(false)) {

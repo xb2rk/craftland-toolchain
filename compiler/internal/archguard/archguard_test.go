@@ -412,7 +412,9 @@ var fieldRatchet = map[string]int{
 	"sema.Entry":          2,
 	"sema.ResolvedImport": 2,
 	"sema.LookupResult":   3,
-	"sema.Registry":       16, // +compBases (cross-origin union) +editorGraphs/editorEnums +wireIDs (mirror/editor wire-ID join) +mirror (storage erased-name joins) +declIndex (declOf index) +alloc (identity oracle) +hasEditor (receiver return gate) +memberSymbols/graphFirst (lookup indexes) +implicitEnums (reviewed element-enum table)
+	"sema.Registry":       17, // +compBases (cross-origin union) +editorGraphs/editorEnums +wireIDs (mirror/editor wire-ID join) +mirror (storage erased-name joins) +declIndex (declOf index) +alloc (identity oracle) +hasEditor (receiver return gate) +memberSymbols/graphFirst (lookup indexes) +implicitEnums (reviewed element-enum table) +declInfos (Build-time normalized decl facts)
+	"sema.DeclInfo":       12,
+	"sema.DeclFieldFact":  7,
 	// sema Ref union: envelope is kind+payload only; each
 	// family adds its payload cap here, never a field on Ref.
 	"sema.Ref":                2,
@@ -469,7 +471,7 @@ var fieldRatchet = map[string]int{
 	"sema.ResolvedParam":        7,
 	"sema.ResolvedSig":          4,
 	"sema.ResolvedField":        2,
-	"sema.CheckResult":          6, // +TypesBySpan (lower type positions)
+	"sema.CheckResult":          7, // +TypesBySpan (lower type positions) +TypeOrder (encounter-order intern walk)
 	"sema.LocalRefPayload":      0,
 	"sema.SelfFieldRefPayload":  2,
 	"sema.FuncValueRefPayload":  2,

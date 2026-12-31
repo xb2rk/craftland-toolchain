@@ -75,37 +75,36 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 		l.diag(RuleLowerTypeMissing, span, "invalid type handle")
 		return unknownTypeRef()
 	}
-	switch p := h.Payload.(type) {
-	case *sema.ScalarTypePayload:
-		row, _ := dialect.CarrierOf(p.Carrier)
+	f := l.reg.FactsOf(h)
+	switch {
+	case f.ExactOK:
+		row, _ := dialect.CarrierOf(f.ExactCarrier)
 		out := ir.TypeRef{
 			Class:         ir.TypeScalar,
-			Carrier:       p.Carrier,
+			Carrier:       f.ExactCarrier,
 			Scalar:        row.Scalar,
-			ColorCarrier:  p.Carrier == dialect.BuiltinColor,
-			ScalarCarrier: p.Carrier,
+			ColorCarrier:  f.ExactCarrier == dialect.BuiltinColor,
+			ScalarCarrier: f.ExactCarrier,
 		}
 		return l.stampIDs(out, h)
-	case *sema.NamedTypePayload:
-		out := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: p.Target, Name: p.Target.Name}}
-		if car, ok := l.reg.ScalarCarrier(h); ok {
-			out.ScalarCarrier = car
-			if row, ok2 := dialect.CarrierOf(car); ok2 {
+	case f.NamedOK:
+		target := f.Named
+		out := ir.TypeRef{Class: ir.TypeNamed, Payload: &ir.NamedTypePayload{Symbol: target, Name: target.Name}}
+		if f.CarrierOK {
+			out.ScalarCarrier = f.Carrier
+			if row, ok2 := dialect.CarrierOf(f.Carrier); ok2 {
 				out.Scalar = row.Scalar
-				out.ColorCarrier = car == dialect.BuiltinColor
+				out.ColorCarrier = f.Carrier == dialect.BuiltinColor
 			}
 		}
-		if _, ok, diag := l.numericID(h, p.Target); !ok && diag {
-			l.diag(RuleLowerTypeIDMissing, span, "named type %s has no allocated ID", p.Target)
+		if _, ok, diag := l.numericID(h, target); !ok && diag {
+			l.diag(RuleLowerTypeIDMissing, span, "named type %s has no allocated ID", target)
 		}
 		return l.stampIDs(out, h)
-	case *sema.ListTypePayload:
-		return l.convertGeneric(h, span, ir.FamilyList, []sema.TypeHandle{p.Elem})
-	case *sema.MapTypePayload:
-		return l.convertGeneric(h, span, ir.FamilyMap, []sema.TypeHandle{p.Key, p.Elem})
-	case *sema.GenericTypePayload:
-		return l.convertGeneric(h, span, p.Family, p.Args)
-	case *sema.FuncTypePayload:
+	case f.IsCollection:
+		return l.convertGeneric(h, span, f.Family, f.Children)
+	case f.Func != nil:
+		p := f.Func
 		out := ir.TypeRef{Class: ir.TypeFunc}
 		ft := &ir.FuncTypeRef{Async: p.Async}
 		for _, prm := range p.Params {
@@ -121,6 +120,8 @@ func (l *lowerer) convertType(h sema.TypeHandle, span contract.Span) ir.TypeRef 
 			l.diag(RuleLowerTypeIDMissing, span, "func type has no derived ID")
 		}
 		return l.stampIDs(out, h)
+	case h.Class == sema.TypeGeneric:
+		return l.convertGeneric(h, span, f.Family, f.GenericArgs)
 	}
 	l.diag(RuleLowerTypeMissing, span, "unhandled type payload %T", h.Payload)
 	return unknownTypeRef()

@@ -31,6 +31,9 @@ func (c *checker) recordTypeSpan(dt ast.DomainType, h TypeHandle) {
 		c.res.TypesBySpan = map[contract.Span]TypeHandle{}
 	}
 	c.res.TypesBySpan[span] = h
+	if h.Valid() {
+		c.res.TypeOrder = append(c.res.TypeOrder, h)
+	}
 }
 
 func (c *checker) checkDomainType(dt ast.DomainType) {

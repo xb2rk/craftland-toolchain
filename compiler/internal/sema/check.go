@@ -224,4 +224,7 @@ func (c *checker) record(n ast.Node, r Resolved) {
 		return
 	}
 	c.res.ByNode[n] = r
+	if r.HasType && r.Type.Valid() {
+		c.res.TypeOrder = append(c.res.TypeOrder, r.Type)
+	}
 }

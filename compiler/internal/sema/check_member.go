@@ -301,28 +301,26 @@ func (c *checker) fieldPlatform(owner SymbolID, name string) Platform {
 }
 
 func (c *checker) declPlatform(id SymbolID) Platform {
-	switch d := c.reg.declOf(id).(type) {
-	case *ast.ComponentDecl:
-		return PlatformFromDecorators(d.Decorators)
-	case *ast.GraphDecl:
-		return GraphPlatform(d.Decorators)
-	case *ast.FuncDecl:
-		return PlatformFromDecorators(d.Decorators)
-	case *ast.FuncHeaderDecl:
-		return PlatformFromDecorators(d.Decorators)
+	info, ok := c.reg.infoOf(id)
+	if !ok {
+		return PlatformAny
 	}
-	return PlatformAny
+	return info.Platform
 }
 
 // fieldOf returns the declared type of a member field. Component
 // lookup unions across same-named cross-origin parts (Pattern A
 // single owner in Registry.FieldDecl).
 func (c *checker) fieldOf(owner SymbolID, name string) (TypeHandle, bool) {
-	declOwner, fd, ok := c.reg.FieldDecl(owner, name)
+	declOwner, _, ok := c.reg.FieldDecl(owner, name)
 	if !ok {
 		return TypeHandle{}, false
 	}
-	return c.reg.ResolveTypeFull(declOwner.Module, *fd.Type)
+	fact, ok := c.reg.fieldFactIn(declOwner, name)
+	if !ok || !fact.HasType {
+		return TypeHandle{}, false
+	}
+	return fact.Type, true
 }
 
 func (c *checker) ruleMemberTypeHead(v *ast.MemberExpr, expected *TypeHandle) (TypeHandle, bool) {
