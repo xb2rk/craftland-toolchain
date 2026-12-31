@@ -19,6 +19,8 @@ function makeCase(spec: {
   sourceContent?: string;
   gifNewer?: boolean;
   enabledViaOpts?: boolean;
+  atlasUuid?: string;
+  origFastResult?: unknown;
 }) {
   const root = mkdtempSync(join(tmpdir(), "fc-gif-trial-"));
   const modsDir = join(root, "mods");
@@ -44,10 +46,21 @@ function makeCase(spec: {
     utimesSync(gifAbs, older, older);
     utimesSync(srcAbs, newer, newer);
   }
+  if (spec.atlasUuid) {
+    const adir = join(root, "Cache", "Atlas", spec.atlasUuid);
+    mkdirSync(adir, { recursive: true });
+    writeFileSync(
+      join(adir, "atlas.json"),
+      JSON.stringify({
+        spriteInfos: [{ autoname: "Sp0001" }, { autoname: "Sp0002" }],
+      }),
+    );
+  }
   const calls: unknown[][] = [];
   const desc = {
     onImport: async (...args: unknown[]) => {
       calls.push(args);
+      if (args[3] === true && spec.origFastResult !== undefined) return spec.origFastResult;
       return "imported";
     },
   };
@@ -89,7 +102,10 @@ function makeCase(spec: {
     },
     requireModule: (id: number) => (id === 5729 ? registry : { Host: ProjHost }),
   });
-  const meta = { fileId }; // no path at import time (measured on stock)
+  const meta = {
+    fileId,
+    ...(spec.atlasUuid ? { AtlasUUID: spec.atlasUuid } : {}),
+  }; // no path at import time (measured on stock)
   const readLog = () => {
     try {
       return readFileSync(logPath, "utf8");
@@ -129,6 +145,21 @@ test("gif trial forces prepare branch when source.gif is fresh", async () => {
   assert.equal(calls[0]![3], true, "4th arg (prepare gate) must be forced true");
   assert.ok(readLog().includes('"event":"installed"'));
   assert.ok(readLog().includes('"event":"hit"'));
+});
+
+test("gif trial backfills spriteNames/SpriteID from atlas.json on fast path", async () => {
+  const fastInfo: { spriteNames?: string[]; SpriteID?: string } = {};
+  const { desc, meta, readLog, projInst } = makeCase({
+    atlasUuid: "a-test-atlas",
+    origFastResult: { info: fastInfo },
+  });
+  await projInst._importSingle();
+  const r = (await desc.onImport("Assets\\a.gif", meta, null, false, undefined)) as {
+    info: { spriteNames?: string[]; SpriteID?: string };
+  };
+  assert.deepEqual(r.info.spriteNames, ["Sp0001", "Sp0002"]);
+  assert.equal(r.info.SpriteID, "Sp0001");
+  assert.ok(readLog().includes('"event":"backfilled"'));
 });
 
 test("gif trial misses before project root is captured", async () => {

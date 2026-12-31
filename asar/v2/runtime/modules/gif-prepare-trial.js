@@ -27,7 +27,11 @@
 // Known risk the trial must measure: the prepare branch skips atlas packing
 // and Y() preview sync, and fills info.spriteNames/SpriteID from the
 // existing gfile only — on a warm open there is none, so those fields come
-// back empty. Gate: bundle diff + gameview (docs/EDITOR-FLOW-MAP.md 13.4).
+// back empty (GetOrPackSpriteID then returns "" for the GIF). Mitigation
+// (2026-12-31): when the fast result lacks them, backfill from the on-disk
+// Cache/Atlas/<AtlasUUID>/atlas.json spriteInfos, which is exactly the
+// data the full branch would have produced for the same cached frames.
+// Gate: bundle diff + gameview (docs/EDITOR-FLOW-MAP.md 13.4).
 //
 // Host binding: handler registry singleton (module 5729, exports.A) —
 // GetDesc(GetGFileTypeFromExt(ext)) with a poll-retry (registrations run
@@ -166,6 +170,40 @@ function gifPrepareTrial(api) {
                 return true;
             }
             const orig = desc.onImport;
+            const backfillFromAtlas = (res, metaArg) => {
+                try {
+                    if (!res || typeof res !== "object")
+                        return;
+                    const info = res.info;
+                    if (!info || typeof info !== "object")
+                        return;
+                    if (info.SpriteID && Array.isArray(info.spriteNames) && info.spriteNames.length > 0)
+                        return;
+                    const atlasUuid = metaArg && (metaArg.AtlasUUID || (res.meta && res.meta.AtlasUUID));
+                    const root = capturedRoot || projectRootFromMetaPath(metaArg && metaArg.path);
+                    if (!atlasUuid || !root)
+                        return;
+                    const atlasBase = pathMod.join(root, "Cache", "Atlas");
+                    const dirs = fs.readdirSync(atlasBase, { withFileTypes: true })
+                        .filter((e) => e.isDirectory())
+                        .map((e) => e.name);
+                    const want = String(atlasUuid);
+                    const dir = dirs.find((d) => d === want || d.endsWith(want) || want.endsWith(d));
+                    if (!dir)
+                        return;
+                    const j = JSON.parse(fs.readFileSync(pathMod.join(atlasBase, dir, "atlas.json"), "utf8"));
+                    const sprites = (j && j.spriteInfos) || [];
+                    const names = sprites.map((s) => s && s.autoname).filter((n) => typeof n === "string" && n.length > 0);
+                    if (!names.length)
+                        return;
+                    if (!Array.isArray(info.spriteNames) || info.spriteNames.length === 0)
+                        info.spriteNames = names;
+                    if (!info.SpriteID)
+                        info.SpriteID = names[0];
+                    log({ event: "backfilled", fileId: metaArg && metaArg.fileId, count: names.length });
+                }
+                catch (_) { }
+            };
             const wrapped = async function (assetPath, meta, gfile, readOnly, prepared) {
                 let fast = false;
                 let reason = "passthrough";
@@ -178,8 +216,11 @@ function gifPrepareTrial(api) {
                     reason = "throw:" + (e && e.message);
                 }
                 log({ event: fast ? "hit" : "miss", reason, fileId: meta && meta.fileId, assetPath });
-                if (fast)
-                    return orig.call(this, assetPath, meta, gfile, true, prepared);
+                if (fast) {
+                    const res = await orig.call(this, assetPath, meta, gfile, true, prepared);
+                    backfillFromAtlas(res, meta);
+                    return res;
+                }
                 return orig.apply(this, arguments);
             };
             wrapped.__patchmodGifTrial = true;

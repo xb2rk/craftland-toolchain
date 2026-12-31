@@ -1084,3 +1084,37 @@ phải dùng một project copy tí hon chuyên dụng.
       PlantsVsZombies đang mở cùng lúc, không quy cho trial. Hai trial nay có
       công tắc promote bằng manifest (`options.enabled: true` thay cho
       sentinel); mặc định trong repo vẫn dormant. `[obs]`
+13. Audit perf/cache theo triệu chứng lịch sử (sprite vuông / mesh lỗi /
+    texture trắng): gốc rễ chung của mọi vụ là **verdict được bỏ qua hoặc
+    persist theo fingerprint yếu (meta+size+mtime)**. `io-prepare-persist`
+    (retired 2026-12-31) gây mesh glitch liên tục, chỉ hết khi xoá
+    `Temp/ProjectCache` chứa `prepared-memo.json` — verdict cũ được phục vụ
+    vô hạn trong khi cache thật đã đổi. Cùng họ rủi ro: `atlas-skip` và
+    `texture-pack-stat-skip` (ứng viên P2 chưa port), Tier3 package
+    fingerprint (P3), `ui-compile-signature-skip` và cache-server family
+    (denyList ADR-004, không còn file). `cache-uptodate` đang active cùng
+    họ yếu-key này nhưng kiểm lại mỗi hit (mtime/ctime của source, path
+    snapshot khớp, mọi output tồn tại với size > 0) nên rủi ro còn lại chỉ
+    là đổi nội dung mà giữ nguyên size+mtime+ctime (công cụ sync giữ
+    timestamp) — đánh đổi đã đo (tiết kiệm ~8 s `ve()` và toàn bộ audio
+    reconvert mỗi lần mở) và ghi trong đầu module; không mở rộng thêm skip
+    nào theo mẫu này. Ngược lại, `gif-prepare-trial` là dạng an toàn của
+    atlas-skip: không bypass invalidation của stock, chỉ ngừng nguyên nhân
+    gây false-dirty (viết lại frame mỗi lần mở). Bản trial nay còn tự điền
+    `spriteNames`/`SpriteID` từ `atlas.json` trên đĩa khi nhánh prepare
+    không tự đóng atlas (vá đúng điểm có thể gây sprite sai) — kèm test,
+    suite 89/89. Nhóm song song hoá thuần (`bus-else-parallel`,
+    `mesh-parallel`, `pvr-parallel` phần chunk:1370, `mesh2collider-parallel`
+    phía gameview) không bỏ qua verdict nào nên rủi ro thấp hơn, nhưng vẫn
+    cần cổng equivalence theo inventory từng file `.pck` (bundle nguyên vẹn
+    không byte-deterministic kể cả stock-vs-stock) trước khi chọn vào
+    selection; `freeze-guard`/`startup-cache` đo 0–0,5% hit nên dormant vô
+    thời hạn khi chưa có bằng chứng mới. Bước tiếp đề xuất theo thứ tự:
+    (1) cổng hình ảnh cho bề mặt menu dùng GIF rồi mới promote
+    `gif-prepare-trial` bằng `enabled: true` trong manifest; (2) giữ
+    `combine-timeout-trial` dormant tới khi hang tái hiện ở project khác;
+    (3) equivalence harness cho một P1 parallel spec mỗi lần trên bản clone
+    DigAPet không-Cache; (4) thiết kế riêng cho llf loop (stateless
+    precompute) như một bước mới; (5) dựng lại ứng viên app.asar từ stock
+    4830487 bằng selection hiện tại ở thư mục tạm và verify invariants để
+    chứng minh bản đang deploy tái lập được từ catalog. `[code]` `[obs]`
