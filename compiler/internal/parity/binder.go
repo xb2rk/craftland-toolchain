@@ -120,8 +120,8 @@ func BindingsOf(files map[string][]byte, ed *toolchain.EditorSnapshot, oracle ..
 }
 
 // bindingsOf derives bindings from an already-decoded bundle
-// (Phase 10 tour T11: decode-once — binder, witnesses and the
-// comparator share one decode of each blob per side).
+// (decode-once — binder, witnesses and the comparator share
+// one decode of each blob per side).
 func bindingsOf(db decodedBundle, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) (Bindings, []string) {
 	var conflicts []string
 	bb := &binder{b: Bindings{}, conflicts: &conflicts}
@@ -214,13 +214,3 @@ func bindingsOf(db decodedBundle, ed *toolchain.EditorSnapshot, oracle ...Return
 	bindEventWitness(db, bb)
 	return bb.b, conflicts
 }
-
-// bindEventWitness binds graph-listener event IDs by their
-// listener name (Phase 8 C8, after V1 BindStockReceiverTypes'
-// witness shape): stock and candidate allocate listener
-// event IDs independently (sequential from disjoint bases),
-// and no assembly declares graph-local listeners, so only
-// the Rule caller name identifies the event across sides.
-// A name binds only when every Rule with that name in the
-// bundle agrees on one ID and that ID names nothing else;
-// conflicts stay unbound and diff loudly.

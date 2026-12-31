@@ -158,8 +158,8 @@ func TestPathStringCanonicalization(t *testing.T) {
 		}
 		side.files[assembly.ScriptManifestFileName] = data
 	}
-	// VarDef position IDs fold the same way (Phase 8 C0: stock
-	// absolute path where the candidate spells the display path).
+	// VarDef position IDs fold the same way (stock absolute
+	// path where the candidate spells the display path).
 	for _, side := range []struct {
 		files map[string][]byte
 		pos   string
@@ -176,8 +176,8 @@ func TestPathStringCanonicalization(t *testing.T) {
 
 // TestVarDefOrderCanonicalized pins the Graph.Variables
 // canonical ordering: stock emits variables in Go-map
-// iteration order (nondeterministic run-to-run, Phase 8 C2),
-// so a permutation of the same variables must compare equal.
+// iteration order (nondeterministic run-to-run), so a
+// permutation of the same variables must compare equal.
 func TestVarDefOrderCanonicalized(t *testing.T) {
 	base := dialect.IDFloor.Uint64()
 	stock := bundleWithIDs(t, base, "")
@@ -209,7 +209,7 @@ func TestVarDefOrderCanonicalized(t *testing.T) {
 }
 
 // TestReceiverWitnessBinding pins the entity-receiver return
-// type witness (Phase 8 C3, after V1 BindStockReceiverTypes):
+// type witness:
 // stock interns one return ID per receiver kind per generation
 // and declares it in no assembly, so the comparator binds each
 // kind's unique ID to its canonical name; differing numbers on
@@ -300,7 +300,7 @@ func (f fakeRetOracle) DeclaredReturnClass(fileKey, name string) (string, bool) 
 }
 
 // TestReturnClassOracleBinding pins class-based derived
-// return binding (Phase 8 D2): builtin opcode classes and
+// return binding: builtin opcode classes and
 // declared-func classes name their IDs semantically on both
 // sides; a conflicting witness (one class, two IDs in one
 // bundle) stays unbound and diffs.
@@ -370,7 +370,7 @@ func TestReturnClassOracleBinding(t *testing.T) {
 }
 
 // TestEventWitnessBinding pins listener event witness
-// binding (Phase 8 C8): graph-local listener IDs differ per
+// binding: graph-local listener IDs differ per
 // side but bind by listener name; a conflicting name/id
 // pairing stays unbound and diffs.
 func TestEventWitnessBinding(t *testing.T) {
@@ -432,8 +432,8 @@ func TestComparatorReportsRealDiffs(t *testing.T) {
 	}
 }
 
-// TestStockOracleSchemaCoverage is the Phase 8R Inc10 schema
-// gate: every seed in lab/stock-oracle/seeds.json must have a
+// TestStockOracleSchemaCoverage is the schema gate: every
+// seed in lab/stock-oracle/seeds.json must have a
 // materialized expected/<case>/out from the regen, and every
 // decoded message in those stock outputs must be fully
 // claimed by wire.Schemas (no unknown fields). A gap here is

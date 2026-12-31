@@ -8,8 +8,8 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-// TestCanonicalPathFoldRules pins the ordered path-fold table
-// (Phase 10.4): one case per rule ID plus the no-fold fallback.
+// TestCanonicalPathFoldRules pins the ordered path-fold table:
+// one case per rule ID plus the no-fold fallback.
 // The equivalence definition is the table — if a rule's
 // behavior changes, this test names the rule that moved.
 func TestCanonicalPathFoldRules(t *testing.T) {

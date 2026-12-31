@@ -11,8 +11,7 @@ import (
 )
 
 // bindEventWitness binds graph-listener event IDs by their
-// listener name (Phase 8 C8, after V1 BindStockReceiverTypes'
-// witness shape): stock and candidate allocate listener
+// listener name: stock and candidate allocate listener
 // event IDs independently (sequential from disjoint bases),
 // and no assembly declares graph-local listeners, so only
 // the Rule caller name identifies the event across sides.
@@ -81,27 +80,15 @@ func bindEventWitness(db decodedBundle, bb *binder) {
 }
 
 // bindReceiverWitness binds the entity-receiver return type
-// singletons (Phase 8 C3, after V1 BindStockReceiverTypes in
-// archived bind/witnessbind.go): stock interns one return ID
-// per receiver kind per generation and declares it in no
-// assembly, so assembly-derived bindings can never name it.
-// Witnesses are the callers NAMED Invoke ThisEntity / Invoke
+// singletons: stock interns one return ID per receiver kind
+// per generation and declares it in no assembly, so
+// assembly-derived bindings can never name it. Witnesses are
+// the callers NAMED Invoke ThisEntity / Invoke
 // GetGlobalEntity (any opcode: entity-typed ordinary callers
-// reuse the same receiver IDs, Phase 8 C5). A kind binds only
-// when every witness caller agrees on a single ID in the
-// allocated range; disagreement (or a sentinel) stays unbound
-// and diffs loudly.
-// bindReceiverWitness binds the entity-receiver return type
-// singletons (Phase 8 C3, after V1 BindStockReceiverTypes in
-// archived bind/witnessbind.go): stock interns one return ID
-// per receiver kind per generation and declares it in no
-// assembly, so assembly-derived bindings can never name it.
-// Witnesses are the callers NAMED Invoke ThisEntity / Invoke
-// GetGlobalEntity (any opcode: entity-typed ordinary callers
-// reuse the same receiver IDs, Phase 8 C5). A kind binds only
-// when every witness caller agrees on a single ID in the
-// allocated range; disagreement (or a sentinel) stays unbound
-// and diffs loudly.
+// reuse the same receiver IDs). A kind binds only when every
+// witness caller agrees on a single ID in the allocated
+// range; disagreement (or a sentinel) stays unbound and
+// diffs loudly.
 func bindReceiverWitness(db decodedBundle, bb *binder) {
 	man := db.manifest
 	if man == nil {
@@ -155,29 +142,15 @@ func bindReceiverWitness(db decodedBundle, bb *binder) {
 }
 
 // bindDerivedReturnIDs names otherwise-unbound derived
-// return IDs (Phase 8 C5/D2, the comparator half of V1
-// BindStockReturnTypes). With an oracle, binding is by
-// semantic class: declared funcs contribute their class by
-// (file, name), builtin call sites by opcode, and a class
-// binds only when every witness in the bundle agrees on one
-// ID — conflict stays unbound and diffs loudly, exactly as
-// V1 refuses to authorize comparison on a conflicting
-// witness. Without an oracle, derived return IDs stay
-// unbound and render raw (Phase 8 C8: the C5 ordinal
-// fallback is retired — positional naming masked shape
-// swaps; hermetic tests pass a fake oracle instead).
-// bindDerivedReturnIDs names otherwise-unbound derived
-// return IDs (Phase 8 C5/D2, the comparator half of V1
-// BindStockReturnTypes). With an oracle, binding is by
-// semantic class: declared funcs contribute their class by
-// (file, name), builtin call sites by opcode, and a class
-// binds only when every witness in the bundle agrees on one
-// ID — conflict stays unbound and diffs loudly, exactly as
-// V1 refuses to authorize comparison on a conflicting
-// witness. Without an oracle, derived return IDs stay
-// unbound and render raw (Phase 8 C8: the C5 ordinal
-// fallback is retired — positional naming masked shape
-// swaps; hermetic tests pass a fake oracle instead).
+// return IDs. With an oracle, binding is by semantic class:
+// declared funcs contribute their class by (file, name),
+// builtin call sites by opcode, and a class binds only when
+// every witness in the bundle agrees on one ID — conflict
+// stays unbound and diffs loudly; comparison must not be
+// authorized on a conflicting witness. Without an oracle,
+// derived return IDs stay unbound and render raw (positional
+// naming is deliberately retired — it masked shape swaps;
+// hermetic tests pass a fake oracle instead).
 func bindDerivedReturnIDs(db decodedBundle, bb *binder, oracle ReturnClassOracle) {
 	man := db.manifest
 	if man == nil {
@@ -314,24 +287,14 @@ func stripPos(pos string) string {
 
 // genericEnt is one Declare=16 generic type entry collected
 // from assemblies for structural naming.
-// genericEnt is one Declare=16 generic type entry collected
-// from assemblies for structural naming.
 type genericEnt struct{ tag, t0, t1 uint64 }
 
 // bindGenericShapes names declared generic types by their
-// structure (Phase 8 C8): family tag plus argument names
-// resolved through the bindings themselves, iterated to a
-// fixpoint so nested generics (List<List<int>>) name
-// identically on both sides regardless of allocator IDs.
-// This replaces raw-number rendering (struct:List<3> becomes
-// struct:List<int>) and the old ordinal derived naming.
-// bindGenericShapes names declared generic types by their
-// structure (Phase 8 C8): family tag plus argument names
-// resolved through the bindings themselves, iterated to a
-// fixpoint so nested generics (List<List<int>>) name
-// identically on both sides regardless of allocator IDs.
-// This replaces raw-number rendering (struct:List<3> becomes
-// struct:List<int>) and the old ordinal derived naming.
+// structure: family tag plus argument names resolved through
+// the bindings themselves, iterated to a fixpoint so nested
+// generics (List<List<int>>) name identically on both sides
+// regardless of allocator IDs. (Raw-number rendering such as
+// struct:List<3> would never match across allocators.)
 func bindGenericShapes(generics map[uint64]genericEnt, bb *binder) {
 	if len(generics) == 0 {
 		return
@@ -375,12 +338,3 @@ func genericStructName(g genericEnt, b Bindings) string {
 	}
 	return "struct:" + fam + "<" + arg(g.t0) + ">"
 }
-
-// UnknownFields reports every decoded message field the wire
-// schemas do not claim, per bundle file (Phase 8R Inc10
-// schema gate): stock outputs are the schema truth, so a
-// non-empty result means wire/schema.go is missing a field
-// stock emits — schema drift to fix in wire, not a semantic
-// diff to log. Files are classified by manifest inventory
-// (graphs) and the .fccb suffix (assemblies); anything else
-// (the manifest itself) is skipped.

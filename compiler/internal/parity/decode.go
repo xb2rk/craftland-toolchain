@@ -8,15 +8,14 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-// decodedBundle is one side's blobs decoded exactly once
-// (Phase 10 tour T11, level C): assemblies and inventory
-// graphs are decoded up front and shared by the binder, the
-// witness passes and the comparator, instead of every pass
-// re-decoding the same files. Undecodable blobs are absent
-// from the maps (callers treat absence exactly as they treated
-// a nil decode). Iteration helpers return sorted names so
-// binding order is deterministic and identical to the
-// previous per-pass sorted walks.
+// decodedBundle is one side's blobs decoded exactly once:
+// assemblies and inventory graphs are decoded up front and
+// shared by the binder, the witness passes and the
+// comparator, instead of every pass re-decoding the same
+// files. Undecodable blobs are absent from the maps
+// (callers treat absence exactly as they treated a nil
+// decode). Iteration helpers return sorted names so binding
+// order is deterministic.
 type decodedBundle struct {
 	names      []string // every file name, sorted
 	assemblies map[string]*wire.Msg

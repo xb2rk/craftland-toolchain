@@ -1,6 +1,5 @@
 // Package parity is the canonical field-wise comparator
-// between a stock compiler output bundle and a candidate
-// bundle (Phase 6, after V1 backend.CompareOutputs).
+// between a stock compiler output bundle and a candidate bundle.
 //
 // The gate is structural isomorphism, not byte or raw-count
 // equality (D7): stock allocates symbol IDs independently on

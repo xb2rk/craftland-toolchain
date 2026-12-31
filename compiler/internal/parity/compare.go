@@ -12,8 +12,8 @@ import (
 )
 
 // UnknownFields reports every decoded message field the wire
-// schemas do not claim, per bundle file (Phase 8R Inc10
-// schema gate): stock outputs are the schema truth, so a
+// schemas do not claim, per bundle file (schema gate): stock
+// outputs are the schema truth, so a
 // non-empty result means wire/schema.go is missing a field
 // stock emits — schema drift to fix in wire, not a semantic
 // diff to log. Files are classified by manifest inventory
@@ -64,10 +64,9 @@ func UnknownFields(files map[string][]byte) []string {
 	return gaps
 }
 
-// DiffKind classifies one canonical difference (Phase 10
-// tour T11 level C: typed diffs replace the former parallel
-// []string fields; the accessor methods below reproduce
-// those exact strings for existing consumers).
+// DiffKind classifies one canonical difference (typed diffs;
+// the accessor methods below reproduce the exact legacy
+// strings for existing consumers).
 type DiffKind string
 
 const (
@@ -221,7 +220,7 @@ func inventoryKey(name string, db decodedBundle) string {
 }
 
 // loadManifest decodes ScriptManifest.json into the assembly
-// schema type (single manifest owner, Phase 10 tour T10/T11).
+// schema type (single manifest owner).
 func loadManifest(files map[string][]byte) *assembly.ScriptManifest {
 	data, ok := files[manifestName]
 	if !ok {
@@ -238,14 +237,8 @@ func loadManifest(files map[string][]byte) *assembly.ScriptManifest {
 // candidate bundle. ed, when non-nil, extends both binding
 // tables with editor registrations. oracle, when given,
 // drives class-based derived return witness binding on both
-// sides (Phase 8 D2); without it, derived return IDs fall
-// back to ordinal naming.
-// Compare canonically compares a stock bundle against a
-// candidate bundle. ed, when non-nil, extends both binding
-// tables with editor registrations. oracle, when given,
-// drives class-based derived return witness binding on both
-// sides (Phase 8 D2); without it, derived return IDs fall
-// back to ordinal naming.
+// sides; without it, derived return IDs fall back to
+// ordinal naming.
 func Compare(stock, candidate map[string][]byte, ed *toolchain.EditorSnapshot, oracle ...ReturnClassOracle) Report {
 	rep := Report{StockFiles: len(stock), CandidateFiles: len(candidate)}
 	stockDB, candDB := decodeBundle(stock), decodeBundle(candidate)

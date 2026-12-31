@@ -1,8 +1,7 @@
 package parity_test
 
-// Mutation harness (Phase 6.3, after V1
-// TestParityMutationsWithStock shape): every mutation of a
-// valid bundle must be caught by the canonical comparator
+// Mutation harness: every mutation of a valid bundle must be
+// caught by the canonical comparator
 // (field-level diff), and wire-level corruptions must
 // additionally be rejected by the independent validator.
 // Accept-side mutations (consistent ID renaming) must stay
@@ -115,7 +114,7 @@ func TestMutationHarness(t *testing.T) {
 		})
 	}
 
-	// Caller-Type mutation: V1 validate rejects a FuncCaller
+	// Caller-Type mutation: validate rejects a FuncCaller
 	// whose Type is neither a registry API ID, a caller-kind
 	// tag, nor a declared type. The validator must reject
 	// the same shape (comparator-only coverage above misses

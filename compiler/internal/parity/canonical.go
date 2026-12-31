@@ -50,10 +50,10 @@ func writeMsg(sb *strings.Builder, m *wire.Msg, b Bindings) {
 		}
 		if spec.Field == wire.Graph_Variables && len(vals) > 1 {
 			// [stock-nondet] Stock emits Graph.Variables in Go-map
-			// iteration order, nondeterministic run-to-run
-			// (Phase 8 C2: two stock runs on one tree gave
-			// rotated orders of the same declaration
-			// sequence). Variables are a name-keyed set, so
+			// iteration order, nondeterministic run-to-run (two
+			// stock runs on one tree gave rotated orders of the
+			// same declaration sequence). Variables are a
+			// name-keyed set, so
 			// canonical rendering sorts by (name, folded ID)
 			// and both sides compare alike. Copy first:
 			// never mutate the decoded message in place.
