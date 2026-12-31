@@ -17,7 +17,6 @@ const stocks = {
 };
 const PORTED = [
   "log-noise",
-  "no-throttle",
   "project-create-refresh",
   "bus-else-parallel",
   "mesh-parallel",

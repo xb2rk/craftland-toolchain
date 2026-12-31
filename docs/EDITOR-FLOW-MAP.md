@@ -1193,3 +1193,17 @@ lạnh #1, Run ấm #2 cùng một cửa sổ:
   hiện tượng "alt-tab ra là run/compile đứng, quay lại thì autosave dồn
   một loạt" — cần một lượt A/B có chủ đích (chạy build rồi alt-tab ra 60 s)
   trước khi wire. `[obs]`
+- Cập nhật cùng ngày theo quyết định của chủ sở hữu: `no-throttle` đã từng
+  bật thử và không có tác dụng đo được nên bị xoá (file spec ở cả v1/v2,
+  entry allowlist v1, và đưa vào denyList); `ui-saveproject-chunking` cũng
+  bị gỡ khỏi selection/active v1+v2, xoá file spec và đưa vào denyList —
+  các yield `setTimeout(0)` mỗi 50 file của nó có thể bị kéo dài khi cửa sổ
+  không focus, trong khi vòng lặp đồng bộ gốc của stock không phụ thuộc
+  timer. Pin parity của ứng viên trên stock đóng băng cũ được tính lại
+  tương ứng. Hiệu lực thực tế chỉ đến khi dựng lại candidate app.asar
+  (bước E7) và deploy thay bản hiện tại; editor đang chạy vẫn chứa chunking
+  cho tới lúc đó. Hướng nghi ngờ chính chuyển sang chuỗi autosave của
+  stock: interval mặc định 10 phút gọi `SaveProject(autoSave)` vô điều kiện,
+  mỗi lần đều bắn `BeforeSave` (compile-on-save) và duyệt toàn bộ gfile —
+  cơ chế này có trước mọi patch của ta và observer nay đã có hook đo
+  `SaveProject` theo reason để bắt bằng chứng khi alt-tab. `[code]`

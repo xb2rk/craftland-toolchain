@@ -24,12 +24,15 @@ const catalogDir = join(repoRoot, "asar", "v2", "catalog");
 // bail-out warn; ui-save-compile-guard joining the selection;
 // io-fab-cache-skip joining the selection; 2026-12-31 owner
 // decision retiring the load/import io-* heap from the selection
-// pending fresh editor-flow recon (see docs/EDITOR-FLOW-MAP.md).
+// pending fresh editor-flow recon (see docs/EDITOR-FLOW-MAP.md);
+// 2026-12-31 owner decision removing ui-saveproject-chunking (setTimeout
+// yields per 50 files stretch saves badly while the window is unfocused)
+// and deleting no-throttle (tried before, no measurable effect).
 // Do NOT re-add io-prepare-persist: its persisted ve() memo
 // caused intermittent mesh glitches cured only by clearing
 // Temp/ProjectCache (suspected stale prepared results in
 // prepared-memo.json).
-const V1_OLD_CANDIDATE_SHA256 = "ac93d0423ae1a361fb77f577a4526b53d85cfa6f1d23b75fa50b0a5b5d5b6c71";
+const V1_OLD_CANDIDATE_SHA256 = "a77dac294c3e4b3d6dcd56a649fd83fd2102dc6cbde8d793b59dc3211e87d32c";
 
 function sha256File(p: string): string {
   const { readFileSync } = require("node:fs") as typeof import("node:fs");

@@ -31,12 +31,6 @@
       "reason": "31-char protocol.handle registration fragment; the hook wraps handler registration only and cache logic lives in patchmod startup-cache, exact occurrence count enforced by Apply"
     },
     {
-      "specId": "no-throttle",
-      "path": "background.js",
-      "findSha256": "7dbc9916f12a7f6f1c47e39fe244e28b41793af6a5fa4e40167af1bb1777d96b",
-      "reason": "22-char WebPreferences fragment adjacent to nodeIntegration in background.js; broadening would span Electron-version-variable API surface (B7 seed allowlist from v2-asar-loader B7)"
-    },
-    {
       "specId": "trial-atlas-sub",
       "path": "name:common~EGD",
       "findSha256": "2cd8d72f652ac4217b5114b6a67f7fc0e82224124a6cd4b53507375059f97fb8",

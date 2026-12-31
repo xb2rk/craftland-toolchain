@@ -21,7 +21,6 @@
     "ui-build-success-toast",
     "ui-layout-autosave-editor",
     "ui-layout-autosave-gameview",
-    "ui-saveproject-chunking",
     "ui-save-compile-guard",
     "ui-build-phase-yields",
     "editorgen-stable-ids",
@@ -36,6 +35,8 @@
     "server-tuning",
     "gif-png-material",
     "atlas-parallel",
-    "ui-compile-signature-skip"
+    "ui-compile-signature-skip",
+    "no-throttle",
+    "ui-saveproject-chunking"
   ]
 }
