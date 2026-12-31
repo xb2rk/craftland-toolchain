@@ -91,7 +91,17 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 			val := c.valueOf(v.Value)
 			cr := c.reg.Cast(target, val)
 			if !cr.OK {
-				c.diag(RuleSemaOperandInvalid, v.Span(), "cast rejected by rule %s", cr.Rule)
+				switch cat := castRejectCategory(c.reg, target, val); cat {
+				case "literal-object":
+					// Stock sentence for casts to object.
+					c.diag(RuleSemaOperandInvalid, v.Span(), "Features not yet supported by the compiler:object")
+				case "tuple-source":
+					c.diag(RuleSemaOperandInvalid, v.Span(), "Tuple cast source type invalid, target tuple %s only accepts object or List<object>, actual %s", c.reg.typeIdentity(target), c.reg.typeIdentity(val.Type))
+				case "":
+					c.diag(RuleSemaOperandInvalid, v.Span(), "cast rejected by rule %s", cr.Rule)
+				default:
+					c.diag(RuleSemaOperandInvalid, v.Span(), "cast rejected: %s", cat)
+				}
 			}
 			if val.Form.Kind == FormLiteral || val.Form.Kind == FormNil {
 				res.LitCast = c.reg.litCastAction(target, val, cr)

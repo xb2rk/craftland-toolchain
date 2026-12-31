@@ -51,6 +51,13 @@ func TestStockErrorCodeMapping(t *testing.T) {
 		{"binary vector", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: vector", "Assets/Graph.fcg", 3, 2), "Error_UnknownVectorArithmeticType"},
 		{"call member static", stockDiagSpan(sema.RuleSemaCallNone, "direct call to member of non-static graph G", "Assets/Graph.fcg", 3, 2), "Error_CallMemberNotStatic"},
 		{"event param count", stockDiagSpan(sema.RuleSemaCallMode, "event listener parameter count does not match its header", "Assets/Graph.fcg", 3, 2), "Error_ArgsCountMissMatch"},
+		{"call arity", stockDiagSpan(sema.RuleSemaCallNone, "call to Foo does not bind: arity", "Assets/Graph.fcg", 3, 2), "Error_ArgsCountMissMatch"},
+		{"cast enum diff", stockDiagSpan(sema.RuleSemaOperandInvalid, "cast rejected: enum-diff", "Assets/Graph.fcg", 3, 2), "Error_AsTypeToDiffEnum"},
+		{"cast literal object", stockDiagSpan(sema.RuleSemaOperandInvalid, "Features not yet supported by the compiler:object", "Assets/Graph.fcg", 4, 20), "Error_NotSupportFeature"},
+		{"cast tuple source", stockDiagSpan(sema.RuleSemaOperandInvalid, "Tuple cast source type invalid, target tuple Pair only accepts object or List<object>, actual int", "Assets/Graph.fcg", 3, 2), "Error_TupleCastSourceInvalid"},
+		{"switch operands", stockDiagSpan(sema.RuleSemaOperandInvalid, "switch operands invalid", "Assets/Graph.fcg", 3, 2), "Error_SwitchValueRequired"},
+		{"for range not collection", stockDiagSpan(sema.RuleSemaOperandInvalid, "for-range operand is not a collection", "Assets/Graph.fcg", 3, 2), "Error_UnsupportedForRangeType"},
+		{"vector literal", stockDiagSpan(sema.RuleSemaOperandInvalid, "vector literal invalid", "Assets/Graph.fcg", 3, 2), "Error_VectorParsingError"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -67,6 +74,8 @@ func TestStockErrorCodeMapping(t *testing.T) {
 		"unhandled":         stockDiagSpan(sema.RuleSemaUnhandled, "unhandled statement", "Assets/Graph.fcg", 3, 2),
 		"unary generic":     stockDiagSpan(sema.RuleSemaOperandInvalid, "unary operand invalid", "Assets/Graph.fcg", 3, 2),
 		"binary bitwise":    stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: bitwise", "Assets/Graph.fcg", 3, 2),
+		"cast generic":      stockDiagSpan(sema.RuleSemaOperandInvalid, "cast rejected by rule cast-literal", "Assets/Graph.fcg", 3, 2),
+		"call generic":      stockDiagSpan(sema.RuleSemaCallNone, "call to Foo does not bind", "Assets/Graph.fcg", 3, 2),
 		"warning severity": func() contract.Diagnostic {
 			d := stockDiagSpan(sema.RuleSemaAssignMismatch, "cannot assign", "Assets/Graph.fcg", 3, 2)
 			d.Severity = contract.SeverityWarning

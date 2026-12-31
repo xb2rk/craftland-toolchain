@@ -180,6 +180,45 @@ func (r *Registry) castable(target TypeHandle, value CastValue) bool {
 	return r.Cast(target, value).OK
 }
 
+// castRejectCategory names why a cast was rejected when the
+// reason is presentationally distinct in stock (stock maps
+// each to its own error code): an enum item cast across
+// basic types, a literal cast to object, or any non-object
+// source cast to a tuple. Empty means the generic reject
+// path (no rule accepted) applies. Category only — the
+// verdict is unchanged.
+func castRejectCategory(r *Registry, target TypeHandle, value CastValue) string {
+	if value.Form.Kind == FormEnumValue {
+		enumCarrier, eok := enumItemCarrier(r, value)
+		targetCarrier, tok := r.ScalarCarrier(target)
+		if eok && tok && enumCarrier != targetCarrier {
+			return "enum-diff"
+		}
+	}
+	if value.Form.Kind == FormLiteral {
+		if carrier, ok := r.ScalarCarrier(target); ok && carrier == dialect.BuiltinObject {
+			return "literal-object"
+		}
+	}
+	if id, isNamed := namedTarget(target); isNamed && id.Kind == KindTuple {
+		return "tuple-source"
+	}
+	return ""
+}
+
+// enumItemCarrier resolves an enum item's carrier the way
+// ruleCastEnumValue sees it: declared base first, then the
+// string marker, then the type's scalar carrier.
+func enumItemCarrier(r *Registry, value CastValue) (dialect.BuiltinType, bool) {
+	if value.Form.HasEnumBase {
+		return value.Form.EnumBase, true
+	}
+	if value.Form.EnumIsString {
+		return dialect.BuiltinString, true
+	}
+	return r.ScalarCarrier(value.Type)
+}
+
 func accept(res CastResult) (CastResult, bool) { res.OK = true; return res, true }
 
 // basicLitTargetOK reports whether a basic scalar literal

@@ -62,7 +62,11 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		if pkgAmbiguous || mres.Status == MatchAmbiguous {
 			rule = RuleSemaCallAmbiguous
 		}
-		c.diag(rule, node.Span(), "call to %s does not bind", calleeName(callee))
+		if rule == RuleSemaCallNone && c.callArityMismatch(cands, callArgs, mode) {
+			c.diag(rule, node.Span(), "call to %s does not bind: arity", calleeName(callee))
+		} else {
+			c.diag(rule, node.Span(), "call to %s does not bind", calleeName(callee))
+		}
 		c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 		return TypeHandle{}
 	}
@@ -105,6 +109,44 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		return result
 	}
 	return TypeHandle{}
+}
+
+// callArityMismatch reports whether no candidate survives
+// MatchCall's arity/mode/defaults filter (steps 2-3) — the
+// failure stock reports as an argument-count mismatch. It
+// mirrors agreedParamType's viability exactly; duplicate
+// out-var names are not arity failures.
+func (c *checker) callArityMismatch(cands []Candidate, args []CallArg, mode CallMode) bool {
+	if len(cands) == 0 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, a := range args {
+		if a.OutName == "" {
+			continue
+		}
+		if seen[a.OutName] {
+			return false
+		}
+		seen[a.OutName] = true
+	}
+	for _, cand := range cands {
+		if len(cand.Params) < len(args) || !acceptCallMode(cand, mode, MatchContext{AsyncContext: c.asyncContext()}) {
+			continue
+		}
+		viable := true
+		for j := len(args); j < len(cand.Params); j++ {
+			p := cand.Params[j]
+			if !p.HasDefault || p.Out {
+				viable = false
+				break
+			}
+		}
+		if viable {
+			return false
+		}
+	}
+	return true
 }
 
 // agreedParamType reports the parameter type at position i

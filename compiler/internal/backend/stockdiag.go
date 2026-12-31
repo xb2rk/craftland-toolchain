@@ -108,8 +108,11 @@ func StockErrorCode(d contract.Diagnostic) (string, bool) {
 			return "Error_DefaultValueOnOutParam", true
 		}
 	case sema.RuleSemaCallNone:
-		if strings.HasPrefix(msg, "direct call to member of non-static graph") {
+		switch {
+		case strings.HasPrefix(msg, "direct call to member of non-static graph"):
 			return "Error_CallMemberNotStatic", true
+		case strings.HasSuffix(msg, "does not bind: arity"):
+			return "Error_ArgsCountMissMatch", true
 		}
 	case sema.RuleSemaOperandInvalid:
 		switch {
@@ -123,6 +126,18 @@ func StockErrorCode(d contract.Diagnostic) (string, bool) {
 			return "Error_NonBoolForLogic", true
 		case strings.HasPrefix(msg, "binary operands invalid: vector"):
 			return "Error_UnknownVectorArithmeticType", true
+		case strings.HasPrefix(msg, "cast rejected: enum-diff"):
+			return "Error_AsTypeToDiffEnum", true
+		case strings.HasPrefix(msg, "Features not yet supported by the compiler:object"):
+			return "Error_NotSupportFeature", true
+		case strings.HasPrefix(msg, "Tuple cast source type invalid"):
+			return "Error_TupleCastSourceInvalid", true
+		case strings.HasPrefix(msg, "switch operands invalid"):
+			return "Error_SwitchValueRequired", true
+		case strings.HasPrefix(msg, "for-range operand is not a collection"):
+			return "Error_UnsupportedForRangeType", true
+		case strings.HasPrefix(msg, "vector literal invalid"):
+			return "Error_VectorParsingError", true
 		}
 	}
 	return "", false
