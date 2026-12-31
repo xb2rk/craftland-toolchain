@@ -15,6 +15,19 @@ import (
 // local/graph invoke opcodes with declaration positions, and
 // func-typed values to the function-value opcodes. Mode
 // (plain/start/wait) is the payload's, taken verbatim.
+// isFuncTypeRef reports an inline func type or a named
+// funcpoint type — the shapes an indirect call receiver
+// can carry.
+func isFuncTypeRef(t ir.TypeRef) bool {
+	if _, ok := t.Payload.(*ir.FuncPayload); ok {
+		return true
+	}
+	if p, ok := t.Payload.(*ir.NamedTypePayload); ok {
+		return p.Symbol.Kind == sema.KindFuncPoint
+	}
+	return false
+}
+
 func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt bool) *wire.Msg {
 	p, ok := e.Payload.(*ir.CallPayload)
 	if !ok {
@@ -108,6 +121,23 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 				isBuiltinOrIndirect = true
 				callPos = callee.Span
 			}
+		}
+		// Indirect call through any other func-typed
+		// value expression (map/list index, member,
+		// parenthesized): stock encodes the callee value
+		// as the InvokeFunctionValue receiver exactly
+		// like the ident path (probe t9: Invoke Func(...)
+		// over a MapGetValue sub-caller).
+		if op == 0 && callee.HasType && isFuncTypeRef(callee.Type) {
+			op = b.opcode(dialect.OpInvokeFunctionValue, span)
+			if hasCallRef && cp.Mode == sema.CallStart {
+				op = b.opcode(dialect.OpStartFunctionValue, span)
+			}
+			name = funcCallName(callee.Type)
+			recv := b.emitValueExpr(fc, callee)
+			params = []*wire.Msg{recv, listVal(args)}
+			isBuiltinOrIndirect = true
+			callPos = callee.Span
 		}
 		if op == 0 {
 			b.unsupported(span, "call %s needs target/ID resolution", name)
