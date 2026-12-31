@@ -1,6 +1,9 @@
 package sema
 
-import "craftland/compiler/internal/frontend/ast"
+import (
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/frontend/ast"
+)
 
 // Platform enforcement ports bind/graph.go checkPlatform
 // as one gate used at every check point the
@@ -168,11 +171,11 @@ func (g PlatformGate) OK(target Platform, point PlatformPoint, name string) bool
 
 // platformMessage renders a violation with stock's sentence
 // (catalog templates for the two context codes), so the
-// diagnostic text matches what stock prints; the code itself
-// travels in PlatformViolation.Code for presentation mapping.
-func platformMessage(v *PlatformViolation) string {
+// diagnostic text matches what stock prints, plus the typed
+// kind the presentation layer maps back to the stock code.
+func platformMessage(v *PlatformViolation) (string, contract.DiagKind) {
 	if v.Code == "Error_CallNonClientMetaWithClient" {
-		return "Cannot access a server-only API, event or property from a client script: " + v.Name
+		return "Cannot access a server-only API, event or property from a client script: " + v.Name, DiagKindPlatformServerOnly
 	}
-	return "Cannot access a client-only API, event or property from a server script: " + v.Name
+	return "Cannot access a client-only API, event or property from a server script: " + v.Name, DiagKindPlatformClientOnly
 }

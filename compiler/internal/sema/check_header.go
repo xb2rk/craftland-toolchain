@@ -104,7 +104,7 @@ var headerCheckRows = []contract.KeyedRow[dialect.HeaderKind, headerCheckCtx, bo
 			// (Error_SymbolIdentifierUndefined, probe
 			// 2026-12-30); abstract/concrete bases satisfy it.
 			if h.Modifier == "partial" && !ctx.c.componentHasBase(h.Name.Type.Name) {
-				ctx.c.diag(RuleSemaUnresolvedName, h.Name.Span(), "partial component %s has no base declaration", h.Name.Type.Name)
+				ctx.c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, h.Name.Span(), "partial component %s has no base declaration", h.Name.Type.Name)
 			}
 			for _, dec := range h.Decorators {
 				if dec.Kind == ast.DecoratorCombine {

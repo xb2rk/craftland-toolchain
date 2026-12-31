@@ -225,7 +225,7 @@ func TestNoDuplicatedIDSpaceLiterals(t *testing.T) {
 // reason in the same commit. A core struct lands together
 // with its entry here.
 var fieldRatchet = map[string]int{
-	"contract.Diagnostic": 5,
+	"contract.Diagnostic": 6, // +Kind: typed sub-classification replaces message-prefix stock mapping
 	"contract.Span":       6,
 	"contract.Bag":        2,
 	"contract.Rule":       3,

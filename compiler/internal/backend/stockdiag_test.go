@@ -14,14 +14,19 @@ import (
 
 // stockDiagSpan builds a spanned error diagnostic like the
 // checker emits for a call at line 6, column 5 (1-based).
-func stockDiagSpan(rule contract.RuleID, msg, path string, line, col int) contract.Diagnostic {
-	return contract.Diagnostic{
+// An optional kind carries the typed sub-classification.
+func stockDiagSpan(rule contract.RuleID, msg, path string, line, col int, kind ...contract.DiagKind) contract.Diagnostic {
+	d := contract.Diagnostic{
 		Rule:     rule,
 		Severity: contract.SeverityError,
 		Phase:    contract.PhaseSema,
 		Span:     contract.Span{Path: path, StartLine: line, StartCol: col},
 		Message:  msg,
 	}
+	if len(kind) > 0 {
+		d.Kind = kind[0]
+	}
+	return d
 }
 
 func TestStockErrorCodeMapping(t *testing.T) {
@@ -30,44 +35,44 @@ func TestStockErrorCodeMapping(t *testing.T) {
 		d    contract.Diagnostic
 		want string
 	}{
-		{"platform server", stockDiagSpan(sema.RuleSemaPlatform, "Cannot access a client-only API, event or property from a server script: SetMaterialProperty", "Assets/Graph.fcg", 6, 5), "Error_CallNonServerMetaWithServer"},
-		{"platform client", stockDiagSpan(sema.RuleSemaPlatform, "Cannot access a server-only API, event or property from a client script: Foo", "Assets/Graph.fcg", 6, 5), "Error_CallNonClientMetaWithClient"},
+		{"platform server", stockDiagSpan(sema.RuleSemaPlatform, "Cannot access a client-only API, event or property from a server script: SetMaterialProperty", "Assets/Graph.fcg", 6, 5, sema.DiagKindPlatformClientOnly), "Error_CallNonServerMetaWithServer"},
+		{"platform client", stockDiagSpan(sema.RuleSemaPlatform, "Cannot access a server-only API, event or property from a client script: Foo", "Assets/Graph.fcg", 6, 5, sema.DiagKindPlatformServerOnly), "Error_CallNonClientMetaWithClient"},
 		{"unresolved", stockDiagSpan(sema.RuleSemaUnresolvedName, "unresolved name Foo", "Assets/Graph.fcg", 3, 2), "Error_IdentifierUndefined"},
 		{"type unknown", stockDiagSpan(sema.RuleSemaTypeUnknown, "unknown type Foo", "Assets/Graph.fcg", 3, 2), "Error_TypeUndefined"},
 		{"assign", stockDiagSpan(sema.RuleSemaAssignMismatch, "cannot assign value to target", "Assets/Graph.fcg", 3, 2), "Error_AssignmentTypeNotMatch"},
-		{"readonly", stockDiagSpan(sema.RuleSemaAssignMismatch, "read-only target cannot be modified", "Assets/Graph.fcg", 3, 2), "Error_Readonly"},
-		{"return missing", stockDiagSpan(sema.RuleSemaReturnMismatch, "missing return statement in function Run", "Assets/Graph.fcg", 3, 2), "Error_MustReturnValue"},
-		{"return void value", stockDiagSpan(sema.RuleSemaReturnMismatch, "returning a value from a void function", "Assets/Graph.fcg", 3, 2), "Error_NoReturnTypeDeclared"},
-		{"return async value", stockDiagSpan(sema.RuleSemaReturnMismatch, "returning a value from an async function", "Assets/Graph.fcg", 3, 2), "Error_NoReturnInAsyncFunc"},
+		{"readonly", stockDiagSpan(sema.RuleSemaAssignMismatch, "read-only target cannot be modified", "Assets/Graph.fcg", 3, 2, sema.DiagKindReadonly), "Error_Readonly"},
+		{"return missing", stockDiagSpan(sema.RuleSemaReturnMismatch, "missing return statement in function Run", "Assets/Graph.fcg", 3, 2, sema.DiagKindMustReturn), "Error_MustReturnValue"},
+		{"return void value", stockDiagSpan(sema.RuleSemaReturnMismatch, "returning a value from a void function", "Assets/Graph.fcg", 3, 2, sema.DiagKindVoidReturn), "Error_NoReturnTypeDeclared"},
+		{"return async value", stockDiagSpan(sema.RuleSemaReturnMismatch, "returning a value from an async function", "Assets/Graph.fcg", 3, 2, sema.DiagKindAsyncReturn), "Error_NoReturnInAsyncFunc"},
 		{"duplicate", stockDiagSpan(sema.RuleSemaDuplicate, "duplicate local x in the same scope", "Assets/Graph.fcg", 3, 2), "Error_IdentifierRedefinition"},
 		{"switch default", stockDiagSpan(sema.RuleSemaSwitchDefault, "default must appear at most once and be the last switch label", "Assets/Graph.fcg", 3, 2), "Error_SwitchDefault"},
-		{"break outside", stockDiagSpan(sema.RuleSemaJumpOutsideLoop, "Break should be used in for/while statements", "Assets/Graph.fcg", 3, 2), "Error_MisplacedBreak"},
-		{"continue outside", stockDiagSpan(sema.RuleSemaJumpOutsideLoop, "Continue should be used in for/while statements", "Assets/Graph.fcg", 3, 2), "Error_MisplacedContinue"},
-		{"assign target literal", stockDiagSpan(sema.RuleSemaAssignMismatch, "assignment target type not yet supported: int", "Assets/Graph.fcg", 3, 2), "Error_UnknownAssignmentTargetType"},
-		{"for index invalid", stockDiagSpan(sema.RuleSemaOperandInvalid, "for-index operands invalid: start string, end int", "Assets/Graph.fcg", 3, 2), "Error_NonNumericForLoop"},
-		{"inc string", stockDiagSpan(sema.RuleSemaOperandInvalid, "++/-- requires a numeric target, actual string", "Assets/Graph.fcg", 3, 2), "Error_NonNumericForArithmetic"},
-		{"compound arithmetic", stockDiagSpan(sema.RuleSemaOperandInvalid, "compound operands invalid: arithmetic ('-' on string and string)", "Assets/Graph.fcg", 3, 2), "Error_NonNumericForArithmetic"},
+		{"break outside", stockDiagSpan(sema.RuleSemaJumpOutsideLoop, "Break should be used in for/while statements", "Assets/Graph.fcg", 3, 2, sema.DiagKindBreak), "Error_MisplacedBreak"},
+		{"continue outside", stockDiagSpan(sema.RuleSemaJumpOutsideLoop, "Continue should be used in for/while statements", "Assets/Graph.fcg", 3, 2, sema.DiagKindContinue), "Error_MisplacedContinue"},
+		{"assign target literal", stockDiagSpan(sema.RuleSemaAssignMismatch, "assignment target type not yet supported: int", "Assets/Graph.fcg", 3, 2, sema.DiagKindUnsupportedTarget), "Error_UnknownAssignmentTargetType"},
+		{"for index invalid", stockDiagSpan(sema.RuleSemaOperandInvalid, "for-index operands invalid: start string, end int", "Assets/Graph.fcg", 3, 2, sema.DiagKindForIndex), "Error_NonNumericForLoop"},
+		{"inc string", stockDiagSpan(sema.RuleSemaOperandInvalid, "++/-- requires a numeric target, actual string", "Assets/Graph.fcg", 3, 2, sema.DiagKindIncrement), "Error_NonNumericForArithmetic"},
+		{"compound arithmetic", stockDiagSpan(sema.RuleSemaOperandInvalid, "compound operands invalid: arithmetic ('-' on string and string)", "Assets/Graph.fcg", 3, 2, sema.DiagKindOperandArith), "Error_NonNumericForArithmetic"},
 		{"import", stockDiagSpan(sema.RuleSemaImport, "unresolved import Graph.fcc", "Assets/Graph.fcg", 1, 1), "Error_FilePathNotExist"},
 		{"bare collection", stockDiagSpan(sema.RuleSemaBareCollection, "bare list literal needs a type constraint", "Assets/Graph.fcg", 3, 2), "Error_GenericMissTypeDecl"},
-		{"uncompilable", stockDiagSpan(sema.RuleSemaOperandInvalid, "uncompilable rune literal", "Assets/Graph.fcg", 4, 17), "Error_UncompilableValue"},
-		{"binary arithmetic", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: arithmetic", "Assets/Graph.fcg", 3, 2), "Error_NonNumericForArithmetic"},
-		{"binary bitwise", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: bitwise ('&' on int64 and int)", "Assets/Graph.fcg", 3, 2), "Error_AssignmentTypeNotMatch"},
-		{"unary neg arithmetic", stockDiagSpan(sema.RuleSemaOperandInvalid, "unary operand invalid: arithmetic ('-' on string (expected int, float, Number, or BigFloat))", "Assets/Graph.fcg", 3, 2), "Error_NonNumericForArithmetic"},
-		{"unary neg vector", stockDiagSpan(sema.RuleSemaOperandInvalid, "unary operand invalid: vector ('-' on Vector3 (expected int, float, Number, or BigFloat))", "Assets/Graph.fcg", 3, 2), "Error_UnknownVectorArithmeticType"},
-		{"unary bitnot", stockDiagSpan(sema.RuleSemaOperandInvalid, "unary operand invalid: bitwise ('~' on float (expected int))", "Assets/Graph.fcg", 3, 2), "Error_AssignmentTypeNotMatch"},
-		{"cast to component", stockDiagSpan(sema.RuleSemaOperandInvalid, "The component type cannot be used as the target type. It is recommended to use entity<Comp> instead.", "Assets/Graph.fcg", 3, 2), "Error_AsTypeToComponent"},
-		{"binary comparison", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: comparison", "Assets/Graph.fcg", 3, 2), "Error_NonNumericForComparison"},
-		{"binary logic", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: logic", "Assets/Graph.fcg", 3, 2), "Error_NonBoolForLogic"},
-		{"binary vector", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: vector", "Assets/Graph.fcg", 3, 2), "Error_UnknownVectorArithmeticType"},
-		{"call member static", stockDiagSpan(sema.RuleSemaCallNone, "direct call to member of non-static graph G", "Assets/Graph.fcg", 3, 2), "Error_CallMemberNotStatic"},
-		{"event param count", stockDiagSpan(sema.RuleSemaCallMode, "event listener parameter count does not match its header", "Assets/Graph.fcg", 3, 2), "Error_ArgsCountMissMatch"},
-		{"call arity", stockDiagSpan(sema.RuleSemaCallNone, "call to Foo does not bind: arity", "Assets/Graph.fcg", 3, 2), "Error_ArgsCountMissMatch"},
-		{"cast enum diff", stockDiagSpan(sema.RuleSemaOperandInvalid, "cast rejected: enum-diff", "Assets/Graph.fcg", 3, 2), "Error_AsTypeToDiffEnum"},
-		{"cast literal object", stockDiagSpan(sema.RuleSemaOperandInvalid, "Features not yet supported by the compiler:object", "Assets/Graph.fcg", 4, 20), "Error_NotSupportFeature"},
-		{"cast tuple source", stockDiagSpan(sema.RuleSemaOperandInvalid, "Tuple cast source type invalid, target tuple Pair only accepts object or List<object>, actual int", "Assets/Graph.fcg", 3, 2), "Error_TupleCastSourceInvalid"},
-		{"switch operands", stockDiagSpan(sema.RuleSemaOperandInvalid, "switch operands invalid", "Assets/Graph.fcg", 3, 2), "Error_SwitchValueRequired"},
-		{"for range not collection", stockDiagSpan(sema.RuleSemaOperandInvalid, "for-range operand is not a collection", "Assets/Graph.fcg", 3, 2), "Error_UnsupportedForRangeType"},
-		{"vector literal", stockDiagSpan(sema.RuleSemaOperandInvalid, "vector literal invalid", "Assets/Graph.fcg", 3, 2), "Error_VectorParsingError"},
+		{"uncompilable", stockDiagSpan(sema.RuleSemaOperandInvalid, "uncompilable rune literal", "Assets/Graph.fcg", 4, 17, sema.DiagKindUncompilable), "Error_UncompilableValue"},
+		{"binary arithmetic", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: arithmetic", "Assets/Graph.fcg", 3, 2, sema.DiagKindOperandArith), "Error_NonNumericForArithmetic"},
+		{"binary bitwise", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: bitwise ('&' on int64 and int)", "Assets/Graph.fcg", 3, 2, sema.DiagKindOperandBitwise), "Error_AssignmentTypeNotMatch"},
+		{"unary neg arithmetic", stockDiagSpan(sema.RuleSemaOperandInvalid, "unary operand invalid: arithmetic ('-' on string (expected int, float, Number, or BigFloat))", "Assets/Graph.fcg", 3, 2, sema.DiagKindOperandArith), "Error_NonNumericForArithmetic"},
+		{"unary neg vector", stockDiagSpan(sema.RuleSemaOperandInvalid, "unary operand invalid: vector ('-' on Vector3 (expected int, float, Number, or BigFloat))", "Assets/Graph.fcg", 3, 2, sema.DiagKindOperandVector), "Error_UnknownVectorArithmeticType"},
+		{"unary bitnot", stockDiagSpan(sema.RuleSemaOperandInvalid, "unary operand invalid: bitwise ('~' on float (expected int))", "Assets/Graph.fcg", 3, 2, sema.DiagKindOperandBitwise), "Error_AssignmentTypeNotMatch"},
+		{"cast to component", stockDiagSpan(sema.RuleSemaOperandInvalid, "The component type cannot be used as the target type. It is recommended to use entity<Comp> instead.", "Assets/Graph.fcg", 3, 2, sema.DiagKindCastComponent), "Error_AsTypeToComponent"},
+		{"binary comparison", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: comparison", "Assets/Graph.fcg", 3, 2, sema.DiagKindOperandCompare), "Error_NonNumericForComparison"},
+		{"binary logic", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: logic", "Assets/Graph.fcg", 3, 2, sema.DiagKindOperandLogic), "Error_NonBoolForLogic"},
+		{"binary vector", stockDiagSpan(sema.RuleSemaOperandInvalid, "binary operands invalid: vector", "Assets/Graph.fcg", 3, 2, sema.DiagKindOperandVector), "Error_UnknownVectorArithmeticType"},
+		{"call member static", stockDiagSpan(sema.RuleSemaCallNone, "direct call to member of non-static graph G", "Assets/Graph.fcg", 3, 2, sema.DiagKindCallMemberNonstatic), "Error_CallMemberNotStatic"},
+		{"event param count", stockDiagSpan(sema.RuleSemaCallMode, "event listener parameter count does not match its header", "Assets/Graph.fcg", 3, 2, sema.DiagKindListenerArity), "Error_ArgsCountMissMatch"},
+		{"call arity", stockDiagSpan(sema.RuleSemaCallNone, "call to Foo does not bind: arity", "Assets/Graph.fcg", 3, 2, sema.DiagKindCallArity), "Error_ArgsCountMissMatch"},
+		{"cast enum diff", stockDiagSpan(sema.RuleSemaOperandInvalid, "cast rejected: enum-diff", "Assets/Graph.fcg", 3, 2, sema.DiagKindCastEnumDiff), "Error_AsTypeToDiffEnum"},
+		{"cast literal object", stockDiagSpan(sema.RuleSemaOperandInvalid, "Features not yet supported by the compiler:object", "Assets/Graph.fcg", 4, 20, sema.DiagKindCastNotSupport), "Error_NotSupportFeature"},
+		{"cast tuple source", stockDiagSpan(sema.RuleSemaOperandInvalid, "Tuple cast source type invalid, target tuple Pair only accepts object or List<object>, actual int", "Assets/Graph.fcg", 3, 2, sema.DiagKindCastTupleSource), "Error_TupleCastSourceInvalid"},
+		{"switch operands", stockDiagSpan(sema.RuleSemaOperandInvalid, "switch operands invalid", "Assets/Graph.fcg", 3, 2, sema.DiagKindSwitchOperands), "Error_SwitchValueRequired"},
+		{"for range not collection", stockDiagSpan(sema.RuleSemaOperandInvalid, "for-range operand is not a collection", "Assets/Graph.fcg", 3, 2, sema.DiagKindForRange), "Error_UnsupportedForRangeType"},
+		{"vector literal", stockDiagSpan(sema.RuleSemaOperandInvalid, "vector literal invalid", "Assets/Graph.fcg", 3, 2, sema.DiagKindVectorLiteral), "Error_VectorParsingError"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -105,7 +110,7 @@ func TestRenderStockDiagnosticsMatchesStockShape(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "proj")
 	d := stockDiagSpan(sema.RuleSemaPlatform,
 		"Cannot access a client-only API, event or property from a server script: SetMaterialProperty",
-		"Assets/Graph.fcg", 6, 5)
+		"Assets/Graph.fcg", 6, 5, sema.DiagKindPlatformClientOnly)
 	const boundary = "-----------boundary-----------"
 	got, ok := backend.RenderStockDiagnostics([]contract.Diagnostic{d}, dir, boundary)
 	if !ok {

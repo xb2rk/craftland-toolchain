@@ -105,9 +105,9 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		if !ok {
 			ov := c.valueOf(v.Value)
 			if cat := unaryInvalidCategory(v.Op, classifyOpnd(c.reg, ov)); cat != "generic" {
-				c.diag(RuleSemaOperandInvalid, v.Span(), "unary operand invalid: %s ('%s' on %s%s)", cat, unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
+				c.diagk(RuleSemaOperandInvalid, operandCategoryKind(cat), v.Span(), "unary operand invalid: %s ('%s' on %s%s)", cat, unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
 			} else {
-				c.diag(RuleSemaOperandInvalid, v.Span(), "unary operand invalid: '%s' on %s%s", unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
+				c.diagk(RuleSemaOperandInvalid, DiagKindOperandGeneric, v.Span(), "unary operand invalid: '%s' on %s%s", unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
 			}
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
@@ -133,7 +133,7 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 			} else if v.OpSpan.StartLine > 0 {
 				span = v.OpSpan
 			}
-			c.diag(RuleSemaOperandInvalid, span, "binary operands invalid: %s ('%s' on %s and %s)", cat, binaryOpText(v.Op), c.typeNameOf(c.valueOf(v.Left)), c.typeNameOf(c.valueOf(v.Right)))
+			c.diagk(RuleSemaOperandInvalid, operandCategoryKind(cat), span, "binary operands invalid: %s ('%s' on %s and %s)", cat, binaryOpText(v.Op), c.typeNameOf(c.valueOf(v.Left)), c.typeNameOf(c.valueOf(v.Right)))
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
 		}
@@ -164,21 +164,21 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 					if id, isNamed := namedTarget(target); isNamed {
 						name = id.Name
 					}
-					c.diag(RuleSemaOperandInvalid, span, "The component type cannot be used as the target type. It is recommended to use entity<%s> instead.", name)
+					c.diagk(RuleSemaOperandInvalid, DiagKindCastComponent, span, "The component type cannot be used as the target type. It is recommended to use entity<%s> instead.", name)
 				case "literal-object":
 					name := "object"
 					if id, isNamed := namedTarget(target); isNamed {
 						name = id.Name
 					}
-					c.diag(RuleSemaOperandInvalid, v.Span(), "Features not yet supported by the compiler:%s", name)
+					c.diagk(RuleSemaOperandInvalid, DiagKindCastNotSupport, v.Span(), "Features not yet supported by the compiler:%s", name)
 				case "literal-list":
-					c.diag(RuleSemaOperandInvalid, v.Span(), "Features not yet supported by the compiler:List")
+					c.diagk(RuleSemaOperandInvalid, DiagKindCastNotSupport, v.Span(), "Features not yet supported by the compiler:List")
 				case "tuple-source":
-					c.diag(RuleSemaOperandInvalid, span, "Tuple cast source type invalid, target tuple %s only accepts object or List<object>, actual %s", c.reg.typeIdentity(target), c.reg.typeIdentity(val.Type))
+					c.diagk(RuleSemaOperandInvalid, DiagKindCastTupleSource, span, "Tuple cast source type invalid, target tuple %s only accepts object or List<object>, actual %s", c.reg.typeIdentity(target), c.reg.typeIdentity(val.Type))
 				case "":
-					c.diag(RuleSemaOperandInvalid, v.Span(), "cast rejected: cannot cast %s to %s", c.typeNameOf(val), c.typeName(target))
+					c.diagk(RuleSemaOperandInvalid, DiagKindCastGeneric, v.Span(), "cast rejected: cannot cast %s to %s", c.typeNameOf(val), c.typeName(target))
 				default:
-					c.diag(RuleSemaOperandInvalid, v.Span(), "cast rejected: %s", cat)
+					c.diagk(RuleSemaOperandInvalid, DiagKindCastEnumDiff, v.Span(), "cast rejected: %s", cat)
 				}
 			}
 			if val.Form.Kind == FormLiteral || val.Form.Kind == FormNil {
@@ -224,12 +224,12 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 					if span.StartLine == 0 {
 						span = v.Span()
 					}
-					c.diag(RuleSemaAssignMismatch, span, "index key does not fit expected type %s: actual %s", c.typeName(keyType), c.typeNameOf(kv))
+					c.diagk(RuleSemaAssignMismatch, DiagKindIndexKey, span, "index key does not fit expected type %s: actual %s", c.typeName(keyType), c.typeNameOf(kv))
 					c.recordType(v, elem)
 					return elem
 				}
 			}
-			c.diag(RuleSemaOperandInvalid, v.Span(), "index read invalid: cannot index %s with %s", c.typeName(objT), c.typeNameOf(c.valueOf(v.Index)))
+			c.diagk(RuleSemaOperandInvalid, DiagKindIndexInvalid, v.Span(), "index read invalid: cannot index %s with %s", c.typeName(objT), c.typeNameOf(c.valueOf(v.Index)))
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
 		}
@@ -257,7 +257,7 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		textT := c.checkExpr(v.Text)
 		if textT.Valid() {
 			if car, ok := c.reg.ScalarCarrier(textT); !ok || car != dialect.BuiltinString {
-				c.diag(RuleSemaOperandInvalid, v.Text.Span(), "LocString text must be string, actual %s", c.typeName(textT))
+				c.diagk(RuleSemaOperandInvalid, DiagKindLocString, v.Text.Span(), "LocString text must be string, actual %s", c.typeName(textT))
 			}
 		}
 		if v.Args != nil {
@@ -299,7 +299,7 @@ func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) TypeHan
 	// members). Diagnose but keep the string carrier so
 	// checking continues without cascading mismatches.
 	if v.Kind == ast.LitRune {
-		c.diag(RuleSemaOperandInvalid, v.Span(), "uncompilable rune literal")
+		c.diagk(RuleSemaOperandInvalid, DiagKindUncompilable, v.Span(), "uncompilable rune literal")
 	}
 	carrier := literalCarrier(v.Kind)
 	t := ScalarType(carrier)
@@ -386,7 +386,7 @@ func (c *checker) checkIdent(v *ast.IdentExpr, expected *TypeHandle) TypeHandle 
 		c.record(v, Resolved{Type: h, HasType: true})
 		return h
 	}
-	c.diag(RuleSemaUnresolvedName, v.Span(), "unresolved name %s", name)
+	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.Span(), "unresolved name %s", name)
 	c.record(v, Resolved{})
 	return TypeHandle{}
 }
@@ -548,7 +548,7 @@ func (c *checker) checkVectorLit(v *ast.VectorLitExpr) TypeHandle {
 			for _, cv := range vals {
 				names = append(names, c.typeNameOf(cv))
 			}
-			c.diag(RuleSemaOperandInvalid, v.Span(), "vector literal invalid: %s components must be numeric (%s)", v.Head, strings.Join(names, ", "))
+			c.diagk(RuleSemaOperandInvalid, DiagKindVectorLiteral, v.Span(), "vector literal invalid: %s components must be numeric (%s)", v.Head, strings.Join(names, ", "))
 		}
 	}
 	c.recordType(v, t)
@@ -593,7 +593,7 @@ func (c *checker) checkListLit(v *ast.ListLitExpr, expected *TypeHandle) TypeHan
 		if r, ok := c.reg.ListLiteralResult(*expected, vals); ok {
 			result = r
 		} else {
-			c.diag(RuleSemaOperandInvalid, v.Span(), "list literal does not fit expected type %s", c.typeName(*expected))
+			c.diagk(RuleSemaOperandInvalid, DiagKindListLiteral, v.Span(), "list literal does not fit expected type %s", c.typeName(*expected))
 			result = *expected
 		}
 	} else {
@@ -655,7 +655,7 @@ func (c *checker) checkMapLit(v *ast.MapLitExpr, expected *TypeHandle) TypeHandl
 		if r, ok := c.reg.MapLiteralResult(*expected, entries); ok {
 			result = r
 		} else {
-			c.diag(RuleSemaOperandInvalid, v.Span(), "map literal does not fit expected type %s", c.typeName(*expected))
+			c.diagk(RuleSemaOperandInvalid, DiagKindMapLiteral, v.Span(), "map literal does not fit expected type %s", c.typeName(*expected))
 			result = *expected
 		}
 	} else {
@@ -709,7 +709,7 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 			c.checkExpr(f.Value)
 		}
 		if f.Name == "" {
-			c.diag(RuleSemaOperandInvalid, f.Value.Span(), "tuple literal field without a name")
+			c.diagk(RuleSemaOperandInvalid, DiagKindTupleField, f.Value.Span(), "tuple literal field without a name")
 			continue
 		}
 		overrides = append(overrides, NamedValue{Name: f.Name, Value: c.valueOf(f.Value)})
@@ -720,9 +720,9 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 				// Stock treats an enum head in literal
 				// position as an unsupported feature
 				// naming the enum.
-				c.diag(RuleSemaOperandInvalid, v.Span(), "Features not yet supported by the compiler:%s", id.Name)
+				c.diagk(RuleSemaOperandInvalid, DiagKindCastNotSupport, v.Span(), "Features not yet supported by the compiler:%s", id.Name)
 			} else {
-				c.diag(RuleSemaOperandInvalid, v.Span(), "tuple literal plan rejected for %s", c.typeName(target))
+				c.diagk(RuleSemaOperandInvalid, DiagKindTuplePlan, v.Span(), "tuple literal plan rejected for %s", c.typeName(target))
 			}
 		}
 	}
@@ -743,7 +743,7 @@ func (c *checker) checkIdentLiteral(v *ast.IdentLiteralExpr) TypeHandle {
 			c.record(v, Resolved{Ref: NewEnumValueRef(item.Enum, v.Name, item.Base, item.Value, v.Type.Qualifier != ""), HasRef: true, Type: t, HasType: true})
 			return t
 		}
-		c.diag(RuleSemaUnresolvedName, v.Span(), "enum %s has no member %s", v.Type.Type.Name, v.Name)
+		c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.Span(), "enum %s has no member %s", v.Type.Type.Name, v.Name)
 	}
 	c.recordType(v, t)
 	return t

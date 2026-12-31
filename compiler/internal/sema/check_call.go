@@ -72,19 +72,20 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		// graph direct call).
 		if len(cands) == 0 && !pkgAmbiguous && mres.Status != MatchAmbiguous && !gatherDiagged {
 			if id := calleeIdent(callee); id != nil {
-				c.diag(RuleSemaUnresolvedName, id.Span(), "unresolved name %s", id.Name)
+				c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, id.Span(), "unresolved name %s", id.Name)
 				c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 				return TypeHandle{}
 			}
 			if m, isMember := callee.(*ast.MemberExpr); isMember {
 				if lib, ok := c.memberCallLibrary(m); ok {
-					c.diag(RuleSemaUnresolvedName, m.NameSpan, "unresolved member %s in library %s", m.Name, lib)
+					c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, m.NameSpan, "unresolved member %s in library %s", m.Name, lib)
 					c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 					return TypeHandle{}
 				}
 			}
 		}
 		rule := RuleSemaCallNone
+		kind := DiagKindCallGeneric
 		name := calleeName(callee)
 		msg := fmt.Sprintf("call to %s does not bind", name)
 		switch {
@@ -109,6 +110,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			msg += fmt.Sprintf(": mode %s not accepted", mode)
 		case c.callArityMismatch(cands, callArgs, mode):
 			msg += ": arity"
+			kind = DiagKindCallArity
 		default:
 			if idx, param, ok := c.callArgMismatch(cands, callArgs, mode, ctx); ok {
 				actual := c.typeNameOf(callArgs[idx].Value)
@@ -118,7 +120,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 				msg = fmt.Sprintf("call to %s does not bind: argument %d does not fit (expected %s, actual %s)", name, idx+1, c.typeName(param), actual)
 			}
 		}
-		c.diag(rule, node.Span(), "%s", msg)
+		c.diagk(rule, kind, node.Span(), "%s", msg)
 		c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 		return TypeHandle{}
 	}
@@ -602,7 +604,7 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 				}
 				if _, ok2 := c.reg.ResolveGraphImport(c.mod, owner, id.Name, true, false); ok2 {
 					c.record(id, Resolved{})
-					c.diag(RuleSemaCallNone, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
+					c.diagk(RuleSemaCallNone, DiagKindCallMemberNonstatic, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
 					return nil, false
 				}
 			}
@@ -638,7 +640,7 @@ func (c *checker) gatherMemberCallees(m *ast.MemberExpr) ([]Candidate, bool) {
 			if target, isNamed := namedTarget(h); isNamed && target.Kind == KindGraph {
 				if gd, isGraph := c.reg.declOf(target).(*ast.GraphDecl); isGraph && !gd.Static {
 					c.recordRefType(id, h)
-					c.diag(RuleSemaCallNone, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
+					c.diagk(RuleSemaCallNone, DiagKindCallMemberNonstatic, m.NameSpan, "direct call to member of non-static graph %s", id.Name)
 					return nil, false
 				}
 				c.recordRefType(id, h)

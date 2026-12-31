@@ -33,6 +33,16 @@ const (
 	SeverityWarning Severity = "warning"
 )
 
+// DiagKind is the typed sub-classification of a diagnostic
+// within its Rule: the producing package declares the kind
+// constants beside its rule table (e.g. operand families,
+// assign-mismatch shapes), and the backend presentation
+// layer maps (Rule, Kind) pairs to stock error codes. Empty
+// means "no sub-classification" and maps by rule alone.
+// Kind exists so presentation never has to reverse-engineer
+// the mapping from Message text.
+type DiagKind string
+
 // RuleID is a stable typed diagnostic rule identifier. Values are
 // declared by the producing package beside its rule table; the
 // backend presentation layer maps them to stock error codes, so
@@ -59,10 +69,13 @@ const (
 // Diagnostic usable directly as the Bag dedupe key — adding a
 // non-comparable field (slice/map) breaks that compile-time, by
 // design. The field-count ratchet in internal/archguard caps this
-// struct at 5 fields; growing it requires updating the ratchet
-// inventory with a reason in the same commit.
+// struct at 6 fields (raised from 5 when Kind landed: typed
+// sub-classification replaces message-prefix presentation
+// mapping — see DiagKind); growing it further requires updating
+// the ratchet inventory with a reason in the same commit.
 type Diagnostic struct {
 	Rule     RuleID
+	Kind     DiagKind
 	Severity Severity
 	Phase    Phase
 	Span     Span
@@ -104,6 +117,12 @@ func (b *Bag) Error(rule RuleID, phase Phase, span Span, msg string) {
 // so producers never Sprintf into a Diagnostic themselves.
 func (b *Bag) Errorf(rule RuleID, phase Phase, span Span, format string, args ...any) {
 	b.Error(rule, phase, span, fmt.Sprintf(format, args...))
+}
+
+// ErrorKind records an error diagnostic with a typed
+// sub-classification (see DiagKind).
+func (b *Bag) ErrorKind(rule RuleID, kind DiagKind, phase Phase, span Span, format string, args ...any) {
+	b.Add(Diagnostic{Rule: rule, Kind: kind, Severity: SeverityError, Phase: phase, Span: span, Message: fmt.Sprintf(format, args...)})
 }
 
 // Warningf records a warning diagnostic, formatting the message

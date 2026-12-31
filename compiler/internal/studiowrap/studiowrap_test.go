@@ -640,6 +640,7 @@ func TestEditorMappedFailureSkipsStockFallback(t *testing.T) {
 			return backend.VerifiedBundle{Diagnostics: []contract.Diagnostic{
 				{
 					Rule:     sema.RuleSemaPlatform,
+					Kind:     sema.DiagKindPlatformClientOnly,
 					Severity: contract.SeverityError,
 					Phase:    contract.PhaseSema,
 					Span:     contract.Span{Path: "Assets/Graph.fcg", StartLine: 6, StartCol: 5},

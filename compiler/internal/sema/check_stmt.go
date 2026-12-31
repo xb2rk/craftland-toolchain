@@ -48,11 +48,11 @@ func (c *checker) checkStmt(s ast.Stmt) {
 		c.checkReturn(st)
 	case *ast.BreakStmt:
 		if !c.loops.JumpOK(JumpBreak) {
-			c.diag(RuleSemaJumpOutsideLoop, st.Span(), "Break should be used in for/while statements")
+			c.diagk(RuleSemaJumpOutsideLoop, DiagKindBreak, st.Span(), "Break should be used in for/while statements")
 		}
 	case *ast.ContinueStmt:
 		if !c.loops.JumpOK(JumpContinue) {
-			c.diag(RuleSemaJumpOutsideLoop, st.Span(), "Continue should be used in for/while statements")
+			c.diagk(RuleSemaJumpOutsideLoop, DiagKindContinue, st.Span(), "Continue should be used in for/while statements")
 		}
 	case *ast.VarDeclStmt:
 		c.checkVarDecl(st.Decl)
@@ -61,16 +61,16 @@ func (c *checker) checkStmt(s ast.Stmt) {
 	case *ast.FuncPointAssignStmt:
 		targetT := c.checkExpr(st.Target)
 		if c.writeTargetReadonly(st.Target) {
-			c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
+			c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
 		}
 		c.checkAnonFunc(st.Value, &targetT)
 	case *ast.SelfModifyStmt:
 		t := c.checkExpr(st.Target)
 		if c.writeTargetReadonly(st.Target) {
-			c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
+			c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
 		}
 		if !numericTarget(c.reg, t) {
-			c.diag(RuleSemaOperandInvalid, st.Span(), "++/-- requires a numeric target, actual %s", c.typeName(t))
+			c.diagk(RuleSemaOperandInvalid, DiagKindIncrement, st.Span(), "++/-- requires a numeric target, actual %s", c.typeName(t))
 		}
 	case *ast.CallStmt:
 		mode := CallPlain
@@ -133,7 +133,7 @@ func (c *checker) checkReturn(st *ast.ReturnStmt) {
 	}
 	if st.Value == nil {
 		if rc.hasResult {
-			c.diag(RuleSemaReturnMismatch, st.Span(), "return without a value in value-returning function")
+			c.diagk(RuleSemaReturnMismatch, DiagKindMustReturn, st.Span(), "return without a value in value-returning function")
 		}
 		return
 	}
@@ -147,9 +147,9 @@ func (c *checker) checkReturn(st *ast.ReturnStmt) {
 		// them to a distinct error code.
 		if len(c.rets) > 0 {
 			if rc.async {
-				c.diag(RuleSemaReturnMismatch, st.Span(), "returning a value from an async function")
+				c.diagk(RuleSemaReturnMismatch, DiagKindAsyncReturn, st.Span(), "returning a value from an async function")
 			} else {
-				c.diag(RuleSemaReturnMismatch, st.Span(), "returning a value from a void function")
+				c.diagk(RuleSemaReturnMismatch, DiagKindVoidReturn, st.Span(), "returning a value from a void function")
 			}
 		}
 		return
@@ -324,7 +324,7 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 				if span.StartLine == 0 {
 					span = decl.Init.Span()
 				}
-				c.diag(RuleSemaAssignMismatch, span, "initializer does not fit declared type %s of %s: actual %s", c.typeName(declared), decl.Name, c.typeNameOf(vv))
+				c.diagk(RuleSemaAssignMismatch, DiagKindInitializer, span, "initializer does not fit declared type %s of %s: actual %s", c.typeName(declared), decl.Name, c.typeNameOf(vv))
 			}
 		}
 	}
@@ -444,7 +444,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 	targetT := c.checkExpr(st.Target)
 	if !assignableTargetShape(st.Target) {
 		c.checkExpr(st.Value)
-		c.diag(RuleSemaAssignMismatch, st.Span(), "assignment target type not yet supported: %s", c.typeNameOf(c.valueOf(st.Target)))
+		c.diagk(RuleSemaAssignMismatch, DiagKindUnsupportedTarget, st.Span(), "assignment target type not yet supported: %s", c.typeNameOf(c.valueOf(st.Target)))
 		c.record(st, Resolved{})
 		return
 	}
@@ -454,7 +454,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		c.checkExpr(st.Value)
 	}
 	if c.writeTargetReadonly(st.Target) {
-		c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
+		c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
 		return
 	}
 	tv := c.valueOf(st.Target)
@@ -482,7 +482,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		// categorization with local targets.
 		if !compound || editor {
 			if !c.reg.CompatibleValue(targetT, vv, GraphFieldCompat(editor)) {
-				c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
+				c.diagk(RuleSemaAssignMismatch, DiagKindGraphWrite, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 			}
 			return
 		}
@@ -492,13 +492,13 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		if targetT.Valid() && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 			!c.indexKeyMismatch(idxTarget) &&
 			!c.reg.CompatibleValue(targetT, vv, AssignCompat(false)) {
-			c.diag(RuleSemaAssignMismatch, st.Target.Span(), "cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
+			c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, st.Target.Span(), "cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 		}
 		return
 	}
 	op, known := st.Op.Binary()
 	if !known {
-		c.diag(RuleSemaOperandInvalid, st.Span(), "unknown compound op %v", st.Op)
+		c.diagk(RuleSemaOperandInvalid, DiagKindUnknownCompound, st.Span(), "unknown compound op %v", st.Op)
 		return
 	}
 	// Unified compound typing (compound.go): one verdict for
@@ -549,13 +549,13 @@ func (c *checker) renderCompoundVerdict(st *ast.AssignStmt, op ast.BinaryOp, in 
 	vv := in.Value
 	switch v.Fail {
 	case FailExternalTarget:
-		c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
+		c.diagk(RuleSemaAssignMismatch, DiagKindGraphWrite, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 	case FailValueNotFit:
-		c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeNameOf(vv), c.typeName(targetT))
+		c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, st.Span(), "compound result does not fit target: result %s, target %s", c.typeNameOf(vv), c.typeName(targetT))
 	case FailResultNotFit:
-		c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeName(v.Result), c.typeName(targetT))
+		c.diagk(RuleSemaAssignMismatch, DiagKindResultNotFit, st.Span(), "compound result does not fit target: result %s, target %s", c.typeName(v.Result), c.typeName(targetT))
 	case FailOperatorInvalid:
-		c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", v.Category, binaryOpText(op), c.typeNameOf(in.Target), c.typeNameOf(vv))
+		c.diagk(RuleSemaOperandInvalid, operandCategoryKind(v.Category), st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", v.Category, binaryOpText(op), c.typeNameOf(in.Target), c.typeNameOf(vv))
 	}
 }
 
@@ -593,7 +593,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 			if span.StartLine == 0 {
 				span = st.Range.Expr.Span()
 			}
-			c.diag(RuleSemaOperandInvalid, span, "for-range operand is not a collection: actual %s", c.typeName(collT))
+			c.diagk(RuleSemaOperandInvalid, DiagKindForRange, span, "for-range operand is not a collection: actual %s", c.typeName(collT))
 		}
 	}
 	if st.Clause != nil {
@@ -613,7 +613,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 			if span.StartLine == 0 {
 				span = st.Span()
 			}
-			c.diag(RuleSemaOperandInvalid, span, "for-index operands invalid: start %s, end %s", c.typeNameOf(args[0]), c.typeNameOf(args[1]))
+			c.diagk(RuleSemaOperandInvalid, DiagKindForIndex, span, "for-index operands invalid: start %s, end %s", c.typeNameOf(args[0]), c.typeNameOf(args[1]))
 		} else {
 			iterT, iterOK = plan.VarType, true
 			if plan.SynthesizedStep {
@@ -663,7 +663,7 @@ func (c *checker) checkSwitch(st *ast.SwitchStmt) {
 	c.endHeader()
 	if !SwitchOperandsOK(c.valueOf(st.Subject), cases) {
 		if r, ok := c.res.ByNode[st.Subject]; ok && r.HasType {
-			c.diag(RuleSemaOperandInvalid, st.Subject.Span(), "switch operands invalid: subject %s with %d case value(s)", c.typeNameOf(c.valueOf(st.Subject)), len(cases))
+			c.diagk(RuleSemaOperandInvalid, DiagKindSwitchOperands, st.Subject.Span(), "switch operands invalid: subject %s with %d case value(s)", c.typeNameOf(c.valueOf(st.Subject)), len(cases))
 		}
 	}
 	for _, cl := range st.Clauses {

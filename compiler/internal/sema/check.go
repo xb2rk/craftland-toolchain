@@ -126,8 +126,97 @@ func (c *checker) recordUnwalkedSignatures() {
 	c.mod = saveMod
 }
 
+// Diagnostic sub-classifications (contract.DiagKind) for
+// the rules whose stock presentation depends on the shape
+// of the failure. The backend maps (Rule, Kind) to stock
+// codes in one table; producers never encode the shape in
+// message text. Kinds with no presentation entry stay
+// unmapped (fallback to stock) by design.
+const (
+	// RuleSemaOperandInvalid families. The first five values
+	// are the operator-matrix category spellings, shared by
+	// expression and compound diagnostics.
+	DiagKindOperandArith    contract.DiagKind = "arithmetic"
+	DiagKindOperandVector   contract.DiagKind = "vector"
+	DiagKindOperandCompare  contract.DiagKind = "comparison"
+	DiagKindOperandLogic    contract.DiagKind = "logic"
+	DiagKindOperandBitwise  contract.DiagKind = "bitwise"
+	DiagKindOperandGeneric  contract.DiagKind = "generic"
+	DiagKindUncompilable    contract.DiagKind = "uncompilable"
+	DiagKindCastComponent   contract.DiagKind = "cast_component"
+	DiagKindCastEnumDiff    contract.DiagKind = "cast_enum_diff"
+	DiagKindCastNotSupport  contract.DiagKind = "cast_not_support"
+	DiagKindCastTupleSource contract.DiagKind = "cast_tuple_source"
+	DiagKindCastGeneric     contract.DiagKind = "cast_generic"
+	DiagKindIndexInvalid    contract.DiagKind = "index_invalid"
+	DiagKindLocString       contract.DiagKind = "locstring"
+	DiagKindVectorLiteral   contract.DiagKind = "vector_literal"
+	DiagKindListLiteral     contract.DiagKind = "list_literal"
+	DiagKindMapLiteral      contract.DiagKind = "map_literal"
+	DiagKindTupleField      contract.DiagKind = "tuple_field"
+	DiagKindTuplePlan       contract.DiagKind = "tuple_plan"
+	DiagKindComponentAccess contract.DiagKind = "component_accessor"
+	DiagKindFieldSelfInit   contract.DiagKind = "field_self_init"
+	DiagKindSwitchOperands  contract.DiagKind = "switch_operands"
+	DiagKindForRange        contract.DiagKind = "for_range"
+	DiagKindForIndex        contract.DiagKind = "for_index"
+	DiagKindIncrement       contract.DiagKind = "increment"
+	DiagKindUnknownCompound contract.DiagKind = "unknown_compound"
+
+	// RuleSemaAssignMismatch shapes.
+	DiagKindReadonly          contract.DiagKind = "readonly"
+	DiagKindUnsupportedTarget contract.DiagKind = "unsupported_target"
+	DiagKindIndexKey          contract.DiagKind = "index_key"
+	DiagKindInitializer       contract.DiagKind = "initializer"
+	DiagKindGraphWrite        contract.DiagKind = "graph_write"
+	DiagKindValueNotFit       contract.DiagKind = "value_not_fit"
+	DiagKindResultNotFit      contract.DiagKind = "result_not_fit"
+
+	// RuleSemaReturnMismatch shapes.
+	DiagKindMustReturn  contract.DiagKind = "must_return"
+	DiagKindAsyncReturn contract.DiagKind = "async_return"
+	DiagKindVoidReturn  contract.DiagKind = "void_return"
+	DiagKindReturnOther contract.DiagKind = "return_other"
+
+	// RuleSemaJumpOutsideLoop shapes.
+	DiagKindBreak    contract.DiagKind = "break"
+	DiagKindContinue contract.DiagKind = "continue"
+
+	// RuleSemaCallNone shapes.
+	DiagKindCallMemberNonstatic contract.DiagKind = "call_member_nonstatic"
+	DiagKindCallArity           contract.DiagKind = "call_arity"
+	DiagKindCallGeneric         contract.DiagKind = "call_generic"
+
+	// RuleSemaCallMode shapes.
+	DiagKindListenerArity contract.DiagKind = "listener_arity"
+	DiagKindOutParam      contract.DiagKind = "out_param"
+
+	// RuleSemaUnresolvedName shapes.
+	DiagKindUndefined       contract.DiagKind = "undefined"
+	DiagKindUndefinedDomain contract.DiagKind = "undefined_in_domain"
+
+	// RuleSemaPlatform shapes (by stock meaning).
+	DiagKindPlatformClientOnly contract.DiagKind = "platform_client_only"
+	DiagKindPlatformServerOnly contract.DiagKind = "platform_server_only"
+)
+
+// operandCategoryKind maps an operator-matrix category
+// spelling (binaryInvalidCategory/unaryInvalidCategory
+// output) to its diagnostic kind. The category domain is
+// closed: arithmetic, vector, comparison, logic, bitwise,
+// generic.
+func operandCategoryKind(cat string) contract.DiagKind {
+	return contract.DiagKind(cat)
+}
+
 func (c *checker) diag(rule contract.RuleID, span contract.Span, format string, args ...any) {
 	c.bag.Errorf(rule, contract.PhaseSema, span, format, args...)
+}
+
+// diagk is diag with a typed sub-classification; the
+// presentation layer maps (rule, kind) to stock codes.
+func (c *checker) diagk(rule contract.RuleID, kind contract.DiagKind, span contract.Span, format string, args ...any) {
+	c.bag.ErrorKind(rule, kind, contract.PhaseSema, span, format, args...)
 }
 
 func (c *checker) record(n ast.Node, r Resolved) {

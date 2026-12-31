@@ -148,7 +148,7 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 		// Error_PropInitNotConst, probe 2026-12-30);
 		// references to OTHER fields are legal.
 		if id, isIdent := fd.Init.(*ast.IdentExpr); isIdent && id.Name == fd.Name {
-			c.diag(RuleSemaOperandInvalid, fd.Init.Span(), "field %s cannot initialize from itself", fd.Name)
+			c.diagk(RuleSemaOperandInvalid, DiagKindFieldSelfInit, fd.Init.Span(), "field %s cannot initialize from itself", fd.Name)
 		}
 		if hasDeclared {
 			initT = c.checkExprExpected(fd.Init, declared)
@@ -159,7 +159,7 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 	if hasDeclared && fd.Init != nil {
 		if vv := c.valueOf(fd.Init); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 			!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
-			c.diag(RuleSemaAssignMismatch, fd.Init.Span(), "field %s initializer type mismatch: expected %s, actual %s", fd.Name, c.typeName(declared), c.typeNameOf(vv))
+			c.diagk(RuleSemaAssignMismatch, DiagKindInitializer, fd.Init.Span(), "field %s initializer type mismatch: expected %s, actual %s", fd.Name, c.typeName(declared), c.typeNameOf(vv))
 		}
 	}
 	final := declared
@@ -223,7 +223,7 @@ func (c *checker) checkFuncDecl(fn *ast.FuncDecl) {
 		// syntactic valued return in its body (nested anon
 		// returns count; see bodyHasValuedReturn).
 		if sig.HasResult && !bodyHasValuedReturn(fn.Body) {
-			c.diag(RuleSemaReturnMismatch, fn.Span(), "missing return statement in function %s", fn.Name)
+			c.diagk(RuleSemaReturnMismatch, DiagKindMustReturn, fn.Span(), "missing return statement in function %s", fn.Name)
 		}
 	}
 	c.loops = savedLoops
@@ -247,13 +247,13 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		// free (probes 2026-12-30).
 		if hdr.hasDecl {
 			if len(ev.Params) != len(hdr.params) {
-				c.diag(RuleSemaCallMode, ev.NameSpan, "event listener parameter count does not match its header: expected %d, actual %d", len(hdr.params), len(ev.Params))
+				c.diagk(RuleSemaCallMode, DiagKindListenerArity, ev.NameSpan, "event listener parameter count does not match its header: expected %d, actual %d", len(hdr.params), len(ev.Params))
 			} else {
 				for i := range ev.Params {
 					lh, lok := c.resolveType(ev.Params[i].Type)
 					hh, hok := c.resolveType(hdr.params[i].Type)
 					if lok && hok && !SameType(lh, hh) {
-						c.diag(RuleSemaAssignMismatch, ev.Params[i].Type.Span(), "event listener parameter %s type does not match its header: expected %s, actual %s", ev.Params[i].Name, c.typeName(hh), c.typeName(lh))
+						c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, ev.Params[i].Type.Span(), "event listener parameter %s type does not match its header: expected %s, actual %s", ev.Params[i].Name, c.typeName(hh), c.typeName(lh))
 					}
 				}
 			}
@@ -271,7 +271,8 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		listenerName = ev.Segments[len(ev.Segments)-1]
 	}
 	if v := c.gate.Check(platform, PointListener, listenerName); v != nil {
-		c.diag(RuleSemaPlatform, ev.NameSpan, "%s", platformMessage(v))
+		msg, kind := platformMessage(v)
+		c.diagk(RuleSemaPlatform, kind, ev.NameSpan, "%s", msg)
 	}
 	c.pushScope()
 	for _, p := range ev.Params {
@@ -341,7 +342,7 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 	// S017): an async func must not declare a result type;
 	// results travel via out params instead.
 	if async && sig.Result != nil {
-		c.diag(RuleSemaReturnMismatch, sig.Result.Span(), "async func must not declare a result type")
+		c.diagk(RuleSemaReturnMismatch, DiagKindAsyncReturn, sig.Result.Span(), "async func must not declare a result type")
 	}
 	for _, p := range sig.Params {
 		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, Out: p.Out}
@@ -361,13 +362,13 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 			// float-lit/nil for int reject; int for float
 			// and string for object accept).
 			if p.Out {
-				c.diag(RuleSemaCallMode, p.Default.Span(), "out parameter %s cannot have a default value", p.Name)
+				c.diagk(RuleSemaCallMode, DiagKindOutParam, p.Default.Span(), "out parameter %s cannot have a default value", p.Name)
 			}
 			c.checkExpr(p.Default)
 			if rp.HasType {
 				if vv := c.valueOf(p.Default); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 					!c.reg.CompatibleValue(rp.Type, vv, AssignCompat(false)) {
-					c.diag(RuleSemaAssignMismatch, p.Default.Span(), "default value does not fit parameter %s type %s: actual %s", p.Name, c.typeName(rp.Type), c.typeNameOf(vv))
+					c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, p.Default.Span(), "default value does not fit parameter %s type %s: actual %s", p.Name, c.typeName(rp.Type), c.typeNameOf(vv))
 				}
 			}
 			if r, ok2 := c.res.ByNode[p.Default]; ok2 {

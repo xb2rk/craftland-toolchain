@@ -51,7 +51,7 @@ func (c *checker) checkMemberExpected(v *ast.MemberExpr, expected *TypeHandle) T
 	if t, _, handled := contract.RunOrdered(memberCtx{c: c, v: v, expected: expected}, memberRulesList()); handled {
 		return t
 	}
-	c.diag(RuleSemaUnresolvedName, v.NameSpan, "unresolved member %s", v.Name)
+	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "unresolved member %s", v.Name)
 	c.record(v, Resolved{})
 	return TypeHandle{}
 }
@@ -111,7 +111,7 @@ func (c *checker) ruleMemberImportAlias(v *ast.MemberExpr, expected *TypeHandle)
 			c.record(v, Resolved{Ref: NewFuncValueRef(tgt.Graph, -1), HasRef: true, Type: t, HasType: true})
 			return t, true
 		}
-		c.diag(RuleSemaUnresolvedName, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
+		c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
 		c.record(v, Resolved{})
 		return TypeHandle{}, true
 	}
@@ -154,7 +154,7 @@ func (c *checker) ruleMemberEditorPartImport(v *ast.MemberExpr, expected *TypeHa
 		c.record(v, Resolved{Ref: NewFuncValueRef(tgt.Graph, -1), HasRef: true, Type: t, HasType: true})
 		return t, true
 	}
-	c.diag(RuleSemaUnresolvedName, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
+	c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
 	c.record(v, Resolved{})
 	return TypeHandle{}, true
 }
@@ -228,7 +228,7 @@ func (c *checker) ruleMemberQualifiedEvent(v *ast.MemberExpr) (TypeHandle, bool)
 func (c *checker) enumMember(v *ast.MemberExpr, typeName string, enumType TypeHandle, qualified bool) (TypeHandle, bool) {
 	item, ok := c.resolveEnumItem(typeName, v.Name, c.localShadowed(typeName))
 	if !ok {
-		c.diag(RuleSemaUnresolvedName, v.NameSpan, "enum %s has no member %s", typeName, v.Name)
+		c.diagk(RuleSemaUnresolvedName, DiagKindUndefinedDomain, v.NameSpan, "enum %s has no member %s", typeName, v.Name)
 		c.record(v, Resolved{})
 		return TypeHandle{}, true
 	}
@@ -364,7 +364,7 @@ func (c *checker) ruleMemberTypeHead(v *ast.MemberExpr, expected *TypeHandle) (T
 			c.record(v, Resolved{Ref: NewFuncValueRef(target, slot), HasRef: true, Type: t, HasType: true})
 			return t, true
 		}
-		c.diag(RuleSemaUnresolvedName, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
+		c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, v.NameSpan, "graph %s has no member %s", id.Name, v.Name)
 		c.record(v, Resolved{})
 		return TypeHandle{}, true
 	case KindComponent:
@@ -414,7 +414,7 @@ func (c *checker) ruleMemberTypedObject(v *ast.MemberExpr, expected *TypeHandle)
 				// GenericPostfixExpr (possibly parenthesized);
 				// both forms otherwise share the same handle.
 				if argTarget.Kind == KindComponent && !isAccessorObject(v.Object) {
-					c.diag(RuleSemaOperandInvalid, v.NameSpan, "component field %s requires the <Comp> accessor", v.Name)
+					c.diagk(RuleSemaOperandInvalid, DiagKindComponentAccess, v.NameSpan, "component field %s requires the <Comp> accessor", v.Name)
 					c.record(v, Resolved{})
 					return TypeHandle{}, true
 				}
