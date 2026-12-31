@@ -34,9 +34,9 @@ func (p *parser) graphDecl() *ast.GraphDecl {
 
 func (p *parser) graphElementList() []ast.Decl {
 	var elems []ast.Decl
-	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
-		before := p.pos
-		diagsBefore := len(p.diags)
+	p.listLoop(func() bool {
+		return p.at(lexer.RBrace) || p.at(lexer.EOF)
+	}, true, func() bool {
 		var elem ast.Decl
 		switch p.cur().Kind {
 		case lexer.KwFunc, lexer.KwAsync:
@@ -48,13 +48,8 @@ func (p *parser) graphElementList() []ast.Decl {
 		}
 		elems = append(elems, elem)
 		p.eos()
-		if len(p.diags) > diagsBefore {
-			p.syncToBoundary()
-		}
-		if p.pos == before {
-			p.advance()
-		}
-	}
+		return true
+	})
 	return elems
 }
 
@@ -62,13 +57,11 @@ func (p *parser) graphElementList() []ast.Decl {
 
 func (p *parser) headerDecls() []ast.Decl {
 	var decls []ast.Decl
-	for {
-		kw, ok := p.scanHeaderKeyword()
-		if !ok {
-			break
-		}
-		before := p.pos
-		diagsBefore := len(p.diags)
+	p.listLoop(func() bool {
+		_, ok := p.scanHeaderKeyword()
+		return !ok
+	}, true, func() bool {
+		kw, _ := p.scanHeaderKeyword()
 		var d ast.Decl
 		switch kw {
 		case lexer.KwDefine:
@@ -89,19 +82,14 @@ func (p *parser) headerDecls() []ast.Decl {
 			d = p.defineDeclareGraph()
 		}
 		if d == nil {
-			break
+			return false
 		}
 		decls = append(decls, d)
 		if kw == lexer.KwFunc || kw == lexer.KwAsync || kw == lexer.KwEvent {
 			p.eos()
 		}
-		if len(p.diags) > diagsBefore {
-			p.syncToBoundary()
-		}
-		if p.pos == before {
-			p.advance()
-		}
-	}
+		return true
+	})
 	return decls
 }
 
@@ -211,13 +199,12 @@ func (p *parser) defineEnum() ast.Decl {
 	p.expect(lexer.KwEnum)
 	d.Name = p.domainType()
 	p.expect(lexer.LBrace)
-	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
-		before := p.pos
+	p.listLoop(func() bool {
+		return p.at(lexer.RBrace) || p.at(lexer.EOF)
+	}, false, func() bool {
 		d.Members = append(d.Members, p.enumStmtDecl())
-		if p.pos == before {
-			p.advance()
-		}
-	}
+		return true
+	})
 	end := p.expect(lexer.RBrace).Span
 	p.eos()
 	d.Span_ = spanBetween(start, end)
@@ -244,14 +231,13 @@ func (p *parser) defineTuple() ast.Decl {
 	name := p.domainType()
 	p.expect(lexer.LBrace)
 	d := &ast.TupleDecl{Name: name, Decorators: decs}
-	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
-		before := p.pos
+	p.listLoop(func() bool {
+		return p.at(lexer.RBrace) || p.at(lexer.EOF)
+	}, false, func() bool {
 		d.Fields = append(d.Fields, *p.fieldDecl())
 		p.eos()
-		if p.pos == before {
-			p.advance()
-		}
-	}
+		return true
+	})
 	end := p.expect(lexer.RBrace).Span
 	p.eos()
 	d.Span_ = spanBetween(start, end)
@@ -268,17 +254,16 @@ func (p *parser) defineComponent() ast.Decl {
 	p.expect(lexer.KwComponent)
 	d.Name = p.domainType()
 	p.expect(lexer.LBrace)
-	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
-		before := p.pos
+	p.listLoop(func() bool {
+		return p.at(lexer.RBrace) || p.at(lexer.EOF)
+	}, false, func() bool {
 		fdecs := p.parseDecorators()
 		fd := p.fieldDecl()
 		fd.Decorators = fdecs
 		d.Fields = append(d.Fields, *fd)
 		p.eos()
-		if p.pos == before {
-			p.advance()
-		}
-	}
+		return true
+	})
 	end := p.expect(lexer.RBrace).Span
 	p.eos()
 	d.Span_ = spanBetween(start, end)
@@ -315,8 +300,9 @@ func (p *parser) defineDeclareGraph() ast.Decl {
 	p.expect(lexer.KwGraph)
 	d.Name = p.plainIdent()
 	p.expect(lexer.LBrace)
-	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
-		before := p.pos
+	p.listLoop(func() bool {
+		return p.at(lexer.RBrace) || p.at(lexer.EOF)
+	}, false, func() bool {
 		var m ast.DeclareMember
 		if p.atAnonFuncStart() {
 			m = p.declareFunc()
@@ -325,10 +311,8 @@ func (p *parser) defineDeclareGraph() ast.Decl {
 		}
 		d.Body = append(d.Body, m)
 		p.eos()
-		if p.pos == before {
-			p.advance()
-		}
-	}
+		return true
+	})
 	end := p.expect(lexer.RBrace).Span
 	p.eos()
 	d.Span_ = spanBetween(start, end)

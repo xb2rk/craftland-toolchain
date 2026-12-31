@@ -234,6 +234,31 @@ func (p *parser) syncToBoundary() {
 	}
 }
 
+// listLoop drives a parser list loop: stop is checked
+// before each item; item parses and appends one element and
+// reports whether the list continues (false ends the loop
+// immediately, with no guard — used when a scan determines
+// the list is over). After each item the recovery guard
+// runs: when recoverDiags is set, diagnostics recorded by
+// the item resync to the next boundary, and an item that
+// consumed nothing advances one token so the loop always
+// progresses.
+func (p *parser) listLoop(stop func() bool, recoverDiags bool, item func() bool) {
+	for !stop() {
+		before := p.pos
+		diagsBefore := len(p.diags)
+		if !item() {
+			break
+		}
+		if recoverDiags && len(p.diags) > diagsBefore {
+			p.syncToBoundary()
+		}
+		if p.pos == before {
+			p.advance()
+		}
+	}
+}
+
 // --- follow sets (typed) ---
 
 var (

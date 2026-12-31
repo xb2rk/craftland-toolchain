@@ -102,15 +102,37 @@ func (p *parser) braceElems(body func()) contract.Span {
 	return p.expect(lexer.RBrace).Span
 }
 
-func (p *parser) exprList() []ast.Expr {
-	var elems []ast.Expr
+// commaList drives a brace-bodied comma list: item parses
+// one element; the list ends at a missing comma or a
+// trailing comma before `}`.
+func (p *parser) commaList(item func()) {
 	for {
-		elems = append(elems, p.parseExprRetry(followCommaRCurly))
+		item()
 		if !p.at(lexer.Comma) || p.peek(1).Kind == lexer.RBrace {
 			break
 		}
 		p.advance()
 	}
+}
+
+// tupleFields parses the `Name = value` field list of a
+// tuple literal body (opening `{` already consumed).
+func (p *parser) tupleFields(t *ast.TupleLitExpr) {
+	p.commaList(func() {
+		fstart := p.cur().Span
+		fname := p.qualifiedIdent()
+		p.expect(lexer.Assign)
+		val := p.parseExprRetry(followCommaRCurly)
+		t.Fields = append(t.Fields, ast.NamedField{Name: fname, Value: val,
+			Span_: spanBetween(fstart, val.Span())})
+	})
+}
+
+func (p *parser) exprList() []ast.Expr {
+	var elems []ast.Expr
+	p.commaList(func() {
+		elems = append(elems, p.parseExprRetry(followCommaRCurly))
+	})
 	return elems
 }
 
@@ -140,18 +162,14 @@ func (p *parser) mapV(typ *ast.DomainType) ast.Expr {
 	lb := p.expect(lexer.LBrace)
 	m := &ast.MapLitExpr{Type: typ}
 	end := p.braceElems(func() {
-		for {
+		p.commaList(func() {
 			istart := p.cur().Span
 			key := p.parseExprRetry(followColon)
 			p.expect(lexer.Colon)
 			val := p.parseExprRetry(followCommaRCurly)
 			m.Items = append(m.Items, ast.MapItem{Key: key, Value: val,
 				Span_: spanBetween(istart, val.Span())})
-			if !p.at(lexer.Comma) || p.peek(1).Kind == lexer.RBrace {
-				break
-			}
-			p.advance()
-		}
+		})
 	})
 	start := lb.Span
 	if typ != nil {
@@ -181,18 +199,7 @@ func (p *parser) tupleVUnnamed() ast.Expr {
 	t := &ast.TupleLitExpr{}
 	if !p.at(lexer.RBrace) {
 		p.withTupleAllowed(func() {
-			for {
-				fstart := p.cur().Span
-				fname := p.qualifiedIdent()
-				p.expect(lexer.Assign)
-				val := p.parseExprRetry(followCommaRCurly)
-				t.Fields = append(t.Fields, ast.NamedField{Name: fname, Value: val,
-					Span_: spanBetween(fstart, val.Span())})
-				if !p.at(lexer.Comma) || p.peek(1).Kind == lexer.RBrace {
-					break
-				}
-				p.advance()
-			}
+			p.tupleFields(t)
 		})
 	}
 	p.braceTail()
@@ -212,18 +219,7 @@ func (p *parser) tupleV() ast.Expr {
 	p.expect(lexer.LBrace)
 	if !p.at(lexer.RBrace) {
 		p.withTupleAllowed(func() {
-			for {
-				fstart := p.cur().Span
-				fname := p.qualifiedIdent()
-				p.expect(lexer.Assign)
-				val := p.parseExprRetry(followCommaRCurly)
-				t.Fields = append(t.Fields, ast.NamedField{Name: fname, Value: val,
-					Span_: spanBetween(fstart, val.Span())})
-				if !p.at(lexer.Comma) || p.peek(1).Kind == lexer.RBrace {
-					break
-				}
-				p.advance()
-			}
+			p.tupleFields(t)
 		})
 	}
 	p.braceTail()

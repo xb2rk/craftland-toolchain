@@ -18,7 +18,7 @@ func TestWalkExprVisitsAllKindsAndPrunesAnon(t *testing.T) {
 	root := &ast.CallExpr{
 		Callee: &ast.MemberExpr{Object: &ast.IndexExpr{
 			Object: &ast.GenericPostfixExpr{Object: &ast.ParenExpr{Value: &ast.CastExpr{Value: &ast.UnaryExpr{Op: ast.OpNeg, Value: &ast.BinaryExpr{Left: inner, Right: id}}}}},
-			Index: &ast.LiteralExpr{},
+			Index:  &ast.LiteralExpr{},
 		}},
 		Args: []ast.Expr{
 			anon,

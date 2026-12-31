@@ -38,24 +38,19 @@ func (p *parser) statementList() []ast.Stmt {
 // CASE/DEFAULT boundaries (GRAMMAR §7.10).
 func (p *parser) stmtListUntil(inClause bool) []ast.Stmt {
 	var stmts []ast.Stmt
-	for !p.at(lexer.RBrace) && !p.at(lexer.EOF) {
-		if inClause && p.atAny(lexer.KwCase, lexer.KwDefault) {
-			break
+	p.listLoop(func() bool {
+		if p.at(lexer.RBrace) || p.at(lexer.EOF) {
+			return true
 		}
-		before := p.pos
-		diagsBefore := len(p.diags)
+		return inClause && p.atAny(lexer.KwCase, lexer.KwDefault)
+	}, true, func() bool {
 		if p.atAny(lexer.Semi, lexer.EOS) {
 			p.advance()
 		}
 		stmts = append(stmts, p.statement())
 		p.eos()
-		if len(p.diags) > diagsBefore {
-			p.syncToBoundary()
-		}
-		if p.pos == before {
-			p.advance()
-		}
-	}
+		return true
+	})
 	return stmts
 }
 
