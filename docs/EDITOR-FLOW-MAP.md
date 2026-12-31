@@ -1135,30 +1135,36 @@ GFile, inventory từng file, gameview) theo mục 13.4 — không bật theo c�
 - E1 (đã xong): promote `gif-prepare-trial` (`enabled: true`). Đang chạy mặc
   định trên mọi project mở cửa sổ mới; GIF hit/backfill là tín hiệu lành
   trong `fc-gif-prepare.jsonl`.
-- E2 — Equivalence harness dùng chung: script chụp inventory đã sắp xếp
+- E2' — Điều tra autosave khi alt-tab (đưa lên trước vì là lỗi hằng ngày):
+  observer đã đo `SaveProject` theo reason; lượt đo có người thật alt-tab
+  ra/vào giữa build sẽ xác định autosave có chồng lên build không. Ứng viên
+  sửa đầu tiên là trial hoãn lượt `autoSave` khi đang build/đang save.
+  `no-throttle` đã bị xoá (bật thử không tác dụng) và chunking đã gỡ khỏi
+  catalog — hiệu lực thật của việc gỡ chunking chờ E3'.
+- E3' — Candidate rebuild proof (đưa lên trước khi wire): build ứng viên
+  app.asar từ `app.real.asar` 4830487 bằng selection hiện tại (diagnose đã
+  MATCH 108/108) ra thư mục tạm, chạy verify invariants và inventory diff
+  với bản đang deploy; nếu lệch thì dừng mọi wiring cho tới khi rõ nguyên
+  nhân. Đổi candidate này cũng làm việc gỡ chunking có hiệu lực thật.
+- E4' — Equivalence harness dùng chung: script chụp inventory đã sắp xếp
   (hash từng file trong `Cache/packages`, `Cache/Atlas/*/*.pck`,
   `Cache/Gif`) + đếm GFile/agg từ observer, chạy stock-vs-patched trên một
   bản clone DigAPet không-Cache. Đây là nền cho mọi wiring phía dưới.
-- E3 — Wire từng P1 parallel spec một: `bus-else-parallel`,
+- E5' — Wire từng P1 parallel spec một: `bus-else-parallel`,
   `mesh-parallel` (cùng leaf 6907, làm riêng), `pvr-parallel` (chỉ chunk:1370;
   phần 2650 upstream đã song song bằng `tt()`), `mesh2collider-parallel`
   (cần thêm kiểm tra collider trong gameview). Anchor của cả năm trial spec
   gồm `ui-autosave-no-compile` đã được kiểm tra trên stock 1.20.4830487 bằng
   build dry-run: `problems: 0` cả năm (2026-12-31) — rào cản còn lại là
   equivalence, không phải anchor.
-- E4 — llf loop: thiết kế module trial mới chỉ song song hoá phần stateless
+- E6' — llf loop: thiết kế module trial mới chỉ song song hoá phần stateless
   (stat/fingerprint/prepare-hit) theo nguyên tắc mục 13, A/B warm và
-  không-Temp trên DigAPet + Steal-An-Egg. Đây là chi phí mở còn lớn nhất nên
-  làm sau khi E2/E3 ổn định.
-- E5 — `combine-timeout-trial`: giữ dormant; promote chỉ khi hang tái hiện ở
-  project thứ hai, kèm inventory diff của cây fallback.
-- E6 — GameApp join: đào mốc join-ready trong wasm của GameApp (symbols/
-  strings trong `.data`) đối chiếu log debug session để giải thích vụ kẹt
-  sau tải của DigAPet Run#1. Chỉ nghiên cứu, không patch wasm.
-- E7 — Candidate rebuild proof: build ứng viên app.asar từ `app.real.asar`
-  4830487 bằng selection hiện tại ra thư mục tạm (diagnose đã MATCH
-  108/108), chạy verify invariants và inventory diff với bản đang deploy;
-  nếu lệch thì dừng mọi wiring cho tới khi rõ nguyên nhân.
+  không-Temp trên DigAPet + Steal-An-Egg. Đây là chi phí mở còn lớn nhất.
+- E7' — `combine-timeout-trial`: giữ dormant; promote chỉ khi hang tái hiện ở
+  project thứ hai, kèm inventory diff của cây fallback. GameApp join: đào
+  mốc join-ready trong wasm của GameApp (symbols/strings trong `.data`)
+  đối chiếu log debug session để giải thích vụ kẹt sau tải của DigAPet
+  Run#1. Chỉ nghiên cứu, không patch wasm.
 
 ## 17. E2 equivalence harness — kết quả lượt đầu trên DigAPet (2026-12-31)
 

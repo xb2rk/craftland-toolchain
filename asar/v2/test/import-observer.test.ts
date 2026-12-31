@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -57,6 +57,11 @@ function makeApi(
 }
 
 function makeHosts(fsProxy: Record<string, unknown>) {
+  // Fake project lives in a temp dir: Meta.Save writes real .meta files,
+  // and hardcoding a developer-machine path breaks on clean CI runners.
+  const root = mkdtempSync(join(tmpdir(), "fc-iobs-proj-"));
+  const assetsDir = join(root, "Assets");
+  mkdirSync(assetsDir, { recursive: true });
   class Meta {
     Save(p: string): void {
       (fsProxy["writeFileSync"] as (a: string, b: string) => void)(p + ".meta", "{}");
@@ -77,14 +82,14 @@ function makeHosts(fsProxy: Record<string, unknown>) {
     }
   }
   class Project {
-    projectFolder = "D:\\Craftland Projects\\DigAPet\\";
+    projectFolder = root.endsWith("\\") ? root : root + "\\";
     readOnly = false;
     async LoadProject(p: string, o?: { progressCallback?: (v: number) => void }): Promise<unknown> {
       await this.loadProject(p, o);
       await this.loadLastExistingFiles({ progressCallback: o?.progressCallback });
-      await this.importFolder("D:\\Craftland Projects\\DigAPet\\Assets");
-      await this.importSingle("D:\\Craftland Projects\\DigAPet\\Assets\\mesh.fbx");
-      await this.importSingle("D:\\Craftland Projects\\DigAPet\\Assets\\pic.png");
+      await this.importFolder(assetsDir);
+      await this.importSingle(join(assetsDir, "mesh.fbx"));
+      await this.importSingle(join(assetsDir, "pic.png"));
       return null;
     }
     async loadProject(_p: string, _o?: unknown): Promise<void> {
