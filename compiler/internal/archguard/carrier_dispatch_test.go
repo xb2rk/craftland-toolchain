@@ -65,9 +65,9 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 	// a type shape, they do not decide zero/encode/cast/enum
 	// behavior. New carrier behavior must not land here.
 	"sema/call.go":       {"isObjectScalar": "object-carrier predicate for call results"},
-	"sema/check_type.go": {"valueOf": "operand-shape classification (string enum-base flag), not cast behavior"},
+	"sema/check_type.go": {"enumItemCastValue": "enum operand form classification (string enum-base flag), not cast behavior"},
 	"sema/check_expr.go": {
-		"checkExprInner": "LocString operand shape check (text must be string)",
+		"checkExprBinding": "LocString operand shape check (text must be string)",
 		"checkLiteral":   "literal node type classification under expected type; cast/encode behavior is in the carrier tables",
 		"isEntityType":   "entity-carrier identity predicate",
 	},

@@ -18,7 +18,7 @@ func (c *checker) checkExpr(e ast.Expr) TypeHandle {
 	if e == nil {
 		return TypeHandle{}
 	}
-	return c.checkExprValue(e, nil).Type
+	return c.checkExprBinding(e, nil).Value.Type
 }
 
 // checkExprFull checks one expression and returns its
@@ -29,7 +29,7 @@ func (c *checker) checkExprFull(e ast.Expr) CastValue {
 	if e == nil {
 		return RuntimeValue(TypeHandle{})
 	}
-	return c.checkExprValue(e, nil)
+	return c.checkExprBinding(e, nil).Value
 }
 
 // checkExprExpected checks with an expected type for the
@@ -44,7 +44,7 @@ func (c *checker) checkExprExpected(e ast.Expr, expected TypeHandle) TypeHandle 
 	if !expected.Valid() {
 		return c.checkExpr(e)
 	}
-	return c.checkExprValue(e, &expected).Type
+	return c.checkExprBinding(e, &expected).Value.Type
 }
 
 // checkExprExpectedFull is checkExprExpected returning the
@@ -56,7 +56,7 @@ func (c *checker) checkExprExpectedFull(e ast.Expr, expected TypeHandle) CastVal
 	if !expected.Valid() {
 		return c.checkExprFull(e)
 	}
-	return c.checkExprValue(e, &expected)
+	return c.checkExprBinding(e, &expected).Value
 }
 
 func (c *checker) recordType(e ast.Expr, t TypeHandle) {
@@ -106,28 +106,30 @@ func humanConstruct(v any) string {
 	return out
 }
 
-// checkExprValue is the expression checker core: every
-// node returns its operand CastValue (type + form), produced
-// by the node's own check. Form classification mirrors the
-// former valueOf rules at production points: literals carry
-// text, enum bindings carry the item form, fresh calls carry
-// the constructor target, composite literals are composite,
-// everything else is a plain runtime value (parentheses
-// included — the inner form does not survive a paren).
-func (c *checker) checkExprValue(e ast.Expr, expected *TypeHandle) CastValue {
+// checkExprBinding is the expression checker core: every
+// node returns its binding (operand CastValue produced by
+// the node's own check). Form classification at production
+// points: literals carry text, enum bindings carry the item
+// form, fresh calls carry the constructor target, composite
+// literals are composite, everything else is a plain
+// runtime value (parentheses included — the inner form does
+// not survive a paren).
+func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 	switch v := e.(type) {
 	case *ast.LiteralExpr:
-		return c.checkLiteral(v, expected)
+		return valBinding(c.checkLiteral(v, expected))
 	case *ast.IdentExpr:
-		return c.resolveIdentBinding(v, expected).Value
+		return c.resolveIdentBinding(v, expected)
 	case *ast.EntityRefExpr:
 		t := GenericType(dialect.FamilyEntity, nil)
 		c.record(e, Resolved{Ref: NewEntityRef(v.Global), HasRef: true, Type: t, HasType: true})
-		return RuntimeValue(t)
+		b := valBinding(RuntimeValue(t))
+		b.Ref, b.HasRef = NewEntityRef(v.Global), true
+		return b
 	case *ast.ParenExpr:
-		t := c.checkExprValue(v.Value, expected).Type
+		t := c.checkExprBinding(v.Value, expected).Value.Type
 		c.recordType(v, t)
-		return RuntimeValue(t)
+		return valBinding(RuntimeValue(t))
 	case *ast.UnaryExpr:
 		ov := c.checkExprFull(v.Value)
 		verdict := c.reg.UnaryType(v.Op, ov)
@@ -138,10 +140,10 @@ func (c *checker) checkExprValue(e ast.Expr, expected *TypeHandle) CastValue {
 				c.diagk(RuleSemaOperandInvalid, DiagKindOperandGeneric, v.Span(), "unary operand invalid: '%s' on %s%s", unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
 			}
 			c.recordType(v, TypeHandle{})
-			return RuntimeValue(TypeHandle{})
+			return valBinding(RuntimeValue(TypeHandle{}))
 		}
 		c.recordType(v, verdict.Result)
-		return RuntimeValue(verdict.Result)
+		return valBinding(RuntimeValue(verdict.Result))
 	case *ast.BinaryExpr:
 		lv := c.checkExprFull(v.Left)
 		// bindOperator binds the right operand with
@@ -162,10 +164,10 @@ func (c *checker) checkExprValue(e ast.Expr, expected *TypeHandle) CastValue {
 			}
 			c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), span, "binary operands invalid: %s ('%s' on %s and %s)", verdict.Fail, binaryOpText(v.Op), c.typeNameOf(lv), c.typeNameOf(rv))
 			c.recordType(v, TypeHandle{})
-			return RuntimeValue(TypeHandle{})
+			return valBinding(RuntimeValue(TypeHandle{}))
 		}
 		c.recordType(v, verdict.Result)
-		return RuntimeValue(verdict.Result)
+		return valBinding(RuntimeValue(verdict.Result))
 	case *ast.CastExpr:
 		target, ok := c.resolveType(v.Type)
 		if !ok {
@@ -213,7 +215,7 @@ func (c *checker) checkExprValue(e ast.Expr, expected *TypeHandle) CastValue {
 			}
 		}
 		c.record(v, res)
-		return RuntimeValue(target)
+		return valBinding(RuntimeValue(target))
 	case *ast.TypeofExpr:
 		// Stock treats typeof of an unresolvable BARE type
 		// name as a dynamic value (probes 2026-12-30:
@@ -229,17 +231,23 @@ func (c *checker) checkExprValue(e ast.Expr, expected *TypeHandle) CastValue {
 		}
 		t := ScalarType(dialect.BuiltinTypeType)
 		c.recordType(v, t)
-		return RuntimeValue(t)
+		return valBinding(RuntimeValue(t))
 	case *ast.MemberExpr:
-		return c.resolveMemberValue(v, expected).Value
+		return c.resolveMemberValue(v, expected)
 	case *ast.IndexExpr:
-		objT := c.checkExpr(v.Object)
+		objVal := c.checkExprFull(v.Object)
+		objT := objVal.Type
 		keyVal := c.checkExprFull(v.Index)
 		verdict := c.reg.IndexVerdictOf(objT, keyVal)
+		idxBinding := func(cv CastValue) binding {
+			b := valBinding(cv)
+			b.idxObj, b.idxKey = objVal, keyVal
+			return b
+		}
 		switch verdict.Fail {
 		case IndexOK:
 			c.recordType(v, verdict.Elem)
-			return RuntimeValue(verdict.Elem)
+			return idxBinding(RuntimeValue(verdict.Elem))
 		case IndexKeyNotFit:
 			// Stock folds a wrong key type into the
 			// assignment check at the bracket, in every
@@ -252,30 +260,30 @@ func (c *checker) checkExprValue(e ast.Expr, expected *TypeHandle) CastValue {
 			}
 			c.diagk(RuleSemaAssignMismatch, DiagKindIndexKey, span, "index key does not fit expected type %s: actual %s", c.typeName(verdict.KeyType), c.typeNameOf(keyVal))
 			c.recordType(v, verdict.Elem)
-			return RuntimeValue(verdict.Elem)
+			return idxBinding(RuntimeValue(verdict.Elem))
 		default:
 			c.diagk(RuleSemaOperandInvalid, DiagKindIndexInvalid, v.Span(), "index read invalid: cannot index %s with %s", c.typeName(objT), c.typeNameOf(keyVal))
 			c.recordType(v, TypeHandle{})
-			return RuntimeValue(TypeHandle{})
+			return idxBinding(RuntimeValue(TypeHandle{}))
 		}
 	case *ast.GenericPostfixExpr:
-		return RuntimeValue(c.checkGenericPostfix(v))
+		return valBinding(RuntimeValue(c.checkGenericPostfix(v)))
 	case *ast.CallExpr:
-		return c.checkCallNode(v, v.Callee, v.Args, CallExpression)
+		return valBinding(c.checkCallNode(v, v.Callee, v.Args, CallExpression))
 	case *ast.OutVarArgExpr:
 		c.diag(RuleSemaOutArg, v.Span(), "out var %s argument outside a call", v.Name)
 		c.record(v, Resolved{})
-		return RuntimeValue(TypeHandle{})
+		return valBinding(RuntimeValue(TypeHandle{}))
 	case *ast.AnonFuncExpr:
-		return RuntimeValue(c.checkAnonFunc(v, expected))
+		return valBinding(RuntimeValue(c.checkAnonFunc(v, expected)))
 	case *ast.VectorLitExpr:
-		return compositeValue(c.checkVectorLit(v))
+		return valBinding(compositeValue(c.checkVectorLit(v)))
 	case *ast.ListLitExpr:
-		return compositeValue(c.checkListLit(v, expected))
+		return valBinding(compositeValue(c.checkListLit(v, expected)))
 	case *ast.MapLitExpr:
-		return RuntimeValue(c.checkMapLit(v, expected))
+		return valBinding(RuntimeValue(c.checkMapLit(v, expected)))
 	case *ast.TupleLitExpr:
-		return compositeValue(c.checkTupleLit(v, expected))
+		return valBinding(compositeValue(c.checkTupleLit(v, expected)))
 	case *ast.LocStringLitExpr:
 		textT := c.checkExpr(v.Text)
 		if textT.Valid() {
@@ -289,13 +297,13 @@ func (c *checker) checkExprValue(e ast.Expr, expected *TypeHandle) CastValue {
 		}
 		t := ScalarType(dialect.BuiltinLocString)
 		c.recordType(v, t)
-		return RuntimeValue(t)
+		return valBinding(RuntimeValue(t))
 	case *ast.IdentLiteralExpr:
-		return c.checkIdentLiteral(v)
+		return valBinding(c.checkIdentLiteral(v))
 	default:
 		c.diag(RuleSemaUnhandled, e.Span(), "unhandled %s", humanConstruct(e))
 		c.record(e, Resolved{})
-		return RuntimeValue(TypeHandle{})
+		return valBinding(RuntimeValue(TypeHandle{}))
 	}
 }
 
@@ -305,18 +313,6 @@ func compositeValue(t TypeHandle) CastValue {
 	cv := RuntimeValue(t)
 	cv.Form.Composite = true
 	return cv
-}
-
-// isCompositeLitExpr reports whether an expression is a
-// composite literal (vector/list/tuple), unwrapping parens.
-func isCompositeLitExpr(e ast.Expr) bool {
-	switch v := e.(type) {
-	case *ast.ParenExpr:
-		return isCompositeLitExpr(v.Value)
-	case *ast.VectorLitExpr, *ast.ListLitExpr, *ast.TupleLitExpr:
-		return true
-	}
-	return false
 }
 
 func (c *checker) checkLiteral(v *ast.LiteralExpr, expected *TypeHandle) CastValue {

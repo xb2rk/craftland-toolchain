@@ -59,15 +59,17 @@ func (c *checker) checkStmt(s ast.Stmt) {
 	case *ast.AssignStmt:
 		c.checkAssign(st)
 	case *ast.FuncPointAssignStmt:
-		targetT := c.checkExpr(st.Target)
-		if c.writeTargetReadonly(st.Target) {
-			c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
+		tb := c.checkExprBinding(st.Target, nil)
+		targetT := tb.Value.Type
+		if c.assignPlace(st.Target, tb).Readonly {
+			c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target, tb.Value))
 		}
 		c.checkAnonFunc(st.Value, &targetT)
 	case *ast.SelfModifyStmt:
-		t := c.checkExpr(st.Target)
-		if c.writeTargetReadonly(st.Target) {
-			c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
+		tb := c.checkExprBinding(st.Target, nil)
+		t := tb.Value.Type
+		if c.assignPlace(st.Target, tb).Readonly {
+			c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target, tb.Value))
 		}
 		if !numericTarget(c.reg, t) {
 			c.diagk(RuleSemaOperandInvalid, DiagKindIncrement, st.Span(), "++/-- requires a numeric target, actual %s", c.typeName(t))
@@ -312,13 +314,15 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	}
 	var initT TypeHandle
 	if decl.Init != nil {
+		var vv CastValue
 		if hasDeclared {
-			initT = c.checkExprExpected(decl.Init, declared)
+			vv = c.checkExprExpectedFull(decl.Init, declared)
 		} else {
-			initT = c.checkExpr(decl.Init)
+			vv = c.checkExprFull(decl.Init)
 		}
+		initT = vv.Type
 		if hasDeclared {
-			if vv := c.valueOf(decl.Init); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+			if (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 				!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
 				span := decl.NameSpan
 				if span.StartLine == 0 {
@@ -359,24 +363,29 @@ func fieldIsReadonly(fd *ast.FieldDecl) bool {
 	return false
 }
 
-// writeTargetReadonly reports whether an already-checked
-// write target resolved to a [readonly] field (component
-// property or graph field).
-func (c *checker) writeTargetReadonly(target ast.Expr) bool {
-	r, ok := c.res.ByNode[target]
-	if !ok || !r.HasRef {
-		return false
+// assignPlace classifies a checked write target into the
+// one Place shape: declared type and read value from the
+// target binding, readonly/editor facts from its ref
+// payload, index base/key from the binding's captured
+// index operands (indexed targets only).
+func (c *checker) assignPlace(target ast.Expr, tb binding) Place {
+	p := Place{Type: tb.Value.Type, Read: tb.Value}
+	if tb.HasRef {
+		switch pl := tb.Ref.Payload.(type) {
+		case *PropertyRefPayload:
+			_, fd, ok2 := c.reg.FieldDecl(pl.Owner, pl.Member)
+			p.Readonly = ok2 && fieldIsReadonly(fd)
+		case *GraphFieldRefPayload:
+			p.External = pl.Editor
+			p.Readonly = c.graphFieldReadonly(pl.Target, pl.Field)
+		case *SelfFieldRefPayload:
+			p.Readonly = c.graphFieldReadonly(pl.Graph, pl.Field)
+		}
 	}
-	switch p := r.Ref.Payload.(type) {
-	case *PropertyRefPayload:
-		_, fd, ok2 := c.reg.FieldDecl(p.Owner, p.Member)
-		return ok2 && fieldIsReadonly(fd)
-	case *GraphFieldRefPayload:
-		return c.graphFieldReadonly(p.Target, p.Field)
-	case *SelfFieldRefPayload:
-		return c.graphFieldReadonly(p.Graph, p.Field)
+	if _, isIndex := target.(*ast.IndexExpr); isIndex {
+		p.Index = &IndexPlace{Base: tb.idxObj.Type, Key: tb.idxKey}
 	}
-	return false
+	return p
 }
 
 func (c *checker) graphFieldReadonly(graph SymbolID, name string) bool {
@@ -387,29 +396,18 @@ func (c *checker) graphFieldReadonly(graph SymbolID, name string) bool {
 // targetDisplay names an assignment target for diagnostics:
 // the identifier/member being written, or its type when the
 // target shape has no name.
-func (c *checker) targetDisplay(e ast.Expr) string {
+func (c *checker) targetDisplay(e ast.Expr, fallback CastValue) string {
 	switch v := e.(type) {
 	case *ast.IdentExpr:
 		return v.Name
 	case *ast.MemberExpr:
 		return v.Name
 	case *ast.IndexExpr:
-		return c.targetDisplay(v.Object) + "[]"
+		return c.targetDisplay(v.Object, fallback) + "[]"
 	case *ast.ParenExpr:
-		return c.targetDisplay(v.Value)
+		return c.targetDisplay(v.Value, fallback)
 	}
-	return c.typeNameOf(c.valueOf(e))
-}
-
-// indexKeyMismatch reports whether an indexed target's key
-// already produced the bracket-anchored assignment
-// diagnostic in the index check, so the assignment check
-// must not cascade a second one.
-func (c *checker) indexKeyMismatch(idx *ast.IndexExpr) bool {
-	if idx == nil {
-		return false
-	}
-	return c.reg.IndexVerdictOf(c.valueOf(idx.Object).Type, c.valueOf(idx.Index)).Fail == IndexKeyNotFit
+	return c.typeNameOf(fallback)
 }
 
 // assignableTargetShape reports whether an assignment
@@ -425,34 +423,28 @@ func assignableTargetShape(e ast.Expr) bool {
 }
 
 func (c *checker) checkAssign(st *ast.AssignStmt) {
-	targetT := c.checkExpr(st.Target)
+	tb := c.checkExprBinding(st.Target, nil)
+	targetT := tb.Value.Type
 	if !assignableTargetShape(st.Target) {
 		c.checkExpr(st.Value)
-		c.diagk(RuleSemaAssignMismatch, DiagKindUnsupportedTarget, st.Span(), "assignment target type not yet supported: %s", c.typeNameOf(c.valueOf(st.Target)))
+		c.diagk(RuleSemaAssignMismatch, DiagKindUnsupportedTarget, st.Span(), "assignment target type not yet supported: %s", c.typeNameOf(tb.Value))
 		c.record(st, Resolved{})
 		return
 	}
+	var vv CastValue
 	if targetT.Valid() {
-		c.checkExprExpected(st.Value, targetT)
+		vv = c.checkExprExpectedFull(st.Value, targetT)
 	} else {
-		c.checkExpr(st.Value)
+		vv = c.checkExprFull(st.Value)
 	}
-	if c.writeTargetReadonly(st.Target) {
-		c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
+	place := c.assignPlace(st.Target, tb)
+	if place.Readonly {
+		c.diagk(RuleSemaAssignMismatch, DiagKindReadonly, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target, tb.Value))
 		return
 	}
-	tv := c.valueOf(st.Target)
-	vv := c.valueOf(st.Value)
-	external := false
 	// Graph-field writes go through the write-mode core.
-	if r, ok := c.res.ByNode[st.Target]; ok && r.HasRef &&
-		(r.Ref.Kind == RefGraphField || r.Ref.Kind == RefSelfField) {
-		editor := false
-		if r.Ref.Kind == RefGraphField {
-			if p, ok2 := r.Ref.Payload.(*GraphFieldRefPayload); ok2 {
-				editor = p.Editor
-			}
-		}
+	if tb.HasRef && (tb.Ref.Kind == RefGraphField || tb.Ref.Kind == RefSelfField) {
+		editor := place.External
 		compound := isCompoundAssign(st.Op)
 		// An invalid target type on a non-editor field was
 		// already diagnosed at the member; editor fields have
@@ -460,7 +452,6 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		if !targetT.Valid() && !editor {
 			return
 		}
-		external = editor
 		// Plain writes go through the plain-fit core.
 		// Compound writes (editor/external included) fall
 		// through to the unified compound typing below
@@ -474,9 +465,13 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		}
 	}
 	if !isCompoundAssign(st.Op) {
-		idxTarget, _ := st.Target.(*ast.IndexExpr)
+		// An indexed target whose key already produced the
+		// bracket-anchored diagnostic must not cascade a
+		// second assignment diagnostic.
+		keyMismatch := place.Index != nil &&
+			c.reg.IndexVerdictOf(place.Index.Base, place.Index.Key).Fail == IndexKeyNotFit
 		if targetT.Valid() && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
-			!c.indexKeyMismatch(idxTarget) &&
+			!keyMismatch &&
 			!c.reg.CompatibleValue(targetT, vv, AssignCompat(false)) {
 			c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, st.Target.Span(), "cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 		}
@@ -487,17 +482,13 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		c.diagk(RuleSemaOperandInvalid, DiagKindUnknownCompound, st.Span(), "unknown compound op %v", st.Op)
 		return
 	}
-	// Unified compound typing (compound.go): build the one
-	// Place shape for local/member/graph-field and indexed
-	// targets; this checker only renders the verdict.
-	place := Place{Type: targetT, Read: tv, External: external}
-	if idx, isIndex := st.Target.(*ast.IndexExpr); isIndex {
-		base := c.valueOf(idx.Object).Type
-		place.Index = &IndexPlace{Base: base, Key: c.valueOf(idx.Index)}
+	// Unified compound typing (compound.go) over the one
+	// Place shape; this checker only renders the verdict.
+	if place.Indexed() {
 		// The indexed binary types against the element
 		// value, not the index-read result (which may be
 		// the element type only on a good key).
-		if _, _, elem, ok := c.reg.Decompose(base); ok {
+		if _, _, elem, ok := c.reg.Decompose(place.Index.Base); ok {
 			place.Type = elem
 			place.Read = RuntimeValue(elem)
 		}
@@ -548,12 +539,10 @@ func (c *checker) checkCond(e ast.Expr) {
 		return
 	}
 	c.beginHeader()
-	c.checkExpr(e)
+	cv := c.checkExprFull(e)
 	c.endHeader()
-	if !c.reg.ConditionOK(c.valueOf(e)) {
-		if r, ok := c.res.ByNode[e]; ok && r.HasType {
-			c.diag(RuleSemaConditionInvalid, e.Span(), "condition operand invalid: actual %s", c.typeNameOf(c.valueOf(e)))
-		}
+	if !c.reg.ConditionOK(cv) && cv.Type.Valid() {
+		c.diag(RuleSemaConditionInvalid, e.Span(), "condition operand invalid: actual %s", c.typeNameOf(cv))
 	}
 }
 
@@ -582,14 +571,13 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 	}
 	if st.Clause != nil {
 		cl := st.Clause
-		c.checkExpr(cl.Start)
+		startVal := c.checkExprFull(cl.Start)
 		c.commitOutputs()
-		c.checkExpr(cl.End)
+		endVal := c.checkExprFull(cl.End)
 		c.commitOutputs()
-		args := []CastValue{c.valueOf(cl.Start), c.valueOf(cl.End)}
+		args := []CastValue{startVal, endVal}
 		if cl.Step != nil {
-			c.checkExpr(cl.Step)
-			args = append(args, c.valueOf(cl.Step))
+			args = append(args, c.checkExprFull(cl.Step))
 		}
 		plan, ok := c.reg.IndexPlanFor(args)
 		if !ok {
@@ -631,7 +619,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 // default-only switches are valid.
 func (c *checker) checkSwitch(st *ast.SwitchStmt) {
 	c.beginHeader()
-	c.checkExpr(st.Subject)
+	subjVal := c.checkExprFull(st.Subject)
 	c.commitOutputs()
 	var cases []CastValue
 	for i, cl := range st.Clauses {
@@ -639,16 +627,14 @@ func (c *checker) checkSwitch(st *ast.SwitchStmt) {
 			c.diag(RuleSemaSwitchDefault, cl.Span_, "default must appear at most once and be the last switch label")
 		}
 		if cl.Value != nil {
-			c.checkExpr(cl.Value)
+			cv := c.checkExprFull(cl.Value)
 			c.commitOutputs()
-			cases = append(cases, c.valueOf(cl.Value))
+			cases = append(cases, cv)
 		}
 	}
 	c.endHeader()
-	if !SwitchOperandsOK(c.valueOf(st.Subject), cases) {
-		if r, ok := c.res.ByNode[st.Subject]; ok && r.HasType {
-			c.diagk(RuleSemaOperandInvalid, DiagKindSwitchOperands, st.Subject.Span(), "switch operands invalid: subject %s with %d case value(s)", c.typeNameOf(c.valueOf(st.Subject)), len(cases))
-		}
+	if !SwitchOperandsOK(subjVal, cases) && subjVal.Type.Valid() {
+		c.diagk(RuleSemaOperandInvalid, DiagKindSwitchOperands, st.Subject.Span(), "switch operands invalid: subject %s with %d case value(s)", c.typeNameOf(subjVal), len(cases))
 	}
 	for _, cl := range st.Clauses {
 		c.pushScope()

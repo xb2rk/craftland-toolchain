@@ -501,7 +501,7 @@ var fieldRatchet = map[string]int{
 	"sema.arithRankRow": 2,
 	// compound lvalue model: the one Place shape every
 	// compound/indexed write goes through.
-	"sema.Place":      4,
+	"sema.Place":      5, // +Readonly (assign-target classification fact)
 	"sema.IndexPlace": 2,
 	// assembly: facts/index/manifest/bundle structs at landing
 	// size. GraphFacts is the per-file facts shape; Index is

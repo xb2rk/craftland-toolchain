@@ -137,7 +137,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			continue
 		}
 		if isContextualLiteral(a) {
-			if r, ok := c.res.ByNode[a]; ok && r.HasType && SameType(r.Type, winner.Params[i].Type) {
+			if argVals[i].Type.Valid() && SameType(argVals[i].Type, winner.Params[i].Type) {
 				continue
 			}
 			c.checkExprExpected(a, winner.Params[i].Type)

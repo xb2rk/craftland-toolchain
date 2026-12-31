@@ -69,44 +69,6 @@ func enumItemCastValue(item ResolvedEnumItem, t TypeHandle) CastValue {
 	return EnumItemValue(t, base, hasBase, hasBase && base == dialect.BuiltinString, item.Enum.Module.Origin == OriginEditor)
 }
 
-// valueOf classifies a checked node as a cast operand: literal
-// text for basic literals, enum form for resolved enum items,
-// nil for the nil literal, runtime otherwise. This is the one
-// place operand shapes are classified for the pure cores.
-func (c *checker) valueOf(e ast.Expr) CastValue {
-	r, ok := c.res.ByNode[e]
-	if lit, isLit := e.(*ast.LiteralExpr); isLit && lit.Kind == ast.LitNil {
-		return NilCastValue()
-	}
-	if !ok || !r.HasType {
-		if lit, isLit := e.(*ast.LiteralExpr); isLit && lit.Kind == ast.LitNil {
-			return NilCastValue()
-		}
-		return RuntimeValue(TypeHandle{})
-	}
-	if r.HasRef && r.Ref.Kind == RefEnumValue {
-		if p, ok2 := r.Ref.Payload.(*EnumValueRefPayload); ok2 {
-			return enumItemCastValue(ResolvedEnumItem{Enum: p.Enum, Base: p.Base}, r.Type)
-		}
-	}
-	if lit, isLit := e.(*ast.LiteralExpr); isLit {
-		return LiteralValue(r.Type, lit.Value)
-	}
-	if r.HasRef && r.Ref.Kind == RefCall {
-		if p, ok2 := r.Ref.Payload.(*CallRefPayload); ok2 && p.HasTarget {
-			// Fresh-call identity for the constructor rule.
-			return CastValue{Type: r.Type, Form: ValueForm{
-				Kind: FormRuntime, CtorTarget: p.Target, HasCtor: true,
-			}}
-		}
-	}
-	cv := RuntimeValue(r.Type)
-	if isCompositeLitExpr(e) {
-		cv.Form.Composite = true
-	}
-	return cv
-}
-
 // literalCarrier maps an atomic literal kind to its carrier
 // handle. The kind→class step is lexer vocabulary owned here
 // (rune literals classify as int, imaginary as float, per

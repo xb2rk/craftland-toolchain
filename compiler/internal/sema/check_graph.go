@@ -143,6 +143,7 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 		}
 	}
 	var initT TypeHandle
+	var initVal CastValue
 	if fd.Init != nil {
 		// A field cannot initialize from itself (stock
 		// Error_PropInitNotConst, probe 2026-12-30);
@@ -151,13 +152,14 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 			c.diagk(RuleSemaOperandInvalid, DiagKindFieldSelfInit, fd.Init.Span(), "field %s cannot initialize from itself", fd.Name)
 		}
 		if hasDeclared {
-			initT = c.checkExprExpected(fd.Init, declared)
+			initVal = c.checkExprExpectedFull(fd.Init, declared)
 		} else {
-			initT = c.checkExpr(fd.Init)
+			initVal = c.checkExprFull(fd.Init)
 		}
+		initT = initVal.Type
 	}
 	if hasDeclared && fd.Init != nil {
-		if vv := c.valueOf(fd.Init); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+		if vv := initVal; (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 			!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
 			c.diagk(RuleSemaAssignMismatch, DiagKindInitializer, fd.Init.Span(), "field %s initializer type mismatch: expected %s, actual %s", fd.Name, c.typeName(declared), c.typeNameOf(vv))
 		}
@@ -364,9 +366,9 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 			if p.Out {
 				c.diagk(RuleSemaCallMode, DiagKindOutParam, p.Default.Span(), "out parameter %s cannot have a default value", p.Name)
 			}
-			c.checkExpr(p.Default)
+			dv := c.checkExprFull(p.Default)
 			if rp.HasType {
-				if vv := c.valueOf(p.Default); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
+				if vv := dv; (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 					!c.reg.CompatibleValue(rp.Type, vv, AssignCompat(false)) {
 					c.diagk(RuleSemaAssignMismatch, DiagKindValueNotFit, p.Default.Span(), "default value does not fit parameter %s type %s: actual %s", p.Name, c.typeName(rp.Type), c.typeNameOf(vv))
 				}

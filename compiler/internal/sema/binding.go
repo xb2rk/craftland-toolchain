@@ -29,6 +29,17 @@ type binding struct {
 	Cands        []Candidate
 	Fail         bindingFail
 	BuiltinAmbig bool // builtin mirror ambiguity (call position)
+	// idxObj/idxKey capture the index operands of an index
+	// node binding, so assignment-target classification
+	// consumes them without re-checking subexpressions.
+	idxObj CastValue
+	idxKey CastValue
+}
+
+// valBinding wraps a produced operand value as a binding
+// with no ref (non-name node kinds).
+func valBinding(cv CastValue) binding {
+	return binding{Type: cv.Type, Value: cv}
 }
 
 // resolved renders the binding as the output record for

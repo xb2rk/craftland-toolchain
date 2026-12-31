@@ -49,6 +49,7 @@ type Place struct {
 	Read     CastValue
 	Index    *IndexPlace
 	External bool
+	Readonly bool
 }
 
 // IndexPlace is the indexed part of a Place: the base
