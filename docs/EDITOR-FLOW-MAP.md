@@ -880,15 +880,29 @@ phải dùng một project copy tí hon chuyên dụng.
    còn không-`Cache/` của Steal-An-Egg (dài, chỉ chạy khi cần) và không-`.meta`
    (chỉ trên project copy tí hon chuyên dụng — mục 14).
 2. Đếm spawn thật của `ImportFBX.exe`/`Mesh2ColliderMesh.exe`/`PVRTexToolCLI*.exe` một lần cold-open
-   (đã có số đếm DigAPet không-Cache ở mục 14),
-   và kiểm tra black-box xem `ImportFBX.exe` có mode nhiều file thật không.
+   (đã có số đếm DigAPet không-Cache ở mục 14).
+   Black-box `ImportFBX.exe` — ĐÃ LÀM (2026-12-31, file copy trong thư mục tạm):
+   usage đúng một file `<FBX> <output_dir> [parameters]`; stock gọi
+   `[fbx, outDir, "globalscale=..;meshlimitation=..[;enabletangent]"]`;
+   truyền 2 file FBX → in usage, exit −1, không output. Sàn mỗi spawn ~170 ms
+   kể cả file 4–15 KB (khởi động tiến trình + SDK), nên batching trong một
+   tiến trình không có sẵn — đòn bẩy còn lại là độ song song của pool `ve()`
+   hoặc tự bọc một wrapper binary riêng (bề mặt lớn hơn, ngoài `_patchmods`). `[obs]`
 3. Tách thời gian GameApp: window-open → Unity progress 1 → fetch `FEUserLevelData` →
    tải `.pck` → scene ready → GS join-ready. Đã đo: boot tới request dữ liệu đầu
    ~9,0–9,6 s; batch package đầu tiên gồm 9 Atlas `.pck` (rất nhanh, <55 ms/gói)
    và 16 gói `/packages/` (3 gói lớn ~2,1–2,7 s) (mục 14).
    Còn mở: mốc scene-ready chính xác trong wasm và nguyên nhân phiên kẹt sau tải
    ở Run 1 (heartbeat 1 tin/5 s, không có match traffic).
-4. Xác nhận thứ tự `LoadAtlasesFromCache` so với GIF/texture import để chốt cơ chế atlas dirty. `[todo]`
+4. Thứ tự `LoadAtlasesFromCache` so với GIF/texture import — ĐÃ CHỐT (2026-12-31,
+   đọc stock): `LoadAtlasesFromCache` chạy ở **đầu `Export`** (đường Build, chunk
+   1370), không phải lúc open — nó nạp `Cache/Atlas/*/atlas.json` của lần build
+   trước, đánh dirty khi md5 `merged_image.png` lệch `textureFileInfo`, và loại
+   sprite nào có `md5Info` khác `gfile.__infoMd5` trong bộ nhớ. Import GIF/texture
+   xảy ra trước đó ở llf lúc mở và gán `__infoMd5` trong bộ nhớ (bị serializer bỏ
+   khi ghi `.meta` vì key `__*`), nên tính hợp lệ của build-atlas dựa vào import
+   cùng phiên — GIF convert lại mỗi lần mở vừa tốn thời gian import vừa làm
+   `merged_image` của atlas preview đổi, ép dirty ở build kế tiếp. `[code]`
 5. Audit sâu từng module `_patchmods` — ĐÃ LÀM (2026-12-31, đọc toàn bộ module + đối
    chiếu stock `1.20.4830487` + đo thật trên DigAPet qua MCP):
    - `compile-dedupe`: **retired khỏi manifest** (file giữ dormant, pin manifest bump
@@ -930,7 +944,13 @@ phải dùng một project copy tí hon chuyên dụng.
    (stat + `Meta.Create` + fingerprint serialize meta) — ứng viên song song hoá
    phần stateless (stat/fingerprint/prepare-hit) trong khi giữ đường
    construction stock; GIF convert lại mỗi lần mở (không `onPrepareImport`,
-   `__infoMd5` không persist vì serializer bỏ key `__*`); FAB đọc toàn bộ zip
+   `__infoMd5` không persist vì serializer bỏ key `__*`). Ứng viên cụ thể,
+   nhỏ nhất: đăng ký nhánh prepare sẵn có của hàm import GIF (đã có đường
+   tắt khi `Cache/Gif/<fileId>/source.gif` tồn tại) làm `onPrepareImport`
+   cho desc GIF — texture và sound đã đăng ký hook tương ứng, GIF thì chưa.
+   Rủi ro phải đo: nhánh prepare không tự đóng atlas mới và `info` của nó
+   thiếu `spriteNames`/`SpriteID` khi không có gfile cũ, nên bắt buộc qua
+   cổng bundle-diff + gameview ở mục 13 trước khi giữ; FAB đọc toàn bộ zip
    trước cả cache-check.
    b. Build/Publish: release luôn full-collect `-c` 37–59 s (đường incremental
    chỉ có ở tầng compiler của mình khi slot được dùng); prebuild `visit`
