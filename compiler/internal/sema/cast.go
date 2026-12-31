@@ -139,7 +139,7 @@ type castCtx struct {
 // reordering rows changes which rule a legal cast reports, so
 // tests pin rule IDs.
 var castRules = []contract.Row[castCtx, CastResult]{
-	{Rule: contract.Rule{ID: string(RuleCastDeclared), Why: "same declared type, nominal parent, or enum element type either side (V1 declarationValueAssignable)", Source: "bind/binding_types.go bindCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastDeclared(x.reg, x.target, x.value) }},
+	{Rule: contract.Rule{ID: string(RuleCastDeclared), Why: "same declared type, nominal parent, or enum element type either side (declarationValueAssignable)", Source: "bind/binding_types.go bindCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastDeclared(x.reg, x.target, x.value) }},
 	{Rule: contract.Rule{ID: string(RuleCastEnumValue), Why: "enum item flows to its carrier (named base, else string/int)", Source: "bind/binding_types.go enumAssignableTo"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastEnumValue(x.reg, x.target, x.value) }},
 	{Rule: contract.Rule{ID: string(RuleCastEnumScalar), Why: "enum storage carrier (int/string) either direction; enum item to string", Source: "bind/binding_types.go enumCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastEnumScalar(x.reg, x.target, x.value) }},
 	{Rule: contract.Rule{ID: string(RuleCastEntity), Why: "runtime value or enum item asserted to an entity view whose component exists", Source: "bind/binding_types.go entityCast"}, Try: func(x castCtx) (CastResult, bool) { return ruleCastEntity(x.reg, x.target, x.value) }},

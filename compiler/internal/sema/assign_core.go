@@ -44,7 +44,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.mirror-alias", Why: "builtin named parts sharing one mirror ID are the same type (stock deprecated aliases CustomHudWidgetID/CustomUIWidgetID, PlayerUISwitchType/DefaultUIType)", Source: "V1 sameBuiltinType; stock probes P2/P4"},
+			Rule: contract.Rule{ID: "assign.mirror-alias", Why: "builtin named parts sharing one mirror ID are the same type (stock deprecated aliases CustomHudWidgetID/CustomUIWidgetID, PlayerUISwitchType/DefaultUIType)", Source: "sameBuiltinType; stock probes P2/P4"},
 			Try: func(c assignCtx) (bool, bool) {
 				if c.r.sameMirrorNamed(c.want, c.actual) {
 					return true, true
@@ -53,7 +53,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.object-root", Why: "object accepts any valid actual", Source: "V1 canAssign top-of-operandAssignable; stock probes P3b/P3c"},
+			Rule: contract.Rule{ID: "assign.object-root", Why: "object accepts any valid actual", Source: "canAssign top-of-operandAssignable; stock probes P3b/P3c"},
 			Try: func(c assignCtx) (bool, bool) {
 				if wp, ok := c.want.Payload.(*ScalarTypePayload); ok && c.want.Class == TypeScalar && wp.Carrier == dialect.BuiltinObject {
 					return true, true
@@ -62,7 +62,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.number-union", Why: "Number accepts the numeric carriers; stock probes widen V1's int/float/Number set with int64 and BigFloat (Number is the numeric union)", Source: "V1 canAssign; stock probes P5d/P5f"},
+			Rule: contract.Rule{ID: "assign.number-union", Why: "Number accepts the numeric carriers; stock probes widen the int/float/Number set with int64 and BigFloat (Number is the numeric union)", Source: "canAssign; stock probes P5d/P5f"},
 			Try: func(c assignCtx) (bool, bool) {
 				wp, ok := c.want.Payload.(*ScalarTypePayload)
 				if !ok || c.want.Class != TypeScalar || wp.Carrier != dialect.BuiltinNumber {
@@ -87,7 +87,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.entity-view", Why: "entity<Entity> is the root view accepting every entity view, and a [combine Base] component view assigns to its base view transitively; reverse directions reject", Source: "V1 canAssign rootEntityType + entityComponentAssignable"},
+			Rule: contract.Rule{ID: "assign.entity-view", Why: "entity<Entity> is the root view accepting every entity view, and a [combine Base] component view assigns to its base view transitively; reverse directions reject", Source: "canAssign rootEntityType + entityComponentAssignable"},
 			Try: func(c assignCtx) (bool, bool) {
 				if c.r.entityViewAssignable(c.want, c.actual) {
 					return true, true
@@ -96,7 +96,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.string-any", Why: "string accepts any valid actual before alias expansion on either side (a binary-alias actual such as StringOrLocString flows to string); suppressed for alias leaves via noStringRule", Source: "V1 assignmentCompatibleAtMode string check"},
+			Rule: contract.Rule{ID: "assign.string-any", Why: "string accepts any valid actual before alias expansion on either side (a binary-alias actual such as StringOrLocString flows to string); suppressed for alias leaves via noStringRule", Source: "assignmentCompatibleAtMode string check"},
 			Try: func(c assignCtx) (bool, bool) {
 				if wp, ok := c.want.Payload.(*ScalarTypePayload); ok && !c.noStringRule && wp.Carrier == dialect.BuiltinString && c.want.Class == TypeScalar {
 					return true, true
@@ -105,7 +105,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.alias-want", Why: "alias on the want side evaluates the alias expression against the actual type; a cyclic or undeclared alias decides false", Source: "V1 aliasAccepts"},
+			Rule: contract.Rule{ID: "assign.alias-want", Why: "alias on the want side evaluates the alias expression against the actual type; a cyclic or undeclared alias decides false", Source: "aliasAccepts"},
 			Try: func(c assignCtx) (bool, bool) {
 				p, ok := c.want.Payload.(*NamedTypePayload)
 				if !ok || p.Target.Kind != KindAlias {
@@ -144,7 +144,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.func-signature", Why: "function types compare by signature; this row DECIDES whenever either side is func-shaped, even on mismatch", Source: "V1 sameFunctionType"},
+			Rule: contract.Rule{ID: "assign.func-signature", Why: "function types compare by signature; this row DECIDES whenever either side is func-shaped, even on mismatch", Source: "sameFunctionType"},
 			Try: func(c assignCtx) (bool, bool) {
 				wf, wok := c.r.funcSignatureOf(c.want)
 				if !wok && !isFuncish(c.actual) {
@@ -155,7 +155,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.enum-carrier", Why: "enum value flows to its storage carrier; nominal chains reach the same rule through ScalarCarrier on the way to object roots", Source: "V1 enumScalar branch"},
+			Rule: contract.Rule{ID: "assign.enum-carrier", Why: "enum value flows to its storage carrier; nominal chains reach the same rule through ScalarCarrier on the way to object roots", Source: "enumScalar branch"},
 			Try: func(c assignCtx) (bool, bool) {
 				if wp, ok := c.want.Payload.(*ScalarTypePayload); ok && c.want.Class == TypeScalar {
 					if sc, sok := c.r.ScalarCarrier(c.actual); sok && sc == wp.Carrier {
@@ -175,7 +175,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.nominal-chain", Why: "want appears in actual's parent chain (nominal inheritance)", Source: "V1 nominal assignment"},
+			Rule: contract.Rule{ID: "assign.nominal-chain", Why: "want appears in actual's parent chain (nominal inheritance)", Source: "nominal assignment"},
 			Try: func(c assignCtx) (bool, bool) {
 				if c.r.nominalAssignable(c.want, c.actual) {
 					return true, true
@@ -184,7 +184,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.enum-element", Why: "enum values flow to their element type, covering [element T] define targets the carrier row cannot see; failure falls through (seen guard keeps cyclic element decorators fail-closed)", Source: "V1 declarationValueAssignable enumElementType branch"},
+			Rule: contract.Rule{ID: "assign.enum-element", Why: "enum values flow to their element type, covering [element T] define targets the carrier row cannot see; failure falls through (seen guard keeps cyclic element decorators fail-closed)", Source: "declarationValueAssignable enumElementType branch"},
 			Try: func(c assignCtx) (bool, bool) {
 				p, ok := c.actual.Payload.(*NamedTypePayload)
 				if !ok || p.Target.Kind != KindEnum || c.seen[p.Target] {
@@ -203,7 +203,7 @@ func init() {
 			},
 		},
 		{
-			Rule: contract.Rule{ID: "assign.collection-recurse", Why: "collections recurse element-wise inside the container (string rule applies to elements too: noStringRule resets to false, matching V1 recursion through assignmentCompatibleAtMode)", Source: "V1 assignmentCompatibleAtMode recursion"},
+			Rule: contract.Rule{ID: "assign.collection-recurse", Why: "collections recurse element-wise inside the container (string rule applies to elements too: noStringRule resets to false, matching recursion through assignmentCompatibleAtMode)", Source: "assignmentCompatibleAtMode recursion"},
 			Try: func(c assignCtx) (bool, bool) {
 				switch wp := c.want.Payload.(type) {
 				case *ListTypePayload:

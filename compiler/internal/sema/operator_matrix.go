@@ -16,11 +16,11 @@ import (
 // belongs to sema, so the matrix lives here; emit owns the
 // opcode/return-carrier side (emit/operators.go).
 //
-// Semantics port bind/operators.go +
-// bindVectorOperator, re-pinned against fresh stock
+// Semantics follow bind/operators.go +
+// bindVectorOperator, verified against fresh stock
 // probes I6P01-I6P60 and S005/S007/S008/S010. Three
-// cells diverge from stock and keep candidate behaviour there
-// (recorded in the census): vector division, compound
+// cells diverge from stock and keep candidate behaviour there:
+// vector division, compound
 // float += int64, compound on vector locals (candidate rejects
 // at emit setter mode). Row order is load-bearing and preserves
 // the earlier precedence exactly: vector ABI first (falling

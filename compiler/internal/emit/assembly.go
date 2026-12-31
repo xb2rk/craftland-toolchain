@@ -97,7 +97,7 @@ type assemblyAccum struct {
 // match disjoint kinds, so order is provenance, not priority.
 var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
 	{Key: ir.HeaderEnum, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-enum", Why: "enum decl emits enum data + declare-1 type entry", Source: "V1 assembly switch HeaderEnum; V1 emit/assembly.go"},
+		Rule: contract.Rule{ID: "asm-enum", Why: "enum decl emits enum data + declare-1 type entry", Source: "assembly switch HeaderEnum; emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderEnum {
 				return false, false
@@ -109,7 +109,7 @@ var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
 			return true, true
 		}}},
 	{Key: ir.HeaderDefine, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-define", Why: "define decl emits declare-1 type entry over its domain", Source: "V1 assembly switch HeaderDefine; V1 emit/assembly.go"},
+		Rule: contract.Rule{ID: "asm-define", Why: "define decl emits declare-1 type entry over its domain", Source: "assembly switch HeaderDefine; emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderDefine {
 				return false, false
@@ -120,7 +120,7 @@ var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
 			return true, true
 		}}},
 	{Key: ir.HeaderAlias, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-alias", Why: "alias decl emits the recursive alias entry tree", Source: "V1 assembly switch HeaderAlias; V1 emit/aliases.go"},
+		Rule: contract.Rule{ID: "asm-alias", Why: "alias decl emits the recursive alias entry tree", Source: "assembly switch HeaderAlias; emit/aliases.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderAlias {
 				return false, false
@@ -131,7 +131,7 @@ var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
 			return true, true
 		}}},
 	{Key: ir.HeaderTuple, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-tuple", Why: "tuple decl emits declare-64 entry + props + comp layout, gated on the tuple-assembly contract", Source: "V1 assembly switch HeaderTuple; V1 emit/assembly.go"},
+		Rule: contract.Rule{ID: "asm-tuple", Why: "tuple decl emits declare-64 entry + props + comp layout, gated on the tuple-assembly contract", Source: "assembly switch HeaderTuple; emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderTuple {
 				return false, false
@@ -148,7 +148,7 @@ var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
 			return true, true
 		}}},
 	{Key: ir.HeaderComponent, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-component", Why: "component decl emits declare-2 entry over builtin+bases + props + comp layout", Source: "V1 assembly switch HeaderComponent; V1 emit/assembly.go"},
+		Rule: contract.Rule{ID: "asm-component", Why: "component decl emits declare-2 entry over builtin+bases + props + comp layout", Source: "assembly switch HeaderComponent; emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderComponent {
 				return false, false
@@ -163,7 +163,7 @@ var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
 			return true, true
 		}}},
 	{Key: ir.HeaderEvent, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-event", Why: "event decl emits custom-event entry with typed+named args", Source: "V1 assembly switch HeaderEvent; V1 emit/assembly.go"},
+		Rule: contract.Rule{ID: "asm-event", Why: "event decl emits custom-event entry with typed+named args", Source: "assembly switch HeaderEvent; emit/assembly.go"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			if ctx.h.Kind != ir.HeaderEvent {
 				return false, false
@@ -174,17 +174,17 @@ var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
 			return true, true
 		}}},
 	{Key: ir.HeaderFuncPoint, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-funcpoint-none", Why: "funcpoint decls carry no assembly declaration in stock blobs", Source: "V1 assembly switch has no case"},
+		Rule: contract.Rule{ID: "asm-funcpoint-none", Why: "funcpoint decls carry no assembly declaration in stock blobs", Source: "assembly switch has no case"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			return ctx.h.Kind == ir.HeaderFuncPoint, ctx.h.Kind == ir.HeaderFuncPoint
 		}}},
 	{Key: ir.HeaderFunc, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-func-none", Why: "func header decls carry no assembly declaration in stock blobs", Source: "V1 assembly switch has no case"},
+		Rule: contract.Rule{ID: "asm-func-none", Why: "func header decls carry no assembly declaration in stock blobs", Source: "assembly switch has no case"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			return ctx.h.Kind == ir.HeaderFunc, ctx.h.Kind == ir.HeaderFunc
 		}}},
 	{Key: ir.HeaderDeclareGraph, Row: contract.Row[assemblyCtx, bool]{
-		Rule: contract.Rule{ID: "asm-declaregraph-none", Why: "declare-graph decls carry no assembly declaration in stock blobs", Source: "V1 assembly switch has no case"},
+		Rule: contract.Rule{ID: "asm-declaregraph-none", Why: "declare-graph decls carry no assembly declaration in stock blobs", Source: "assembly switch has no case"},
 		Try: func(ctx assemblyCtx) (bool, bool) {
 			return ctx.h.Kind == ir.HeaderDeclareGraph, ctx.h.Kind == ir.HeaderDeclareGraph
 		}}},

@@ -43,33 +43,33 @@ type storageCtx struct {
 // (they have no handle); lower stamps them object/0 directly,
 // mirroring emit's name-less alias branch.
 var storageRules = []contract.Row[storageCtx, dialect.ID]{
-	{Rule: contract.Rule{ID: "storage-unknown-sentinel", Why: "invalid handle yields the RetSub sentinel", Source: "V1 storageTypeIDFor unknown branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-unknown-sentinel", Why: "invalid handle yields the RetSub sentinel", Source: "storageTypeIDFor unknown branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		if !x.h.Valid() {
 			return dialect.RetSub, true
 		}
 		return 0, false
 	}},
-	{Rule: contract.Rule{ID: "storage-tuple-erased", Why: "tuple storage is the erased List<object> mirror type", Source: "V1 storageTypeIDFor tuple branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-tuple-erased", Why: "tuple storage is the erased List<object> mirror type", Source: "storageTypeIDFor tuple branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*NamedTypePayload)
 		if !ok || p.Target.Kind != KindTuple {
 			return 0, false
 		}
 		return x.reg.mirrorTypeID(erasedListTypeName)
 	}},
-	{Rule: contract.Rule{ID: "storage-func-shape", Why: "inline func storage is the FuncPoint carrier", Source: "V1 storageTypeIDFor func branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-func-shape", Why: "inline func storage is the FuncPoint carrier", Source: "storageTypeIDFor func branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		if _, ok := x.h.Payload.(*FuncTypePayload); !ok {
 			return 0, false
 		}
 		return x.reg.mirrorTypeID(funcPointTypeName)
 	}},
-	{Rule: contract.Rule{ID: "storage-property-int64", Why: "Property carrier stores as int64", Source: "V1 storageTypeIDFor property branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-property-int64", Why: "Property carrier stores as int64", Source: "storageTypeIDFor property branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*ScalarTypePayload)
 		if !ok || p.Carrier != dialect.BuiltinProperty {
 			return 0, false
 		}
 		return pinID(dialect.BuiltinInt64)
 	}},
-	{Rule: contract.Rule{ID: "storage-enum-element", Why: "enum storage is its element carrier pin", Source: "V1 enumElementTypeID via carrier table"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-enum-element", Why: "enum storage is its element carrier pin", Source: "enumElementTypeID via carrier table"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*NamedTypePayload)
 		if !ok || p.Target.Kind != KindEnum {
 			return 0, false
@@ -80,46 +80,46 @@ var storageRules = []contract.Row[storageCtx, dialect.ID]{
 		}
 		return pinID(car)
 	}},
-	{Rule: contract.Rule{ID: "storage-entity", Why: "entity<T> storage: bare pin, graph-owner derived ID, else component/declared ID", Source: "V1 typid.go entity storage"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-entity", Why: "entity<T> storage: bare pin, graph-owner derived ID, else component/declared ID", Source: "typid.go entity storage"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*GenericTypePayload)
 		if !ok || p.Family != dialect.FamilyEntity {
 			return 0, false
 		}
 		return x.entityStorageID(p)
 	}},
-	{Rule: contract.Rule{ID: "storage-list-erased", Why: "List<T> storage is the erased List<object> mirror type", Source: "V1 storageTypeIDFor list branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-list-erased", Why: "List<T> storage is the erased List<object> mirror type", Source: "storageTypeIDFor list branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		if _, ok := x.h.Payload.(*ListTypePayload); !ok {
 			return 0, false
 		}
 		return x.reg.mirrorTypeID(erasedListTypeName)
 	}},
-	{Rule: contract.Rule{ID: "storage-map-erased", Why: "Map<K,V> storage is the erased Map<object, object> mirror type", Source: "V1 storageTypeIDFor map branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-map-erased", Why: "Map<K,V> storage is the erased Map<object, object> mirror type", Source: "storageTypeIDFor map branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		if _, ok := x.h.Payload.(*MapTypePayload); !ok {
 			return 0, false
 		}
 		return x.reg.mirrorTypeID(erasedMapTypeName)
 	}},
-	{Rule: contract.Rule{ID: "storage-funcpoint-derived", Why: "named funcpoint storage is its interned derived ID", Source: "V1 typeIDOfSource funcpoint branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-funcpoint-derived", Why: "named funcpoint storage is its interned derived ID", Source: "typeIDOfSource funcpoint branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*NamedTypePayload)
 		if !ok || p.Target.Kind != KindFuncPoint {
 			return 0, false
 		}
 		return x.reg.DerivedTypeID(x.h)
 	}},
-	{Rule: contract.Rule{ID: "storage-scalar-pin", Why: "scalar storage is the carrier pin", Source: "V1 typeIDOfSource scalar branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-scalar-pin", Why: "scalar storage is the carrier pin", Source: "typeIDOfSource scalar branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*ScalarTypePayload)
 		if !ok {
 			return 0, false
 		}
 		return pinID(p.Carrier)
 	}},
-	{Rule: contract.Rule{ID: "storage-named-allocated", Why: "project named types store as their allocated ID", Source: "V1 typeIDOfSource allocated branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-named-allocated", Why: "project named types store as their allocated ID", Source: "typeIDOfSource allocated branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		if _, ok := x.h.Payload.(*NamedTypePayload); !ok {
 			return 0, false
 		}
 		return x.reg.declaredOfNamed(x.h)
 	}},
-	{Rule: contract.Rule{ID: "storage-named-wire", Why: "builtin/editor named types store as their joined wire ID", Source: "V1 typeIDOfSource mirror/editor branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-named-wire", Why: "builtin/editor named types store as their joined wire ID", Source: "typeIDOfSource mirror/editor branch"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*NamedTypePayload)
 		if !ok {
 			return 0, false
@@ -129,7 +129,7 @@ var storageRules = []contract.Row[storageCtx, dialect.ID]{
 		}
 		return 0, false
 	}},
-	{Rule: contract.Rule{ID: "storage-named-scalar-pin", Why: "named type over a scalar carrier stores as that carrier pin", Source: "V1 typeIDOfSource carrier fallback"}, Try: func(x storageCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "storage-named-scalar-pin", Why: "named type over a scalar carrier stores as that carrier pin", Source: "typeIDOfSource carrier fallback"}, Try: func(x storageCtx) (dialect.ID, bool) {
 		if _, ok := x.h.Payload.(*NamedTypePayload); !ok {
 			return 0, false
 		}
@@ -176,34 +176,34 @@ type declaredCtx struct {
 // are disjoint by payload shape except funcpoint-named, which
 // must precede the allocated-named row.
 var declaredRules = []contract.Row[declaredCtx, dialect.ID]{
-	{Rule: contract.Rule{ID: "declared-scalar-pin", Why: "scalar declared identity is its carrier pin", Source: "V1 typid.go scalar branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "declared-scalar-pin", Why: "scalar declared identity is its carrier pin", Source: "typid.go scalar branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*ScalarTypePayload)
 		if !ok {
 			return 0, false
 		}
 		return pinID(p.Carrier)
 	}},
-	{Rule: contract.Rule{ID: "declared-funcpoint-derived", Why: "named funcpoint declared identity is its interned derived ID", Source: "V1 typid.go funcpoint branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "declared-funcpoint-derived", Why: "named funcpoint declared identity is its interned derived ID", Source: "typid.go funcpoint branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*NamedTypePayload)
 		if !ok || p.Target.Kind != KindFuncPoint {
 			return 0, false
 		}
 		return x.reg.DerivedTypeID(x.h)
 	}},
-	{Rule: contract.Rule{ID: "declared-structural-derived", Why: "structural shapes declared identity is the interned derived ID", Source: "V1 derivedTypeOf"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "declared-structural-derived", Why: "structural shapes declared identity is the interned derived ID", Source: "derivedTypeOf"}, Try: func(x declaredCtx) (dialect.ID, bool) {
 		switch x.h.Payload.(type) {
 		case *ListTypePayload, *MapTypePayload, *FuncTypePayload, *GenericTypePayload:
 			return x.reg.DerivedTypeID(x.h)
 		}
 		return 0, false
 	}},
-	{Rule: contract.Rule{ID: "declared-named-allocated", Why: "project named types declared identity is the allocated ID (never the wire join)", Source: "V1 typid.go allocated branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "declared-named-allocated", Why: "project named types declared identity is the allocated ID (never the wire join)", Source: "typid.go allocated branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
 		if _, ok := x.h.Payload.(*NamedTypePayload); !ok {
 			return 0, false
 		}
 		return x.reg.declaredOfNamed(x.h)
 	}},
-	{Rule: contract.Rule{ID: "declared-named-wire", Why: "builtin/editor named types without allocation carry their joined wire ID as declared identity (stock TypeProp.Type for editor enums, probe 2026-12-30)", Source: "V1 typid.go mirror/editor branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "declared-named-wire", Why: "builtin/editor named types without allocation carry their joined wire ID as declared identity (stock TypeProp.Type for editor enums, probe 2026-12-30)", Source: "typid.go mirror/editor branch"}, Try: func(x declaredCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*NamedTypePayload)
 		if !ok {
 			return 0, false
@@ -249,7 +249,7 @@ type returnCtx struct {
 // declared before stock-enum wire join; entity derived before
 // the storage fallback).
 var returnRules = []contract.Row[returnCtx, dialect.ID]{
-	{Rule: contract.Rule{ID: "return-property", Why: "Property results carry the Property identity, not the int64 storage carrier", Source: "V1 returnTypeID Property branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "return-property", Why: "Property results carry the Property identity, not the int64 storage carrier", Source: "returnTypeID Property branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*ScalarTypePayload)
 		if !ok || p.Carrier != dialect.BuiltinProperty {
 			return 0, false
@@ -262,34 +262,34 @@ var returnRules = []contract.Row[returnCtx, dialect.ID]{
 		// ever misses, the storage fallback below applies.
 		return pinID(dialect.BuiltinProperty)
 	}},
-	{Rule: contract.Rule{ID: "return-enum-project", Why: "project enum results carry their allocated declared ID", Source: "V1 returnTypeID project-enum branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "return-enum-project", Why: "project enum results carry their allocated declared ID", Source: "returnTypeID project-enum branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*NamedTypePayload)
 		if !ok || p.Target.Kind != KindEnum || p.Target.Origin != OriginProject || !x.set.HasDeclared {
 			return 0, false
 		}
 		return x.set.Declared, true
 	}},
-	{Rule: contract.Rule{ID: "return-enum-stock", Why: "stock enum results carry their joined wire ID", Source: "V1 returnTypeID editor/builtin-enum branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "return-enum-stock", Why: "stock enum results carry their joined wire ID", Source: "returnTypeID editor/builtin-enum branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*NamedTypePayload)
 		if !ok || p.Target.Kind != KindEnum || p.Target.Origin == OriginProject {
 			return 0, false
 		}
 		return x.reg.WireID(p.Target)
 	}},
-	{Rule: contract.Rule{ID: "return-func-declared", Why: "inline func results carry their interned derived ID", Source: "V1 returnTypeID func branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "return-func-declared", Why: "inline func results carry their interned derived ID", Source: "returnTypeID func branch"}, Try: func(x returnCtx) (dialect.ID, bool) {
 		if _, ok := x.h.Payload.(*FuncTypePayload); !ok || !x.set.HasDeclared {
 			return 0, false
 		}
 		return x.set.Declared, true
 	}},
-	{Rule: contract.Rule{ID: "return-entity-derived", Why: "entity<T> results carry the derived entity return ID, editor-gated like V1", Source: "V1 entityReturnBinding + returnTypeID"}, Try: func(x returnCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "return-entity-derived", Why: "entity<T> results carry the derived entity return ID, editor-gated", Source: "entityReturnBinding + returnTypeID"}, Try: func(x returnCtx) (dialect.ID, bool) {
 		p, ok := x.h.Payload.(*GenericTypePayload)
 		if !ok || p.Family != dialect.FamilyEntity || !x.reg.hasEditor {
 			return 0, false
 		}
 		return x.reg.entityReturnID(p)
 	}},
-	{Rule: contract.Rule{ID: "return-storage-fallback", Why: "unmatched results follow the storage projection", Source: "V1 returnTypeID storage fallthrough"}, Try: func(x returnCtx) (dialect.ID, bool) {
+	{Rule: contract.Rule{ID: "return-storage-fallback", Why: "unmatched results follow the storage projection", Source: "returnTypeID storage fallthrough"}, Try: func(x returnCtx) (dialect.ID, bool) {
 		if !x.set.HasStorage {
 			return 0, false
 		}

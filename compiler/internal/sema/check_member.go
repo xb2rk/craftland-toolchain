@@ -27,13 +27,13 @@ type memberCtx struct {
 // var would form an initialization cycle through checkExpr.
 func memberRulesList() []contract.Row[memberCtx, TypeHandle] {
 	return []contract.Row[memberCtx, TypeHandle]{
-		{Rule: contract.Rule{ID: "member-import-alias", Why: "alias-qualified project/editor graph member", Source: "V1 graphImport/bindEditorGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberImportAlias(x.v, x.expected) }},
-		{Rule: contract.Rule{ID: "member-editor-part-import", Why: "part-import alias to an editor declare graph", Source: "V1 bindEditorGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberEditorPartImport(x.v, x.expected) }},
-		{Rule: contract.Rule{ID: "member-qualified-event", Why: "qualified event value", Source: "V1 bindEvent"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberQualifiedEvent(x.v) }},
-		{Rule: contract.Rule{ID: "member-enum-head", Why: "Enum.Member on a type-name head", Source: "V1 bindEnum"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberEnumHead(x.v) }},
-		{Rule: contract.Rule{ID: "member-three-part", Why: "Qual.Enum.Member / Qual.Component.Member", Source: "V1 bindEnum/bindPropertyValue"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberThreePart(x.v) }},
-		{Rule: contract.Rule{ID: "member-type-head", Why: "Graph.Field / Component.Field on a type-name head", Source: "V1 bindGraphField/bindPropertyValue static"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberTypeHead(x.v, x.expected) }},
-		{Rule: contract.Rule{ID: "member-typed-object", Why: "field/property/axis on a typed receiver", Source: "V1 bindProperty/bindVectorAxis/bindTupleField/bindGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberTypedObject(x.v, x.expected) }},
+		{Rule: contract.Rule{ID: "member-import-alias", Why: "alias-qualified project/editor graph member", Source: "graphImport/bindEditorGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberImportAlias(x.v, x.expected) }},
+		{Rule: contract.Rule{ID: "member-editor-part-import", Why: "part-import alias to an editor declare graph", Source: "bindEditorGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberEditorPartImport(x.v, x.expected) }},
+		{Rule: contract.Rule{ID: "member-qualified-event", Why: "qualified event value", Source: "bindEvent"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberQualifiedEvent(x.v) }},
+		{Rule: contract.Rule{ID: "member-enum-head", Why: "Enum.Member on a type-name head", Source: "bindEnum"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberEnumHead(x.v) }},
+		{Rule: contract.Rule{ID: "member-three-part", Why: "Qual.Enum.Member / Qual.Component.Member", Source: "bindEnum/bindPropertyValue"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberThreePart(x.v) }},
+		{Rule: contract.Rule{ID: "member-type-head", Why: "Graph.Field / Component.Field on a type-name head", Source: "bindGraphField/bindPropertyValue static"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberTypeHead(x.v, x.expected) }},
+		{Rule: contract.Rule{ID: "member-typed-object", Why: "field/property/axis on a typed receiver", Source: "bindProperty/bindVectorAxis/bindTupleField/bindGraphField"}, Try: func(x memberCtx) (TypeHandle, bool) { return x.c.ruleMemberTypedObject(x.v, x.expected) }},
 	}
 }
 
