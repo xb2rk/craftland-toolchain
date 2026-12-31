@@ -193,6 +193,32 @@ func TestCompileHeaderOnly(t *testing.T) {
 	}
 }
 
+// TestCompileMutualGraphImports pins stock's cycle rule:
+// PackageCircularRef applies only to header (.fcc) import
+// cycles; mutually importing graph files (and longer
+// graph cycles) compile cleanly (probes 2026-12-31; every
+// real project relies on mutual graph imports).
+func TestCompileMutualGraphImports(t *testing.T) {
+	req := session.Request{
+		Generation: fakeGeneration(),
+		Files: []source.File{
+			{Path: "Assets/A.fcg", Bytes: []byte(
+				"import \"./B.fcg\" as B\nstatic graph A {\n  func Run() int { return B.F() }\n}\n")},
+			{Path: "Assets/B.fcg", Bytes: []byte(
+				"import \"./A.fcg\" as A\nstatic graph B {\n  func F() int { return 1 }\n}\n")},
+		},
+		Mode:     session.ModeFull,
+		Manifest: true,
+	}
+	res := session.Compile(req)
+	if res.Diags.HasErrors() {
+		t.Fatalf("mutual graph imports must compile, diags=%v", res.Diags.Items())
+	}
+	if len(res.Bundle.Files) == 0 {
+		t.Fatal("mutual graph imports must produce a bundle")
+	}
+}
+
 func TestCompileFailClosed(t *testing.T) {
 	bad := SessionRequestBad()
 	res := session.Compile(bad)

@@ -1053,7 +1053,7 @@
       "expect": "reject",
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 0 }\n}\n",
       "lib": "import \"./Main.fcg\" as Main\nenum E {\n  A\n}\n",
-      "errors": 3
+      "errors": 2
     },
     {
       "id": "call-undef-api-int",

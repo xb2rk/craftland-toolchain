@@ -93,13 +93,25 @@ func (c *checker) checkDuplicateDecls(f *ast.File) {
 	}
 }
 
+// isHeaderModule reports whether m is a project header
+// (.fcc) module: the only modules stock's circular-import
+// rule applies to.
+func isHeaderModule(m Module) bool {
+	return m.Origin == OriginProject && m.Path != "" &&
+		strings.HasSuffix(strings.ToLower(m.Path), ".fcc")
+}
+
 // checkImportCycles reports stock's PackageCircularRef
 // for each import edge that closes a cycle in the project
-// import graph (deterministic module order).
+// HEADER (.fcc) import graph (deterministic module
+// order). Graph (.fcg) import cycles are legal in stock
+// (mutual, self, and longer cycles all compile; probes
+// 2026-12-31 + real projects), and header->graph imports
+// diagnose as RefFcgInFcc instead.
 func (c *checker) checkImportCycles() {
 	var mods []Module
 	for m := range c.reg.modules {
-		if m.Origin == OriginProject && m.Path != "" {
+		if isHeaderModule(m) {
 			mods = append(mods, m)
 		}
 	}
@@ -116,7 +128,7 @@ func (c *checker) checkImportCycles() {
 		state[m] = gray
 		for _, im := range c.reg.ImportsOf(m) {
 			to := im.Module
-			if to.Path == "" {
+			if !isHeaderModule(to) {
 				continue
 			}
 			if state[to] == gray {
