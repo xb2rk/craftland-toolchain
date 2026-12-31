@@ -206,7 +206,7 @@ var headerCheckRows = []contract.KeyedRow[dialect.HeaderKind, headerCheckCtx, bo
 				case *ast.DeclareFuncDecl:
 					ctx.c.res.Sigs[mm] = ctx.c.resolveSignature(mm.Sig, mm.Async)
 				default:
-					ctx.c.diag(RuleSemaUnhandled, m.Span(), "unhandled declare member %T", m)
+					ctx.c.diag(RuleSemaUnhandled, m.Span(), "unhandled %s", humanConstruct(m))
 				}
 			}
 			return true, true
@@ -251,5 +251,5 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 			return
 		}
 	}
-	c.diag(RuleSemaUnhandled, d.Span(), "unhandled header decl %T", d)
+	c.diag(RuleSemaUnhandled, d.Span(), "unhandled %s", humanConstruct(d))
 }

@@ -407,7 +407,7 @@ func (p *parser) decoratorBody() ast.Decorator {
 		if p.at(lexer.Ident) {
 			d.Name = p.advance().Text
 		} else {
-			p.errorf("expected decorator name")
+			p.expectedError("decorator name")
 		}
 	}
 	rb := p.expect(lexer.RBracket)
@@ -486,7 +486,7 @@ func (p *parser) tryIdentLiteralValue() (ast.Expr, bool) {
 	if n, ok := p.specFollow(func() ast.Expr {
 		dt := p.domainType()
 		if !p.at(lexer.Dot) {
-			p.errorf("expected '.' in identifier literal")
+			p.expectedError("'.' in identifier literal")
 			return nil
 		}
 		p.advance()
@@ -500,7 +500,7 @@ func (p *parser) tryIdentLiteralValue() (ast.Expr, bool) {
 		tr := p.typeRule()
 		dt := ast.DomainType{Type: tr, Span_: tr.Span_}
 		if !p.at(lexer.Dot) {
-			p.errorf("expected '.' in identifier literal")
+			p.expectedError("'.' in identifier literal")
 			return nil
 		}
 		p.advance()

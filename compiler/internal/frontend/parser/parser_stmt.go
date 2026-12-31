@@ -224,7 +224,7 @@ func (p *parser) exprStatement() ast.Stmt {
 		return &ast.CallStmt{Kind: kind, Callee: call.Callee, Args: call.Args,
 			Span_: spanBetween(start, call.Span_)}
 	}
-	p.errorf("expected call, assignment, or ++/-- statement")
+	p.expectedError("call, assignment, or ++/-- statement")
 	if hasPrefix {
 		return &ast.CallStmt{Kind: kind, Callee: e, Span_: spanBetween(start, e.Span())}
 	}
@@ -388,7 +388,7 @@ func (p *parser) switchStmt() ast.Stmt {
 		} else if p.at(lexer.KwDefault) {
 			p.advance()
 		} else {
-			p.errorf("expected case or default")
+			p.expectedError("case or default")
 			p.advance()
 			continue
 		}

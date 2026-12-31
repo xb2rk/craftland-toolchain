@@ -129,6 +129,18 @@ func (p *parser) diag(span contract.Span, msg string) {
 
 func (p *parser) errorf(msg string) { p.diag(p.cur().Span, msg) }
 
+// expectedError records an "expected X, got Y" diagnostic at
+// the current token, so a bare "expected X" never leaves the
+// reader guessing which token was actually found.
+func (p *parser) expectedError(what string) {
+	t := p.cur()
+	text := t.Text
+	if len(text) > 32 {
+		text = text[:32] + "..."
+	}
+	p.diagf(t.Span, "expected %s, got %s %q", what, t.Kind, text)
+}
+
 // diagf is the single formatting funnel for parser diagnostics, so
 // producers never format into a Diagnostic directly (contract law).
 func (p *parser) diagf(span contract.Span, format string, args ...any) {
@@ -156,7 +168,7 @@ func (p *parser) eos() bool {
 	if p.at(lexer.RBrace) || p.at(lexer.RParen) {
 		return true
 	}
-	p.errorf("expected end of statement")
+	p.expectedError("end of statement")
 	return false
 }
 
@@ -306,7 +318,7 @@ func (p *parser) qualifiedIdent() string {
 	if isGeneralIdent(p.cur().Kind) {
 		return p.advance().Text
 	}
-	p.errorf("expected identifier")
+	p.expectedError("identifier")
 	return ""
 }
 
@@ -316,7 +328,7 @@ func (p *parser) plainIdent() string {
 	if p.at(lexer.Ident) {
 		return p.advance().Text
 	}
-	p.errorf("expected identifier")
+	p.expectedError("identifier")
 	return ""
 }
 
@@ -481,7 +493,7 @@ func (p *parser) stringText() string {
 	if p.atAny(lexer.StringLit, lexer.RawStringLit) {
 		return p.advance().Text
 	}
-	p.errorf("expected string literal")
+	p.expectedError("string literal")
 	return ""
 }
 

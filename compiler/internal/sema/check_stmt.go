@@ -61,16 +61,16 @@ func (c *checker) checkStmt(s ast.Stmt) {
 	case *ast.FuncPointAssignStmt:
 		targetT := c.checkExpr(st.Target)
 		if c.writeTargetReadonly(st.Target) {
-			c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target cannot be modified")
+			c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
 		}
 		c.checkAnonFunc(st.Value, &targetT)
 	case *ast.SelfModifyStmt:
 		t := c.checkExpr(st.Target)
 		if c.writeTargetReadonly(st.Target) {
-			c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target cannot be modified")
+			c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
 		}
 		if !numericTarget(c.reg, t) {
-			c.diag(RuleSemaOperandInvalid, st.Span(), "++/-- requires a numeric target")
+			c.diag(RuleSemaOperandInvalid, st.Span(), "++/-- requires a numeric target, actual %s", c.typeName(t))
 		}
 	case *ast.CallStmt:
 		mode := CallPlain
@@ -99,7 +99,7 @@ func (c *checker) checkStmt(s ast.Stmt) {
 	case *ast.SwitchStmt:
 		c.checkSwitch(st)
 	default:
-		c.diag(RuleSemaUnhandled, s.Span(), "unhandled statement %T", s)
+		c.diag(RuleSemaUnhandled, s.Span(), "unhandled %s", humanConstruct(s))
 	}
 }
 
@@ -305,7 +305,7 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 	if decl.Type != nil {
 		h, ok := c.resolveType(*decl.Type)
 		if !ok {
-			c.diag(RuleSemaTypeUnknown, decl.Type.Span(), "unknown variable type")
+			c.diag(RuleSemaTypeUnknown, decl.Type.Span(), "unknown variable type %s", decl.Type.Type.Name)
 		} else {
 			declared, hasDeclared = h, true
 		}
@@ -320,7 +320,7 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 		if hasDeclared {
 			if vv := c.valueOf(decl.Init); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 				!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
-				c.diag(RuleSemaAssignMismatch, decl.Init.Span(), "initializer does not fit declared type")
+				c.diag(RuleSemaAssignMismatch, decl.Init.Span(), "initializer does not fit declared type %s of %s: actual %s", c.typeName(declared), decl.Name, c.typeNameOf(vv))
 			}
 		}
 	}
@@ -388,6 +388,23 @@ func (c *checker) graphFieldReadonly(graph SymbolID, name string) bool {
 	return false
 }
 
+// targetDisplay names an assignment target for diagnostics:
+// the identifier/member being written, or its type when the
+// target shape has no name.
+func (c *checker) targetDisplay(e ast.Expr) string {
+	switch v := e.(type) {
+	case *ast.IdentExpr:
+		return v.Name
+	case *ast.MemberExpr:
+		return v.Name
+	case *ast.IndexExpr:
+		return c.targetDisplay(v.Object) + "[]"
+	case *ast.ParenExpr:
+		return c.targetDisplay(v.Value)
+	}
+	return c.typeNameOf(c.valueOf(e))
+}
+
 func (c *checker) checkAssign(st *ast.AssignStmt) {
 	targetT := c.checkExpr(st.Target)
 	if targetT.Valid() {
@@ -396,7 +413,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		c.checkExpr(st.Value)
 	}
 	if c.writeTargetReadonly(st.Target) {
-		c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target cannot be modified")
+		c.diag(RuleSemaAssignMismatch, st.Span(), "read-only target %s cannot be modified", c.targetDisplay(st.Target))
 		return
 	}
 	tv := c.valueOf(st.Target)
@@ -422,20 +439,20 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 			return
 		}
 		if !c.reg.CompatibleValue(targetT, vv, GraphFieldCompat(op, compound, editor)) {
-			c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected")
+			c.diag(RuleSemaAssignMismatch, st.Span(), "graph field write rejected: cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 		}
 		return
 	}
 	if !isCompoundAssign(st.Op) {
 		if targetT.Valid() && (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 			!c.reg.CompatibleValue(targetT, vv, AssignCompat(false)) {
-			c.diag(RuleSemaAssignMismatch, st.Value.Span(), "cannot assign value to target")
+			c.diag(RuleSemaAssignMismatch, st.Value.Span(), "cannot assign %s to %s", c.typeNameOf(vv), c.typeName(targetT))
 		}
 		return
 	}
 	op, known := st.Op.Binary()
 	if !known {
-		c.diag(RuleSemaOperandInvalid, st.Span(), "unknown compound op")
+		c.diag(RuleSemaOperandInvalid, st.Span(), "unknown compound op %v", st.Op)
 		return
 	}
 	// Indexed compound update: element rule + temp capture.
@@ -447,7 +464,7 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 		// IndexedCompoundOK decomposes the base collection;
 		// tv.Type is the index-read element type, not the base.
 		if !c.reg.IndexedCompoundOK(c.valueOf(idx.Object).Type, c.valueOf(idx.Index), vv, op) {
-			c.diag(RuleSemaOperandInvalid, st.Span(), "indexed compound update invalid")
+			c.diag(RuleSemaOperandInvalid, st.Span(), "indexed compound update invalid: '%s' on element %s and value %s", binaryOpText(op), c.typeName(targetT), c.typeNameOf(vv))
 		}
 		if needsTempShape(idx.Object) || needsTempShape(idx.Index) {
 			if r, ok := c.res.ByNode[st]; ok {
@@ -459,11 +476,11 @@ func (c *checker) checkAssign(st *ast.AssignStmt) {
 	}
 	res, ok := c.reg.BinaryResultMode(op, tv, vv, true)
 	if !ok {
-		c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid")
+		c.diag(RuleSemaOperandInvalid, st.Span(), "compound operands invalid: '%s' on %s and %s", binaryOpText(op), c.typeNameOf(tv), c.typeNameOf(vv))
 		return
 	}
 	if targetT.Valid() && !c.reg.CompatibleValue(targetT, RuntimeValue(res), AssignCompat(false)) {
-		c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target")
+		c.diag(RuleSemaAssignMismatch, st.Span(), "compound result does not fit target: result %s, target %s", c.typeName(res), c.typeName(targetT))
 	}
 }
 
@@ -476,7 +493,7 @@ func (c *checker) checkCond(e ast.Expr) {
 	c.endHeader()
 	if !c.reg.ConditionOK(c.valueOf(e)) {
 		if r, ok := c.res.ByNode[e]; ok && r.HasType {
-			c.diag(RuleSemaConditionInvalid, e.Span(), "condition operand invalid")
+			c.diag(RuleSemaConditionInvalid, e.Span(), "condition operand invalid: actual %s", c.typeNameOf(c.valueOf(e)))
 		}
 	}
 }
@@ -497,7 +514,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 		keyT, elemT, keyOK = c.reg.RangeTypes(collT)
 		elemOK = keyOK
 		if !keyOK && collT.Valid() {
-			c.diag(RuleSemaOperandInvalid, st.Range.Expr.Span(), "for-range operand is not a collection")
+			c.diag(RuleSemaOperandInvalid, st.Range.Expr.Span(), "for-range operand is not a collection: actual %s", c.typeName(collT))
 		}
 	}
 	if st.Clause != nil {
@@ -513,7 +530,7 @@ func (c *checker) checkFor(st *ast.ForStmt) {
 		}
 		plan, ok := c.reg.IndexPlanFor(args)
 		if !ok {
-			c.diag(RuleSemaOperandInvalid, st.Span(), "for-index operands invalid")
+			c.diag(RuleSemaOperandInvalid, st.Span(), "for-index operands invalid: start %s, end %s", c.typeNameOf(args[0]), c.typeNameOf(args[1]))
 		} else {
 			iterT, iterOK = plan.VarType, true
 			if plan.SynthesizedStep {
@@ -563,7 +580,7 @@ func (c *checker) checkSwitch(st *ast.SwitchStmt) {
 	c.endHeader()
 	if !SwitchOperandsOK(c.valueOf(st.Subject), cases) {
 		if r, ok := c.res.ByNode[st.Subject]; ok && r.HasType {
-			c.diag(RuleSemaOperandInvalid, st.Subject.Span(), "switch operands invalid")
+			c.diag(RuleSemaOperandInvalid, st.Subject.Span(), "switch operands invalid: subject %s with %d case value(s)", c.typeNameOf(c.valueOf(st.Subject)), len(cases))
 		}
 	}
 	for _, cl := range st.Clauses {

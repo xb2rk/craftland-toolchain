@@ -45,7 +45,7 @@ func (p *parser) basicLit() ast.Expr {
 		case lexer.ImagLit:
 			kind = ast.LitImag
 		default:
-			p.errorf("expected numeric literal after '-'")
+			p.expectedError("numeric literal after '-'")
 			return &ast.LiteralExpr{Kind: ast.LitInt, Neg: true, Value: ast.ParseLiteralValue(dialect.LitInt, "", true), Span_: tok.Span}
 		}
 		p.advance()
@@ -77,7 +77,7 @@ func (p *parser) basicLit() ast.Expr {
 	case lexer.KwVector2, lexer.KwVector3, lexer.KwQuaternion:
 		return p.vectorV()
 	default:
-		p.errorf("expected literal")
+		p.expectedError("literal")
 		return &ast.LiteralExpr{Kind: ast.LitInt, Value: ast.ParseLiteralValue(dialect.LitInt, "", false), Span_: tok.Span}
 	}
 }
@@ -174,7 +174,7 @@ func (p *parser) atTupleLiteralTypeStart() bool {
 func (p *parser) tupleVUnnamed() ast.Expr {
 	lb := p.cur()
 	if lb.Kind != lexer.LBrace || !isGeneralIdent(p.peek(1).Kind) || p.peek(2).Kind != lexer.Assign {
-		p.errorf("expected tuple literal")
+		p.expectedError("tuple literal")
 		return &ast.TupleLitExpr{Span_: lb.Span}
 	}
 	p.expect(lexer.LBrace)
@@ -316,7 +316,7 @@ func (p *parser) operand() ast.Expr {
 		name := p.qualifiedIdent()
 		return &ast.IdentExpr{Name: name, Span_: tok.Span}
 	default:
-		p.errorf("expected expression")
+		p.expectedError("expression")
 		return litTok(ast.LitNil, tok)
 	}
 }

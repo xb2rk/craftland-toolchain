@@ -48,7 +48,7 @@ func (p *parser) typeRule() ast.TypeRef {
 		tok := p.advance()
 		return ast.TypeRef{Kind: ast.TypeNamed, Name: tok.Text, Span_: tok.Span}
 	default:
-		p.errorf("expected type")
+		p.expectedError("type")
 		return ast.TypeRef{Kind: ast.TypeNamed, Span_: start}
 	}
 }

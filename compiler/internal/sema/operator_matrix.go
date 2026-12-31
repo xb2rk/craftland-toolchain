@@ -141,6 +141,79 @@ func (c opndClass) isVector() bool {
 // stock maps each family to a distinct error code, so the
 // diagnostic message carries the category for presentation
 // mapping — the verdict itself is unchanged.
+// binaryOpText spells a binary operator for diagnostics.
+func binaryOpText(op ast.BinaryOp) string {
+	switch op {
+	case ast.OpAdd:
+		return "+"
+	case ast.OpSub:
+		return "-"
+	case ast.OpMul:
+		return "*"
+	case ast.OpDiv:
+		return "/"
+	case ast.OpMod:
+		return "%"
+	case ast.OpEq:
+		return "=="
+	case ast.OpNeq:
+		return "!="
+	case ast.OpLt:
+		return "<"
+	case ast.OpLte:
+		return "<="
+	case ast.OpGt:
+		return ">"
+	case ast.OpGte:
+		return ">="
+	case ast.OpAnd:
+		return "&&"
+	case ast.OpOr:
+		return "||"
+	case ast.OpBitAnd:
+		return "&"
+	case ast.OpBitOr:
+		return "|"
+	case ast.OpBitXor:
+		return "^"
+	case ast.OpShl:
+		return "<<"
+	case ast.OpShr:
+		return ">>"
+	}
+	return "?"
+}
+
+// unaryExpectedText phrases the operand restriction a unary
+// operator was rejected for (empty when unrestricted —
+// failure then means the operand itself was unusable).
+func unaryExpectedText(op ast.UnaryOp) string {
+	switch op {
+	case ast.OpNeg:
+		return " (expected int, float, Number, or BigFloat)"
+	case ast.OpBitNot:
+		return " (expected int)"
+	case ast.OpPos:
+		return " (expected a usable non-int64 type)"
+	}
+	return ""
+}
+
+// unaryOpText spells a unary operator for diagnostics.
+func unaryOpText(op ast.UnaryOp) string {
+	switch op {
+	case ast.OpNeg:
+		return "-"
+	case ast.OpPos:
+		return "+"
+	case ast.OpNot:
+		return "!"
+	case ast.OpBitNot:
+		return "~"
+	}
+	return "?"
+}
+
 func binaryInvalidCategory(op ast.BinaryOp, lc, rc opndClass) string {
 	if lc.isVector() || rc.isVector() {
 		return "vector"

@@ -1,6 +1,7 @@
 package sema
 
 import (
+	"fmt"
 	"path/filepath"
 
 	"craftland/compiler/internal/dialect"
@@ -43,11 +44,12 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			callArgs[i] = CallArg{Value: c.valueOf(a)}
 		}
 	}
+	ctx := MatchContext{AsyncContext: c.asyncContext()}
 	var winner *Candidate
 	var mres MatchResult
 	if len(cands) > 0 {
 		sortCandidates(cands)
-		mres = c.reg.MatchCall(cands, callArgs, mode, MatchContext{AsyncContext: c.asyncContext()})
+		mres = c.reg.MatchCall(cands, callArgs, mode, ctx)
 		if mres.Status == MatchFound {
 			winner = &cands[mres.Index]
 		}
@@ -59,14 +61,35 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			}
 		}
 		rule := RuleSemaCallNone
-		if pkgAmbiguous || mres.Status == MatchAmbiguous {
+		name := calleeName(callee)
+		msg := fmt.Sprintf("call to %s does not bind", name)
+		switch {
+		case pkgAmbiguous || mres.Status == MatchAmbiguous:
 			rule = RuleSemaCallAmbiguous
+			n := 0
+			for _, cand := range cands {
+				if c.reg.MatchCall([]Candidate{cand}, callArgs, mode, ctx).Status == MatchFound {
+					n++
+				}
+			}
+			if n < 2 {
+				n = 2
+			}
+			msg = fmt.Sprintf("call to %s does not bind: ambiguous (%d candidates)", name, n)
+		case c.callModeRejected(cands, len(args), mode, ctx):
+			msg += fmt.Sprintf(": mode %s not accepted", mode)
+		case c.callArityMismatch(cands, callArgs, mode):
+			msg += ": arity"
+		default:
+			if idx, param, ok := c.callArgMismatch(cands, callArgs, mode, ctx); ok {
+				actual := c.typeNameOf(callArgs[idx].Value)
+				if callArgs[idx].OutName != "" {
+					actual = "out var " + callArgs[idx].OutName
+				}
+				msg = fmt.Sprintf("call to %s does not bind: argument %d does not fit (expected %s, actual %s)", name, idx+1, c.typeName(param), actual)
+			}
 		}
-		if rule == RuleSemaCallNone && c.callArityMismatch(cands, callArgs, mode) {
-			c.diag(rule, node.Span(), "call to %s does not bind: arity", calleeName(callee))
-		} else {
-			c.diag(rule, node.Span(), "call to %s does not bind", calleeName(callee))
-		}
+		c.diag(rule, node.Span(), "%s", msg)
 		c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
 		return TypeHandle{}
 	}
@@ -147,6 +170,99 @@ func (c *checker) callArityMismatch(cands []Candidate, args []CallArg, mode Call
 		}
 	}
 	return true
+}
+
+// viableCallCandidates returns indexes of candidates passing
+// MatchCall's arity/mode/defaults filter (steps 2-3), in
+// candidate order. Duplicate out-var names void the call, so
+// no candidate is viable then.
+func (c *checker) viableCallCandidates(cands []Candidate, args []CallArg, mode CallMode, ctx MatchContext) []int {
+	seen := map[string]bool{}
+	for _, a := range args {
+		if a.OutName == "" {
+			continue
+		}
+		if seen[a.OutName] {
+			return nil
+		}
+		seen[a.OutName] = true
+	}
+	var out []int
+	for i, cand := range cands {
+		if len(cand.Params) < len(args) || !acceptCallMode(cand, mode, ctx) {
+			continue
+		}
+		viable := true
+		for j := len(args); j < len(cand.Params); j++ {
+			p := cand.Params[j]
+			if !p.HasDefault || p.Out {
+				viable = false
+				break
+			}
+		}
+		if viable {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// callModeRejected reports whether candidates exist with
+// fitting arity/defaults (mode ignored) but every one is
+// rejected by the call mode (start/wait/expression
+// acceptance).
+func (c *checker) callModeRejected(cands []Candidate, nargs int, mode CallMode, ctx MatchContext) bool {
+	fitting := 0
+	for _, cand := range cands {
+		if len(cand.Params) < nargs {
+			continue
+		}
+		viable := true
+		for j := nargs; j < len(cand.Params); j++ {
+			p := cand.Params[j]
+			if !p.HasDefault || p.Out {
+				viable = false
+				break
+			}
+		}
+		if !viable {
+			continue
+		}
+		fitting++
+		if acceptCallMode(cand, mode, ctx) {
+			return false
+		}
+	}
+	return fitting > 0
+}
+
+// callArgMismatch finds the first argument position rejected
+// by every viable candidate (out-shape mismatch or value not
+// compatible with the parameter type), reporting that
+// position and the first viable candidate's parameter type.
+func (c *checker) callArgMismatch(cands []Candidate, args []CallArg, mode CallMode, ctx MatchContext) (int, TypeHandle, bool) {
+	viable := c.viableCallCandidates(cands, args, mode, ctx)
+	if len(viable) == 0 {
+		return 0, TypeHandle{}, false
+	}
+	for idx := range args {
+		allReject := true
+		for _, ci := range viable {
+			cand := cands[ci]
+			p := cand.Params[idx]
+			a := args[idx]
+			rejected := (a.OutName != "") != p.Out ||
+				(!p.Out && !c.reg.CompatibleValue(p.Type, a.Value, CallCompat(cand.Builtin)))
+			if !rejected {
+				allReject = false
+				break
+			}
+		}
+		if allReject {
+			return idx, cands[viable[0]].Params[idx].Type, true
+		}
+	}
+	return 0, TypeHandle{}, false
 }
 
 // agreedParamType reports the parameter type at position i

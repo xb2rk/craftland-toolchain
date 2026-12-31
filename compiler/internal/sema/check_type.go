@@ -51,7 +51,7 @@ func (c *checker) checkAliasExpr(e ast.AliasExpr) {
 	case nil:
 		return
 	default:
-		c.diag(RuleSemaUnhandled, e.Span(), "unhandled alias expr %T", e)
+		c.diag(RuleSemaUnhandled, e.Span(), "unhandled %s", humanConstruct(e))
 	}
 }
 

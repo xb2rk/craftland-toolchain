@@ -72,7 +72,7 @@ func (c *checker) checkGraph(g *ast.GraphDecl) {
 		case *ast.FieldDecl:
 			// done in pre-pass
 		default:
-			c.diag(RuleSemaUnhandled, d.Span(), "unhandled graph member %T", d)
+			c.diag(RuleSemaUnhandled, d.Span(), "unhandled %s", humanConstruct(d))
 		}
 	}
 }
@@ -159,7 +159,7 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 	if hasDeclared && fd.Init != nil {
 		if vv := c.valueOf(fd.Init); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 			!c.reg.CompatibleValue(declared, vv, AssignCompat(false)) {
-			c.diag(RuleSemaAssignMismatch, fd.Init.Span(), "field %s initializer type mismatch", fd.Name)
+			c.diag(RuleSemaAssignMismatch, fd.Init.Span(), "field %s initializer type mismatch: expected %s, actual %s", fd.Name, c.typeName(declared), c.typeNameOf(vv))
 		}
 	}
 	final := declared
@@ -247,13 +247,13 @@ func (c *checker) checkEventListener(ev *ast.EventListenerDecl) {
 		// free (probes 2026-12-30).
 		if hdr.hasDecl {
 			if len(ev.Params) != len(hdr.params) {
-				c.diag(RuleSemaCallMode, ev.NameSpan, "event listener parameter count does not match its header")
+				c.diag(RuleSemaCallMode, ev.NameSpan, "event listener parameter count does not match its header: expected %d, actual %d", len(hdr.params), len(ev.Params))
 			} else {
 				for i := range ev.Params {
 					lh, lok := c.resolveType(ev.Params[i].Type)
 					hh, hok := c.resolveType(hdr.params[i].Type)
 					if lok && hok && !SameType(lh, hh) {
-						c.diag(RuleSemaAssignMismatch, ev.Params[i].Type.Span(), "event listener parameter type does not match its header")
+						c.diag(RuleSemaAssignMismatch, ev.Params[i].Type.Span(), "event listener parameter %s type does not match its header: expected %s, actual %s", ev.Params[i].Name, c.typeName(hh), c.typeName(lh))
 					}
 				}
 			}
@@ -347,7 +347,7 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 		rp := ResolvedParam{Name: p.Name, NameSpan: p.NameSpan, Out: p.Out}
 		h, ok := c.resolveType(p.Type)
 		if !ok {
-			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown parameter type")
+			c.diag(RuleSemaTypeUnknown, p.Type.Span(), "unknown parameter type %s", p.Type.Type.Name)
 		} else {
 			rp.Type, rp.HasType = h, true
 		}
@@ -367,7 +367,7 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 			if rp.HasType {
 				if vv := c.valueOf(p.Default); (vv.Type.Valid() || vv.Form.Kind == FormNil) &&
 					!c.reg.CompatibleValue(rp.Type, vv, AssignCompat(false)) {
-					c.diag(RuleSemaAssignMismatch, p.Default.Span(), "default value does not fit parameter type")
+					c.diag(RuleSemaAssignMismatch, p.Default.Span(), "default value does not fit parameter %s type %s: actual %s", p.Name, c.typeName(rp.Type), c.typeNameOf(vv))
 				}
 			}
 			if r, ok2 := c.res.ByNode[p.Default]; ok2 {
@@ -380,7 +380,7 @@ func (c *checker) resolveSignature(sig ast.Signature, async bool) ResolvedSig {
 	if sig.Result != nil {
 		h, ok := c.resolveType(*sig.Result)
 		if !ok {
-			c.diag(RuleSemaTypeUnknown, sig.Result.Span(), "unknown result type")
+			c.diag(RuleSemaTypeUnknown, sig.Result.Span(), "unknown result type %s", sig.Result.Type.Name)
 		} else {
 			out.Result, out.HasResult = h, true
 		}
