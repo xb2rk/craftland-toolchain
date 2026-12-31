@@ -669,7 +669,14 @@ func (c *checker) checkTupleLit(v *ast.TupleLitExpr, expected *TypeHandle) TypeH
 	}
 	if target.Valid() {
 		if _, ok := c.reg.TupleLiteralPlan(target, overrides); !ok {
-			c.diag(RuleSemaOperandInvalid, v.Span(), "tuple literal plan rejected for %s", c.typeName(target))
+			if id, isNamed := namedTarget(target); isNamed && id.Kind == KindEnum {
+				// Stock treats an enum head in literal
+				// position as an unsupported feature
+				// naming the enum.
+				c.diag(RuleSemaOperandInvalid, v.Span(), "Features not yet supported by the compiler:%s", id.Name)
+			} else {
+				c.diag(RuleSemaOperandInvalid, v.Span(), "tuple literal plan rejected for %s", c.typeName(target))
+			}
 		}
 	}
 	c.recordType(v, target)

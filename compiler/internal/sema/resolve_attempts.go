@@ -37,11 +37,15 @@ var attemptMatrix = []attempt{
 	{contract.Rule{ID: "attempt-type-editor-enum", Why: "editor enum names with prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginEditor, KindEnum, true},
 	{contract.Rule{ID: "attempt-type-editor-tuple", Why: "editor tuple names with prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginEditor, KindTuple, true},
 	{contract.Rule{ID: "attempt-type-editor-component", Why: "editor component names with prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginEditor, KindComponent, true},
-	{contract.Rule{ID: "attempt-type-builtin-type", Why: "builtin type names with prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginBuiltin, KindType, true},
-	{contract.Rule{ID: "attempt-type-builtin-enum", Why: "builtin enum names with prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginBuiltin, KindEnum, true},
-	{contract.Rule{ID: "attempt-type-builtin-tuple", Why: "builtin tuple names with prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginBuiltin, KindTuple, true},
-	{contract.Rule{ID: "attempt-type-builtin-component", Why: "builtin component names with prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginBuiltin, KindComponent, true},
-	{contract.Rule{ID: "attempt-type-builtin-alias", Why: "builtin alias names with prelude fallback", Source: "bind/aliases.go builtin alias prelude"}, ResolveTypeName, OriginBuiltin, KindAlias, true},
+	// Builtin rows keep prelude=true; Resolve gates it by
+	// referencing origin (project modules must import the
+	// owning builtin module; builtin/editor modules
+	// cross-reference freely).
+	{contract.Rule{ID: "attempt-type-builtin-type", Why: "builtin type names with origin-gated prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginBuiltin, KindType, true},
+	{contract.Rule{ID: "attempt-type-builtin-enum", Why: "builtin enum names with origin-gated prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginBuiltin, KindEnum, true},
+	{contract.Rule{ID: "attempt-type-builtin-tuple", Why: "builtin tuple names with origin-gated prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginBuiltin, KindTuple, true},
+	{contract.Rule{ID: "attempt-type-builtin-component", Why: "builtin component names with origin-gated prelude fallback", Source: "nullableDeclaration origin loop"}, ResolveTypeName, OriginBuiltin, KindComponent, true},
+	{contract.Rule{ID: "attempt-type-builtin-alias", Why: "builtin alias names with origin-gated prelude fallback", Source: "bind/aliases.go builtin alias prelude"}, ResolveTypeName, OriginBuiltin, KindAlias, true},
 
 	// Enum decl/member resolution.
 	// bind/enums.go bindEnum: project-visible, builtin

@@ -64,6 +64,12 @@ func StockErrorCode(d contract.Diagnostic) (string, bool) {
 			return "Error_CallNonClientMetaWithClient", true
 		}
 	case sema.RuleSemaUnresolvedName:
+		if strings.HasPrefix(msg, "unresolved member ") && strings.Contains(msg, " in library ") {
+			return "Error_IdentifierUndefinedInDomain", true
+		}
+		if strings.HasPrefix(msg, "enum ") && strings.Contains(msg, " has no member ") {
+			return "Error_IdentifierUndefinedInDomain", true
+		}
 		return "Error_IdentifierUndefined", true
 	case sema.RuleSemaTypeUnknown:
 		return "Error_TypeUndefined", true
@@ -131,7 +137,7 @@ func StockErrorCode(d contract.Diagnostic) (string, bool) {
 			return "Error_UnknownVectorArithmeticType", true
 		case strings.HasPrefix(msg, "cast rejected: enum-diff"):
 			return "Error_AsTypeToDiffEnum", true
-		case strings.HasPrefix(msg, "Features not yet supported by the compiler:object"):
+		case strings.HasPrefix(msg, "Features not yet supported by the compiler:"):
 			return "Error_NotSupportFeature", true
 		case strings.HasPrefix(msg, "Tuple cast source type invalid"):
 			return "Error_TupleCastSourceInvalid", true

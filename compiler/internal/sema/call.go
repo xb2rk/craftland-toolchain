@@ -219,12 +219,12 @@ func isNamedKind(h TypeHandle, k Kind) bool {
 // caller's imported modules. Package resolution precedes
 // argument checks: two imported modules exporting the name is
 // ambiguous-package even if the arguments fit only one (
-// visibleBuiltinCalls). The single-candidate passthrough
-// (len < 2 returned untouched) is preserved.
+// visibleBuiltinCalls). A single candidate is filtered too:
+// a bare builtin name is visible only when its module is
+// imported (stock probe: bare ToString without importing
+// Convert.fcc is undefined; importing any other module does
+// not help).
 func (r *Registry) VisibleBuiltinCandidates(from Module, name string, cands []Candidate) (visible []Candidate, ambiguousPackage bool) {
-	if len(cands) < 2 {
-		return cands, false
-	}
 	module := ""
 	for _, c := range cands {
 		if !r.Visible(from, Module{Origin: OriginBuiltin, Path: c.Module}, "", name) {

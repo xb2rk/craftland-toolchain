@@ -157,7 +157,17 @@ func (r *Registry) Resolve(from Module, origin Origin, kind Kind, qualified stri
 		switch {
 		case r.Visible(from, moduleOf(s.ID), qualifier, name):
 			imported = append(imported, s)
-		case prelude && qualifier == "":
+		case prelude && qualifier == "" && !(origin == OriginBuiltin && from.Origin == OriginProject && kind == KindEnum):
+			// Prelude fallback: a unique same-origin decl
+			// resolves unimported — except builtin ENUM
+			// decls looked up from project modules, which
+			// stock requires importing the owning module
+			// for (bare EmoteType without importing
+			// Collection.fcc is TypeUndefined). Builtin
+			// types/components/defines and all editor-tier
+			// names keep the fallback (stock accepts bare
+			// LevelObject/WeaponSkinID; builtin libraries
+			// cross-reference freely).
 			fallback = append(fallback, s)
 		}
 	}

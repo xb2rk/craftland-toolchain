@@ -3,6 +3,7 @@ package sema
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
@@ -16,7 +17,9 @@ import (
 // CastValues feed the pure matcher; out vars are defined only
 // for the winner, so failed candidates cannot leak locals.
 func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr, mode CallMode) TypeHandle {
+	diagsBeforeCallee := len(c.bag.Items())
 	cands, pkgAmbiguous := c.gatherCallees(callee)
+	gatherDiagged := len(c.bag.Items()) > diagsBeforeCallee
 	for i, a := range args {
 		if _, isOut := a.(*ast.OutVarArgExpr); isOut {
 			c.record(a, Resolved{})
@@ -60,10 +63,36 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 				c.defineLocal(ov.Name, TypeHandle{}, false)
 			}
 		}
+		// Zero candidates: the callee itself did not resolve.
+		// Report exactly that (bare name undefined at its
+		// span, member undefined in its library at the member
+		// span) instead of a generic bind failure — and never
+		// cascade a second diagnostic when gathering already
+		// diagnosed the head (unknown object, non-static
+		// graph direct call).
+		if len(cands) == 0 && !pkgAmbiguous && mres.Status != MatchAmbiguous && !gatherDiagged {
+			if id := calleeIdent(callee); id != nil {
+				c.diag(RuleSemaUnresolvedName, id.Span(), "unresolved name %s", id.Name)
+				c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
+				return TypeHandle{}
+			}
+			if m, isMember := callee.(*ast.MemberExpr); isMember {
+				if lib, ok := c.memberCallLibrary(m); ok {
+					c.diag(RuleSemaUnresolvedName, m.NameSpan, "unresolved member %s in library %s", m.Name, lib)
+					c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
+					return TypeHandle{}
+				}
+			}
+		}
 		rule := RuleSemaCallNone
 		name := calleeName(callee)
 		msg := fmt.Sprintf("call to %s does not bind", name)
 		switch {
+		case len(cands) == 0 && gatherDiagged:
+			// The head diagnostic already says it; record
+			// the failed call without a second error.
+			c.record(node, Resolved{Ref: NewCallRef(SymbolID{}, false, mode, TypeHandle{}, false), HasRef: true})
+			return TypeHandle{}
 		case pkgAmbiguous || mres.Status == MatchAmbiguous:
 			rule = RuleSemaCallAmbiguous
 			n := 0
@@ -170,6 +199,51 @@ func (c *checker) callArityMismatch(cands []Candidate, args []CallArg, mode Call
 		}
 	}
 	return true
+}
+
+// calleeIdent unwraps parens (and a generic postfix head) to
+// the identifier naming a zero-candidate callee, or nil.
+func calleeIdent(e ast.Expr) *ast.IdentExpr {
+	switch v := e.(type) {
+	case *ast.IdentExpr:
+		return v
+	case *ast.ParenExpr:
+		return calleeIdent(v.Value)
+	case *ast.GenericPostfixExpr:
+		if id, ok := v.Object.(*ast.IdentExpr); ok {
+			return id
+		}
+	}
+	return nil
+}
+
+// memberCallLibrary resolves a member callee's object to the
+// library display name when the object head is an import
+// alias: builtin modules by bare file name, project modules
+// project-relative ("./Assets/Lib.fcc"), matching stock's
+// IdentifierUndefinedInDomain template.
+func (c *checker) memberCallLibrary(m *ast.MemberExpr) (string, bool) {
+	id, ok := m.Object.(*ast.IdentExpr)
+	if !ok || c.localShadowed(id.Name) {
+		return "", false
+	}
+	display := func(mod Module) string {
+		if mod.Origin == OriginBuiltin {
+			return mod.Path
+		}
+		p := mod.Path
+		if p == "" || strings.HasPrefix(p, "./") || strings.HasPrefix(p, "../") {
+			return p
+		}
+		return "./" + p
+	}
+	if qmod := c.reg.QualifiedImport(c.mod, id.Name, m.Name); qmod.Path != "" {
+		return display(qmod), true
+	}
+	if im, isAlias := c.importAliasOf(id.Name); isAlias {
+		return display(im.Module), true
+	}
+	return "", false
 }
 
 // viableCallCandidates returns indexes of candidates passing
