@@ -68,8 +68,8 @@ var carrierBehaviorAllowlist = map[string]map[string]string{
 	"sema/check_type.go": {"enumItemCastValue": "enum operand form classification (string enum-base flag), not cast behavior"},
 	"sema/check_expr.go": {
 		"checkExprBinding": "LocString operand shape check (text must be string)",
-		"checkLiteral":   "literal node type classification under expected type; cast/encode behavior is in the carrier tables",
-		"isEntityType":   "entity-carrier identity predicate",
+		"checkLiteral":     "literal node type classification under expected type; cast/encode behavior is in the carrier tables",
+		"isEntityType":     "entity-carrier identity predicate",
 	},
 	"sema/collections.go":  {"ListLiteralResult": "object-element expectation shape for list literals"},
 	"sema/storage_ids.go":  {"*": "TypeIDs projection owns storage/derived ID decisions; its carrier checks are storage decisions"},

@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/frontend/ast"
 )
 
@@ -140,58 +139,24 @@ func (r *Registry) Visible(from, target Module, qualifier, name string) bool {
 	return from == target || r.importCount(from, target, "", name) != 0
 }
 
-// preludeCtx is the input to the prelude-eligibility table:
-// which tier the name lives in, which tier the lookup comes
-// from, and the declaration kind being resolved.
-type preludeCtx struct {
-	Origin     Origin
-	FromOrigin Origin
-	Kind       Kind
-}
-
-// preludeRows decides whether the unqualified prelude
-// fallback may rescue a name whose owning module was not
-// imported. Ordered: the first deciding row wins. Deny is
-// represented by a row deciding false; the final row allows.
-var preludeRows = []contract.Row[preludeCtx, bool]{
-	{
-		Rule: contract.Rule{
-			ID:     "prelude-deny-builtin-enum-from-project",
-			Why:    "builtin enum decls looked up from project modules require importing the owning module; bare EmoteType without importing Collection.fcc is TypeUndefined in stock",
-			Source: "stock probes 2026-12-31 (batch 1): builtin ENUM from project denies, while builtin types/components/defines and all editor-tier names keep the prelude (bare LevelObject/WeaponSkinID accept) and intra-builtin/editor lookups cross-reference freely",
-		},
-		Try: func(c preludeCtx) (bool, bool) {
-			if c.Origin == OriginBuiltin && c.FromOrigin == OriginProject && c.Kind == KindEnum {
-				return false, true
-			}
-			return false, false
-		},
-	},
-	{
-		Rule: contract.Rule{
-			ID:     "prelude-allow",
-			Why:    "every other unqualified lookup with the prelude enabled may fall back to a unique same-tier declaration",
-			Source: "External prelude rule (bind/source_types.go); batch 1 visibility matrix",
-		},
-		Try: func(c preludeCtx) (bool, bool) {
-			return true, true
-		},
-	},
-}
-
-// PreludeEligible reports whether an unimported unique decl
+// preludeEligible reports whether an unimported unique decl
 // of kind in origin may resolve from a module of fromOrigin
-// under the prelude fallback.
-func (r *Registry) PreludeEligible(fromOrigin, origin Origin, kind Kind) bool {
-	ok, _, decided := contract.RunOrdered(preludeCtx{Origin: origin, FromOrigin: fromOrigin, Kind: kind}, preludeRows)
-	return decided && ok
+// under the prelude fallback. One deny cell (stock probes
+// 2026-12-31, batch 1): builtin enum decls looked up from
+// project modules require importing the owning module — bare
+// EmoteType without importing Collection.fcc is TypeUndefined
+// in stock — while builtin types/components/defines and all
+// editor-tier names keep the prelude, and intra-builtin/
+// editor lookups cross-reference freely.
+func preludeEligible(fromOrigin, origin Origin, kind Kind) bool {
+	return !(origin == OriginBuiltin && fromOrigin == OriginProject && kind == KindEnum)
 }
 
 // Resolve finds the declaration of kind for a possibly qualified
 // name ("Alias.Name" or "Name") in origin, as visible from the
 // from module. When nothing visible exists and prelude is set
 // with an unqualified name, a unique same-kind declaration in
-// origin is the fallback when the prelude table allows it
+// origin is the fallback when the prelude predicate allows it
 // (External prelude rule; callers choose per origin/kind —
 // the registry keeps no name table). More than one candidate
 // in either tier is Ambiguous.
@@ -206,7 +171,7 @@ func (r *Registry) Resolve(from Module, origin Origin, kind Kind, qualified stri
 		switch {
 		case r.Visible(from, s.ID.Module, qualifier, name):
 			imported = append(imported, s)
-		case prelude && qualifier == "" && r.PreludeEligible(from.Origin, origin, kind):
+		case prelude && qualifier == "" && preludeEligible(from.Origin, origin, kind):
 			fallback = append(fallback, s)
 		}
 	}

@@ -2,11 +2,10 @@ package sema
 
 import "testing"
 
-// TestPreludeEligible pins the prelude table: the single
-// deny cell is builtin enums looked up from project
+// TestPreludeEligible pins the prelude predicate: the
+// single deny cell is builtin enums looked up from project
 // modules; everything else with the prelude enabled allows.
 func TestPreludeEligible(t *testing.T) {
-	reg := Build(nil, nil, nil, nil)
 	cases := []struct {
 		from, origin Origin
 		kind         Kind
@@ -23,7 +22,7 @@ func TestPreludeEligible(t *testing.T) {
 		{OriginEditor, OriginEditor, KindEnum, true},
 	}
 	for _, tc := range cases {
-		if got := reg.PreludeEligible(tc.from, tc.origin, tc.kind); got != tc.want {
+		if got := preludeEligible(tc.from, tc.origin, tc.kind); got != tc.want {
 			t.Errorf("PreludeEligible(from=%v origin=%v kind=%v) = %v, want %v", tc.from, tc.origin, tc.kind, got, tc.want)
 		}
 	}
