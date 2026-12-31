@@ -9,7 +9,7 @@ import (
 	"craftland/compiler/internal/wire"
 )
 
-// graphDeclareValue (V1 graphDeclareValue): base 12, +1 static,
+// graphDeclareValue: base 12, +1 static,
 // +8 when not platform_client (server flags are the default);
 // a graph with both platform decorators carries both flag
 // sets (+16, stock probe 2026-12-30: declare 28).
@@ -173,8 +173,8 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 		if p.Out {
 			anyOut = true
 			def.Set(wire.FuncDefParam_IsUpvalue, wire.VarintValue(1))
-			// V1 lowerParams: out params carry the string type
-			// in the primary Type slot (the upvalue name type).
+			// Out params carry the string type in the primary
+			// Type slot (the upvalue name type).
 			if strID, ok := pinOf(dialect.BuiltinString); ok {
 				def.Set(wire.FuncDefParam_Type, wire.VarintValue(strID))
 			}
@@ -191,7 +191,7 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 		m.Set(wire.FuncCaller_UseUpvalue, wire.VarintValue(1))
 	}
 	// $modify numbering offsets from the post-param frame base
-	// (V3 fc.baseSlot reset before the body).
+	// (slotBase resets here, before the body).
 	fc.slotBase = fc.nextSlot
 	body := b.emitStmts(fc, fn.Body)
 	for _, s := range body {
@@ -203,7 +203,7 @@ func (b *builder) emitFunc(path string, g *ir.Graph, fields map[string]string, f
 		if id, ok := b.returnTypeIDOf(*fn.Result); ok {
 			retID = id
 			if id == 0 {
-				setRet = false // object result: V1 omits f9
+				setRet = false // object result: f9 omitted
 			}
 		} else {
 			b.diag(RuleEmitMissingID, fn.NameSpan, "result type of %s unresolved", fn.Name)
@@ -237,9 +237,8 @@ func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]stri
 // registerAnon assigns the next funcpoint slot (named
 // funcs of the graph first, then anons in registration
 // order). Stock accepts anon funcs in non-static graphs
-// with the identical slot model (probes 2026-12-30); the
-// earlier static-only gate was a V1 anonymousTable limit
-// that stock does not share.
+// with the identical slot model (probes 2026-12-30). Do not
+// reintroduce a static-only gate — stock does not share it.
 func (b *builder) registerAnon(fc *fnCtx, fn *ir.Func) (int, bool) {
 	if fc.graph == nil {
 		b.unsupported(fn.Span, "anon func outside a graph")

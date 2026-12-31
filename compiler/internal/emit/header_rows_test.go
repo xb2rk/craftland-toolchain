@@ -6,8 +6,8 @@ import (
 	"craftland/compiler/internal/ir"
 )
 
-// TestHeaderTablesCoverAllKinds pins the Inc3/Inc9 header
-// tables in white-box form: the assembly handler rows carry
+// TestHeaderTablesCoverAllKinds pins the header tables in
+// white-box form: the assembly handler rows carry
 // unique provenance and cover every ir.HeaderKind. (The
 // generic collect table is gone: collectHeaderGenerics walks
 // payload type positions directly, pinned behaviourally by

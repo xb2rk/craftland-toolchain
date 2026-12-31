@@ -65,12 +65,11 @@ func operatorInfo(op ir.BinaryOp) (operatorRow, bool) {
 }
 
 // Compound assign ops map to their binary op through
-// dialect.AssignOp.Binary (Phase 8R Inc9: the shared
-// vocabulary carries the method, so emit's mirrored
-// assignBaseTable is gone).
+// dialect.AssignOp.Binary — the shared vocabulary carries
+// the method, so emit keeps no mirrored assignBaseTable.
 
 // assignTokenByOp spells one assign op for diagnostics,
-// indexed by the dense dialect.AssignOp values (Inc9).
+// indexed by the dense dialect.AssignOp values.
 var assignTokenByOp = [int(dialect.AssignOpShr) + 1]string{
 	ir.AssignOpEq:     "=",
 	ir.AssignOpAdd:    "+=",
@@ -126,7 +125,7 @@ func compoundIsStringAdd(t ir.TypeRef, op ir.AssignOp) bool {
 }
 
 // assignmentMode maps a compound-assign op to the stock setter
-// mode (V1 propertyAssignmentMode): plain "=" is 0; arithmetic
+// mode: plain "=" is 0; arithmetic
 // compounds need a numeric carrier, bitwise compounds need
 // int. Selectors are the operator table's.
 func assignmentMode(t ir.TypeRef, op ir.AssignOp) (int64, bool) {
@@ -215,8 +214,8 @@ func (b *builder) emitUnary(fc *fnCtx, span contract.Span, op ir.UnaryOp, operan
 		}
 		return funcVal(m)
 	case unaryNegMul:
-		// Unary minus lowers through Arithmetic(-1 * v) (V1
-		// lowerBinary); selector from OpMul, ReturnType Number.
+		// Unary minus lowers through Arithmetic(-1 * v);
+		// selector from OpMul, ReturnType Number.
 		mulRow, _ := operatorInfo(ir.OpMul)
 		m := callerMsg(b.posString(span), dialect.OpArithmetic.CallerName(), b.opcode(dialect.OpArithmetic, span),
 			[]*wire.Msg{wire.VarValueInt(-1), wire.VarValueInt(mulRow.selector), v}, nil)

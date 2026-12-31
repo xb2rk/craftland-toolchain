@@ -42,11 +42,10 @@ var zeroWireByKind = map[dialect.ZeroKind]func() *wire.Msg{
 // --- literal encode --------------------------------------------------
 
 // encodeFunc is one row's encoding behaviour for a
-// (literal kind, target carrier) cell. Phase 8R Inc9b: the
-// tables hold the functions themselves (the Inc5 plan-enum +
-// switch indirection is gone). The *OK verdicts are the
-// frontend parse results (Inc4, sealed payloads since Inc8):
-// a spelling that parsed but is not representable in the
+// (literal kind, target carrier) cell. The tables hold the
+// functions themselves. The *OK verdicts are the frontend
+// parse results: a spelling that parsed but is not
+// representable in the
 // target form reports unsupported and yields the same
 // placeholder the pre-table switch returned.
 type encodeFunc func(b *builder, lit *ir.LiteralPayload, target ir.TypeRef, span contract.Span) *wire.Msg
@@ -164,8 +163,7 @@ func encodeVector3Value(b *builder, lit *ir.LiteralPayload, _ ir.TypeRef, span c
 
 // --- enum value decode -------------------------------------------------
 
-// enumDecodeFunc is one enum-decode row's behaviour
-// (Phase 8R Inc9b func-table form of the Inc5 action enum).
+// enumDecodeFunc is one enum-decode row's behaviour.
 // Handled=false falls through to the generic undecodable
 // diagnostic in runEnumDecode.
 type enumDecodeFunc func(b *builder, carrier dialect.BuiltinType, v dialect.LiteralValue, span contract.Span) (*wire.Msg, bool)
@@ -291,7 +289,7 @@ func (b *builder) runEnumDecode(carrier dialect.BuiltinType, v dialect.LiteralVa
 
 // enumItemTargetByKind picks the assembly enum-item literal
 // target carrier by literal kind; kinds without a row encode
-// against the int carrier (the V1 kind default in emitEnumAssembly).
+// against the int carrier.
 var enumItemTargetByKind = map[dialect.LiteralKind]dialect.BuiltinType{
 	dialect.LitString: dialect.BuiltinString,
 	dialect.LitColor:  dialect.BuiltinColor,
@@ -299,8 +297,8 @@ var enumItemTargetByKind = map[dialect.LiteralKind]dialect.BuiltinType{
 
 // assemblyDefaultInt reports whether a field-default literal is
 // the assembly int64 cell: LitInt into an int64 field encodes as
-// the unboxed assembly int (V1 defaultValueMsg), not the boxed
-// graph form the encode table would produce.
+// the unboxed assembly int, not the boxed graph form the
+// encode table would produce.
 func assemblyDefaultInt(lit dialect.LiteralValue, target ir.TypeRef) (*wire.Msg, bool) {
 	if n, ok := lit.Int64(); ok && carrierOf(target) == dialect.BuiltinInt64 {
 		return wire.VarValueInt(n), true

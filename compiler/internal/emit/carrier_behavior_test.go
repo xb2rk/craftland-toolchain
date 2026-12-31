@@ -6,10 +6,10 @@ import (
 	"craftland/compiler/internal/dialect"
 )
 
-// TestCarrierBehaviorTablesExhaustive pins the Phase 8R Inc5
+// TestCarrierBehaviorTablesExhaustive pins the behavior
 // tables against the dialect fact rows: adding a ZeroKind or a
 // LiteralKind without a behavior row goes red here, the same
-// way a HeaderKind without a stage row does (Inc3).
+// way a HeaderKind without a stage row does.
 func TestCarrierBehaviorTablesExhaustive(t *testing.T) {
 	// Every non-None ZeroKind used by a carrier row needs a
 	// wire constructor; ZeroNone must stay rowless (empty value).
@@ -36,10 +36,9 @@ func TestCarrierBehaviorTablesExhaustive(t *testing.T) {
 		}
 	}
 
-	// Every literal kind needs a default encode func (Inc9b
-	// func-table form; the Inc5 plan enums are gone). The
-	// literal-cast matrix itself moved to sema in Inc9b and
-	// is pinned by TestLitCastAction in sema.
+	// Every literal kind needs a default encode func. The
+	// literal-cast matrix itself lives in sema and is pinned
+	// by TestLitCastAction there.
 	kinds := []dialect.LiteralKind{
 		dialect.LitInt, dialect.LitFloat, dialect.LitImag, dialect.LitString,
 		dialect.LitRune, dialect.LitBool, dialect.LitNil, dialect.LitColor,

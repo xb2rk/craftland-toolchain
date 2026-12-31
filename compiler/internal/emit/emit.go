@@ -50,9 +50,8 @@ type Deps struct {
 	// assembly emission.
 	HasEditor     bool
 	TupleAssembly bool
-	// Debug is the stock -d compile mode (V1 Alloc.Debug):
-	// debug compiles keep StdLibrary log/assert calls;
-	// non-debug compiles strip them (omitReleaseCall).
+	// Debug is the stock -d compile mode: debug compiles keep
+	// StdLibrary log/assert calls; non-debug compiles strip them.
 	Debug bool
 }
 
@@ -168,7 +167,7 @@ type builder struct {
 // read-only indexes and deps, with its own Bag and per-file
 // state reset (graphs: anonFuncs; assemblies: curPath/
 // assemblyTypes). Single owner of the clone-reset contract
-// shared by EmitGraphs and EmitAssemblies (Phase 10 tour T12).
+// shared by EmitGraphs and EmitAssemblies.
 func (b *builder) cloneForFile() *builder {
 	nb := *b
 	nb.bag = &contract.Bag{}
@@ -194,7 +193,7 @@ func newBuilder(files []*ir.File, deps *Deps) *builder {
 // EmitGraphs encodes every graph file in files, in input
 // order. Header files produce no graph output.
 //
-// Graphs encode in parallel (Phase 9.3, second wave): the
+// Graphs encode in parallel: the
 // index maps built by indexFiles are read-only during encode
 // (audit: emitGraph only reads graphFields/graphFuncs/
 // graphModules/tupleFields + deps) and the only per-graph
@@ -304,9 +303,9 @@ func (b *builder) posString(span contract.Span) string {
 		return ""
 	}
 	// Stock spells wire positions with a 0-based column for
-	// the same token the lexer numbers 1-based (Phase 8 C2:
-	// every stock/candidate pair on one token differs by
-	// exactly this one, in VarDef.ID and FuncCaller.ID alike).
+	// the same token the lexer numbers 1-based (every
+	// stock/candidate pair on one token differs by exactly
+	// this one, in VarDef.ID and FuncCaller.ID alike).
 	col := span.StartCol - 1
 	if col < 0 {
 		col = 0
@@ -325,7 +324,7 @@ func (b *builder) opcode(op dialect.Opcode, span contract.Span) uint64 {
 	return code
 }
 
-// callerMsg builds a FuncCaller message (V1 wire.Caller shape):
+// callerMsg builds a FuncCaller message:
 // ID (position) when present, Name, Type=opcode, Params and
 // SubCallerData as repeated message fields.
 func callerMsg(pos, name string, op uint64, params, subs []*wire.Msg) *wire.Msg {

@@ -118,12 +118,12 @@ func (b *builder) emitCall(fc *fnCtx, span contract.Span, e *ir.Expr, fromStmt b
 		}
 	}
 	if isBuiltinOrIndirect && hasCallRef && cp.Mode != sema.CallPlain && span.StartLine != 0 {
-		callPos = span // start/wait prefix owns f1 (V1 bindStatementCall)
+		callPos = span // start/wait prefix owns f1
 	}
 	m := callerMsg(b.posString(callPos), "Invoke "+name, op, params, nil)
 	if fromStmt && hasCallRef && !cp.HasResult {
 		// Statement-position callers carry the RetSub sentinel
-		// (V1 statementCaller) unless a result type overrides.
+		// unless a result type overrides.
 		m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(dialect.RetSub.Uint64()))
 	}
 	if hasCallRef && cp.HasResult {
@@ -164,7 +164,7 @@ func calleeSpan(callee *ir.Expr) contract.Span {
 }
 
 // declareOutVar declares an out-var slot and returns its
-// operand (the declaration position string, V3 shape).
+// operand (the declaration position string).
 func (b *builder) declareOutVar(fc *fnCtx, e *ir.Expr) *wire.Msg {
 	p, ok := e.Payload.(*ir.OutVarPayload)
 	if !ok {
@@ -184,7 +184,7 @@ func (b *builder) declareOutVar(fc *fnCtx, e *ir.Expr) *wire.Msg {
 
 // graphCallReceiver: postfix hosts evaluate their receiver,
 // other member objects evaluate, alias heads read through
-// the global entity singleton (V1 graphReceiver).
+// the global entity singleton.
 func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 	if mp, ok := callee.Payload.(*ir.MemberPayload); ok {
 		if gp, ok2 := mp.Object.Payload.(*ir.GenericPostfixPayload); ok2 {
@@ -209,10 +209,10 @@ func (b *builder) graphCallReceiver(fc *fnCtx, callee *ir.Expr) *wire.Msg {
 	}))
 }
 
-// isStrippedLogAPI omits release-build log/assert calls (V1
-// omitReleaseCall): builtin StdLibrary log APIs, only in
-// non-debug compiles with an editor generation present. The
-// stock -d debug flag keeps them (V1 Alloc.Debug gate).
+// isStrippedLogAPI omits release-build log/assert calls:
+// builtin StdLibrary log APIs, only in non-debug compiles
+// with an editor generation present. The stock -d debug flag
+// keeps them.
 func (b *builder) isStrippedLogAPI(cp *sema.CallRefPayload) bool {
 	if b.deps.Debug || !b.deps.HasEditor || !cp.HasTarget {
 		return false

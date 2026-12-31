@@ -11,7 +11,7 @@ import (
 )
 
 // statementCaller builds a statement-position caller carrying
-// the RetSub (-2) return sentinel (V1 statementCaller).
+// the RetSub (-2) return sentinel.
 func statementCaller(pos, name string, op uint64, params, subs []*wire.Msg) *wire.Msg {
 	m := callerMsg(pos, name, op, params, subs)
 	m.Set(wire.FuncCaller_ReturnType, wire.VarintValue(dialect.RetSub.Uint64()))

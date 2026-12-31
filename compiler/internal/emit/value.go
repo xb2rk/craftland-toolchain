@@ -43,9 +43,8 @@ func (b *builder) emitValueExpr(fc *fnCtx, e *ir.Expr) *wire.Msg {
 			items = append(items, b.emitValueExpr(fc, el))
 		}
 		// Typed list literals encode identically (bare ListVal
-		// shape): V3 emit kept this shape at stock parity; the
-		// V1 constructor-call form is recorded as a drift
-		// candidate for the Phase 6 comparator.
+		// shape). The constructor-call form is a recorded drift
+		// candidate for the comparator.
 		return listVal(items)
 	case ir.ExprMapLit:
 		p := e.Payload.(*ir.MapPayload)
@@ -180,8 +179,8 @@ func (b *builder) funcSlotOf(target sema.SymbolID, recorded int) int {
 // entityCaller builds a ThisEntity/GlobalEntity value caller.
 // ReturnType carries the return projection stamped by lower:
 // in an editor-backed generation that is the per-kind
-// receiver ID (sema ReceiverReturnID, Phase 8 C3; stock
-// interns one per kind and declares it in no assembly).
+// receiver ID (sema ReceiverReturnID; stock interns one per
+// kind and declares it in no assembly).
 func (b *builder) entityCaller(e *ir.Expr) *wire.Msg {
 	op := dialect.OpThisEntity
 	if e.Ref.Validate() && e.Ref.Kind == sema.RefEntityRef {
@@ -420,7 +419,7 @@ func (b *builder) emitCastValue(fc *fnCtx, e *ir.Expr) *wire.Msg {
 }
 
 // emitEnumRefValue encodes a resolved enum item from its
-// recorded typed value (checker-owned, Phase 8R Increment 4).
+// recorded typed value (checker-owned).
 func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wire.Msg {
 	v := pl.Value
 	if v.Kind == 0 {
@@ -429,8 +428,7 @@ func (b *builder) emitEnumRefValue(e *ir.Expr, pl *sema.EnumValueRefPayload) *wi
 	}
 	// Entity-backed string enums (stock editor scene-node keys,
 	// [element entity]): the snapshot ID string is an entity
-	// reference operand, not a plain string (V1
-	// EnumWireValue isEntity arm).
+	// reference operand, not a plain string.
 	if isEntityEnumBase(e, pl) && v.Kind == dialect.LitString {
 		m := wire.NewMsg(wire.MsgVarValue)
 		m.Set(wire.VarValue_EntityRefValue, wire.StringValue(v.StrVal()))
@@ -472,7 +470,7 @@ func enumBaseCarrier(e *ir.Expr, pl *sema.EnumValueRefPayload) dialect.BuiltinTy
 }
 
 // funcPointValueMsg builds {ListValue:[receiver, graphID,
-// slot], IsFuncPoint=1} without the IsList flag (V1 shape).
+// slot], IsFuncPoint=1} without the IsList flag.
 func (b *builder) funcPointValueMsg(receiver *wire.Msg, module string, slot int) *wire.Msg {
 	if receiver == nil {
 		receiver = wire.NewMsg(wire.MsgVarValue)

@@ -29,7 +29,7 @@ var (
 )
 
 // mirrorReg builds a bare registry carrying m as its mirror
-// (Phase 8R Inc9b: emit resolves identity through Reg only).
+// (emit resolves identity through Reg only).
 func mirrorReg(m *toolchain.Mirror) *sema.Registry {
 	r := sema.Build(nil, nil, nil, nil)
 	r.AttachMirror(m)
@@ -76,7 +76,7 @@ func funcTypeOf(params []ir.TypeRef, result *ir.TypeRef) ir.TypeRef {
 
 // propRegistry builds the hermetic builtin registry whose View
 // component carries Title, joined to testMirror's stock prop ID
-// 5555 (Phase 8R Inc2: property lookup lives in Registry).
+// 5555 (property lookup lives in Registry).
 func propRegistry() *sema.Registry {
 	reg := sema.Build(nil, []*ast.File{{
 		Path: "Lib.fcc",
@@ -387,7 +387,7 @@ func TestEmitMemberReads(t *testing.T) {
 	}
 	// Entity-backed string enum (stock editor scene-node keys):
 	// the quoted snapshot ID encodes as an entity reference,
-	// not a plain string or int (V1 EnumWireValue isEntity arm).
+	// not a plain string or int.
 	sceneNode := &ir.Expr{
 		Kind: ir.ExprMember, Span: sp(4, 3), HasType: true,
 		Type: ir.TypeRef{Class: ir.TypeGeneric, Payload: &ir.GenericPayload{Family: ir.FamilyEntity}},
@@ -448,7 +448,7 @@ func TestEmitValueKinds(t *testing.T) {
 	if iv, ok := v.GetVar(wire.VarValue_Int64Value); !ok || iv != 7 {
 		t.Errorf("cast int->int64 = %d,%v want boxed 7", iv, ok)
 	}
-	// Cast cells pinned by stock probes I5P* (Phase 8R Inc5):
+	// Cast cells pinned by stock probes I5P*:
 	// int->int keeps its value (S009); float->int64, int->string
 	// and int->bool read the target zero slot (I5P3/I5P6/I5P14 —
 	// emit previously fell through to the natural literal value
@@ -678,9 +678,8 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 
 // TestEmitEntityCallerReturnType pins the entity singleton
 // callers carrying the result type's return projection
-// (Phase 8 C3: stock sets ReturnType on ThisEntity/
-// GetGlobalEntity to the derived entity type ID; the
-// candidate omitted it under the old entity debt).
+// (stock sets ReturnType on ThisEntity/GetGlobalEntity to
+// the derived entity type ID).
 func TestEmitEntityCallerReturnType(t *testing.T) {
 	entT := ir.TypeRef{
 		Class: ir.TypeGeneric,
@@ -836,7 +835,7 @@ func TestEmitLocalReadAndOutVar(t *testing.T) {
 	}
 }
 
-// TestEmitStrippedLogAPIDebugGate pins the V1 omitReleaseCall
+// TestEmitStrippedLogAPIDebugGate pins the release-strip
 // contract: StdLibrary log/assert calls are stripped only in
 // non-debug compiles with an editor generation; a debug
 // compile (-d) keeps them verbatim.

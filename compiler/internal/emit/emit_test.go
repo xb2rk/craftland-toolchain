@@ -24,7 +24,7 @@ func scalar(c dialect.BuiltinType) ir.TypeRef {
 	row, _ := dialect.CarrierOf(c)
 	out := ir.TypeRef{Class: ir.TypeScalar, Carrier: c, Scalar: row.Scalar}
 	// Hand-built IR must carry the stamp lower would write:
-	// scalar pin in all three projections (8R Inc2).
+	// scalar pin in all three projections.
 	if row.HasPin {
 		pin := dialect.ID(row.Pin)
 		out.IDs = ir.TypeIDs{
@@ -166,7 +166,7 @@ func TestEmitEnvelopeAndParams(t *testing.T) {
 		t.Fatalf("defparams = %d", len(defs))
 	}
 	if v, _ := defs[1].GetVar(wire.FuncDefParam_Type); v != 5 {
-		t.Errorf("out param Type = %d, want string pin 5 (V1 quirk)", v)
+		t.Errorf("out param Type = %d, want string pin 5 (stock quirk)", v)
 	}
 	if v, _ := defs[1].GetVar(wire.FuncDefParam_OutType); v != 3 {
 		t.Errorf("out param OutType = %d, want int pin 3", v)
@@ -417,8 +417,8 @@ func TestEmitDefineZeroValues(t *testing.T) {
 	// Enum- and alias-typed locals also zero to the empty
 	// VarValue (stock samples 2026-12-30: StealAPet ItemType
 	// int-enum local and RarityEnum string-enum local both carry
-	// VarValue{}; V1 ZeroWire resolves zero by carrier NAME, and
-	// named types have no carrier-name entry).
+	// VarValue{}; the zero resolves by carrier NAME, and named
+	// types have no carrier-name entry).
 	for i, name := range []string{"c", "d"} {
 		p := subs[2+i].GetMessages(wire.FuncCaller_Params)
 		if len(p) != 3 {
@@ -641,8 +641,8 @@ func TestEmitLiteralForms(t *testing.T) {
 	if v, ok := valOf(4).GetVar(wire.VarValue_BoolValue); !ok || v != 1 {
 		t.Errorf("B = %d,%v want 1", v, ok)
 	}
-	// #RRGGBB -> hex + "ff" appended (V3 parseColorLiteral shape:
-	// 0xFF0000FF), sign-extended through int32.
+	// #RRGGBB -> hex + "ff" appended (0xFF0000FF),
+	// sign-extended through int32.
 	colorBits := uint32(0xFF0000FF)
 	wantColor := uint64(int64(int32(colorBits)))
 	if v, ok := valOf(5).GetVar(wire.VarValue_IntValue); !ok || v != wantColor {

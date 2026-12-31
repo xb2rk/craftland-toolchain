@@ -13,9 +13,8 @@ import (
 )
 
 // TestAssemblyHeaderKindsCoverAllIRKinds pins emit-assembly's
-// header handler table against ir.AllHeaderKinds (Phase 8R
-// Inc3 exhaustiveness): a new HeaderKind without an assembly
-// row fails here and in archguard.
+// header handler table against ir.AllHeaderKinds: a new
+// HeaderKind without an assembly row fails here and in archguard.
 func TestAssemblyHeaderKindsCoverAllIRKinds(t *testing.T) {
 	got := emit.AssemblyHeaderKinds()
 	want := ir.AllHeaderKinds()
@@ -37,7 +36,7 @@ func TestAssemblyHeaderKindsCoverAllIRKinds(t *testing.T) {
 }
 
 // TestGenericsCollectedAtEncode pins the internal generic
-// collect (Phase 8R Inc9): EmitAssemblies itself declares
+// collect: EmitAssemblies itself declares
 // the derived generics Types.fcc references — the interned
 // List<int> behind View.Scores and the erased List family
 // entry behind View.Bag — with no session pre-pass.

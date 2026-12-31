@@ -32,11 +32,11 @@ func (b *builder) encodeLiteral(lit *ir.LiteralPayload, target ir.TypeRef, span 
 // VarDef.Value and define-typed locals carry VarValue{}
 // (2026-12-30, digapet SpriteID), and enum-typed locals carry
 // VarValue{} too (StealAPet ItemType int-enum and RarityEnum
-// string-enum locals, shadow-compared 2026-12-30). This mirrors
-// V1 carrier ZeroWire, which resolves the zero by carrier NAME:
-// named types have no carrier-name entry, so they fall through
-// to the empty VarValue while plain scalar spellings get their
-// carrier zero. All other types use carrierZeroValue.
+// string-enum locals, shadow-compared 2026-12-30). The zero
+// resolves by carrier NAME: named types have no carrier-name
+// entry, so they fall through to the empty VarValue while
+// plain scalar spellings get their carrier zero. All other
+// types use carrierZeroValue.
 func (b *builder) zeroValue(t ir.TypeRef) *wire.Msg {
 	if _, ok := t.Payload.(*ir.NamedTypePayload); ok {
 		return wire.NewMsg(wire.MsgVarValue)

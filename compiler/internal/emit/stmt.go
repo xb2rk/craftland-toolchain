@@ -105,7 +105,7 @@ func (b *builder) emitStmt(fc *fnCtx, s *ir.Stmt) []*wire.Msg {
 	}
 }
 
-// emitVarDecl encodes a local declaration (V1 lowerLocal):
+// emitVarDecl encodes a local declaration:
 // DefLocalVar(declaration pos, value-or-zero, boxed storage
 // type ID) as a RetSub statement caller. The initializer
 // encodes (committing out-vars) before the slot declares.

@@ -7,9 +7,9 @@ import (
 	"craftland/compiler/internal/ir"
 )
 
-// TestOperatorTablesPin pins the Inc6/Inc9 wire-matrix data:
-// assign-base mapping (dialect.AssignOp.Binary since Inc9),
-// assign tokens, vector tokens, unary shapes, and the
+// TestOperatorTablesPin pins the wire-matrix data:
+// assign-base mapping (dialect.AssignOp.Binary), assign
+// tokens, vector tokens, unary shapes, and the
 // setter-mode decision per target carrier. Behavioural
 // end-to-end coverage lives in the emit suites and the
 // 6-project census; this test pins the table values

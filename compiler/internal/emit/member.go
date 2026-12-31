@@ -145,10 +145,9 @@ func (b *builder) editorGraphFieldIDs(fc *fnCtx, p *ir.MemberPayload, pl *sema.G
 }
 
 // graphFieldReceiver: postfix hosts evaluate their receiver,
-// alias/type heads read through the global entity (V1
-// graphReceiver), everything else evaluates the object. The
-// synthesized receiver stamps at the member DOT (V1
-// SelectorPosition), not the alias head span.
+// alias/type heads read through the global entity, everything
+// else evaluates the object. The synthesized receiver stamps
+// at the member DOT, not the alias head span.
 func (b *builder) graphFieldReceiver(fc *fnCtx, p *ir.MemberPayload) *wire.Msg {
 	obj := p.Object
 	if gp, ok := obj.Payload.(*ir.GenericPostfixPayload); ok {

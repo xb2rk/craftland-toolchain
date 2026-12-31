@@ -22,16 +22,16 @@ type EmittedAssembly struct {
 
 const (
 	assemblyTupleDeclare = 64
-	componentBase        = 164 // builtin Component base ID (V1 validate.go)
+	componentBase        = 164 // builtin Component base ID
 )
 
 // EmitAssemblies encodes one Assembly message per header file
 // (results sorted by path). Graph files never produce
 // assemblies in this shape; header files always do, even when
-// every section is empty (V1 presence rule).
-// EmitAssemblies encodes assemblies in parallel (Phase 10
-// tour T8): the index maps are read-only during encode (same
-// audit as EmitGraphs) and the only per-file mutable state is
+// every section is empty.
+// EmitAssemblies encodes assemblies in parallel: the index
+// maps are read-only during encode (same audit as EmitGraphs)
+// and the only per-file mutable state is
 // curPath/assemblyTypes plus the Bag, so each file gets a
 // builder clone and diagnostics merge back in input order.
 // Results stay sorted by path.
@@ -93,9 +93,8 @@ type assemblyAccum struct {
 }
 
 // assemblyHeaderRows is emit's decl-kind handler table,
-// keyed by ir.HeaderKind (Phase 8R Inc9 via
-// contract.KeyedTable). Rows match disjoint kinds, so order
-// is provenance, not priority.
+// keyed by ir.HeaderKind (via contract.KeyedTable). Rows
+// match disjoint kinds, so order is provenance, not priority.
 var assemblyHeaderRows = []contract.KeyedRow[ir.HeaderKind, assemblyCtx, bool]{
 	{Key: ir.HeaderEnum, Row: contract.Row[assemblyCtx, bool]{
 		Rule: contract.Rule{ID: "asm-enum", Why: "enum decl emits enum data + declare-1 type entry", Source: "V1 assembly switch HeaderEnum; V1 emit/assembly.go"},
@@ -196,8 +195,7 @@ var assemblyHeaderTable = contract.NewKeyedTable(assemblyHeaderRows)
 
 // AssemblyHeaderKinds lists the ir.HeaderKind values
 // emit-assembly's handler table handles, in table order.
-// Archguard proves this equal to ir.AllHeaderKinds (Phase 8R
-// Inc3/Inc9 exhaustiveness).
+// Archguard proves this equal to ir.AllHeaderKinds.
 func AssemblyHeaderKinds() []ir.HeaderKind {
 	return assemblyHeaderTable.Keys()
 }
@@ -206,8 +204,8 @@ func AssemblyHeaderKinds() []ir.HeaderKind {
 // (OB56 probe, mini-facts Types/Types2): every
 // non-component header first in source order (alias/enum/
 // tuple/define entries in file order), then component
-// headers in source order. V1 emitted source order
-// regardless of kind — the pass split is stock's.
+// headers in source order. The pass split is stock's; do not
+// collapse it into plain source order.
 func assemblyHeaderOrder(headers []ir.HeaderDecl) []int {
 	order := make([]int, 0, len(headers))
 	for pass := 0; pass < 2; pass++ {
@@ -228,8 +226,8 @@ func (b *builder) emitAssemblyFile(f *ir.File) *wire.Msg {
 	if b.tupleAssemblyOn() {
 		// Generic declarations are collected from this
 		// file's own header type positions grouped by first
-		// referencing header (Phase 8R Inc9: the Inc3
-		// session pre-pass is internal to emit now). The
+		// referencing header (the pre-pass is internal to emit).
+		// The
 		// map remains the tuple-row gate (non-nil iff the
 		// contract is on); messages materialize interleaved
 		// after their referencing declaration below.
@@ -313,7 +311,7 @@ func (b *builder) emitEnumAssembly(h ir.HeaderDecl) (*wire.Msg, *wire.Msg) {
 	}
 	tid := h.SymbolID
 	pl := h.Payload.(*ir.EnumHeaderPayload)
-	itemType := uint64(3) // int pin fallback (V1 kind default)
+	itemType := uint64(3) // int pin fallback
 	if pl.ElemCarrier != dialect.BuiltinUnknown {
 		if pid, ok3 := pinOf(pl.ElemCarrier); ok3 {
 			itemType = pid
@@ -382,8 +380,8 @@ func (b *builder) emitDefineAssembly(h ir.HeaderDecl) *wire.Msg {
 	return ugcTypeMsg(1, []uint64{base}, tid.Uint64(), h.Name)
 }
 
-// emitAliasEntries renders the recursive alias tree (V1
-// emitAlias): leaves collect AcceptTypeIDs, `&` nodes collect
+// emitAliasEntries renders the recursive alias tree:
+// leaves collect AcceptTypeIDs, `&` nodes collect
 // BaseTypeIDs, non-leaf children get allocated child entries
 // (post-order: children before parents).
 func (b *builder) emitAliasEntries(t ir.TypeRef, h ir.HeaderDecl, site string) []*wire.Msg {
@@ -523,8 +521,8 @@ func (b *builder) emitComponentAssembly(h ir.HeaderDecl, pl *ir.ComponentHeaderP
 }
 
 // assemblyPropertyType resolves a property type ID.
-// Resolution follows V1 typeIDOfSource (derived-ID semantics:
-// interned shapes and the 1/216 all-object collapse), not the
+// Resolution uses derived-ID semantics (interned shapes and
+// the 1/216 all-object collapse), not the
 // storage projection used at graph call sites. Derived
 // generic declarations are collected per file at encode
 // time (collectHeaderGenerics, generics.go), never as a
@@ -552,9 +550,9 @@ func (b *builder) assemblyTypeID(t ir.TypeRef) (uint64, bool) {
 }
 
 // emitFieldDefault encodes a field initializer default. Pure
-// literal handling mirrors V1 defaultValueMsg where shapes
-// overlap (unboxed int64 assembly ints, entity-typed fields
-// skipped, nil omitted); other lowered values pass through the
+// literal handling: unboxed int64 assembly ints, entity-typed
+// fields skipped, nil omitted; other lowered values pass
+// through the
 // value encoder with an empty frame.
 func (b *builder) emitFieldDefault(fld *ir.Field) *wire.Msg {
 	if fld.Init == nil {

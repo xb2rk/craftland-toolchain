@@ -5,9 +5,8 @@ import (
 	"craftland/compiler/internal/ir"
 )
 
-// Erased collection type spellings in the mirror (V1
-// storageTypeIDFor). Single-sourced here because emit is the
-// only consumer.
+// Erased collection type spellings in the mirror.
+// Single-sourced here because emit is the only consumer.
 const (
 	erasedListType = "List<object>"
 	erasedMapType  = "Map<object, object>"
@@ -72,7 +71,7 @@ func pinOf(c dialect.BuiltinType) (uint64, bool) {
 }
 
 // storageTypeIDOK reads the storage projection stamped by
-// lower (sema's storageRules table, Phase 8R Inc2). Emit never
+// lower (sema's storageRules table). Emit never
 // re-resolves a type name or recovers identity: a missing
 // stamp is a miss the caller diagnoses, fail-closed.
 func (b *builder) storageTypeIDOK(t ir.TypeRef) (uint64, bool) {
@@ -106,8 +105,8 @@ func (b *builder) typeIDOfOK(t ir.TypeRef) (uint64, bool) {
 }
 
 // returnTypeIDOf reads the return projection stamped by lower
-// (V1 returnTypeID overrides applied in sema: Property and
-// enum results carry their own IDs; everything else storage).
+// (overrides applied in sema: Property and enum results carry
+// their own IDs; everything else storage).
 func (b *builder) returnTypeIDOf(t ir.TypeRef) (uint64, bool) {
 	if t.IDs.HasReturn {
 		return t.IDs.Return.Uint64(), true
@@ -137,7 +136,7 @@ func (b *builder) apiID(module, name string) (uint64, bool) {
 // intrinsic calls, replaced by a frozen table in D4.
 
 // typeLiteralID resolves a typeof/type-value position to its
-// wire ID (storage projection; V3 typeLiteralID shape).
+// wire ID (storage projection).
 func (b *builder) typeLiteralID(t ir.TypeRef) uint64 {
 	// Unknown typeof target: stock emits the -1 sentinel
 	// (probe 2026-12-30, typeof(NopeComp)).

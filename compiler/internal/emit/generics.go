@@ -18,14 +18,13 @@ type genericDecl struct {
 
 // collectHeaderGenerics computes the generic declarations one
 // header file's assembly must carry, in encounter order
-// recursing into generic argument shapes. Entry points mirror
-// V1 assemblyPropertyTypeFor: tuple/component FIELD types only
-// (event param types never register — Phase 8 C8). Only
-// List/Map payloads declare; the erased all-object collapse
-// (declared ID is the family tag itself) yields the bare
-// family entry. Recursion follows payload args only, matching
-// V1's Parts-chain walk (func/entity shapes declare nothing
-// and are not recursed into).
+// recursing into generic argument shapes. Entry points:
+// tuple/component FIELD types only (event param types never
+// register). Only List/Map payloads declare; the erased
+// all-object collapse (declared ID is the family tag itself)
+// yields the bare family entry. Recursion follows payload
+// args only (func/entity shapes declare nothing and are not
+// recursed into).
 // collectHeaderGenericsByHeader computes generic
 // declarations grouped by the header that first references
 // them in EMISSION order (index-aligned with f.Headers),
@@ -104,8 +103,7 @@ func (b *builder) collectHeaderGenericsByHeader(f *ir.File) [][]genericDecl {
 			// (stock probe 2026-12-30, AList shape).
 			visitAlias(pl.Type, hi, h.Span)
 		case *ir.EventHeaderPayload:
-			// Event param types never register generic
-			// declarations (V1 typeIDOfSource path).
+			// Event param types never register generic declarations.
 		}
 	}
 	return out

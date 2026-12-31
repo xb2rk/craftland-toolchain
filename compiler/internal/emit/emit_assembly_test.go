@@ -361,7 +361,7 @@ func TestEmitAssemblyPresence(t *testing.T) {
 		t.Error("empty header must carry no TypeTree")
 	}
 	// Without the tuple-assembly contract, tuple decls are
-	// skipped entirely (V1 gate) but the file still emits.
+	// skipped entirely but the file still emits.
 	p := runAsmPipeline(t, nil)
 	edOff := &toolchain.EditorSnapshot{} // Contract zero: TupleAssembly false
 	p.reg.AttachMirror(asmMirror())
