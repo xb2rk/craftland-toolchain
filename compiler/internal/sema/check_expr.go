@@ -100,20 +100,20 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		return t
 	case *ast.UnaryExpr:
 		ot := c.checkExpr(v.Value)
-		res, ok := c.reg.UnaryResult(v.Op, c.valueOf(v.Value))
+		verdict := c.reg.UnaryType(v.Op, c.valueOf(v.Value))
 		_ = ot
-		if !ok {
+		if !verdict.OK {
 			ov := c.valueOf(v.Value)
-			if cat := unaryInvalidCategory(v.Op, classifyOpnd(c.reg, ov)); cat != "generic" {
-				c.diagk(RuleSemaOperandInvalid, operandCategoryKind(cat), v.Span(), "unary operand invalid: %s ('%s' on %s%s)", cat, unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
+			if verdict.Fail != FailGeneric {
+				c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), v.Span(), "unary operand invalid: %s ('%s' on %s%s)", verdict.Fail, unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
 			} else {
 				c.diagk(RuleSemaOperandInvalid, DiagKindOperandGeneric, v.Span(), "unary operand invalid: '%s' on %s%s", unaryOpText(v.Op), c.typeNameOf(ov), unaryExpectedText(v.Op))
 			}
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
 		}
-		c.recordType(v, res)
-		return res
+		c.recordType(v, verdict.Result)
+		return verdict.Result
 	case *ast.BinaryExpr:
 		c.checkExpr(v.Left)
 		// bindOperator binds the right operand with
@@ -122,23 +122,22 @@ func (c *checker) checkExprInner(e ast.Expr, expected *TypeHandle) TypeHandle {
 		// left operand itself never sees its own outputs).
 		c.commitOutputs()
 		c.checkExpr(v.Right)
-		res, ok := c.reg.BinaryResult(v.Op, c.valueOf(v.Left), c.valueOf(v.Right))
-		if !ok {
-			cat := binaryInvalidCategory(v.Op, classifyOpnd(c.reg, c.valueOf(v.Left)), classifyOpnd(c.reg, c.valueOf(v.Right)))
+		verdict := c.reg.BinaryType(v.Op, c.valueOf(v.Left), c.valueOf(v.Right), false)
+		if !verdict.OK {
 			span := v.Span()
-			if cat == "bitwise" {
+			if verdict.Fail == FailBitwise {
 				// Stock anchors bitwise/shift failures at
 				// the left operand, not the operator.
 				span = v.Left.Span()
 			} else if v.OpSpan.StartLine > 0 {
 				span = v.OpSpan
 			}
-			c.diagk(RuleSemaOperandInvalid, operandCategoryKind(cat), span, "binary operands invalid: %s ('%s' on %s and %s)", cat, binaryOpText(v.Op), c.typeNameOf(c.valueOf(v.Left)), c.typeNameOf(c.valueOf(v.Right)))
+			c.diagk(RuleSemaOperandInvalid, verdict.Fail.DiagKind(), span, "binary operands invalid: %s ('%s' on %s and %s)", verdict.Fail, binaryOpText(v.Op), c.typeNameOf(c.valueOf(v.Left)), c.typeNameOf(c.valueOf(v.Right)))
 			c.recordType(v, TypeHandle{})
 			return TypeHandle{}
 		}
-		c.recordType(v, res)
-		return res
+		c.recordType(v, verdict.Result)
+		return verdict.Result
 	case *ast.CastExpr:
 		target, ok := c.resolveType(v.Type)
 		if !ok {

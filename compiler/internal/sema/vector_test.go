@@ -87,7 +87,7 @@ func TestVectorAxisType(t *testing.T) {
 	}
 }
 
-func TestVectorBinaryResult(t *testing.T) {
+func TestVectorBinaryType(t *testing.T) {
 	reg := typeFixtureRegistry(t)
 	v2 := sc(dialect.BuiltinVector2)
 	v3 := sc(dialect.BuiltinVector3)
@@ -120,7 +120,8 @@ func TestVectorBinaryResult(t *testing.T) {
 		{"V3+string concat fallthrough", ast.OpAdd, v3, s, s, true},
 	}
 	for _, tc := range cases {
-		got, ok := reg.BinaryResult(tc.op, rv(tc.l), rv(tc.r))
+		v := reg.BinaryType(tc.op, rv(tc.l), rv(tc.r), false)
+		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v want %v", tc.desc, ok, tc.ok)
 			continue

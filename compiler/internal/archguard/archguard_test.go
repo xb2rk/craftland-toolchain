@@ -496,7 +496,6 @@ var fieldRatchet = map[string]int{
 	// operator matrices: operand classes and row ctxs at
 	// landing size. (Deleted row wrappers are replaced by
 	// arrays indexed by the dense dialect enums.)
-	"sema.opndClass":    5,
 	"sema.binOpCtx":     8,
 	"sema.unOpCtx":      3,
 	"sema.arithRankRow": 2,

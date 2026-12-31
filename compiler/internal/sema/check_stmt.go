@@ -539,7 +539,7 @@ func (c *checker) renderCompoundVerdict(st *ast.AssignStmt, op ast.BinaryOp, in 
 	case FailResultNotFit:
 		c.diagk(RuleSemaAssignMismatch, DiagKindResultNotFit, st.Span(), "compound result does not fit target: result %s, target %s", c.typeName(v.Result), c.typeName(targetT))
 	case FailOperatorInvalid:
-		c.diagk(RuleSemaOperandInvalid, operandCategoryKind(v.Category), st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", v.Category, binaryOpText(op), c.typeNameOf(in.Target), c.typeNameOf(vv))
+		c.diagk(RuleSemaOperandInvalid, v.Category.DiagKind(), st.Span(), "compound operands invalid: %s ('%s' on %s and %s)", v.Category, binaryOpText(op), c.typeNameOf(in.Target), c.typeNameOf(vv))
 	}
 }
 

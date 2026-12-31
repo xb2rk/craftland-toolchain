@@ -200,15 +200,6 @@ const (
 	DiagKindPlatformServerOnly contract.DiagKind = "platform_server_only"
 )
 
-// operandCategoryKind maps an operator-matrix category
-// spelling (binaryInvalidCategory/unaryInvalidCategory
-// output) to its diagnostic kind. The category domain is
-// closed: arithmetic, vector, comparison, logic, bitwise,
-// generic.
-func operandCategoryKind(cat string) contract.DiagKind {
-	return contract.DiagKind(cat)
-}
-
 func (c *checker) diag(rule contract.RuleID, span contract.Span, format string, args ...any) {
 	c.bag.Errorf(rule, contract.PhaseSema, span, format, args...)
 }

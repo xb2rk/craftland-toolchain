@@ -11,7 +11,7 @@ import (
 // Operator typing matrix. Every operator
 // decision — operand classes x operator x mode (expression vs
 // compound) -> result carrier or reject — is declared as data
-// in this file; UnaryResult/BinaryResultMode (operators.go) only
+// in this file; UnaryType/BinaryType (operators.go) only
 // classify operands and run the ordered rows. Typing/promotion
 // belongs to sema, so the matrix lives here; emit owns the
 // opcode/return-carrier side (emit/operators.go).
@@ -88,35 +88,9 @@ var vectorCarriers = []dialect.BuiltinType{
 	dialect.BuiltinVector2, dialect.BuiltinVector3, dialect.BuiltinQuaternion,
 }
 
-// opndClass is the pre-classification of one operand for the
-// operator rows: nil form, handle validity, exact scalar
-// carrier (scalarCarrierOf — enum-typed operands do NOT count),
-// and orderability.
-type opndClass struct {
-	nilForm bool
-	valid   bool
-	exact   dialect.BuiltinType
-	exactOK bool
-	orderOK bool
-}
-
-func classifyOpnd(r *Registry, v CastValue) opndClass {
-	c := opndClass{
-		nilForm: v.Form.Kind == FormNil,
-		valid:   v.Type.Valid(),
-	}
-	// Exact-scalar and orderability facts come from the
-	// single facts owner (facts.go), including the
-	// scalar-carrier (canOrder) chain.
-	f := r.FactsOf(v.Type)
-	c.exact, c.exactOK = f.ExactCarrier, f.ExactOK
-	c.orderOK = f.OrderOK || c.nilForm
-	return c
-}
-
-func (c opndClass) isVector() bool {
-	return c.exactOK && slices.Contains(vectorCarriers, c.exact)
-}
+// Operator rows classify operands through TypeFacts
+// (facts.go) directly; the only CastValue fact facts cannot
+// see is nil form, carried explicitly in the row contexts.
 
 // binaryInvalidCategory names why a binary operation was
 // rejected, by operator family (vector operands win first):
@@ -182,20 +156,18 @@ func unaryExpectedText(op ast.UnaryOp) string {
 // unaryInvalidCategory names why a unary operation was
 // rejected, by operator family (vector operands win for
 // arithmetic): stock maps each family to a distinct error
-// code (bitwise folds into the assignment check), so the
-// diagnostic message carries the category for presentation
-// mapping — the verdict itself is unchanged.
-func unaryInvalidCategory(op ast.UnaryOp, oc opndClass) string {
+// code (bitwise folds into the assignment check).
+func unaryInvalidCategory(op ast.UnaryOp, f TypeFacts) OperatorFail {
 	switch op {
 	case ast.OpBitNot:
-		return "bitwise"
+		return FailBitwise
 	case ast.OpNeg:
-		if oc.isVector() {
-			return "vector"
+		if f.IsVector {
+			return FailVector
 		}
-		return "arithmetic"
+		return FailArith
 	}
-	return "generic"
+	return FailGeneric
 }
 
 // unaryOpText spells a unary operator for diagnostics.
@@ -213,31 +185,21 @@ func unaryOpText(op ast.UnaryOp) string {
 	return "?"
 }
 
-func binaryInvalidCategory(op ast.BinaryOp, lc, rc opndClass) string {
+func binaryInvalidCategory(op ast.BinaryOp, lc, rc TypeFacts) OperatorFail {
 	switch op {
 	case ast.OpBitAnd, ast.OpBitOr, ast.OpBitXor, ast.OpShl, ast.OpShr:
 		// Bitwise/shift failures fold into the assignment
 		// check in stock even for vector operands.
-		return "bitwise"
+		return FailBitwise
 	case ast.OpEq, ast.OpNeq, ast.OpLt, ast.OpLte, ast.OpGt, ast.OpGte:
-		return "comparison"
+		return FailComparison
 	case ast.OpAnd, ast.OpOr:
-		return "logic"
+		return FailLogic
 	}
-	if lc.isVector() || rc.isVector() {
-		return "vector"
+	if lc.IsVector || rc.IsVector {
+		return FailVector
 	}
-	return "arithmetic"
-}
-
-func (c opndClass) numeric(allowInt64 bool) bool {
-	if !c.exactOK {
-		return false
-	}
-	if slices.Contains(arithCarriersPlain, c.exact) {
-		return true
-	}
-	return allowInt64 && c.exact == dialect.BuiltinInt64
+	return FailArith
 }
 
 // binOpCtx is the binary-row input: the operator, its family,
@@ -248,8 +210,8 @@ type binOpCtx struct {
 	fam        opFamily
 	left       CastValue
 	right      CastValue
-	lc         opndClass
-	rc         opndClass
+	lc         TypeFacts
+	rc         TypeFacts
 	allowInt64 bool
 }
 
@@ -299,7 +261,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 			Source: "bindVectorOperator; stock probes I6P11/I6P38-I6P44, S007_vector",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
-			if !c.lc.isVector() && !c.rc.isVector() {
+			if !c.lc.IsVector && !c.rc.IsVector {
 				return TypeHandle{}, false
 			}
 			return vectorBinaryTry(c)
@@ -313,8 +275,8 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
 			if c.op == ast.OpAdd &&
-				(c.lc.exactOK && c.lc.exact == dialect.BuiltinString ||
-					c.rc.exactOK && c.rc.exact == dialect.BuiltinString) {
+				(c.lc.ExactOK && c.lc.ExactCarrier == dialect.BuiltinString ||
+					c.rc.ExactOK && c.rc.ExactCarrier == dialect.BuiltinString) {
 				return ScalarType(dialect.BuiltinString), true
 			}
 			return TypeHandle{}, false
@@ -340,8 +302,8 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 			Source: "bind/operators.go; stock probes I6P25/I6P26, S008_bitwise",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
-			if c.fam == famBitwise && c.lc.exactOK && c.rc.exactOK &&
-				c.lc.exact == dialect.BuiltinInt && c.rc.exact == dialect.BuiltinInt {
+			if c.fam == famBitwise && c.lc.ExactOK && c.rc.ExactOK &&
+				c.lc.ExactCarrier == dialect.BuiltinInt && c.rc.ExactCarrier == dialect.BuiltinInt {
 				return ScalarType(dialect.BuiltinInt), true
 			}
 			return TypeHandle{}, false
@@ -354,25 +316,25 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 			Source: "bind/operators.go; stock probes I6P15-I6P21/I6P23/I6P46, spec GRAMMAR §8.1",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
-			if c.fam != famArith || !c.lc.numeric(c.allowInt64) || !c.rc.numeric(c.allowInt64) {
+			if c.fam != famArith || !c.lc.Numeric(c.allowInt64) || !c.rc.Numeric(c.allowInt64) {
 				return TypeHandle{}, false
 			}
 			if c.op == ast.OpMod &&
-				(c.lc.exact == dialect.BuiltinBigFloat || c.rc.exact == dialect.BuiltinBigFloat) {
+				(c.lc.ExactCarrier == dialect.BuiltinBigFloat || c.rc.ExactCarrier == dialect.BuiltinBigFloat) {
 				return TypeHandle{}, false
 			}
 			// Stock rejects the float/int64 pairing even
 			// in compound mode (float += int64 folds into
 			// the assignment check at the caller).
-			if (c.lc.exact == dialect.BuiltinInt64 && c.rc.exact == dialect.BuiltinFloat) ||
-				(c.rc.exact == dialect.BuiltinInt64 && c.lc.exact == dialect.BuiltinFloat) {
+			if (c.lc.ExactCarrier == dialect.BuiltinInt64 && c.rc.ExactCarrier == dialect.BuiltinFloat) ||
+				(c.rc.ExactCarrier == dialect.BuiltinInt64 && c.lc.ExactCarrier == dialect.BuiltinFloat) {
 				return TypeHandle{}, false
 			}
 			for _, rung := range arithRank {
 				if rung.compoundOnly && !c.allowInt64 {
 					continue
 				}
-				if c.lc.exact == rung.carrier || c.rc.exact == rung.carrier {
+				if c.lc.ExactCarrier == rung.carrier || c.rc.ExactCarrier == rung.carrier {
 					return ScalarType(rung.carrier), true
 				}
 			}
@@ -386,8 +348,8 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 			Source: "bind/operators.go; stock probes I6P35/I6P36",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
-			if c.fam == famLogical && c.lc.exactOK && c.rc.exactOK &&
-				c.lc.exact == dialect.BuiltinBool && c.rc.exact == dialect.BuiltinBool {
+			if c.fam == famLogical && c.lc.ExactOK && c.rc.ExactOK &&
+				c.lc.ExactCarrier == dialect.BuiltinBool && c.rc.ExactCarrier == dialect.BuiltinBool {
 				return ScalarType(dialect.BuiltinBool), true
 			}
 			return TypeHandle{}, false
@@ -400,7 +362,7 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 			Source: "canOrder; stock probes I6P28-I6P34/I6P37",
 		},
 		Try: func(c binOpCtx) (TypeHandle, bool) {
-			if c.fam == famOrder && c.lc.orderOK && c.rc.orderOK {
+			if c.fam == famOrder && c.lc.OrderOK && c.rc.OrderOK {
 				return ScalarType(dialect.BuiltinBool), true
 			}
 			return TypeHandle{}, false
@@ -412,7 +374,8 @@ var binaryOpRows = []contract.Row[binOpCtx, TypeHandle]{
 type unOpCtx struct {
 	op      ast.UnaryOp
 	operand CastValue
-	oc      opndClass
+	facts   TypeFacts
+	nilForm bool
 }
 
 var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
@@ -423,7 +386,7 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 			Source: "bind/operators.go; stock probes I6P09-I6P12",
 		},
 		Try: func(c unOpCtx) (TypeHandle, bool) {
-			if c.op == ast.OpNot && (c.oc.nilForm || c.oc.valid) {
+			if c.op == ast.OpNot && (c.nilForm || c.facts.Valid) {
 				return ScalarType(dialect.BuiltinBool), true
 			}
 			return TypeHandle{}, false
@@ -438,7 +401,7 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 		Try: func(c unOpCtx) (TypeHandle, bool) {
 			// Stock probe (2026-12-31): unary + on int64
 			// accepts (identity), unlike unary -.
-			if c.op == ast.OpPos && c.oc.valid {
+			if c.op == ast.OpPos && c.facts.Valid {
 				return c.operand.Type, true
 			}
 			return TypeHandle{}, false
@@ -451,8 +414,8 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 			Source: "bind/operators.go; stock probes I6P01-I6P05/I6P13/I6P14",
 		},
 		Try: func(c unOpCtx) (TypeHandle, bool) {
-			if c.op == ast.OpNeg && c.oc.exactOK &&
-				slices.Contains(arithCarriersPlain, c.oc.exact) {
+			if c.op == ast.OpNeg && c.facts.ExactOK &&
+				slices.Contains(arithCarriersPlain, c.facts.ExactCarrier) {
 				return c.operand.Type, true
 			}
 			return TypeHandle{}, false
@@ -465,7 +428,7 @@ var unaryOpRows = []contract.Row[unOpCtx, TypeHandle]{
 			Source: "stock probes S005_unary + I6P06-I6P08 (stock rejects int64/float/Number/bool operands)",
 		},
 		Try: func(c unOpCtx) (TypeHandle, bool) {
-			if c.op == ast.OpBitNot && c.oc.exactOK && c.oc.exact == dialect.BuiltinInt {
+			if c.op == ast.OpBitNot && c.facts.ExactOK && c.facts.ExactCarrier == dialect.BuiltinInt {
 				return ScalarType(dialect.BuiltinInt), true
 			}
 			return TypeHandle{}, false

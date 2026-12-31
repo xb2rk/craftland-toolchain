@@ -30,7 +30,7 @@ func fitsType(reg *Registry, want, actual TypeHandle, inContainer bool) bool {
 	return reg.CompatibleValue(want, rv(actual), AssignCompat(inContainer))
 }
 
-func TestUnaryResult(t *testing.T) {
+func TestUnaryType(t *testing.T) {
 	reg, from := opFixture(t)
 	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	cases := []struct {
@@ -57,7 +57,8 @@ func TestUnaryResult(t *testing.T) {
 		{"bitnot float rejected (stock probe)", ast.OpBitNot, sc(dialect.BuiltinFloat), 0, false},
 	}
 	for _, tc := range cases {
-		got, ok := reg.UnaryResult(tc.op, rv(tc.in))
+		v := reg.UnaryType(tc.op, rv(tc.in))
+		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v, want %v", tc.desc, ok, tc.ok)
 			continue
@@ -70,11 +71,12 @@ func TestUnaryResult(t *testing.T) {
 		}
 	}
 	// Nil operand: `!` still types bool per bindOperand flow.
-	got, ok := reg.UnaryResult(ast.OpNot, NilCastValue())
+	nv := reg.UnaryType(ast.OpNot, NilCastValue())
+	got, ok := nv.Result, nv.OK
 	if !ok || !SameType(got, sc(dialect.BuiltinBool)) {
 		t.Errorf("not nil = %+v/%v, want bool/true", got, ok)
 	}
-	if _, ok := reg.UnaryResult(ast.OpNeg, NilCastValue()); ok {
+	if reg.UnaryType(ast.OpNeg, NilCastValue()).OK {
 		t.Errorf("neg nil must reject")
 	}
 }
@@ -87,7 +89,7 @@ func scalarCarrierOfT(h TypeHandle) (dialect.BuiltinType, bool) {
 	return p.Carrier, true
 }
 
-func TestBinaryResultArithmetic(t *testing.T) {
+func TestBinaryTypeArithmetic(t *testing.T) {
 	reg, from := opFixture(t)
 	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	i, f, n, bf := sc(dialect.BuiltinInt), sc(dialect.BuiltinFloat), sc(dialect.BuiltinNumber), sc(dialect.BuiltinBigFloat)
@@ -122,7 +124,8 @@ func TestBinaryResultArithmetic(t *testing.T) {
 		{"vector+vector via vector ABI", ast.OpAdd, sc(dialect.BuiltinVector3), sc(dialect.BuiltinVector3), false, dialect.BuiltinVector3, true},
 	}
 	for _, tc := range cases {
-		got, ok := reg.BinaryResultMode(tc.op, rv(tc.l), rv(tc.r), tc.compound)
+		v := reg.BinaryType(tc.op, rv(tc.l), rv(tc.r), tc.compound)
+		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v, want %v", tc.desc, ok, tc.ok)
 			continue
@@ -133,13 +136,13 @@ func TestBinaryResultArithmetic(t *testing.T) {
 			}
 		}
 	}
-	// Plain BinaryResult is the non-compound mode.
-	if _, ok := reg.BinaryResult(ast.OpAdd, rv(i64), rv(i)); ok {
-		t.Errorf("plain BinaryResult must reject int64 arithmetic")
+	// Expression mode (allowInt64=false) rejects int64 arithmetic.
+	if reg.BinaryType(ast.OpAdd, rv(i64), rv(i), false).OK {
+		t.Errorf("plain BinaryType must reject int64 arithmetic")
 	}
 }
 
-func TestBinaryResultBitwiseAndCompare(t *testing.T) {
+func TestBinaryTypeBitwiseAndCompare(t *testing.T) {
 	reg, from := opFixture(t)
 	byName := func(n string) TypeHandle { return resolveOK(t, reg, from, namedType(n)) }
 	i, f, s, b := sc(dialect.BuiltinInt), sc(dialect.BuiltinFloat), sc(dialect.BuiltinString), sc(dialect.BuiltinBool)
@@ -161,7 +164,8 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 		{"enum int&int rejected", ast.OpBitAnd, byName("PlainRank"), i, false},
 	}
 	for _, tc := range bit {
-		got, ok := reg.BinaryResult(tc.op, rv(tc.l), rv(tc.r))
+		v := reg.BinaryType(tc.op, rv(tc.l), rv(tc.r), false)
+		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v want %v", tc.desc, ok, tc.ok)
 		}
@@ -191,7 +195,8 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 		{"vector < vector deferred", ast.OpLt, rv(sc(dialect.BuiltinVector3)), rv(sc(dialect.BuiltinVector3)), false},
 	}
 	for _, tc := range cmp {
-		got, ok := reg.BinaryResult(tc.op, tc.l, tc.r)
+		v := reg.BinaryType(tc.op, tc.l, tc.r, false)
+		got, ok := v.Result, v.OK
 		if ok != tc.ok {
 			t.Errorf("%s: ok=%v want %v", tc.desc, ok, tc.ok)
 			continue
@@ -201,7 +206,7 @@ func TestBinaryResultBitwiseAndCompare(t *testing.T) {
 		}
 	}
 	// Invalid operand handles reject even equality.
-	if _, ok := reg.BinaryResult(ast.OpEq, rv(TypeHandle{}), rv(i)); ok {
+	if reg.BinaryType(ast.OpEq, rv(TypeHandle{}), rv(i), false).OK {
 		t.Errorf("invalid operand must reject equality")
 	}
 }

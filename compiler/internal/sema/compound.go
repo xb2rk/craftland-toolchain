@@ -83,9 +83,9 @@ type CompoundInput struct {
 type CompoundVerdict struct {
 	OK       bool
 	Fail     CompoundFail
-	Result   TypeHandle // operation result type (int for bitwise folds)
-	Category string     // operator-invalid category (FailOperatorInvalid only)
-	Rule     string     // deciding row ID (provenance for tests/debug)
+	Result   TypeHandle   // operation result type (int for bitwise folds)
+	Category OperatorFail // operator-invalid category (FailOperatorInvalid only)
+	Rule     string       // deciding row ID (provenance for tests/debug)
 }
 
 // compoundCtx is the row input: the registry plus the
@@ -149,7 +149,7 @@ var compoundRows = []contract.Row[compoundCtx, CompoundVerdict]{
 				return CompoundVerdict{}, false
 			}
 			if c.reg.FactsOf(c.in.TargetType).IsVector {
-				return CompoundVerdict{Fail: FailOperatorInvalid, Category: "arithmetic"}, true
+				return CompoundVerdict{Fail: FailOperatorInvalid, Category: FailArith}, true
 			}
 			return CompoundVerdict{}, false
 		},
@@ -161,10 +161,11 @@ var compoundRows = []contract.Row[compoundCtx, CompoundVerdict]{
 			Source: "stock probes batch 3/4 (float+=1.5-literal, Number+=float promotion, int+=int64-literal accept via promotion ranks)",
 		},
 		Try: func(c compoundCtx) (CompoundVerdict, bool) {
-			res, ok := c.reg.BinaryResultMode(c.in.Op, c.in.Target, c.in.Value, true)
-			if !ok {
+			bv := c.reg.BinaryType(c.in.Op, c.in.Target, c.in.Value, true)
+			if !bv.OK {
 				return CompoundVerdict{}, false
 			}
+			res := bv.Result
 			if c.in.TargetType.Valid() && !c.reg.CompatibleValue(c.in.TargetType, RuntimeValue(res), AssignCompat(false)) {
 				return CompoundVerdict{Fail: FailResultNotFit, Result: res}, true
 			}
@@ -178,8 +179,8 @@ var compoundRows = []contract.Row[compoundCtx, CompoundVerdict]{
 			Source: "stock probe I6P50 (int64 &= int) + batch 4 bitwise/shift cells",
 		},
 		Try: func(c compoundCtx) (CompoundVerdict, bool) {
-			cat := binaryInvalidCategory(c.in.Op, classifyOpnd(c.reg, c.in.Target), classifyOpnd(c.reg, c.in.Value))
-			if c.in.Site == SiteValue && cat == "bitwise" {
+			cat := c.reg.BinaryType(c.in.Op, c.in.Target, c.in.Value, true).Fail
+			if c.in.Site == SiteValue && cat == FailBitwise {
 				return CompoundVerdict{Fail: FailResultNotFit, Result: ScalarType(dialect.BuiltinInt)}, true
 			}
 			return CompoundVerdict{}, false
@@ -219,7 +220,7 @@ var compoundRows = []contract.Row[compoundCtx, CompoundVerdict]{
 		},
 		Try: func(c compoundCtx) (CompoundVerdict, bool) {
 			if c.in.Site == SiteIndexed && c.reg.indexedStringElementRejectsOp(c.in.TargetType, c.in.Op) {
-				return CompoundVerdict{Fail: FailOperatorInvalid, Category: "arithmetic"}, true
+				return CompoundVerdict{Fail: FailOperatorInvalid, Category: FailArith}, true
 			}
 			return CompoundVerdict{}, false
 		},
@@ -249,7 +250,7 @@ var compoundRows = []contract.Row[compoundCtx, CompoundVerdict]{
 			Source: "stock probes I6P49 (bool +=) + batch 4 category cells",
 		},
 		Try: func(c compoundCtx) (CompoundVerdict, bool) {
-			cat := binaryInvalidCategory(c.in.Op, classifyOpnd(c.reg, c.in.Target), classifyOpnd(c.reg, c.in.Value))
+			cat := c.reg.BinaryType(c.in.Op, c.in.Target, c.in.Value, true).Fail
 			return CompoundVerdict{Fail: FailOperatorInvalid, Category: cat}, true
 		},
 	},
@@ -264,7 +265,7 @@ func (r *Registry) TypeCompound(in CompoundInput) CompoundVerdict {
 		// Unreachable while the final row decides; kept as a
 		// defensive operator-invalid so a future row edit
 		// cannot silently accept.
-		return CompoundVerdict{Fail: FailOperatorInvalid, Category: "arithmetic"}
+		return CompoundVerdict{Fail: FailOperatorInvalid, Category: FailArith}
 	}
 	v.Rule = rule.ID
 	return v

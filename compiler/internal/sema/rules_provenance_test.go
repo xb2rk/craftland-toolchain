@@ -63,7 +63,7 @@ func TestRuleTablesProvenance(t *testing.T) {
 
 	// Operator rows: same provenance shape;
 	// row order/verdicts are pinned behaviourally by
-	// TestUnaryResult/TestBinaryResult*/TestVectorBinaryResult.
+	// TestUnaryType/TestBinaryType*/TestVectorBinaryType.
 	binIDs := make([]string, 0, len(binaryOpRows))
 	for _, r := range binaryOpRows {
 		binIDs = append(binIDs, r.Rule.ID)
