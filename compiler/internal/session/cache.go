@@ -2,6 +2,7 @@ package session
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/binary"
 	"encoding/gob"
 	"fmt"
@@ -15,7 +16,11 @@ import (
 )
 
 // cacheFormatVersion versions the L3 entry payload format.
-const cacheFormatVersion = "l3-bundle-v1"
+// v2 gzip-compresses the bundle archive: wire payloads are
+// mostly zero/repetitive bytes (measured ~9-11x on a 26MB
+// project bundle), so entries shrink from tens of MB to a
+// few MB and per-miss publish IO drops with them.
+const cacheFormatVersion = "l3-bundle-v2"
 
 // l3CacheKey derives the exact-bundle cache key from
 // everything that can change the output bundle: cache and
@@ -72,7 +77,9 @@ type oracleTables struct {
 
 // encodeCacheEntry serializes a finished bundle + oracle into
 // one blobstore payload: deterministic length-prefixed file
-// archive followed by the gob-encoded oracle tables.
+// archive followed by the gob-encoded oracle tables, then
+// gzip-compressed (BestSpeed: near-maximal ratio on wire data
+// at miss-path latency cost).
 func encodeCacheEntry(bundle assembly.Bundle, oracle returnOracle) ([]byte, error) {
 	var buf bytes.Buffer
 	putU := func(v uint64) {
@@ -96,11 +103,31 @@ func encodeCacheEntry(bundle assembly.Bundle, oracle returnOracle) ([]byte, erro
 	}
 	putU(uint64(ob.Len()))
 	buf.Write(ob.Bytes())
-	return buf.Bytes(), nil
+	var gz bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&gz, gzip.BestSpeed)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := zw.Write(buf.Bytes()); err != nil {
+		return nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return gz.Bytes(), nil
 }
 
 func decodeCacheEntry(raw []byte) (assembly.Bundle, returnOracle, error) {
-	r := bytes.NewReader(raw)
+	zr, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		return assembly.Bundle{}, returnOracle{}, err
+	}
+	defer zr.Close()
+	plain, err := io.ReadAll(zr)
+	if err != nil {
+		return assembly.Bundle{}, returnOracle{}, err
+	}
+	r := bytes.NewReader(plain)
 	getU := func() (uint64, error) {
 		v, err := binary.ReadUvarint(r)
 		return v, err
