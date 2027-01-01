@@ -1,0 +1,18 @@
+#!/bin/sh
+# Reject commits containing Go files gofmt would rewrite.
+# WHY: CI's gofmt gate went red on blank-line whitespace drift in
+# test files edited without a local gofmt pass (2027-01-01); this
+# catches it at commit time. Checks staged .go files as they are
+# in the working tree at commit time.
+# Install: git config core.hooksPath scripts/hooks
+bad=""
+for f in $(git diff --cached --name-only --diff-filter=ACM -- '*.go'); do
+  [ -f "$f" ] || continue
+  if [ -n "$(gofmt -l "$f")" ]; then bad="$bad $f"; fi
+done
+if [ -n "$bad" ]; then
+  echo "pre-commit: gofmt would rewrite:$bad" >&2
+  echo "pre-commit: run: gofmt -w <files> && git add <files>" >&2
+  exit 1
+fi
+exit 0
