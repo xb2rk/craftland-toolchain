@@ -53,6 +53,24 @@ type Deps struct {
 	// Debug is the stock -d compile mode: debug compiles keep
 	// StdLibrary log/assert calls; non-debug compiles strip them.
 	Debug bool
+	// GraphCache, when set, memoizes per-graph emit results
+	// across compiles. GraphKey derives the opaque cache key
+	// for an IR file (session-owned: source+interface+
+	// generation digests); a nil GraphKey or empty key
+	// disables caching for that file. Hits must return a
+	// message byte-identical to a fresh emit — key
+	// construction is the caller's correctness contract.
+	GraphCache GraphEmitCache
+	GraphKey   func(f *ir.File) string
+}
+
+// GraphEmitCache is the session-provided per-graph emit
+// memo: Lookup returns a previously encoded graph message
+// with its diagnostics, Store publishes a fresh one.
+// Implementations treat keys as opaque.
+type GraphEmitCache interface {
+	Lookup(key string) (*wire.Msg, []contract.Diagnostic, bool)
+	Store(key string, msg *wire.Msg, diags []contract.Diagnostic)
 }
 
 // EmittedGraph pairs a source path with its encoded Graph
@@ -182,6 +200,21 @@ func EmitGraphs(files []*ir.File, deps Deps, workers int) Result {
 		f := files[i]
 		if f == nil || f.Graph == nil {
 			return emitted{}
+		}
+		if deps.GraphCache != nil && deps.GraphKey != nil {
+			if key := deps.GraphKey(f); key != "" {
+				if msg, diags, ok := deps.GraphCache.Lookup(key); ok {
+					bag := &contract.Bag{}
+					for _, d := range diags {
+						bag.Add(d)
+					}
+					return emitted{msg: msg, bag: bag}
+				}
+				b := base.cloneForFile()
+				em := emitted{msg: b.emitGraph(f), bag: b.bag}
+				deps.GraphCache.Store(key, em.msg, em.bag.Items())
+				return em
+			}
 		}
 		b := base.cloneForFile()
 		return emitted{msg: b.emitGraph(f), bag: b.bag}

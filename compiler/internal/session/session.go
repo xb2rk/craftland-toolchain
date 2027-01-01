@@ -206,6 +206,7 @@ type pipeline struct {
 	cacheKey string
 
 	builtin  []*ast.File
+	project  []*ast.File
 	reg      *sema.Registry
 	al       *alloc.Allocator
 	res      sema.CheckResult
@@ -263,14 +264,14 @@ func (p *pipeline) setup() *Result {
 	// change the output; a hit skips the whole pipeline.
 	if p.req.Cache != nil {
 		p.cacheKey = l3CacheKey(p.req, p.gen)
-		if raw, ok := p.req.Cache.Get(p.cacheKey); ok {
-			if bundle, oracle, err := decodeCacheEntry(raw); err == nil {
-				r := Result{Bundle: bundle, Diags: &contract.Bag{}, ReturnOracle: oracle, CacheHit: true}
-				return &r
-			}
-			// Undecodable entry (format drift): fall through to a
-			// full compile; the publish below overwrites it.
+		if bundle, oracle, err := loadCacheEntry(p.req.Cache, p.cacheKey); err == nil {
+			r := Result{Bundle: bundle, Diags: &contract.Bag{}, ReturnOracle: oracle, CacheHit: true}
+			return &r
 		}
+		// Missing or undecodable entry (format drift,
+		// evicted file blob): fall through to a full
+		// compile; the publish below re-stores what is
+		// missing (per-file blobs make this incremental).
 	}
 
 	return nil
@@ -280,6 +281,7 @@ func (p *pipeline) setup() *Result {
 // types and lowers to IR.
 func (p *pipeline) front() *Result {
 	project := parseAll(p.req.Files, p.bag, p.req.Workers)
+	p.project = project
 	p.builtin = parseAll(p.gen.Libs, p.bag, p.req.Workers)
 	editorLibs := parseAll(p.gen.EditorLibs, p.bag, p.req.Workers)
 	p.checkGraphFileImports(project)
@@ -336,6 +338,13 @@ func (p *pipeline) emit() *Result {
 		GraphID:       assembly.GraphIDFunc(p.ed), DisplayPath: assembly.DisplayPathFunc(),
 		HasEditor: p.ed != nil, TupleAssembly: p.ed != nil && p.ed.Contract.TupleAssembly,
 		Debug: p.req.Debug,
+	}
+	if p.req.Cache != nil {
+		// Per-graph emit cache (L2): unchanged graphs skip
+		// emit entirely; keys derive from source+interface+
+		// generation digests (graphEmitKeyFunc).
+		deps.GraphCache = graphEmitCache{store: p.req.Cache}
+		deps.GraphKey = p.graphEmitKeyFunc()
 	}
 	p.graphRes = emit.EmitGraphs(p.irFiles, deps, p.req.Workers)
 	p.bag.Merge(p.graphRes.Diags)
@@ -463,9 +472,7 @@ func (p *pipeline) finish() *Result {
 	oracle := newReturnOracle(p.reg)
 	result := Result{Bundle: p.out, Diags: p.bag, ReturnOracle: oracle}
 	if p.req.Cache != nil {
-		if raw, err := encodeCacheEntry(p.out, oracle); err == nil {
-			_ = p.req.Cache.Put(p.cacheKey, raw) // best-effort publish
-		}
+		_ = publishCacheEntry(p.req.Cache, p.cacheKey, p.out, oracle) // best-effort publish
 	}
 	return &result
 }

@@ -34,8 +34,10 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 	if res1.Diags.HasErrors() {
 		t.Fatalf("first compile diags: %v", res1.Diags.Items())
 	}
-	if _, _, stores := store.Counters(); stores != 1 {
-		t.Fatalf("after miss stores = %d, want 1", stores)
+	// Dedup fan-out: stores counts index + per-file + L2
+	// blobs, not compiles.
+	if _, _, stores := store.Counters(); stores < 1 {
+		t.Fatalf("after miss stores = %d, want >=1", stores)
 	}
 	if res1.CacheHit {
 		t.Fatal("first compile must report CacheHit=false (pairing telemetry)")
@@ -45,8 +47,8 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 	if res2.Diags.HasErrors() {
 		t.Fatalf("cached compile diags: %v", res2.Diags.Items())
 	}
-	if hits, _, _ := store.Counters(); hits != 1 {
-		t.Fatalf("second compile hits = %d, want 1 (L3 hit)", hits)
+	if hits, _, _ := store.Counters(); hits < 1 {
+		t.Fatalf("second compile hits = %d, want >=1 (L3 hit)", hits)
 	}
 	if res2.ReturnOracle == nil {
 		t.Fatal("cache hit must carry the same-compile oracle")
@@ -71,29 +73,30 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 	if res3.Diags.HasErrors() {
 		t.Fatalf("mutated compile diags: %v", res3.Diags.Items())
 	}
-	if hits, misses, stores := store.Counters(); hits != 1 || misses != 2 || stores != 2 {
-		t.Errorf("after mutation counters hits=%d misses=%d stores=%d, want 1/2/2", hits, misses, stores)
+	if res3.CacheHit {
+		t.Errorf("mutated sources must miss L3")
 	}
 
-	// Corrupt the stored entry: integrity failure must fall
-	// back to a full compile (and the bundle stays correct).
-	var blobPath string
+	// Corrupt every stored blob (index, file blobs, L2):
+	// integrity failure must fall back to a full compile
+	// (and the bundle stays correct).
+	flipped := 0
 	_ = filepath.WalkDir(filepath.Join(store.Policy.Root, "blobs"), func(p string, d os.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && filepath.Ext(p) == ".bin" && blobPath == "" {
-			blobPath = p
+		if err != nil || d.IsDir() || filepath.Ext(p) != ".bin" {
+			return nil
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil || len(raw) == 0 {
+			return nil
+		}
+		raw[len(raw)-1] ^= 0xff
+		if err := os.WriteFile(p, raw, 0o644); err == nil {
+			flipped++
 		}
 		return nil
 	})
-	if blobPath == "" {
-		t.Fatal("no blob file found to corrupt")
-	}
-	raw, err := os.ReadFile(blobPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw[len(raw)-1] ^= 0xff
-	if err := os.WriteFile(blobPath, raw, 0o644); err != nil {
-		t.Fatal(err)
+	if flipped == 0 {
+		t.Fatal("no blob files found to corrupt")
 	}
 	res4 := session.Compile(req(files))
 	if res4.Diags.HasErrors() {
@@ -104,6 +107,119 @@ func TestCompileL3CacheHitMissAndCorrupt(t *testing.T) {
 			t.Errorf("post-corruption bundle file %s differs", name)
 		}
 	}
+}
+
+// TestCompileL2EmitReuse pins the per-graph emit cache
+// (L2) and per-file dedup (L3 v3) contracts on a two-graph
+// project: a comment-only edit to one graph file re-emits
+// only that graph (other graph hits L2), a comment-only
+// edit to the shared header re-emits nothing (both graphs
+// hit L2), stored-blob growth per edit is a handful of
+// blobs instead of a full bundle copy, and every result
+// is byte-identical to a cache-free compile.
+func TestCompileL2EmitReuseAndDedup(t *testing.T) {
+	store, err := blobstore.Open(blobstore.DefaultPolicy(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	extra := []byte(`import "Lib.fcc" as Lib
+import "./Types.fcc" as Types
+import "./Main.fcg" as Main
+
+static graph Extra {
+  func Ping() int {
+    return Main.Bump()
+  }
+}
+`)
+	base := []source.File{
+		{Path: "Assets/Types.fcc", Bytes: []byte(typesSrc)},
+		{Path: "Assets/Main.fcg", Bytes: []byte(mainSrc)},
+		{Path: "Assets/Extra.fcg", Bytes: extra},
+	}
+	req := func(files []source.File, st *blobstore.Store) session.Request {
+		return session.Request{
+			Generation: fakeGeneration(), Files: files,
+			Mode: session.ModeFull, Manifest: true, Cache: st,
+		}
+	}
+	eqBundle := func(a, b session.Result) {
+		t.Helper()
+		if len(a.Bundle.Files) != len(b.Bundle.Files) {
+			t.Fatalf("bundle file counts differ: %d vs %d", len(a.Bundle.Files), len(b.Bundle.Files))
+		}
+		for name, data := range a.Bundle.Files {
+			if !bytes.Equal(data, b.Bundle.Files[name]) {
+				t.Errorf("bundle file %s differs from cache-free compile", name)
+			}
+		}
+	}
+	stores := func() int64 { _, _, s := store.Counters(); return s }
+
+	r1 := session.Compile(req(base, store))
+	if r1.Diags.HasErrors() {
+		t.Fatalf("cold compile: %v", r1.Diags.Items())
+	}
+	coldStores := stores()
+	if coldStores < 4 {
+		t.Fatalf("cold stores = %d, want fan-out (>=2 L2 + files + index)", coldStores)
+	}
+
+	// Comment-only edit to Main.fcg: only Main re-emits.
+	edited := append([]source.File(nil), base...)
+	edited[1].Bytes = append(append([]byte(nil), base[1].Bytes...), []byte("\n// l2 probe comment\n")...)
+	r2 := session.Compile(req(edited, store))
+	if r2.Diags.HasErrors() {
+		t.Fatalf("comment-edit compile: %v", r2.Diags.Items())
+	}
+	if delta := stores() - coldStores; delta > 4 {
+		t.Errorf("comment edit stored %d blobs, want <=4 (1 L2 + index + changed files)", delta)
+	}
+	r2n := session.Compile(req(edited, nil))
+	if r2n.Diags.HasErrors() {
+		t.Fatalf("cache-free edited compile: %v", r2n.Diags.Items())
+	}
+	eqBundle(r2, r2n)
+
+	// Comment-only edit to the shared header: both graphs
+	// hit L2; only the new L3 index is stored.
+	edited2 := append([]source.File(nil), edited...)
+	edited2[0].Bytes = append(append([]byte(nil), edited[0].Bytes...), []byte("\n// header probe comment\n")...)
+	before := stores()
+	r3 := session.Compile(req(edited2, store))
+	if r3.Diags.HasErrors() {
+		t.Fatalf("header-comment compile: %v", r3.Diags.Items())
+	}
+	if delta := stores() - before; delta > 3 {
+		t.Errorf("header comment stored %d blobs, want <=3 (index only + slack)", delta)
+	}
+	r3n := session.Compile(req(edited2, nil))
+	if r3n.Diags.HasErrors() {
+		t.Fatalf("cache-free header-edit compile: %v", r3n.Diags.Items())
+	}
+	eqBundle(r3, r3n)
+
+	// Line inserted above Main.Bump: Extra's cached message
+	// embeds Bump's position string (FuncCaller_ID), so
+	// Extra must miss L2 and re-emit (regression pin for the
+	// PVZ LiveOpsMetrics validate-link failure, 2027-01-01).
+	// Without the position digest in the key this compile
+	// either fails validate or produces a stale bundle.
+	edited3 := append([]source.File(nil), edited2...)
+	edited3[1].Bytes = append([]byte("\n"), edited2[1].Bytes...)
+	before = stores()
+	r4 := session.Compile(req(edited3, store))
+	if r4.Diags.HasErrors() {
+		t.Fatalf("line-insert compile: %v", r4.Diags.Items())
+	}
+	if delta := stores() - before; delta < 3 {
+		t.Errorf("line insert stored %d blobs, want >=3 (Main L2 + Extra L2 + index)", delta)
+	}
+	r4n := session.Compile(req(edited3, nil))
+	if r4n.Diags.HasErrors() {
+		t.Fatalf("cache-free line-insert compile: %v", r4n.Diags.Items())
+	}
+	eqBundle(r4, r4n)
 }
 
 // TestCompileL3EditorSessionBust pins the 2026-12-30 PVZ
@@ -153,8 +269,8 @@ func TestCompileL3EditorSessionBust(t *testing.T) {
 	if !compile(genFor("bbb222")) {
 		t.Fatal("second compile under the new suffix must hit")
 	}
-	if hits, misses, stores := store.Counters(); hits != 2 || misses != 2 || stores != 2 {
-		t.Fatalf("counters hits=%d misses=%d stores=%d, want 2/2/2", hits, misses, stores)
+	if _, _, stores := store.Counters(); stores < 2 {
+		t.Fatalf("stores = %d, want >=2 (one per editor session)", stores)
 	}
 }
 
@@ -177,20 +293,17 @@ func TestCompileL3CacheNamespaceBustsKey(t *testing.T) {
 	}
 	if res := session.Compile(req("prod-v1")); res.Diags.HasErrors() {
 		t.Fatalf("v1 compile: %v", res.Diags.Items())
-	}
-	if hits, _, stores := store.Counters(); hits != 0 || stores != 1 {
-		t.Fatalf("after v1 miss: hits=%d stores=%d, want 0/1", hits, stores)
+	} else if res.CacheHit {
+		t.Fatal("first v1 compile must miss")
 	}
 	if res := session.Compile(req("prod-v2")); res.Diags.HasErrors() {
 		t.Fatalf("v2 compile: %v", res.Diags.Items())
-	}
-	if hits, _, stores := store.Counters(); hits != 0 || stores != 2 {
-		t.Fatalf("v2 must miss v1 entry: hits=%d stores=%d, want 0/2", hits, stores)
+	} else if res.CacheHit {
+		t.Fatal("v2 must miss v1 entry")
 	}
 	if res := session.Compile(req("prod-v2")); res.Diags.HasErrors() {
 		t.Fatalf("v2 cached compile: %v", res.Diags.Items())
-	}
-	if hits, _, _ := store.Counters(); hits != 1 {
-		t.Fatalf("second v2 compile hits = %d, want 1", hits)
+	} else if !res.CacheHit {
+		t.Fatal("second v2 compile must hit")
 	}
 }

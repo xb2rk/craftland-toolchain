@@ -163,6 +163,18 @@ func tryLockFile(path string) (release func(), ok bool) {
 	return nil, false
 }
 
+// Has reports whether a complete blob exists for key (used by
+// dedup callers to skip re-publishing identical content).
+// Existence implies completeness: publishes rename atomically.
+func (s *Store) Has(key string) bool {
+	path, err := s.blobPath(key)
+	if err != nil {
+		return false
+	}
+	st, err := os.Stat(path)
+	return err == nil && st.Size() >= integrityHeaderLen
+}
+
 // Get reads one blob after checking size and SHA-256 integrity;
 // corrupt or mismatched entries return miss and are removed
 // fail-closed.
