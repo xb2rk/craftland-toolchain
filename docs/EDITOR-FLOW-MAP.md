@@ -463,6 +463,20 @@ beautified) + resource helper + loader cho
 tương đương ngữ nghĩa, không thể byte-exact ở ID của `Res`.
 Chỉ đáng làm khi có nhu cầu build không cần mở Studio.
 
+**Trạng thái ghi nhận (2027-01-01):** phần "sinh lại mỗi
+compile / tự compile khi mở project" ở trên là nhãn `[code]`
+(suy từ `CompileInternal` xoá + sinh lại và listener
+`OnEvtProjectLoaded`), chưa quan sát runtime mở lại editor.
+Engram topic `editor-flow/recon` **đang blocked**: `mem_save`
+bị server từ chối `identity-mismatch` ở cả hai lần thử
+(commit `a285ecd` và lần retry sau đó), trong khi
+`mem_doctor` báo store khoẻ 10/10 — lỗi nằm ở đăng ký
+session phía server, không phải dữ liệu. Cho tới khi server
+sửa xong, nguồn ghi nhận của recon này là chính mục 7.1 này
++ commit `a285ecd`; thử lại `mem_save` topic
+`editor-flow/recon` khi ghi được sẽ bổ sung observation theo
+đúng cặp quy ước của file.
+
 ## 8. Build service — exportFCG → resourceExport → finalExport → .pck/zip
 
 Build service (`reserved.mod.build`, concrete class `wt`) dùng chung cho Run preview,
