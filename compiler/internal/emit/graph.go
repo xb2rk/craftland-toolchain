@@ -227,7 +227,7 @@ func (b *builder) emitEventRule(path string, g *ir.Graph, fields map[string]stri
 		Params: ev.Params, Body: ev.Body, Span: ev.Span,
 	}
 	m := b.emitFunc(path, g, fields, fn, 0)
-	delete(m.V, wire.FuncCaller_ReturnType)
+	m.Delete(wire.FuncCaller_ReturnType)
 	r := wire.NewMsg(wire.MsgRule)
 	r.Set(wire.Rule_EventType, wire.VarintValue(id.Uint64()))
 	r.Set(wire.Rule_CallerData, wire.MessageValue{Msg: m})

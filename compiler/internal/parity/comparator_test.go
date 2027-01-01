@@ -197,10 +197,9 @@ func TestVarDefOrderCanonicalized(t *testing.T) {
 	// Candidate: [aaa, thing] — the same set, permuted.
 	cg := wire.DecodeMsg(wire.UnwrapBlob(cand[gid]), wire.MsgGraph)
 	existing := cg.GetMessages(wire.Graph_Variables)[0]
-	cg.V[wire.Graph_Variables] = []wire.Value{
-		wire.MessageValue{Msg: mk("aaa")},
-		wire.MessageValue{Msg: existing},
-	}
+	cg.Delete(wire.Graph_Variables)
+	cg.Add(wire.Graph_Variables, wire.MessageValue{Msg: mk("aaa")})
+	cg.Add(wire.Graph_Variables, wire.MessageValue{Msg: existing})
 	cand[gid] = wire.WrapBlob(wire.EncodeMsg(cg))
 	rep := parity.Compare(stock, cand, nil)
 	if !rep.Equal() {

@@ -35,13 +35,11 @@ func UnknownFields(files map[string][]byte) []string {
 		for _, u := range m.U {
 			gaps = append(gaps, fmt.Sprintf("%s: %s unknown field %d wire %d (%d bytes)", file, m.Kind, u.Num, u.Wire, len(u.Data)))
 		}
-		for _, vals := range m.V {
-			for _, v := range vals {
-				if mv, ok := v.(wire.MessageValue); ok {
-					walk(file, mv.Msg)
-				}
+		m.WalkValues(func(v wire.Value) {
+			if mv, ok := v.(wire.MessageValue); ok {
+				walk(file, mv.Msg)
 			}
-		}
+		})
 	}
 	for _, name := range names {
 		if name == manifestName {

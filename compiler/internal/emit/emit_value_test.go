@@ -480,8 +480,8 @@ func TestEmitValueKinds(t *testing.T) {
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: scalar(dialect.BuiltinString), LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castStr, scalar(dialect.BuiltinString), deps)
-	if _, present := v.V[wire.VarValue_StringValue]; !present || v.GetString(wire.VarValue_StringValue) != "" {
-		t.Errorf("cast int->string = %q present=%v, want present zero string", v.GetString(wire.VarValue_StringValue), present)
+	if !v.Has(wire.VarValue_StringValue) || v.GetString(wire.VarValue_StringValue) != "" {
+		t.Errorf("cast int->string = %q present=%v, want present zero string", v.GetString(wire.VarValue_StringValue), v.Has(wire.VarValue_StringValue))
 	}
 	castBool := &ir.Expr{
 		Span: sp(4, 3), Type: scalar(dialect.BuiltinBool), HasType: true,
@@ -507,7 +507,7 @@ func TestEmitValueKinds(t *testing.T) {
 		Payload: &ir.CastPayload{Value: litExpr(dialect.LitInt, "5", intT, sp(4, 3)), Target: defineStr, LitAction: dialect.CastLitZeroSlot, HasLitAction: true},
 	}
 	v, _ = emitFieldInit(t, castDef, defineStr, deps)
-	if _, present := v.V[wire.VarValue_StringValue]; !present {
+	if !v.Has(wire.VarValue_StringValue) {
 		t.Errorf("cast int->define-string = %+v, want present carrier zero string", v.V)
 	}
 	// Cast: float literal as float keeps its value (probe I5P15;

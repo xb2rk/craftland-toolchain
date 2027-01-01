@@ -65,8 +65,8 @@ func applyMode(in assembly.Bundle, mode Mode, manifest bool, graphs []emit.Emitt
 			out[base+".json"] = j
 		case mode == ModeMetadata && isGraph:
 			m := wire.DecodeMsg(wire.UnwrapBlob(data), wire.MsgGraph)
-			delete(m.V, wire.Graph_Rules)
-			delete(m.V, wire.Graph_Variables)
+			m.Delete(wire.Graph_Rules)
+			m.Delete(wire.Graph_Variables)
 			out[name] = wire.WrapBlob(wire.EncodeMsg(m))
 		default:
 			out[name] = data

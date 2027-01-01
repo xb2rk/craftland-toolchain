@@ -115,13 +115,11 @@ func bindReceiverWitness(db decodedBundle, bb *binder) {
 				}
 			}
 		}
-		for _, vals := range m.V {
-			for _, v := range vals {
-				if mv, ok := v.(wire.MessageValue); ok {
-					walk(mv.Msg)
-				}
+		m.WalkValues(func(v wire.Value) {
+			if mv, ok := v.(wire.MessageValue); ok {
+				walk(mv.Msg)
 			}
-		}
+		})
 	}
 	for _, name := range db.sortedGraphNames() {
 		walk(db.graphs[name])

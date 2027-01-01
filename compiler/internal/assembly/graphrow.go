@@ -43,10 +43,7 @@ func (d *Index) GraphRow(g *wire.Msg, facts *GraphFacts, roles map[uint64]Operan
 		if m.Kind == wire.MsgFuncCaller {
 			op, _ = m.GetVar(wire.FuncCaller_Type)
 		}
-		fields := make([]wire.Field, 0, len(m.V))
-		for f := range m.V {
-			fields = append(fields, f)
-		}
+		fields := m.Fields()
 		sort.Slice(fields, func(i, j int) bool { return fields[i].Num() < fields[j].Num() })
 		for _, f := range fields {
 			space, isID := wire.IDSpaceOf(f)

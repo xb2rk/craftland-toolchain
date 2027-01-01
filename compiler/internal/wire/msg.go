@@ -1,8 +1,9 @@
 package wire
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 )
 
 // Value is one decoded field occurrence. The set of concrete
@@ -35,23 +36,124 @@ func (BytesValue) isValue()   {}
 func (PackedValue) isValue()  {}
 func (MessageValue) isValue() {}
 
+// fieldValues groups all occurrences of one field.
+type fieldValues struct {
+	field Field
+	vals  []Value
+}
+
 // Msg is a schema-decoded message: typed field -> occurrences in
 // wire order, plus U holding every field the schema did not claim
 // (unknown numbers and wire-type mismatches), preserved verbatim
 // so re-encoding is byte-stable. Kind is the message's own kind;
 // DecodeMsg sets it from the requested kind.
+//
+// Storage is a slice sorted by field number (not a map):
+// messages carry few distinct fields, and decode builds
+// millions of transient sub-messages — per-message map buckets
+// dominated allocation volume in profiles (2027-01-01 audit:
+// DecodeMsg flat alloc was the #1 sink in validate). Set/Add/
+// ensureSlot keep the slice sorted; encode relies on it (with
+// a sortedness fallback for hand-assembled messages).
 type Msg struct {
 	Kind MessageKind
-	V    map[Field][]Value
+	V    []fieldValues
 	U    []RawField
 }
 
 // NewMsg returns an empty message of the given kind, ready for
-// Set/Add. The field map is allocated lazily by Set/Add
-// (profile: eager maps for millions of transient messages
-// dominated allocation volume).
+// Set/Add (storage grows lazily by append).
 func NewMsg(kind MessageKind) *Msg {
 	return &Msg{Kind: kind}
+}
+
+// slotIndex returns the index of f's entry in m.V, or -1.
+func (m *Msg) slotIndex(f Field) int {
+	lo, hi := 0, len(m.V)
+	for lo < hi {
+		mid := (lo + hi) / 2
+		if m.V[mid].field.num < f.num {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	for i := lo; i < len(m.V) && m.V[i].field.num == f.num; i++ {
+		if m.V[i].field == f {
+			return i
+		}
+	}
+	return -1
+}
+
+// ensureSlot returns f's entry, inserting it in field-number
+// order when absent.
+func (m *Msg) ensureSlot(f Field) *fieldValues {
+	if i := m.slotIndex(f); i >= 0 {
+		return &m.V[i]
+	}
+	pos := len(m.V)
+	for pos > 0 && m.V[pos-1].field.num > f.num {
+		pos--
+	}
+	m.V = append(m.V, fieldValues{})
+	copy(m.V[pos+1:], m.V[pos:])
+	m.V[pos] = fieldValues{field: f}
+	return &m.V[pos]
+}
+
+// values returns f's occurrences without copying (nil if absent).
+func (m *Msg) values(f Field) []Value {
+	if i := m.slotIndex(f); i >= 0 {
+		return m.V[i].vals
+	}
+	return nil
+}
+
+// Fields returns the distinct fields present on the
+// message, in stored (field-number) order.
+func (m *Msg) Fields() []Field {
+	if m == nil {
+		return nil
+	}
+	out := make([]Field, len(m.V))
+	for i, e := range m.V {
+		out[i] = e.field
+	}
+	return out
+}
+
+// WalkValues calls fn for every occurrence in stored
+// order without copying (parity/witness traversals).
+func (m *Msg) WalkValues(fn func(Value)) {
+	if m == nil {
+		return
+	}
+	for _, e := range m.V {
+		for _, v := range e.vals {
+			fn(v)
+		}
+	}
+}
+
+// Has reports whether f has any occurrences.
+func (m *Msg) Has(f Field) bool {
+	if m == nil {
+		return false
+	}
+	m.checkField(f)
+	return m.slotIndex(f) >= 0
+}
+
+// Delete removes all occurrences of f.
+func (m *Msg) Delete(f Field) {
+	if m == nil {
+		return
+	}
+	m.checkField(f)
+	if i := m.slotIndex(f); i >= 0 {
+		m.V = append(m.V[:i], m.V[i+1:]...)
+	}
 }
 
 // Encode serialises the message (see EncodeMsg).
@@ -118,10 +220,7 @@ func (m *Msg) Set(f Field, v Value) {
 	if !valueMatchesSpec(spec, v) {
 		panic(fmt.Sprintf("wire: value %T incompatible with %s (kind %d)", v, f, spec.Kind))
 	}
-	if m.V == nil {
-		m.V = map[Field][]Value{}
-	}
-	m.V[f] = []Value{v}
+	m.ensureSlot(f).vals = []Value{v}
 }
 
 // Add appends one occurrence of f, validating like Set.
@@ -130,10 +229,8 @@ func (m *Msg) Add(f Field, v Value) {
 	if !valueMatchesSpec(spec, v) {
 		panic(fmt.Sprintf("wire: value %T incompatible with %s (kind %d)", v, f, spec.Kind))
 	}
-	if m.V == nil {
-		m.V = map[Field][]Value{}
-	}
-	m.V[f] = append(m.V[f], v)
+	slot := m.ensureSlot(f)
+	slot.vals = append(slot.vals, v)
 }
 
 // Values returns a copy of all occurrences of f in order.
@@ -142,7 +239,7 @@ func (m *Msg) Values(f Field) []Value {
 		return nil
 	}
 	m.checkField(f)
-	vs := m.V[f]
+	vs := m.values(f)
 	if len(vs) == 0 {
 		return nil
 	}
@@ -157,7 +254,7 @@ func (m *Msg) GetString(f Field) string {
 		return ""
 	}
 	m.checkField(f)
-	if vs := m.V[f]; len(vs) > 0 {
+	if vs := m.values(f); len(vs) > 0 {
 		if s, ok := vs[0].(StringValue); ok {
 			return string(s)
 		}
@@ -171,7 +268,7 @@ func (m *Msg) GetVar(f Field) (uint64, bool) {
 		return 0, false
 	}
 	m.checkField(f)
-	if vs := m.V[f]; len(vs) > 0 {
+	if vs := m.values(f); len(vs) > 0 {
 		if u, ok := vs[0].(VarintValue); ok {
 			return uint64(u), true
 		}
@@ -185,7 +282,7 @@ func (m *Msg) GetBytes(f Field) []byte {
 		return nil
 	}
 	m.checkField(f)
-	if vs := m.V[f]; len(vs) > 0 {
+	if vs := m.values(f); len(vs) > 0 {
 		if bs, ok := vs[0].(BytesValue); ok {
 			return bs
 		}
@@ -199,7 +296,7 @@ func (m *Msg) GetPacked(f Field) []uint64 {
 		return nil
 	}
 	m.checkField(f)
-	if vs := m.V[f]; len(vs) > 0 {
+	if vs := m.values(f); len(vs) > 0 {
 		if p, ok := vs[0].(PackedValue); ok {
 			return p
 		}
@@ -223,7 +320,7 @@ func (m *Msg) GetMessages(f Field) []*Msg {
 	}
 	m.checkField(f)
 	var out []*Msg
-	for _, v := range m.V[f] {
+	for _, v := range m.values(f) {
 		if mv, ok := v.(MessageValue); ok {
 			out = append(out, mv.Msg)
 		}
@@ -260,7 +357,6 @@ func wireCompatible(spec FieldSpec, wireType int) bool {
 // MsgUnknown claims nothing: everything is preserved in U.
 func DecodeMsg(data []byte, kind MessageKind) *Msg {
 	m := NewMsg(kind)
-	m.V = map[Field][]Value{}
 	for _, f := range ParseFields(data) {
 		spec, known := specAtNum(kind, f.Num)
 		if !known || !wireCompatible(spec, f.Wire) {
@@ -302,7 +398,8 @@ func DecodeMsg(data []byte, kind MessageKind) *Msg {
 		default: // KindVarint
 			v = VarintValue(f.Var)
 		}
-		m.V[spec.Field] = append(m.V[spec.Field], v)
+		slot := m.ensureSlot(spec.Field)
+		slot.vals = append(slot.vals, v)
 	}
 	return m
 }
@@ -349,12 +446,17 @@ func EncodeMsg(m *Msg) []byte {
 // dominated encode allocations). Scratch buffers are only
 // read (appended to dst) before reuse at the same depth.
 func encodeMsgInto(dst []byte, m *Msg, depth int, scratch *[][]byte) []byte {
-	fields := make([]Field, 0, len(m.V))
-	for f := range m.V {
-		fields = append(fields, f)
-	}
-	if len(fields) > 1 {
-		sort.Slice(fields, func(i, j int) bool { return fields[i].num < fields[j].num })
+	// V is kept sorted by field number (see Msg); hand-built
+	// messages with unsorted V fall back to a sorted copy so
+	// output stays canonical either way.
+	entries := m.V
+	if !slices.IsSortedFunc(entries, func(a, b fieldValues) int {
+		return cmp.Compare(a.field.num, b.field.num)
+	}) {
+		entries = slices.Clone(entries)
+		slices.SortStableFunc(entries, func(a, b fieldValues) int {
+			return cmp.Compare(a.field.num, b.field.num)
+		})
 	}
 	// Unknown fields interleave by number. The previous
 	// collect-then-stable-sort emitted known-field values
@@ -364,18 +466,19 @@ func encodeMsgInto(dst []byte, m *Msg, depth int, scratch *[][]byte) []byte {
 	unknown := m.U
 	if len(unknown) > 1 {
 		unknown = append([]RawField(nil), m.U...)
-		sort.SliceStable(unknown, func(a, b int) bool { return unknown[a].Num < unknown[b].Num })
+		slices.SortStableFunc(unknown, func(a, b RawField) int { return cmp.Compare(a.Num, b.Num) })
 	}
 	buf := dst
 	var packed []byte
 	ui := 0
-	for _, f := range fields {
+	for _, e := range entries {
+		f := e.field
 		for ui < len(unknown) && unknown[ui].Num < f.num {
 			buf = appendRawField(buf, unknown[ui])
 			ui++
 		}
 		spec, known := specOf(f)
-		for _, v := range m.V[f] {
+		for _, v := range e.vals {
 			if known {
 				buf = appendEncodedValue(buf, spec, v, &packed, depth, scratch)
 			} else {
