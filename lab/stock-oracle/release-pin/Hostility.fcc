@@ -1,0 +1,416 @@
+import "StdLibrary.fcc" as stdlibrary
+import "LevelObject.fcc" as levelobject
+
+
+partial component Global {
+	//Team Count: Total number of teams in the game
+	[readonly]
+	TeamNum int
+
+	//Team Member Count: Number of members in each team
+	[readonly]
+	TeamMemberNum int
+}
+partial component Team {
+	//Enemy Teams: Hostile team list
+	[readonly]
+	AttackableTeams List<entity<Team>>
+
+	//@deprecated Use `AttackableTeams` instead
+	[deprecated]
+	[readonly]
+	HostileTeams List<entity<Team>>
+
+	//Friendly team: List of friendly teams
+	[preview]
+	[readonly]
+	FriendTeams List<entity<Team>>
+
+	//@deprecated Use `FriendTeams` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	FriendlyTeams List<entity<Team>>
+}
+partial component Player {
+	//Host Team: The entity of the team the player belongs to
+	[readonly]
+	HostTeam entity<Team>
+
+	//Attackable Targets: Attackable Targets
+	[readonly]
+	AttackableTargets List<entity<Player>>
+
+	//@deprecated Use `AttackableTargets` instead
+	[deprecated]
+	[readonly]
+	HostilePlayers List<entity<Player>>
+
+	//@deprecated Use `AttackableTargets` instead
+	[deprecated]
+	[readonly]
+	AtttackableTargets List<entity<Player>>
+
+	//Friendly Players: Friendly Players
+	[readonly]
+	FriendPlayers List<entity<Player>>
+
+	//@deprecated Use `FriendPlayers` instead
+	[deprecated]
+	[readonly]
+	FriendlyPlayers List<entity<Player>>
+
+	//Faction: Faction
+	[deprecated]
+	[readonly]
+	Faction entity<Faction>
+
+	//Number in Faction: Number in Faction
+	[deprecated]
+	[readonly]
+	NumberInFaction int
+
+	//@deprecated Use `NumberInFaction` instead
+	[deprecated]
+	[deprecated]
+	[readonly]
+	PlayerIndexOfFaction int
+}
+partial component SpawnBox {
+	//{NameDesc missing configuration}: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	TeamIndex_Deprecated int
+
+	//Team Sequence: Team number
+	[readonly]
+	TeamSeq int
+}
+//Faction: Faction
+[deprecated]
+component Faction {
+	//Is Team Wipeout: Whether all members of the camp are in death
+	[readonly]
+	IsAced bool
+
+	//@deprecated Use `IsAced` instead
+	[deprecated]
+	[readonly]
+	IsACE bool
+
+	//All Players: List of all team members
+	[readonly]
+	AllPlayers List<entity<Player>>
+
+	//Friendly Factions: Allied Factions
+	[readonly]
+	FriendFactions List<entity<Faction>>
+
+	//@deprecated Use `FriendFactions` instead
+	[deprecated]
+	[readonly]
+	FriendlyFactions List<entity<Faction>>
+
+	//Attackable Factions: Attackable Factions
+	[readonly]
+	AttackableFactions List<entity<Faction>>
+
+	//@deprecated Use `AttackableFactions` instead
+	[deprecated]
+	[readonly]
+	HostileFactions List<entity<Faction>>
+
+	//Is Show HUD Name: Whether to show UI name
+	IsShowHudName bool
+
+	//Is Show Map Information: Whether to show map information
+	IsShowMapInfo bool
+
+	//Is Show Tag: Whether to "show" or not
+	IsShowTag bool
+
+	//Is Show Scan: Whether to "show" or not
+	IsShowScan bool
+
+	//All Members: All Members
+	[readonly]
+	AllMembers List<entity<Entity>>
+
+	//Is Show Quick Message: Is Show Quick Message
+	IsShowQuickMessage bool
+}
+//Attackable Type: Attackable options
+enum AttackableType {
+	//Yes: Yes
+	TRUE = 1
+
+	//No: No
+	FALSE = 2
+
+	//Default: Default
+	Default = 3
+}
+//@deprecated Use `AttackableType` instead
+[deprecated]
+enum Attackable {
+	//Yes: Yes
+	TRUE = 1
+
+	//No: No
+	FALSE = 2
+
+	//Default: Default
+	Default = 3
+}
+
+/**
+	Join Team: Making the target join the specified team, this will cause the target to 
+	leave the original team
+
+	@param {entity<Entity>} target
+		Target to join the team
+	@param {entity<Team>} targetTeam
+		The team Joined
+	@out {StatusCode} statusCode
+		Success or not
+*/
+[platform_server]
+func JoinTeam(target entity<Entity>, targetTeam entity<Team>, out var statusCode StatusCode)
+
+/**
+	Join New Team: Making the target join a new team,this will cause the target to leave 
+	the original team
+
+	@param {entity<Entity>} target
+		Target to join the team
+	@out {entity<Team>} newTeam
+		New team‘s name
+	@out {StatusCode} statusCode
+		Success or not
+*/
+[platform_server]
+func JoinNewTeam(target entity<Entity>, out var newTeam entity<Team>, out var statusCode StatusCode)
+
+/**
+	Create Faction: Create a faction entity
+
+	@out {entity<Faction>} createdEntity
+		Faction Entity
+*/
+[deprecated]
+[platform_server]
+func CreateFaction(out var createdEntity entity<Faction>)
+
+/**
+	Join Faction: The target entity joins the specified faction
+
+	@param {entity<Entity>} target
+		Target Entity
+	@param {entity<Faction>} faction
+		Faction Entity
+*/
+[deprecated]
+[platform_server]
+func JoinFaction(target entity<Entity>, faction entity<Faction>)
+
+/**
+	Get Attackable Factions: Get the attackable faction of the faction
+
+	@param {entity<Faction>} attacker
+		Attack faction
+	@return {List<entity<Faction>>}
+		List of faction entities
+*/
+[deprecated]
+[platform_server]
+func GetAttackableFactions(attacker entity<Faction>) List<entity<Faction>>
+
+/**
+	Set Attackable Faction: Set the attackable faction of the faction
+
+	@param {entity<Faction>} attacker
+		Attack faction
+	@param {entity<Faction>} target
+		Target faction
+	@param {bool} attackable
+		Attackable or not
+*/
+[deprecated]
+[platform_server]
+func SetAttackableFaction(attacker entity<Faction>, target entity<Faction>, attackable bool)
+
+/**
+	Player attack setting: Set attackable players
+
+	@param {entity<Player>} attacker
+		Player
+	@param {entity<Player>} target
+		Can attack players
+	@param {AttackableType} attackable
+		Is it attackable?
+*/
+[deprecated]
+[platform_server]
+func SetAttackablePlayer_Deprecated(attacker entity<Player>, target entity<Player>, attackable AttackableType)
+
+//@deprecated Use `SetAttackablePlayer_Deprecated` instead
+[deprecated]
+func SetAttackablePlayer(attacker entity<Player>, target entity<Player>, attackable AttackableType)
+
+/**
+	Set Attackable Team: Set the team's attackable team
+
+	@param {entity<Team>} attacker
+		Attacking Team
+	@param {entity<Team>} target
+		Target Team
+	@param {bool} attackable
+		Attackable or not
+*/
+[platform_server]
+func SetAttackableTeam(attacker entity<Team>, target entity<Team>, attackable bool)
+
+/**
+	Get attackable player: Deprecated
+
+	@param {entity<Player>} attacker
+		Deprecated
+	@return {List<entity<Player>>}
+		List of player entities
+*/
+[deprecated]
+[platform_server]
+func GetAttackablePlayer_Deprecated(attacker entity<Player>) List<entity<Player>>
+
+//@deprecated Use `GetAttackablePlayer_Deprecated` instead
+[deprecated]
+func GetAttackablePlayer(attacker entity<Player>) List<entity<Player>>
+
+/**
+	Quit Faction: The specified entity exits the current faction
+
+	@param {entity<Entity>} target
+		Target Entity
+*/
+[deprecated]
+[platform_server]
+func QuitFaction(target entity<Entity>)
+
+/**
+	Get Faction: Get the target's faction
+
+	@param {entity<Entity>} target
+		Target Entity
+	@return {entity<Faction>}
+		Faction Entity
+*/
+[deprecated]
+[platform_server]
+func GetFaction(target entity<Entity>) entity<Faction>
+
+/**
+	Is AttackAble: Determine whether the target can be attacked
+
+	@param {entity<Entity>} attacker
+		Attacker
+	@param {entity<Entity>} target
+		Target Entity
+	@return {bool}
+		Attackable or not
+*/
+[deprecated]
+[platform_server]
+func IsAttackAble(attacker entity<Entity>, target entity<Entity>) bool
+
+//@deprecated Use `IsAttackAble` instead
+[deprecated]
+func IsActualAttackAble(attacker entity<Entity>, target entity<Entity>) bool
+
+/**
+	Set Attackable Entity: Sets the entity's attack target
+
+	@param {entity<Entity>} attacker
+		Attacker
+	@param {entity<Entity>} target
+		Target Entity
+	@param {AttackableType} attackable
+		Attackable or not
+*/
+[platform_server]
+func SetAttackableEntity(attacker entity<Entity>, target entity<Entity>, attackable AttackableType)
+
+//@deprecated Use `SetAttackableEntity` instead
+[deprecated]
+func SetActualAttackAbleEntity(attacker entity<Entity>, target entity<Entity>, attackable AttackableType)
+
+//@deprecated Use `SetAttackableEntity` instead
+[deprecated]
+func SetAttackAbleEntity(attacker entity<Entity>, target entity<Entity>, attackable AttackableType)
+
+/**
+	Get Attack Able Entity: Gets the entity's attackable targets
+
+	@param {entity<Entity>} attacker
+		Attacker
+	@return {List<entity<Entity>>}
+		List of attackable entities
+*/
+[platform_server]
+func GetAttackableEntity(attacker entity<Entity>) List<entity<Entity>>
+
+//@deprecated Use `GetAttackableEntity` instead
+[deprecated]
+func GetActualAttackAbleEntity(attacker entity<Entity>) List<entity<Entity>>
+
+//@deprecated Use `GetAttackableEntity` instead
+[deprecated]
+func GetAttackAbleEntity(attacker entity<Entity>) List<entity<Entity>>
+
+/**
+	Get Position Near Teammate: Get the position of a random teammate. If there are no 
+	teammates, return the coordinates near yourself. Avoid the position of players who 
+	are unable to stand.
+
+	@param {entity<Player>} target
+		Target Player
+	@return {Vector3}
+		Coordinate near the target player's teammate
+*/
+[platform_server]
+func GetPositionNearTeammate(target entity<Player>) Vector3
+
+//@deprecated Use `GetPositionNearTeammate` instead
+[deprecated]
+func GetTeammateNearPosition(target entity<Player>) Vector3
+
+/**
+	On Team Remove: Triggered when a team is removed.
+	Owner Type: Global
+
+	@param {entity<Team>} team
+		Removed Team
+*/
+[platform_server]
+event OnTeamRemove(team entity<Team>)
+
+/**
+	On Team Add: Triggered when a team is added.
+	Owner Type: Global
+
+	@param {entity<Team>} team
+		Added Team
+*/
+[platform_server]
+event OnTeamAdd(team entity<Team>)
+
+/**
+	On Change Team: Triggers when the team of the current entity changes.
+	Owner Type: Entity
+
+	@param {entity<Team>} formerTeam
+		The team one belonged to before the change
+	@param {entity<Team>} currentTeam
+		The team one belongs to after the change
+*/
+[platform_server]
+event OnChangeTeam(formerTeam entity<Team>, currentTeam entity<Team>)

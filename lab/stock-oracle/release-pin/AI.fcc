@@ -1,0 +1,521 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Monster Type: Zombie Types
+[element AssetConfigID]
+enum MonsterType {
+	//Normal: Normal Zombie
+	Regular 
+
+	//@deprecated Use `Regular` instead
+	[deprecated]
+	UGCAI 
+
+	//Axe Zombie: Axe Zombie
+	WoodCutZombie 
+
+	//Tossing Zombie: Tossing Zombie
+	ThrowZombie 
+
+	//Self-Explode Zombie: Self-Explode Zombie
+	ExplosiveZombie 
+
+	//Tyrant Zombie: Tyrant Zombie
+	TyrantZombie 
+
+	//Throw Red Zombie: Throw Red Zombie
+	ThrowRedZombie 
+
+	//MrV: MrV
+	MrV 
+
+	//Tank Zombie: Tank Zombie
+	TankZombie 
+
+	//Drill Zombie: Drill Zombie
+	DrillZombie 
+
+	//Samurai: Samurai
+	Samurai 
+
+	//Fly Bomb Bee: Fly Bomb Bee
+	FlyBombBee 
+
+	//Mechadrake: Zombie Dragon
+	[preview]
+	ZombieDragon 
+}
+//@deprecated Use `MonsterType` instead
+[element AssetConfigID]
+[deprecated]
+enum AIType {
+	//Normal: Normal Zombie
+	Regular 
+
+	//@deprecated Use `Regular` instead
+	[deprecated]
+	UGCAI 
+
+	//Axe Zombie: Axe Zombie
+	WoodCutZombie 
+
+	//Tossing Zombie: Tossing Zombie
+	ThrowZombie 
+
+	//Self-Explode Zombie: Self-Explode Zombie
+	ExplosiveZombie 
+
+	//Tyrant Zombie: Tyrant Zombie
+	TyrantZombie 
+
+	//Throw Red Zombie: Throw Red Zombie
+	ThrowRedZombie 
+
+	//MrV: MrV
+	MrV 
+
+	//Tank Zombie: Tank Zombie
+	TankZombie 
+
+	//Drill Zombie: Drill Zombie
+	DrillZombie 
+
+	//Samurai: Samurai
+	Samurai 
+
+	//Fly Bomb Bee: Fly Bomb Bee
+	FlyBombBee 
+
+	//Mechadrake: Zombie Dragon
+	[preview]
+	ZombieDragon 
+}
+//Monster: AI monster entities, such as zombies
+[combine Combatable, Spawnable, Transform, Container, Visibility]
+component Monster {
+	//HP: AI's current blood level
+	HP int
+
+	//Max. HP: AI's current maximum blood level
+	HPMax int
+
+	//Host Team: Get the entity of the AI's team.
+	[readonly]
+	HostTeam entity<Team>
+
+	//Old Spawn Point: (Deprecated, please do not use)
+	[deprecated]
+	SpawnPosition_Deprecated DirectedPoint_Deprecated
+
+	//Attack Damage: Can only modify the attack power of normal attacks, skill attacks don't count.
+	AttackDamage int
+
+	//Attack Interval: Can only modify the attack power of normal attacks, skill attacks don't count.
+	AttackInterval int
+
+	//Attack Range: Can only modify the attack power of normal attacks, skill attacks don't count.
+	AttackRange float
+
+	//Wander Range: AI's free movement range, can only modify the base value, if there is extra bonus, it will be added on top of that value.
+	WanderRange float
+
+	//Chase Vicinity: AI's range to detect enemies, can only modify the base value, if there is an extra bonus, it will be added on top of that value.
+	DetectRange float
+
+	//Run Speed: True movement speed, if there is a skill acceleration it will be multiplied by it.
+	RunSpeed float
+
+	//Is Dead Drop: Whether the AI drops equipment or items when it dies.
+	IsDeadDrop bool
+
+	//Is Invincible: Whether the AI is currently invincible
+	IsInvincible bool
+
+	//@deprecated Use `IsInvincible` instead
+	[deprecated]
+	IsGod bool
+
+	//Damage Taken Percent: Percentage of damage dealt to the AI when it takes damage, can be reduced or increased
+	DamageTakenPercent float
+
+	//@deprecated Use `DamageTakenPercent` instead
+	[deprecated]
+	TakeDamageRatio float
+
+	//Monster Type: Type of AI
+	[readonly]
+	MonsterType MonsterType
+
+	//@deprecated Use `MonsterType` instead
+	[deprecated]
+	[readonly]
+	AIType MonsterType
+
+	//Is Auto-Chase Enemy: Whether to automatically search for enemies
+	[readonly]
+	IsAutoChaseEnemy bool
+
+	//@deprecated Use `IsAutoChaseEnemy` instead
+	[deprecated]
+	[readonly]
+	IsChaseEnemy bool
+
+	//Action Type: 0 is auto attack, 1 is defense attack, 2 is no attack at all.
+	[readonly]
+	ActionType int
+
+	//Path ID: Path ID
+	[readonly]
+	PathID int
+
+	//Chase Target: Chase Target
+	ChaseTarget entity<Combatable>
+
+	//Attack Target: Attack Target
+	[readonly]
+	AttackTarget entity<Combatable>
+
+	//Spawn Position: AI's birth point coordinates
+	SpawnPosition Vector3
+
+	//Team serial no.: The team's camp number
+	[preview]
+	[readonly]
+	TeamIndex int
+}
+//@deprecated Use `Monster` instead
+[combine Combatable, Spawnable, Transform, Container, Visibility]
+[deprecated]
+component AI {
+	//HP: AI's current blood level
+	HP int
+
+	//Max. HP: AI's current maximum blood level
+	HPMax int
+
+	//Host Team: Get the entity of the AI's team.
+	[readonly]
+	HostTeam entity<Team>
+
+	//Old Spawn Point: (Deprecated, please do not use)
+	[deprecated]
+	SpawnPosition_Deprecated DirectedPoint_Deprecated
+
+	//Attack Damage: Can only modify the attack power of normal attacks, skill attacks don't count.
+	AttackDamage int
+
+	//Attack Interval: Can only modify the attack power of normal attacks, skill attacks don't count.
+	AttackInterval int
+
+	//Attack Range: Can only modify the attack power of normal attacks, skill attacks don't count.
+	AttackRange float
+
+	//Wander Range: AI's free movement range, can only modify the base value, if there is extra bonus, it will be added on top of that value.
+	WanderRange float
+
+	//Chase Vicinity: AI's range to detect enemies, can only modify the base value, if there is an extra bonus, it will be added on top of that value.
+	DetectRange float
+
+	//Run Speed: True movement speed, if there is a skill acceleration it will be multiplied by it.
+	RunSpeed float
+
+	//Is Dead Drop: Whether the AI drops equipment or items when it dies.
+	IsDeadDrop bool
+
+	//Is Invincible: Whether the AI is currently invincible
+	IsInvincible bool
+
+	//@deprecated Use `IsInvincible` instead
+	[deprecated]
+	IsGod bool
+
+	//Damage Taken Percent: Percentage of damage dealt to the AI when it takes damage, can be reduced or increased
+	DamageTakenPercent float
+
+	//@deprecated Use `DamageTakenPercent` instead
+	[deprecated]
+	TakeDamageRatio float
+
+	//Monster Type: Type of AI
+	[readonly]
+	MonsterType MonsterType
+
+	//@deprecated Use `MonsterType` instead
+	[deprecated]
+	[readonly]
+	AIType MonsterType
+
+	//Is Auto-Chase Enemy: Whether to automatically search for enemies
+	[readonly]
+	IsAutoChaseEnemy bool
+
+	//@deprecated Use `IsAutoChaseEnemy` instead
+	[deprecated]
+	[readonly]
+	IsChaseEnemy bool
+
+	//Action Type: 0 is auto attack, 1 is defense attack, 2 is no attack at all.
+	[readonly]
+	ActionType int
+
+	//Path ID: Path ID
+	[readonly]
+	PathID int
+
+	//Chase Target: Chase Target
+	ChaseTarget entity<Combatable>
+
+	//Attack Target: Attack Target
+	[readonly]
+	AttackTarget entity<Combatable>
+
+	//Spawn Position: AI's birth point coordinates
+	SpawnPosition Vector3
+
+	//Team serial no.: The team's camp number
+	[preview]
+	[readonly]
+	TeamIndex int
+}
+//Patrol Type: Come Back
+enum PatrolType {
+	//One Way: One Way
+	OneWay = 1
+
+	//Back And Forth: Back And Forth
+	BackAndForth = 2
+
+	//Cylic: Loop
+	Cyclic = 3
+
+	//@deprecated Use `Cyclic` instead
+	[deprecated]
+	Cylic = 3
+}
+//Patrol Style Type: Patrol style
+enum PatrolStyleType {
+	//JustPatrol: Patrols only, no attacks on targets along the way
+	JustPatrol = 1
+
+	//Patrol While Attack: Patrol While Attack
+	PatrolWhileAttack = 2
+}
+//Action Type: How to perform the attack behavior
+enum ActionType {
+	//Active: Active
+	Active = 0
+
+	//Passive: Passive
+	Passive = 1
+
+	//No Attack: No Attack
+	NoAttack = 2
+}
+//Monster Skill Type: AI Skill Type
+enum MonsterSkillType {
+	//Throw Attack: Throw Attack
+	ThrowAttack = 1
+
+	//Self-Destruct: Self-Destruct
+	Explode = 2
+
+	//Dash Attack: Dash Attack
+	DashAttack = 3
+
+	//Shock Wave: Shock Wave
+	ShockWave = 4
+
+	//Tornado Attack: Tornado Attack
+	WindAttack = 6
+
+	//Jump Attack: Jump Attack
+	JumpAttack = 13
+
+	//Shield Up: Shield Up
+	ShieldUp = 22
+
+	//Shield Broken: Shield Broken
+	ShieldBroken = 23
+}
+//@deprecated Use `MonsterSkillType` instead
+[deprecated]
+enum AISkillType {
+	//Throw Attack: Throw Attack
+	ThrowAttack = 1
+
+	//Self-Destruct: Self-Destruct
+	Explode = 2
+
+	//Dash Attack: Dash Attack
+	DashAttack = 3
+
+	//Shock Wave: Shock Wave
+	ShockWave = 4
+
+	//Tornado Attack: Tornado Attack
+	WindAttack = 6
+
+	//Jump Attack: Jump Attack
+	JumpAttack = 13
+
+	//Shield Up: Shield Up
+	ShieldUp = 22
+
+	//Shield Broken: Shield Broken
+	ShieldBroken = 23
+}
+
+/**
+	Create Monster: Creating an AI Monster
+
+	@out {entity<Monster>} target
+		Target AI
+	@param {Vector3} position
+		Create a location
+	@param {MonsterType} type
+		AI Types
+	@param {int} teamSeq
+		Team
+	@param {bool} chaseEnemy
+		Whether to automatically search for enemies
+	@param {ActionType} actionType
+		Attack Mode
+	@param {entity<CustomPath>} path
+		Travel path
+*/
+[platform_server]
+func CreateMonster(out var target entity<Monster>, position Vector3, type MonsterType, teamSeq int, chaseEnemy bool, actionType ActionType, path entity<CustomPath>)
+
+/**
+	Enable Default Behavour Tree: AI entity stops/executes default behavior tree
+
+	@param {entity<Monster>} target
+		To enable a behavior tree goal
+	@param {bool} enable
+		Whether to execute the default behavior tree
+*/
+[platform_server]
+func EnableDefaultBTree(target entity<Monster>, enable bool)
+
+//@deprecated Use `EnableDefaultBTree` instead
+[deprecated]
+func EnableDefaultAI(target entity<Monster>, enable bool)
+
+/**
+	Pursuit Target: AI entity chases the designated target
+
+	@param {entity<Monster>} target
+		AI entity that performs pursuit
+	@param {entity<Combatable>} pursuitTarget
+		The target being pursued
+*/
+[platform_server]
+func PursuitTarget(target entity<Monster>, pursuitTarget entity<Combatable>)
+
+//@deprecated Use `PursuitTarget` instead
+[deprecated]
+func ChaseTarget(target entity<Monster>, pursuitTarget entity<Combatable>)
+
+/**
+	Attack Target: AI entity attacks the specified target
+
+	@param {entity<Monster>} target
+		The AI entity that performs the attack
+	@param {entity<Combatable>} attackTarget
+		Attacked Target
+*/
+[platform_server]
+func AttackTarget(target entity<Monster>, attackTarget entity<Combatable>)
+
+/**
+	Use Skill: Target AI releases certain skill
+
+	@param {entity<Monster>} target
+		Target AI
+	@param {MonsterSkillType} skill
+		Skill
+	@param {entity<Player>} skillTarget
+		Skill Target
+	@out {bool} isSuccess
+		Whether the skill is released successfully
+*/
+[platform_server]
+func MonsterUseSkill(target entity<Monster>, skill MonsterSkillType, skillTarget entity<Player>, out var isSuccess bool)
+
+//@deprecated Use `MonsterUseSkill` instead
+[deprecated]
+func UseSkill(target entity<Monster>, skill MonsterSkillType, skillTarget entity<Player>, out var isSuccess bool)
+
+/**
+	Patrol To: AI entities patrolling to target points
+
+	@param {entity<Monster>} target
+		Targeted AI entities
+	@param {Vector3} position
+		Moving target point
+	@param {bool} comeBack
+		Whether to return to the point of departure
+	@param {PatrolStyleType} style
+		Whether hostile targets are detected and attacked during patrols
+*/
+[platform_server]
+func PatrolTo(target entity<Monster>, position Vector3, comeBack bool, style PatrolStyleType)
+
+/**
+	Patrol Along: AI entities patrol in order of the list of coordinates
+
+	@param {entity<Monster>} target
+		Targeted AI entities
+	@param {List<Vector3>} positions
+		List of Moving Coordinate Points
+	@param {PatrolType} comeBack
+		Patrol type, with the option of single, round-trip loop or cycle
+	@param {PatrolStyleType} style
+		Whether hostile targets are detected and attacked during patrols
+*/
+[platform_server]
+func PatrolAlong(target entity<Monster>, positions List<Vector3>, comeBack PatrolType, style PatrolStyleType)
+
+/**
+	On Chase: Triggered when the pursuit target enters the pursuit range.
+	Owner Type: Monster
+*/
+[platform_server]
+event OnChase()
+
+//@deprecated Use `OnChase` instead
+[deprecated]
+event OnStartChase()
+
+/**
+	On Chase Stop: Triggered when the pursuit target leaves the pursuit range.
+	Owner Type: Monster
+*/
+[platform_server]
+event OnChaseStop()
+
+//@deprecated Use `OnChaseStop` instead
+[deprecated]
+event OnStopChase()
+
+/**
+	On Attack: Triggered when the target enters the attack range.
+	Owner Type: Monster
+*/
+[platform_server]
+event OnAttack()
+
+//@deprecated Use `OnAttack` instead
+[deprecated]
+event OnStartAttack()
+
+/**
+	On Attack Stop: Triggered when the target leaves the attack range.
+	Owner Type: Monster
+*/
+[platform_server]
+event OnAttackStop()
+
+//@deprecated Use `OnAttackStop` instead
+[deprecated]
+event OnStopAttack()

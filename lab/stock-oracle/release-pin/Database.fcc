@@ -1,0 +1,1026 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Auto Storage Result: Auto-save value validation and failure reason.
+enum AutoStorageResult {
+	//None: Passed the verification or no errors.
+	NONE = 0
+
+	//VALUE SIZE EXCEEDED: Serialized auto-save data exceeds its separate size limit.
+	VALUE_SIZE_EXCEEDED = 1
+
+	//UNSUPPORTED DATA TYPE: Value or type does not support autosaving.
+	UNSUPPORTED_DATA_TYPE = 2
+}
+//Gift Code Issue Status: The status of the issued gift code
+enum GiftCodeIssueStatus {
+	//Success: Gift code issued successfully.
+	Success = 0
+
+	//Table Unavailable: The corresponding Gift Code list is not available.
+	TableUnavailable = 1
+
+	//Too Frequent: Gift Code issued too frequently.
+	TooFrequent = 2
+
+	//Timeout: Gift code redemption timed out.
+	Timeout = 3
+
+	//No Available Gift Code: No available gift code to issue in gift code list.
+	NoAvailableGiftCode = 4
+
+	//Not Yet Effective: The gift code is not effective yet.
+	NotYetEffective = 5
+
+	//Expired: Gift code has expired.
+	Expired = 6
+
+	//Undefined Error: Undefined error returned by the backend.
+	UndefinedError = 999
+}
+//Gift Code Redeem Status: Result status of the gift code operation.
+enum GiftCodeRedeemStatus {
+	//Success: Gift code successfully used.
+	Success = 0
+
+	//Code Not Found: The target gift code is not found.
+	CodeNotFound = 1
+
+	//No Remaining Uses: This gift code does not have any uses left.
+	NoRemainingUses = 2
+
+	//Already Used By User: This user has used this gift code.
+	AlreadyUsedByUser = 3
+
+	//Invalid Code: The gift code is invalid.
+	InvalidCode = 4
+
+	//Too Frequent: Gift code actions are too frequent.
+	TooFrequent = 5
+
+	//List Unavailable: The corresponding gift code is not available.
+	TableUnavailable = 6
+
+	//Not Yet Effective: The gift code is not effective yet.
+	NotYetEffective = 7
+
+	//Expired: The gift code has expired.
+	Expired = 8
+
+	//Timeout: Gift code redemption has timed out.
+	Timeout = 9
+
+	//Undefined Error: Undefined error returned by the backend.
+	UndefinedError = 999
+}
+
+/**
+	Remove From Regular Data Store: Delete the value corresponding to a specific Key in 
+	a table of the data store, with permission verification.
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func RemoveFromDataStoreV2(sheetName string, accountId UUID, key string, mapCode string, out var statusCode StatusCode)
+
+/**
+	Validate Auto Storage Value: Checks only whether the current property value can be 
+	automatically saved, without performing the save operation.
+
+	@param {object} value
+		The current property value to validate.
+	@return {AutoStorageResult}
+		{Desc missing configuration}
+*/
+[platform_server]
+func ValidateAutoStorageValue(value object) AutoStorageResult
+
+/**
+	Issue Gift Code Async: Asynchronously issue one gift code from the specified gift 
+	code list to the specified account.
+
+	@param {UUID} accountId
+		The account ID of the player receiving the gift code, represented as a decimal 
+		uint64 string.
+	@param {string} tableName
+		The name of the gift code list.
+	@out {string} code
+		The gift code returned by the backend. The literal value returned when no codes 
+		are in stock is defined by the backend contract.
+	@out {GiftCodeIssueStatus} status
+		The status of the issue of the gift code.
+*/
+[platform_server]
+async func IssueGiftCodeAsync(accountId UUID, tableName string, out var code string, out var status GiftCodeIssueStatus)
+
+/**
+	Redeem Gift Code Async: Asynchronously redeems a gift code for the specified account 
+	and returns the name of the gift code table it belongs to and the redemption status.
+
+	@param {UUID} accountId
+		The unique identifier of the player account redeeming the gift code.
+	@param {string} code
+		The gift code to be used.
+	@out {string} tableName
+		The gift code list name returned by the backend.
+	@out {GiftCodeRedeemStatus} status
+		The status of this gift code action.
+*/
+[platform_server]
+async func RedeemGiftCodeAsync(accountId UUID, code string, out var tableName string, out var status GiftCodeRedeemStatus)
+
+/**
+	Read From Data Store: Read the value corresponding to the specified identifier in 
+	the data table
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@out {object} result
+		Read results
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func ReadFromDataStore(sheetName string, accountId UUID, key string, out var result object, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromDataStore` instead
+[deprecated]
+async func ReadDBSheetValue_V2(sheetName string, accountId UUID, key string, out var result object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Read From Leaderboard: Read the value corresponding to the specified identifier in 
+	the ranking data table
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {string} key
+		Specified Identifier
+	@out {List<object>} result
+		Read result
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func ReadFromLeaderboard(sheetName string, key string, out var result List<object>, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromLeaderboard` instead
+[deprecated]
+async func ReadDBLeaderboardValue_V2(sheetName string, key string, out var result List<object>, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromLeaderboard` instead
+[deprecated]
+async func ReadFromLeadboardDataStore(sheetName string, key string, out var result List<object>, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromLeaderboard` instead
+[deprecated]
+async func ReadFromLeaderboardDataStore(sheetName string, key string, out var result List<object>, mapCode string, out var statusCode StatusCode)
+
+/**
+	Read From Leaderboard By Rank: Read the value of the specified ranking interval in 
+	the ranking data table
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {int} startRank
+		The starting rank must be less than or equal to the ending rank, and the rank 
+		starts from 1
+	@param {int} endRank
+		Ending ranking
+	@out {List<object>} result
+		Read result
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func ReadFromLeaderboardByRank(sheetName string, startRank int, endRank int, out var result List<object>, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromLeaderboardByRank` instead
+[deprecated]
+async func ReadDBLeaderboardValuesByRange_V2(sheetName string, startRank int, endRank int, out var result List<object>, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromLeaderboardByRank` instead
+[deprecated]
+async func ReadFromLeadboardDataStoreByRank(sheetName string, startRank int, endRank int, out var result List<object>, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromLeaderboardByRank` instead
+[deprecated]
+async func ReadFromLeaderboardDataStoreByRank(sheetName string, startRank int, endRank int, out var result List<object>, mapCode string, out var statusCode StatusCode)
+
+/**
+	Read From Accumulation: Read the value corresponding to the specified identifier in 
+	the cumulative data table
+
+	@param {string} sheetName
+		The name of the cumulative data table in the database
+	@param {string} key
+		Specified Identifier
+	@out {int} result
+		Read result
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func ReadFromAccumulation(sheetName string, key string, out var result int, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromAccumulation` instead
+[deprecated]
+async func ReadDBAccumulatedData_V2(sheetName string, key string, out var result int, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromAccumulation` instead
+[deprecated]
+async func ReadFromAccumulatedDataStore(sheetName string, key string, out var result int, mapCode string, out var statusCode StatusCode)
+
+/**
+	Write To Data Store: Write the value corresponding to the specified identifier in 
+	the data table
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {object} value
+		The value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[deprecated]
+[platform_server]
+func WriteToDataStore(sheetName string, accountId UUID, key string, value object, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `WriteToDataStore` instead
+[deprecated]
+func WriteDBSheetValue_V2(sheetName string, accountId UUID, key string, value object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Write To Leadboard Data Store: Write the value corresponding to the specified identifier 
+	in the ranking data table
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {string} key
+		Specified Identifier
+	@param {int} value
+		The value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[deprecated]
+[platform_server]
+func WriteToLeaderboardDataStore(sheetName string, key string, value int, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `WriteToLeaderboardDataStore` instead
+[deprecated]
+func WriteDBLeaderboardValue_V2(sheetName string, key string, value int, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `WriteToLeaderboardDataStore` instead
+[deprecated]
+func WriteToLeadboardDataStore(sheetName string, key string, value int, mapCode string, out var statusCode StatusCode)
+
+/**
+	Write To Accumulated Data Store: Write the offset value corresponding to the specified 
+	identifier in the cumulative data table
+
+	@param {string} sheetName
+		The name of the cumulative data table in the database
+	@param {string} key
+		Specified Identifier
+	@param {int} operationMethod
+		Types of arithmetic operations
+	@param {int} offset
+		The offset value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[deprecated]
+[platform_server]
+func WriteToAccumulatedDataStore(sheetName string, key string, operationMethod int, offset int, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `WriteToAccumulatedDataStore` instead
+[deprecated]
+func WriteDBAccumulatedDataOffset_V2(sheetName string, key string, operationMethod int, offset int, mapCode string, out var statusCode StatusCode)
+
+/**
+	Remove From Data Store: Delete the value corresponding to the specified identifier 
+	in the data table
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[deprecated]
+[platform_server]
+func RemoveFromDataStore(sheetName string, accountId UUID, key string, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `RemoveFromDataStore` instead
+[deprecated]
+func DeleteFromDataStore(sheetName string, accountId UUID, key string, mapCode string, out var statusCode StatusCode)
+
+/**
+	Remove From Leadboard Data Store By Key: Delete the value corresponding to the specified 
+	identifier in the ranking data table
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {string} key
+		Specified Identifier
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[deprecated]
+[platform_server]
+func RemoveFromLeaderboardDataStoreByKey(sheetName string, key string, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `RemoveFromLeaderboardDataStoreByKey` instead
+[deprecated]
+func DeleteFromLeadboardDataStoreByKey(sheetName string, key string, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `RemoveFromLeaderboardDataStoreByKey` instead
+[deprecated]
+func RemoveFromLeadboardDataStoreByKey(sheetName string, key string, mapCode string, out var statusCode StatusCode)
+
+/**
+	Remove From Leadboard Data Store By Rank: Delete the value corresponding to the specified 
+	rank in the ranking data table
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {int} rank
+		Specified ranking
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[deprecated]
+[platform_server]
+func RemoveFromLeaderboardDataStoreByRank(sheetName string, rank int, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `RemoveFromLeaderboardDataStoreByRank` instead
+[deprecated]
+func DeleteFromLeadboardDataStoreByRank(sheetName string, rank int, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `RemoveFromLeaderboardDataStoreByRank` instead
+[deprecated]
+func RemoveFromLeadboardDataStoreByRank(sheetName string, rank int, mapCode string, out var statusCode StatusCode)
+
+/**
+	Batch Read From Data Store: Batch read multiple data entries from a specified database 
+	sheet, where the entries of the unique player ID list correspond one-to-one with 
+	those of the key list.
+
+	@param {string} sheetName
+		The name of a table in a database.
+	@param {List<UUID>} accountIds
+		The list of unique player IDs, which reads the data corresponding to the keys 
+		at the same index in the key list.
+	@param {List<string>} keys
+		The list of keys, which reads the data corresponding to the unique player IDs 
+		at the same index in the ID list.
+	@out {List<object>} result
+		The result of the read
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {List<StatusCode>} statusCodes
+		The list of status codes
+*/
+[platform_server]
+async func ReadFromDataStoreBatch(sheetName string, accountIds List<UUID>, keys List<string>, out var result List<object>, mapCode string, out var statusCodes List<StatusCode>)
+
+//@deprecated Use `ReadFromDataStoreBatch` instead
+[deprecated]
+async func BatchReadDBSheetValue(sheetName string, accountIds List<UUID>, keys List<string>, out var result List<object>, mapCode string, out var statusCodes List<StatusCode>)
+
+/**
+	Read From Data Store By Column: Read the value of a specific column for a given key 
+	from a standard database table
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {int} columnIndex
+		The column index of the database table (0 = the first column)
+	@out {object} result
+		Read results
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func ReadFromDataStoreByColumn(sheetName string, accountId UUID, key string, columnIndex int, out var result object, mapCode string, out var statusCode StatusCode)
+
+//@deprecated Use `ReadFromDataStoreByColumn` instead
+[deprecated]
+async func ReadDBSheetColumnValue(sheetName string, accountId UUID, key string, columnIndex int, out var result object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Read From Leaderboard Association: Read the combination of values from a leaderboard 
+	table and its associated table in the database
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {string} key
+		Specified Identifier
+	@out {List<object>} result
+		Read result
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+	@out {StatusCode} associationStatusCode
+		Association Error Code
+*/
+[platform_server]
+async func ReadFromLeaderboardAssociation(sheetName string, key string, out var result List<object>, mapCode string, out var statusCode StatusCode, out var associationStatusCode StatusCode)
+
+//@deprecated Use `ReadFromLeaderboardAssociation` instead
+[deprecated]
+async func ReadDBLeaderboardAssociationValue(sheetName string, key string, out var result List<object>, mapCode string, out var statusCode StatusCode, out var associationStatusCode StatusCode)
+
+/**
+	Read From Leaderboard Association By Rank: Read values from the leaderboard table 
+	within a specified rank range, read the corresponding values by retrieved keys from 
+	the associated table, and combine them.
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {int} startRank
+		The starting rank must be less than or equal to the ending rank, and the rank 
+		starts from 1
+	@param {int} endRank
+		Ending ranking
+	@out {List<object>} result
+		Read result
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+	@out {StatusCode} associationStatusCode
+		Association Error Code
+*/
+[platform_server]
+async func ReadFromLeaderboardAssociationByRank(sheetName string, startRank int, endRank int, out var result List<object>, mapCode string, out var statusCode StatusCode, out var associationStatusCode StatusCode)
+
+//@deprecated Use `ReadFromLeaderboardAssociationByRank` instead
+[deprecated]
+async func ReadDBLeaderboardAssociationValuesByRange(sheetName string, startRank int, endRank int, out var result List<object>, mapCode string, out var statusCode StatusCode, out var associationStatusCode StatusCode)
+
+/**
+	Write Database Leaderboard Association Value: Write the value for a given key into 
+	the leaderboard table and its related table in the database
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {string} key
+		Specified Identifier
+	@param {List<object>} value
+		The value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+	@out {StatusCode} associationStatusCode
+		Association Error Code
+*/
+[deprecated]
+[platform_server]
+func WriteDBLeaderboardAssociationValue(sheetName string, key string, value List<object>, mapCode string, out var statusCode StatusCode, out var associationStatusCode StatusCode)
+
+/**
+	Read from Local Data Store: Read the value corresponding to a certain Key in a certain 
+	table of the local data store.
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@out {object} result
+		Read results
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_client]
+async func ReadFromLocalDataStore(sheetName string, accountId UUID, key string, out var result object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Write to Local Data Store: Write the value corresponding to a certain Key in a certain 
+	table of the local data store.
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {object} value
+		The value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_client]
+func WriteToLocalDataStore(sheetName string, accountId UUID, key string, value object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Remove from Local Data Store: Delete the value corresponding to a certain Key in a 
+	specific table of the local data store
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_client]
+func RemoveFromLocalDataStore(sheetName string, accountId UUID, key string, mapCode string, out var statusCode StatusCode)
+
+/**
+	Read From Local Data Store By Column: Read Local Data Store Sheet Column Value
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {int} columnIndex
+		The column index of the database table (0 = the first column)
+	@out {object} result
+		Read results
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_client]
+async func ReadFromLocalDataStoreByColumn(sheetName string, accountId UUID, key string, columnIndex int, out var result object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Write To Leaderboard: Write the value corresponding to a certain Key in a Leaderboard 
+	table in the data store, with cross-map code read and write permission check.
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {string} key
+		Specified Identifier
+	@param {int} value
+		The value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func WriteToLeaderboard(sheetName string, key string, value int, mapCode string, out var statusCode StatusCode)
+
+/**
+	Write Offset Value To Accumulated Data Store: Write the offset value corresponding 
+	to a certain Key in a table of the accumulated data store, with cross-map code read 
+	and write permission check.
+
+	@param {string} sheetName
+		The name of the cumulative data table in the database
+	@param {string} key
+		Specified Identifier
+	@param {int} operationMethod
+		Types of arithmetic operations
+	@param {int} offset
+		The offset value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func WriteToAccumulationOffset(sheetName string, key string, operationMethod int, offset int, mapCode string, out var statusCode StatusCode)
+
+/**
+	Write To Leaderboard Association: Write a value to the Leaderboard table and association 
+	table with cross-map code read and write permission check.
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {string} key
+		Specified Identifier
+	@param {List<object>} value
+		The value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+	@out {StatusCode} associationStatusCode
+		Association Error Code
+*/
+[platform_server]
+async func WriteToLeaderboardAssociation(sheetName string, key string, value List<object>, mapCode string, out var statusCode StatusCode, out var associationStatusCode StatusCode)
+
+/**
+	Remove From Leaderboard: Delete the value corresponding to a specific Key in a Leaderboard 
+	table in the data store, with cross-map code read and write permission check.
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {string} key
+		Specified Identifier
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func RemoveFromLeaderboard(sheetName string, key string, mapCode string, out var statusCode StatusCode)
+
+/**
+	Remove From Leaderboard By Rank: Delete the value corresponding to a certain rank 
+	in a Leaderboard table in the data store, with cross-map code read and write permission 
+	check.
+
+	@param {string} sheetName
+		The name of the ranking table in the database
+	@param {int} rank
+		Specified ranking
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func RemoveFromLeaderboardByRank(sheetName string, rank int, mapCode string, out var statusCode StatusCode)
+
+/**
+	Steady Read From Data Store: Read the value corresponding to a certain Key in a table 
+	of the data store, without reading the cache.
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@out {object} result
+		Read results
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func ReadFromDataStoreSteady(sheetName string, accountId UUID, key string, out var result object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Steady Read From Data Store By Column: Read the value of a specific column corresponding 
+	to the Key from a regular data store table without reading the cache.
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {int} columnIndex
+		The column index of the database table (0 = the first column)
+	@out {object} result
+		Read results
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func ReadFromDataStoreByColumnSteady(sheetName string, accountId UUID, key string, columnIndex int, out var result object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Update To Data Store: Write the value corresponding to a certain Key in a table of 
+	the data store, then block until the request is completed before returning.
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {object} value
+		The value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func UpdateToDataStore(sheetName string, accountId UUID, key string, value object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Write To Data Store: Write the value corresponding to a certain Key in a table of 
+	the data store, with cross-map code read and write permission check.
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Player unique ID
+	@param {string} key
+		Specified Identifier
+	@param {object} value
+		The value written
+	@param {string} mapCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func WriteToDataStoreV2(sheetName string, accountId UUID, key string, value object, mapCode string, out var statusCode StatusCode)
+
+/**
+	Read Table Value: Read the value corresponding to a key in a table in the database
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Tagging players and handling concurrency
+	@param {string} key
+		A custom name to identify the data
+	@out {object} result
+		Returns the read result
+	@param {string} workshopCode
+		Battlefield code corresponding to the database
+*/
+[deprecated]
+[platform_server]
+async func ReadFromDatabase_Deprecate(sheetName string, accountId UUID, key string, out var result object, workshopCode string)
+
+/**
+	Write Table Value: Write the value corresponding to a key in a table in the database
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Tagging players and handling concurrency
+	@param {string} key
+		A custom name to identify the data
+	@param {object} value
+		The value written
+	@param {string} workshopCode
+		The battlefield code corresponding to the database, which can be filled in blanks, 
+		represents the battlefield code of the current map
+*/
+[deprecated]
+[platform_server]
+func WriteToDatabase_Deprecate(sheetName string, accountId UUID, key string, value object, workshopCode string)
+
+/**
+	Remove From Database: Delete the value corresponding to a key in a table in the database
+
+	@param {string} sheetName
+		Table name in the database
+	@param {UUID} accountId
+		Tagging players and handling concurrency
+	@param {string} key
+		A custom name to identify the data
+	@param {string} mapCode
+		Battlefield code corresponding to the database
+*/
+[deprecated]
+[platform_server]
+func DeleteFromDatabase_Deprecate(sheetName string, accountId UUID, key string, mapCode string)
+
+/**
+	Read Leaderboard Value: Read the value corresponding to a key in a ranking table in 
+	the database
+
+	@param {string} leaderboardName
+		The name of the ranking table in the database
+	@param {string} key
+		A custom name to identify the data
+	@out {List<object>} result
+		Returns the read result
+	@param {string} workshopCode
+		Battlefield code corresponding to the database
+*/
+[deprecated]
+[platform_server]
+async func ReadLeadboardFromDatabase_Deprecate(leaderboardName string, key string, out var result List<object>, workshopCode string)
+
+//@deprecated Use `ReadLeadboardFromDatabase_Deprecate` instead
+[deprecated]
+async func ReadLeadboardFromDatabase(leaderboardName string, key string, out var result List<object>, workshopCode string)
+
+/**
+	Write Leaderboard Value: Write the value corresponding to a key in a ranking table 
+	in the database
+
+	@param {string} leaderboardName
+		The name of the ranking table in the database
+	@param {string} key
+		A custom name to identify the data
+	@param {int} value
+		The value written
+	@param {string} workshopCode
+		Battlefield code corresponding to the database
+*/
+[deprecated]
+[platform_server]
+func WriteLeadboardToDatabase_Deprecate(leaderboardName string, key string, value int, workshopCode string)
+
+//@deprecated Use `WriteLeadboardToDatabase_Deprecate` instead
+[deprecated]
+func WriteLeadboardToDatabase(leaderboardName string, key string, value int, workshopCode string)
+
+/**
+	Remove From Leadboard Database By Key: Delete the value corresponding to a key in 
+	a ranking table in the database
+
+	@param {string} sheetName
+		Table name in the database
+	@param {string} key
+		A custom name to identify the data
+	@param {string} mapCode
+		Battlefield code corresponding to the database
+*/
+[deprecated]
+[platform_server]
+func DeleteFromLeadboardDatabaseByKey_Deprecate(sheetName string, key string, mapCode string)
+
+//@deprecated Use `DeleteFromLeadboardDatabaseByKey_Deprecate` instead
+[deprecated]
+func DeleteLeadboardFromDatabaseByKey(sheetName string, key string, mapCode string)
+
+/**
+	Remove From Leadboard Database By Rank: Delete the value corresponding to a certain 
+	rank in a ranking table in the database
+
+	@param {string} sheetName
+		Table name in the database
+	@param {int} rank
+		Ranking in the leaderboard
+	@param {string} mapCode
+		Battlefield code corresponding to the database
+*/
+[deprecated]
+[platform_server]
+func DeleteFromLeadboardDatabaseByRank_Deprecate(sheetName string, rank int, mapCode string)
+
+//@deprecated Use `DeleteFromLeadboardDatabaseByRank_Deprecate` instead
+[deprecated]
+func DeleteLeadboardFromDatabaseByRank(sheetName string, rank int, mapCode string)
+
+/**
+	Read By Rank Range: Read the values from a certain ranking to a certain ranking in 
+	a ranking table in the database
+
+	@param {string} leaderboardName
+		Table name in the database
+	@param {int} startRank
+		Starting position
+	@param {int} endRank
+		Ending position
+	@out {List<object>} result
+		Returns the read result
+	@param {string} workshopCode
+		Battlefield code corresponding to the database
+*/
+[deprecated]
+[platform_server]
+async func ReadLeadboardFromDatabaseByRank_Deprecate(leaderboardName string, startRank int, endRank int, out var result List<object>, workshopCode string)
+
+//@deprecated Use `ReadLeadboardFromDatabaseByRank_Deprecate` instead
+[deprecated]
+async func ReadLeadboardFromDatabaseByRank(leaderboardName string, startRank int, endRank int, out var result List<object>, workshopCode string)
+
+/**
+	Read accumulated database: Read the value corresponding to a key in a table in the 
+	cumulative database
+
+	@param {string} sheetName
+		Table name in the database
+	@param {string} key
+		A custom name to identify the data
+	@out {int} result
+		Returns the read result
+	@param {string} workshopCode
+		Battlefield code corresponding to the database
+*/
+[deprecated]
+[platform_server]
+async func ReadAccumulatedValueFromDatabase_Deprecate(sheetName string, key string, out var result int, workshopCode string)
+
+//@deprecated Use `ReadAccumulatedValueFromDatabase_Deprecate` instead
+[deprecated]
+async func ReadAccumulatedValueFromDatabase(sheetName string, key string, out var result int, workshopCode string)
+
+/**
+	Write accumulated database offset: Write the offset value corresponding to a key in 
+	a table in the cumulative database
+
+	@param {string} sheetName
+		Table name in the database
+	@param {string} key
+		A custom name to identify the data
+	@param {int} arithmeticType
+		The types of arithmetic operations currently support the following types: Int 
+		type supports addition, subtraction, multiplication, division, and remainder; 
+		Float type supports addition, subtraction, multiplication, and division
+	@param {int} offset
+		The offset value written
+	@param {string} workshopCode
+		Battlefield code corresponding to the database
+*/
+[deprecated]
+[platform_server]
+func WriteAccumulatedValueToDatabase_Deprecate(sheetName string, key string, arithmeticType int, offset int, workshopCode string)
+
+//@deprecated Use `WriteAccumulatedValueToDatabase_Deprecate` instead
+[deprecated]
+func WriteAccumulatedValueToDatabase(sheetName string, key string, arithmeticType int, offset int, workshopCode string)
+
+/**
+	On Auto Storage Error: Triggered when automatic storage validation, reading, or writing 
+	fails..
+	Owner Type: Global
+
+	@param {object} failedValue
+		The data snapshot that caused the automatic storage to fail.
+	@param {AutoStorageResult} error
+		Automatically store error enum.
+	@param {entity<Player>} player
+		The player entity whose automatic storage failed.
+*/
+event OnAutoStorageError(failedValue object, error AutoStorageResult, player entity<Player>)

@@ -1,0 +1,66 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+
+/**
+	Add Game Event Log Map: Customize game tracking logs for user experience data analysis
+
+	@param {List<object>} keys
+		List of field names to report
+	@param {List<object>} values
+		List of field values to report
+*/
+[deprecated]
+[platform_server]
+func AddGameEventLog_Deprecated(keys List<object>, values List<object>)
+
+/**
+	Add User Event Log: Customize user embedding logs for user experience data analysis
+
+	@param {entity<Player>} player
+		Players to be reported
+	@param {List<object>} keys
+		List of field names to report
+	@param {List<object>} values
+		List of field values to report
+*/
+[deprecated]
+func AddUserEventLog_Deprecated(player entity<Player>, keys List<object>, values List<object>)
+
+/**
+	Add Game Event Log: Customize game tracking logs for user experience data analysis
+
+	@param {Map<object, object>} log
+		log
+*/
+[platform_server]
+func AddGameEventLog(log Map<object, object>)
+
+/**
+	Add User Event Log: Customize game tracking logs for user experience data analysis
+
+	@param {entity<Player>} target
+		Players to be reported
+	@param {Map<object, object>} log
+		log
+*/
+[platform_server]
+func AddUserEventLog(target entity<Player>, log Map<object, object>)
+
+/**
+	Add User Event Log: Customize game tracking logs for user experience data analysis
+
+	@param {Map<object, object>} log
+		log
+*/
+[platform_client]
+func AddUserEventLogForClient(log Map<object, object>)
+
+/**
+	Add Game Event Log: Customize game tracking logs for user experience data analysis
+
+	@param {Map<object, object>} log
+		log
+*/
+[platform_client]
+func AddGameEventLogForClient(log Map<object, object>)

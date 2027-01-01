@@ -1,0 +1,120 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+partial component Global {
+	//Current Round Index: Current round index, through this value you can get the current round entity.
+	[readonly]
+	CurrentRoundIndex int
+
+	//Current Phase Index: Current phase index, by this value you can get the current phase entity.
+	[readonly]
+	CurrentPhaseIndex int
+
+	//Total Round Count: Total Round Count
+	[readonly]
+	TotalRoundCount int
+
+	//@deprecated Use `TotalRoundCount` instead
+	[deprecated]
+	[readonly]
+	SumRoundCount int
+}
+//Phase: Phases of the game, such as game start, game preparation, game end, etc.
+component Phase {
+	//Index: Index of the current phase, corresponding to the index in the flow editor
+	[readonly]
+	Index int
+
+	//@deprecated Use `Index` instead
+	[deprecated]
+	[readonly]
+	PhaseIndex int
+
+	//Start Time (ms): Start time of the current phase, in ms.
+	[readonly]
+	StartTime int
+
+	//@deprecated Use `StartTime` instead
+	[deprecated]
+	[readonly]
+	PhaseStartTime int
+
+	//End Time (ms): The end time of the current phase in ms.
+	[readonly]
+	EndTime int
+
+	//@deprecated Use `EndTime` instead
+	[deprecated]
+	[readonly]
+	PhaseEndTime int
+
+	//Duration: Duration of the current phase in ms.
+	[readonly]
+	Duration int
+
+	//@deprecated Use `Duration` instead
+	[deprecated]
+	[readonly]
+	PhaseDuration int
+}
+//Round: Rounds in a game, often a small game with several phases.
+component Round {
+}
+
+/**
+	Switch Phase: Switches the game to the target phase. The round is also a special phase. 
+	When switching to the phase in the round, the round count is 0.
+
+	@param {int} phaseIndex
+		The index of the target round or phase
+*/
+func SwitchPhase(phaseIndex int)
+
+//@deprecated Use `SwitchPhase` instead
+[deprecated]
+func SetGameNextPhase(phaseIndex int)
+
+/**
+	End Current Phase: End the current stage and enter the next stage
+*/
+func EndCurrentPhase()
+
+//@deprecated Use `EndCurrentPhase` instead
+[deprecated]
+func EndGameCurrentPhase()
+
+/**
+	On Round Start: Triggered at the start of each round.
+	Owner Type: Global
+
+	@param {int} roundIndex
+		Round index, starting from 0
+*/
+event OnRoundStart(roundIndex int)
+
+/**
+	On Round End: Triggered at the end of each round.
+	Owner Type: Global
+
+	@param {int} roundIndex
+		Round index, starting from 0
+*/
+event OnRoundEnd(roundIndex int)
+
+/**
+	On Phase Start: Triggered at the beginning of each phase.
+	Owner Type: Global
+
+	@param {entity<Phase>} phase
+		Stage Entity
+*/
+event OnPhaseStart(phase entity<Phase>)
+
+/**
+	On Phase End: Triggered at the end of each phase.
+	Owner Type: Global
+
+	@param {entity<Phase>} phase
+		Stage Entity
+*/
+event OnPhaseEnd(phase entity<Phase>)

@@ -1,0 +1,514 @@
+import "StdLibrary.fcc" as stdlibrary
+import "Items.fcc" as items
+
+
+//Aim Assistable: Entities that can be target-assisted
+[combine Aimable]
+abstract component AimAssistable {
+	//Aim Assist Distance: The maximum distance at which the targeting assist will be triggered.
+	AimAssistDistance float
+
+	//Aim Assist Center Offset: The offset of the collimator when triggering targeting, if the offset point is not in the solid, the targeting will be disabled.
+	AimAssistCenterOffset Vector3
+}
+//@deprecated Use `AimAssistable` instead
+[combine Aimable]
+[deprecated]
+abstract component AimAssistEntity {
+	//Aim Assist Distance: The maximum distance at which the targeting assist will be triggered.
+	AimAssistDistance float
+
+	//Aim Assist Center Offset: The offset of the collimator when triggering targeting, if the offset point is not in the solid, the targeting will be disabled.
+	AimAssistCenterOffset Vector3
+}
+partial component Player {
+	//Weapon Damage Rate: The player's damage multiplier, e.g. 2x configured as 2.0
+	WeaponDamageRate float
+
+	//Damage Taken Percentage: Percentage of damage dealt when taking damage, can be reduced or increased
+	DamageTakenPercent float
+
+	//@deprecated Use `DamageTakenPercent` instead
+	[deprecated]
+	TakeDamageRatio float
+
+	//Aim Assist Type: Aim Assist Type
+	AimAssistType AimAssistType
+
+	//Allow Lock by Aim Assist: Allow Lock by Aim Assist
+	AllowLockByAimAssist bool
+
+	//@deprecated Use `AllowLockByAimAssist` instead
+	[deprecated]
+	CanBeLockedByAimAssist bool
+
+	//@deprecated Use `AllowLockByAimAssist` instead
+	[deprecated]
+	AllowLockbyAimAssist bool
+
+	//Headshot Damage Reduction: Headshot Damage Reduction
+	HeadshotDamageReduction float
+
+	//@deprecated Use `HeadshotDamageReduction` instead
+	[deprecated]
+	HeadshotDamageDecrease float
+}
+//Damage Type: Current system-defined damage types
+enum DamageType {
+	//Melee: Melee
+	Melee = 1
+
+	//Gun: Gun
+	Gun = 2
+
+	//Grenade: Throw Attack
+	Grenade = 3
+
+	//ElectricZone: Safe Zone
+	ElectricZone = -1
+
+	//Vehicle: Vehicle
+	Vehicle = -2
+
+	//Falling: Falling
+	Falling = -4
+
+	//KillZone: KillZone
+	KillZone = -14
+
+	//Exit: Exit
+	Exit = -50
+
+	//@deprecated Use `Exit` instead
+	[deprecated]
+	PositiveLeave = -50
+
+	//Disconnect: Disconnect
+	Disconnect = -51
+
+	//Vehicle Explosion: Vehicle Explosion
+	VehicleExplode = -6
+
+	//Airdrop, Zombie Suicide: Airdrop hit damage, monster suicide damage
+	Airdrop = -8
+
+	//Burning Damage on Vehicle Explosion: Burning Damage on Vehicle Explosion
+	Burning = -10
+
+	//Oil Drum Explosion: Oil Drum Explosion
+	OilDrumExplode = -16
+
+	//@deprecated Use `OilDrumExplode` instead
+	[deprecated]
+	OildrumExplode = -16
+
+	//Missile-Type Weapon: Missile-Type Weapon
+	MissileExplode = -17
+
+	//Zombie: Monster
+	Monster = -19
+
+	//@deprecated Use `Monster` instead
+	[deprecated]
+	Zombie = -19
+
+	//Damage Zone: Damage Zone
+	DamageZone = -20
+
+	//Mini Sentry: Turret
+	MiniSentry = -23
+
+	//Character Skill: Character Skill
+	CharacterSkill = -31
+
+	//@deprecated Use `CharacterSkill` instead
+	[deprecated]
+	ActivitySkill = -31
+
+	//Finishing Move: Finishing move.
+	ExecuteSkill = -40
+}
+//Weapon Generator: Weapon Generator
+[combine Container, Weapon, Transform, Spawnable]
+component WeaponGenerator {
+	//Weapon Type: Weapon's primary type
+	[readonly]
+	WeaponType int
+
+	//Weapon Subtype: Weapon Subtype
+	[readonly]
+	WeaponSubType int
+}
+//@deprecated Use `WeaponGenerator` instead
+[combine Container, Weapon, Transform, Spawnable]
+[deprecated]
+component WeaponContainer {
+	//Weapon Type: Weapon's primary type
+	[readonly]
+	WeaponType int
+
+	//Weapon Subtype: Weapon Subtype
+	[readonly]
+	WeaponSubType int
+}
+//Aim Assist Type: Aiming aid type
+enum AimAssistType {
+	//Default: Default
+	Default = 0
+
+	//Enable: Enable
+	Enable = 1
+
+	//Disable: Disable
+	Disable = 2
+}
+//Damaged Body Part Type: Damaged Body Part Type
+enum DamagedBodyPartType {
+	//None: No
+	None = 0
+
+	//Headwear: Head
+	Head = 1
+
+	//Body: Body
+	Body = 2
+
+	//Limb: Limb
+	Limb = 3
+}
+//@deprecated Use `DamagedBodyPartType` instead
+[deprecated]
+enum HitBodyPart {
+	//None: No
+	None = 0
+
+	//Headwear: Head
+	Head = 1
+
+	//Body: Body
+	Body = 2
+
+	//Limb: Limb
+	Limb = 3
+}
+
+/**
+	Eliminate at Next Frame: Eliminate the battle entity at the next frame
+
+	@param {entity<Combatable>} target
+		The battle entity
+*/
+[platform_server]
+func EliminateAtNextFrame(target entity<Combatable>)
+
+/**
+	Deal Damage: Deals damage to the player, if no source of damage is selected, the target 
+	takes damage from the system
+
+	@param {entity<Combatable>} target
+		Damaged gaming entity
+	@param {entity<Combatable>} attacker
+		Game entity that deal damage
+	@param {DamageType} type
+		Type of damage
+	@param {int} damage
+		Amount of damage
+*/
+[platform_server]
+func DealDamage(target entity<Combatable>, attacker entity<Combatable>, type DamageType, damage int)
+
+//@deprecated Use `DealDamage` instead
+[deprecated]
+func MakeDamage(target entity<Combatable>, attacker entity<Combatable>, type DamageType, damage int)
+
+/**
+	Eliminate: Kill combatable entities
+
+	@param {entity<Combatable>} target
+		Target entity, must be combatable
+*/
+[deprecated]
+[platform_server]
+func Eliminate(target entity<Combatable>)
+
+//@deprecated Use `Eliminate` instead
+[deprecated]
+func Kill(target entity<Combatable>)
+
+/**
+	On Pre Take Damage: Triggered before the current entity takes damage..
+	Owner Type: Combatable
+
+	@param {entity<Entity>} attacker
+		The attacker entity, can be null
+	@param {DamageType} damageType
+		Damage Type
+	@param {int} damage
+		Amount of damage caused
+	@param {DamagedBodyPartType} damagedBodyPart
+		Hit Body Part
+*/
+[platform_server]
+event OnPreTakeDamage(attacker entity<Entity>, damageType DamageType, damage int, damagedBodyPart DamagedBodyPartType)
+
+//@deprecated Use `OnPreTakeDamage` instead
+[deprecated]
+event BeforeTakingDamage(attacker entity<Entity>, damageType DamageType, damage int, damagedBodyPart DamagedBodyPartType)
+
+/**
+	On Pre Deal Damage: Triggered before the current entity deals damage.
+	Owner Type: Combatable
+
+	@param {entity<Combatable>} target
+		Entity taking damage
+	@param {DamageType} damageType
+		Damage Type
+	@param {int} damage
+		Amount of damage caused
+	@param {DamagedBodyPartType} damagedBodyPart
+		Hit Body Part
+*/
+[platform_server]
+event OnPreDealDamage(target entity<Combatable>, damageType DamageType, damage int, damagedBodyPart DamagedBodyPartType)
+
+//@deprecated Use `OnPreDealDamage` instead
+[deprecated]
+event BeforeDealDamage(target entity<Combatable>, damageType DamageType, damage int, damagedBodyPart DamagedBodyPartType)
+
+/**
+	On Player Be Eliminated: Triggered when a player dies.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		Dead Player
+*/
+event OnPlayerBeEliminated(player entity<Player>)
+
+//@deprecated Use `OnPlayerBeEliminated` instead
+[deprecated]
+event OnPlayerDead(player entity<Player>)
+
+/**
+	On Player Assist: Triggered when a player assists.
+	Owner Type: Global
+
+	@param {entity<Player>} assistPlayer
+		Player who received assists
+	@param {entity<Player>} eliminatedPlayer
+		Player killed
+*/
+[platform_server]
+event OnPlayerAssist(assistPlayer entity<Player>, eliminatedPlayer entity<Player>)
+
+/**
+	On Player Deal Damage: Triggered when a player deals damage.
+	Owner Type: Global
+
+	@param {entity<Player>} attacker
+		The player who caused the damage
+	@param {entity<Player>} target
+		Player who received damage
+	@param {DamageType} damageType
+		Damage Type
+	@param {int} value
+		Damage
+	@param {DamagedBodyPartType} damagedBodyPart
+		Hit Body Part
+*/
+event OnPlayerDealDamage(attacker entity<Player>, target entity<Player>, damageType DamageType, value int, damagedBodyPart DamagedBodyPartType)
+
+//@deprecated Use `OnPlayerDealDamage` instead
+[deprecated]
+event OnPlayerDamage(attacker entity<Player>, target entity<Player>, damageType DamageType, value int, damagedBodyPart DamagedBodyPartType)
+
+/**
+	On Player Eliminate: Triggered when a player causes a kill.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		The player who caused the kill
+	@param {entity<Player>} eliminatedPlayer
+		Player killed
+	@param {DamageType} damageType
+		Damage Type
+*/
+[platform_server]
+event OnPlayerEliminate(player entity<Player>, eliminatedPlayer entity<Player>, damageType DamageType)
+
+//@deprecated Use `OnPlayerEliminate` instead
+[deprecated]
+event OnPlayerKill(player entity<Player>, eliminatedPlayer entity<Player>, damageType DamageType)
+
+/**
+	On Player Be Knocked Down: Triggered when a player is knocked down.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		Knocked down player
+	@param {entity<Player>} attacker
+		The attacking player
+*/
+[platform_server]
+event OnPlayerBeKnockedDown(player entity<Player>, attacker entity<Player>)
+
+/**
+	On Team Ace: Triggered when a team is aced.
+	Owner Type: Global
+
+	@param {entity<Team>} team
+		The aced team
+*/
+[platform_server]
+event OnTeamAce(team entity<Team>)
+
+/**
+	On Eliminated: Triggered after the current entity is killed..
+	Owner Type: Combatable
+
+	@param {entity<Entity>} attacker
+		The attacker entity,can be null
+	@param {DamageType} damageType
+		Damage Type
+	@param {DamagedBodyPartType} damagedBodyPart
+		Hit Body Part
+*/
+[platform_server]
+event OnEliminated(attacker entity<Entity>, damageType DamageType, damagedBodyPart DamagedBodyPartType)
+
+//@deprecated Use `OnEliminated` instead
+[deprecated]
+event OnBeKilled(attacker entity<Entity>, damageType DamageType, damagedBodyPart DamagedBodyPartType)
+
+/**
+	On Take Damage: Fires after the current entity is attacked..
+	Owner Type: Combatable
+
+	@param {entity<Entity>} attacker
+		The attacker entity, can be null
+	@param {DamageType} damageType
+		Damage Type
+	@param {int} damage
+		Amount of damage caused
+	@param {DamagedBodyPartType} damagedBodyPart
+		Hit Body Part
+*/
+event OnTakeDamage(attacker entity<Entity>, damageType DamageType, damage int, damagedBodyPart DamagedBodyPartType)
+
+/**
+	On Deal Damage: Triggered after the current entity deals damage.
+	Owner Type: Combatable
+
+	@param {entity<Entity>} target
+		Entity taking damage
+	@param {DamageType} damageType
+		Damage Type
+	@param {int} damage
+		Amount of damage caused
+	@param {DamagedBodyPartType} damagedBodyPart
+		Hit Body Part
+*/
+[platform_server]
+event OnDealDamage(target entity<Entity>, damageType DamageType, damage int, damagedBodyPart DamagedBodyPartType)
+
+//@deprecated Use `OnDealDamage` instead
+[deprecated]
+event OnMakeDamage(target entity<Entity>, damageType DamageType, damage int, damagedBodyPart DamagedBodyPartType)
+
+/**
+	On Eliminate: Triggered after the current entity kills another entity..
+	Owner Type: Combatable
+
+	@param {entity<Entity>} target
+		Destroyed Entities
+	@param {DamagedBodyPartType} damagedBodyPart
+		Hit Body Part
+*/
+event OnEliminate(target entity<Entity>, damagedBodyPart DamagedBodyPartType)
+
+//@deprecated Use `OnEliminate` instead
+[deprecated]
+event OnKill(target entity<Entity>, damagedBodyPart DamagedBodyPartType)
+
+/**
+	On Be Knocked Down: Called when the player enters the knockdown kneeling position.
+	Owner Type: Player
+*/
+[deprecated]
+[platform_server]
+event OnBeKnockedDown_Deprecated()
+
+/**
+	On ACE: Triggered when all team members die.
+	Owner Type: Team
+*/
+[platform_server]
+event OnACE()
+
+/**
+	On Assist: Triggered on assist.
+	Owner Type: Combatable
+
+	@param {entity<Combatable>} eliminatedEntity
+		Object killed
+*/
+[platform_server]
+event OnAssist(eliminatedEntity entity<Combatable>)
+
+/**
+	On Player Revived In SpawnPos: Triggered when the player is respwaned at this respwan 
+	point.
+	Owner Type: SpawnPosition
+
+	@param {entity<Player>} player
+		Player who respwans at this resurrection point
+*/
+[platform_server]
+event OnPlayerRevivedInSpawnPos(player entity<Player>)
+
+//@deprecated Use `OnPlayerRevivedInSpawnPos` instead
+[deprecated]
+event OnPlayerReviveInSpawnPos(player entity<Player>)
+
+/**
+	On Weapon Eliminate: Triggered when a unit is killed using this weapon.
+	Owner Type: Weapon
+
+	@param {entity<Combatable>} target
+		Entity killed
+*/
+[platform_server]
+event OnWeaponEliminate(target entity<Combatable>)
+
+//@deprecated Use `OnWeaponEliminate` instead
+[deprecated]
+event OnKillEntity(target entity<Combatable>)
+
+/**
+	On Weapon Deal Damage: Triggered when this weapon deals damage to a unit..
+	Owner Type: Weapon
+
+	@param {entity<Combatable>} target
+		Entity that is damaged
+	@param {int} damage
+		Damage
+*/
+[platform_server]
+event OnWeaponDealDamage(target entity<Combatable>, damage int)
+
+//@deprecated Use `OnWeaponDealDamage` instead
+[deprecated]
+event OnWeaponTakeDamage(target entity<Combatable>, damage int)
+
+/**
+	On Be Knocked Down: Triggered when the player enters a knockdown state.
+	Owner Type: Player
+
+	@param {entity<Combatable>} attacker
+		The attacker entity, can be null
+*/
+[platform_server]
+event OnKnockedDown(attacker entity<Combatable>)
+
+//@deprecated Use `OnKnockedDown` instead
+[deprecated]
+event OnBeKnockedDown(attacker entity<Combatable>)

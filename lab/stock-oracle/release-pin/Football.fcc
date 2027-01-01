@@ -1,0 +1,236 @@
+import "StdLibrary.fcc" as stdlibrary
+import "LevelObject.fcc" as levelobject
+
+
+//Football: Football
+[combine LevelObject]
+component Football {
+	//Radius: Radius of the soccer ball
+	Radius float
+
+	//Rolling Friction Coeff: Friction coefficient at normal condition
+	RollingFrictionCoeff float
+
+	//Friction Multiplier (Collision): Impact Friction
+	RollingFrictionCoeffRushing float
+
+	//@deprecated Use `RollingFrictionCoeffRushing` instead
+	[deprecated]
+	RollingFrictionCoeff_Rushing float
+
+	//Min. Shooting Angle: Min. Shooting Angle
+	ShootAngleMin int
+
+	//Min. Elevation Angle: Min. Elevation Angle
+	HighShootAngleMin int
+
+	//Reset Time: Reset Time
+	ResetTime int
+
+	//@deprecated Use `ResetTime` instead
+	[deprecated]
+	HideTime int
+
+	//Max. Shooting Angle: Max. Shooting Angle
+	ShootAngleMax int
+
+	//Reset Position: Reset Position
+	ResetPosition Vector3
+
+	//@deprecated Use `ResetPosition` instead
+	[deprecated]
+	InitPosition Vector3
+}
+//JerseyMachine: JerseyMachine
+[combine CustomizeTrigger]
+component JerseyMachine {
+	//Trigger Range: Setting the trigger range
+	TriggerRadius float
+
+	//Model Visible: Model Visibility
+	ModelVisible bool
+
+	//@deprecated Use `ModelVisible` instead
+	[deprecated]
+	ModelShow bool
+}
+//Jersey Style: Jersey Style
+enum JerseyStyle {
+	//Style A: Style A
+	StyleA = 1
+
+	//@deprecated Use `StyleA` instead
+	[deprecated]
+	WaistcoatStyle = 1
+
+	//Style B: Style B
+	StyleB = 2
+
+	//@deprecated Use `StyleB` instead
+	[deprecated]
+	RoundNeckStyle = 2
+
+	//Style C: Style C
+	StyleC = 3
+
+	//@deprecated Use `StyleC` instead
+	[deprecated]
+	StripedStyle = 3
+}
+//@deprecated Use `JerseyStyle` instead
+[deprecated]
+enum CustomizeClothesType {
+	//Style A: Style A
+	StyleA = 1
+
+	//@deprecated Use `StyleA` instead
+	[deprecated]
+	WaistcoatStyle = 1
+
+	//Style B: Style B
+	StyleB = 2
+
+	//@deprecated Use `StyleB` instead
+	[deprecated]
+	RoundNeckStyle = 2
+
+	//Style C: Style C
+	StyleC = 3
+
+	//@deprecated Use `StyleC` instead
+	[deprecated]
+	StripedStyle = 3
+}
+//Goal: Football Goal
+[combine LevelObject]
+component FootballGoal {
+	//ID: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	Team_Deprecated int
+
+	//Team Sequence: Team number
+	[readonly]
+	TeamSeq int
+}
+//Loot Soccer Type: Loot Soccer Type
+enum LootSoccerType {
+	//Loot Soccer Random: Loot Soccer Random
+	LootSoccerRandom = 1040
+
+	//Loot Soccer Shield: Loot Soccer Shield
+	LootSoccerShield = 1038
+
+	//Loot Soccer Ice: Freezing Grenade
+	LootSoccerIce = 1039
+}
+//Loot Soccer Item Box: Loot Soccer Item Box
+[combine LevelObject, Spawn, Resettable]
+component LootItemBoxSoccer {
+	//Loot Soccer: Loot Soccer
+	LootSoccer LootSoccerType
+}
+
+/**
+	Set Jersey: Change jersey
+
+	@param {entity<Player>} target
+		Target Player
+	@param {JerseyStyle} jerseyType
+		Clothing Style
+	@param {Color} mainColor1
+		Main color 1
+	@param {Color} mainColor2
+		Main color 2
+	@param {Color} otherColor
+		Configuration
+*/
+[platform_server]
+func SetJersey(target entity<Player>, jerseyType JerseyStyle, mainColor1 Color, mainColor2 Color, otherColor Color)
+
+//@deprecated Use `SetJersey` instead
+[deprecated]
+func SetCustomClothes(target entity<Player>, jerseyType JerseyStyle, mainColor1 Color, mainColor2 Color, otherColor Color)
+
+/**
+	Reset Jersey: Restore the player's jersey to its original state
+
+	@param {entity<Player>} player
+		Target Player
+*/
+[platform_server]
+func ResetJersey(player entity<Player>)
+
+//@deprecated Use `ResetJersey` instead
+[deprecated]
+func ResetCustomClothes(player entity<Player>)
+
+/**
+	Add Football Velocity: Add a velocity to a soccer ball. The velocity changes from 
+	the effect of acceleration in the same direction
+
+	@param {entity<Football>} football
+		Target Soccer
+	@param {Vector3} velocity
+		Added 3D space speed
+*/
+[platform_server]
+func AddFootballVelocity(football entity<Football>, velocity Vector3)
+
+//@deprecated Use `AddFootballVelocity` instead
+[deprecated]
+func AddFootBallVelocity(football entity<Football>, velocity Vector3)
+
+/**
+	Set Football Position: Setting the soccer ball position
+
+	@param {entity<Football>} football
+		soccer entity
+	@param {Vector3} position
+		Placement
+	@param {bool} keepVelocity
+		Maintaining speed
+*/
+[platform_server]
+func SetFootballPosition(football entity<Football>, position Vector3, keepVelocity bool)
+
+/**
+	On Shot By Football Shooter: Triggered when hit by a football gun.
+	Owner Type: Football
+
+	@param {entity<Player>} player
+		Player
+	@param {Vector3} velocity
+		Speed after being hit
+*/
+[platform_server]
+event OnShotByFootballShooter(player entity<Player>, velocity Vector3)
+
+//@deprecated Use `OnShotByFootballShooter` instead
+[deprecated]
+event OnShootByFootBallShooter(player entity<Player>, velocity Vector3)
+
+/**
+	On Football Collided: Fired when the ball collides with an entity.
+	Owner Type: Football
+
+	@param {entity<LevelObject>} target
+		Collision Objects
+	@param {Vector3} velocity
+		Speed after collision
+*/
+event OnFootBallCollided(target entity<LevelObject>, velocity Vector3)
+
+/**
+	On Goal: Triggered when the ball enters the goal.
+	Owner Type: Football
+
+	@param {entity<FootballGoal>} footballGoal
+		Goal
+	@param {entity<Player>} scorer
+		Scorer, the last player to touch the ball before scoring
+	@param {entity<Player>} assistPlayer
+		Assist: The second-to-last player to touch the ball before the goal
+*/
+[platform_server]
+event OnGoal(footballGoal entity<FootballGoal>, scorer entity<Player>, assistPlayer entity<Player>)

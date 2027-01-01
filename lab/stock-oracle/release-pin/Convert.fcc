@@ -1,0 +1,117 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+
+/**
+	To String: Convert the target value to a string
+
+	@param {object} target
+		The target value to convert to string
+	@return {string}
+		String
+*/
+func ToString(target object) string
+
+/**
+	Bitwise List to Int: Perform bitwise OR operation on all list elements and transform 
+	the output to an integer value.
+
+	@param {List<int>} bitArray
+		Bitwise array
+	@return {int}
+		{Desc missing configuration}
+*/
+func BitwiseListToInt(bitArray List<int>) int
+
+/**
+	Bitwise Int to List: Covert the decimal values represented by bits at position 1 of 
+	an integer in its binary form to a list
+
+	@param {int} value
+		Integer
+	@return {List<int>}
+		{Desc missing configuration}
+*/
+func BitwiseIntToList(value int) List<int>
+
+/**
+	Euler Angle to Vector3: Euler angle to direction vector
+
+	@param {Vector3} value
+		Euler Angle
+	@return {Vector3}
+		Direction Vector
+*/
+func EulerAngleToVector3(value Vector3) Vector3
+
+//@deprecated Use `EulerAngleToVector3` instead
+[deprecated]
+func EularAngleToVector3(value Vector3) Vector3
+
+/**
+	Int to Float: Integer to floating point
+
+	@param {int} value
+		Integer
+	@return {float}
+		Floating point number
+*/
+func IntToFloat(value int) float
+
+/**
+	Number To String: Convert the target number to a string
+
+	@param {Number} value
+		The target number to convert to string
+	@param {string} style
+		Output digital string format
+	@return {string}
+		String
+*/
+func NumToString(value Number, style string) string
+
+/**
+	String To Int: Convert the specified string to an integer
+
+	@param {string} target
+		Target string
+	@out {int} result
+		Result integer
+	@out {bool} isSuccess
+		Is the conversion successful?
+*/
+func StringToInt(target string, out var result int, out var isSuccess bool)
+
+/**
+	String To Float: Convert the specified string to a floating point number
+
+	@param {string} target
+		Target string
+	@out {float} result
+		Result floating point number
+	@out {bool} isSuccess
+		Is the conversion successful?
+*/
+func StringToFloat(target string, out var result float, out var isSuccess bool)
+
+/**
+	Vector3 To Vector2: Convert a 3D vector to a 2D vector and delete the Z component 
+	of the 3D vector
+
+	@param {Vector3} target
+		Target 3D vector
+	@return {Vector2}
+		The transformed two-dimensional vector
+*/
+func Vector3ToVector2(target Vector3) Vector2
+
+/**
+	Vector2 To Vector3: Convert a 2D vector to a 3D vector, and set the Z component of 
+	the 3D vector to 0
+
+	@param {Vector2} target
+		Target 2D vector
+	@return {Vector3}
+		The transformed three-dimensional vector
+*/
+func Vector2ToVector3(target Vector2) Vector3

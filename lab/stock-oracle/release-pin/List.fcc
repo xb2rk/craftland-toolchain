@@ -1,0 +1,211 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+
+/**
+	Length: Get the number of elements in the list
+
+	@param {List<object>} target
+		Target List
+	@return {int}
+		Number of elements
+*/
+func Length(target List<object>) int
+
+/**
+	Append: Append elements to the end of the list
+
+	@param {List<object>} target
+		Target List
+	@param {object} value
+		Elements to add
+*/
+func Append(target List<object>, value object)
+
+/**
+	Remove At: Remove the element corresponding to the specified index from the list
+
+	@param {List<object>} target
+		Target List
+	@param {int} index
+		Index value, starting from 0
+*/
+func RemoveAt(target List<object>, index int)
+
+//@deprecated Use `RemoveAt` instead
+[deprecated]
+func DeleteAt(target List<object>, index int)
+
+/**
+	Clear: Clear all elements from a list
+
+	@param {List<object>} target
+		Target List
+*/
+func Clear(target List<object>)
+
+/**
+	Reverse: Reverse the specified list. The order of elements in the list will be reversed.
+
+	@param {List<object>} target
+		Target List
+*/
+func Reverse(target List<object>)
+
+/**
+	Clone: Copy a list
+
+	@param {List<object>} target
+		Target List
+	@return {List<object>}
+		The new list copied
+*/
+func Clone(target List<object>) List<object>
+
+/**
+	Insert: Insert a new element at the specified index position in the list. The original 
+	elements at and after that index position will move one position backwards one by 
+	one
+
+	@param {List<object>} target
+		Target List
+	@param {int} index
+		The index position to be inserted, the index starts from 0
+	@param {object} value
+		The new element value to insert
+*/
+func Insert(target List<object>, index int, value object)
+
+/**
+	Shuffle: Re-arrange the elements in a list
+
+	@param {List<object>} target
+		Target List
+*/
+func Shuffle(target List<object>)
+
+/**
+	Is Equal: Compares whether the elements of two lists are exactly the same. The list 
+	capacity does not affect the comparison result.
+
+	@param {List<object>} leftValue
+		List lvalue to compare
+	@param {List<object>} rightValue
+		List rvalue to compare
+	@return {bool}
+		Comparison result, return True if the contents are the same, and return False 
+		if the contents are different
+*/
+func IsEqual(leftValue List<object>, rightValue List<object>) bool
+
+/**
+	New: Create a list
+
+	@param {int} length
+		The initial length of the list, must be less than or equal to the initial capacity
+	@param {int} capacity
+		The initial capacity of the list, must be greater than or equal to the initial 
+		length. The capacity can be expanded dynamically, but doing so will consume some 
+		performance. It is recommended to set an appropriate value upon construction
+	@return {List<object>}
+		Created list
+*/
+func New(length int, capacity int) List<object>
+
+//@deprecated Use `New` instead
+[deprecated]
+func Create(length int, capacity int) List<object>
+
+/**
+	Contain: Check whether a list contains a specified element
+
+	@param {List<object>} target
+		Target List
+	@param {object} value
+		The specified element to check
+	@return {bool}
+		Whether it contains the specified element
+*/
+func Contain(target List<object>, value object) bool
+
+//@deprecated Use `Contain` instead
+[deprecated]
+func Contains(target List<object>, value object) bool
+
+/**
+	Append Range: Append multiple elements to the end of the target list
+
+	@param {List<object>} target
+		Target List
+	@param {List<object>} value
+		Append List
+*/
+func AppendRange(target List<object>, value List<object>)
+
+/**
+	Remove: Remove the specified element from the list
+
+	@param {List<object>} target
+		Target List
+	@param {object} value
+		The value of the element to be removed
+*/
+func Remove(target List<object>, value object)
+
+//@deprecated Use `Remove` instead
+[deprecated]
+func Delete(target List<object>, value object)
+
+/**
+	Index Of: Get the index of the first occurrence of an element in the list. If there 
+	is no target element in the list, return -1
+
+	@param {List<object>} target
+		Target List
+	@param {object} value
+		Element Value
+	@return {int}
+		Position Index
+*/
+func IndexOf(target List<object>, value object) int
+
+/**
+	Last Index Of: Get the index of the last occurrence of an element in the list. If 
+	there is no target element in the list, return -1
+
+	@param {List<object>} target
+		Target List
+	@param {object} value
+		Element Value
+	@return {int}
+		Position Index
+*/
+func LastIndexOf(target List<object>, value object) int
+
+/**
+	Max: Return the maximum value in a list
+
+	@param {List<object>} target
+		Target list, only accepts list elements of numeric type
+	@out {bool} isSuccess
+		Compare the results. If there are non-digits in the list, the comparison fails 
+		and returns false.
+	@out {Number} result
+		Returns the largest value in the list if the comparison succeeds, and 0 if the 
+		comparison fails
+*/
+func Max(target List<object>, out var isSuccess bool, out var result Number)
+
+/**
+	Min: Returns the minimum value in a list.
+
+	@param {List<object>} target
+		Target list, only accepts list elements of numeric type
+	@out {bool} isSuccess
+		Compare the results. If there are non-digits in the list, the comparison fails 
+		and returns false.
+	@out {Number} result
+		Returns the smallest value in the list if the comparison succeeds, and 0 if the 
+		comparison fails
+*/
+func Min(target List<object>, out var isSuccess bool, out var result Number)

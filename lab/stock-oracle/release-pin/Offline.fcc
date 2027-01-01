@@ -1,0 +1,146 @@
+import "StdLibrary.fcc" as stdlibrary
+import "Combat.fcc" as combat
+import "LevelObject.fcc" as levelobject
+import "Items.fcc" as items
+
+
+//Training Bot: A humanoid training bot that supports HP, armor, and movement mode configuration.
+[combine Combatable]
+component TrainingBot {
+	//HP: Current life value
+	HP int
+
+	//Max. HP: Maximum life value
+	HPMax int
+
+	//Helmet Level: The helmet level of the training bot
+	HelmetLevel int
+
+	//Vest Level: The vest level of the training bot
+	VestLevel int
+
+	//Move Mode: The movement mode configuration of the training bot (0 = standing, 1 = running, 2 = sprinting)
+	[readonly]
+	MoveMode TrianingBotMoveModeType
+
+	//Is Only Headshot: Whether only headshots can deal damage
+	IsOnlyHeadshot bool
+
+	//Position: The position of the training bot to be created
+	[readonly]
+	Position Vector3
+
+	//Speed: The movement speed of the training bot
+	Speed float
+
+	//Initial Direction: The initial movement direction. The training bot will reverse its direction when encountering an obstacle.
+	[readonly]
+	InitDirection Vector3
+}
+//Training Bot Move Mode Type: The movement mode type of the training bot, including standing, running, and sprinting.
+enum TrianingBotMoveModeType {
+	//Stand: Stand
+	Stand = 0
+
+	//Walk: Walk
+	Walk = 1
+
+	//Run: Run
+	Run = 2
+}
+
+/**
+	Deal Damage: For offline modes only. Inflicts damage only on players and training 
+	bots.
+
+	@param {entity<Combatable>} target
+		Damaged gaming entity
+	@param {entity<Combatable>} attacker
+		Game entity that deal damage
+	@param {DamageType} type
+		Type of damage
+	@param {int} damage
+		Amount of damage
+*/
+[platform_client]
+func DealDamage(target entity<Combatable>, attacker entity<Combatable>, type DamageType, damage int)
+
+/**
+	Revive: Revive oneself
+*/
+[platform_client]
+func Revive()
+
+/**
+	Create Training Bot: Create a training bot at the specific position
+
+	@out {entity<TrainingBot>} createdEntity
+		The created training bot
+	@param {Vector3} position
+		The position of the training bot to be created
+	@param {TrianingBotMoveModeType} moveMode
+		The movement mode of the training bot (0 = standing, 1 = running, 2 = sprinting)
+	@param {Vector3} initialDirection
+		The initial movement direction. The training bot will reverse its direction when 
+		encountering an obstacle.
+*/
+[platform_client]
+func CreateTrainingBot(out var createdEntity entity<TrainingBot>, position Vector3, moveMode TrianingBotMoveModeType, initialDirection Vector3)
+
+/**
+	Exit Vehicle: Exit a vehicle
+*/
+[platform_client]
+func ExitVehicle()
+
+/**
+	Enter Vehicle: Enter a vehicle
+
+	@param {entity<Vehicle>} vehicle
+		The vehicle to be entered
+*/
+[platform_client]
+func EnterVehicle(vehicle entity<Vehicle>)
+
+/**
+	Set Invulnerability: Set the invulnerability status
+
+	@param {int} duration
+		The duration of invulnerability in seconds
+*/
+[platform_client]
+func SetInvincibility(duration int)
+
+/**
+	Switch Weapon: Switch weapons
+
+	@param {SwitchEquipSlot} slot
+		The equipment slot to switch to
+*/
+[platform_client]
+func SwitchWeapon(slot SwitchEquipSlot)
+
+/**
+	Add Item: Add an item
+
+	@param {ItemIDType} itemID
+		The item ID to be added
+	@param {int} count
+		The number of items to be added
+	@out {List<entity<Entity>>} entityList
+		The returned entity list
+*/
+[platform_client]
+func AddItem(itemID ItemIDType, count int, out var entityList List<entity<Entity>>)
+
+/**
+	Destroy Item: Delete a certain number of items from the player
+
+	@param {ItemIDType} item
+		The type of item to delete
+	@param {int} count
+		The number to be deleted. If it exceeds the number of items held by the player, 
+		only the owned items will be deleted.
+*/
+[platform_client]
+func DestroyItem(item ItemIDType, count int)

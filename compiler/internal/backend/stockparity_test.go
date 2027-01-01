@@ -131,6 +131,11 @@ func oracleGeneration(t *testing.T, repoRoot, assetsDir, editorDir string) *back
 	in, err := backend.LoadInputs(backend.LoadOptions{
 		AssetsDir: filepath.Join(repoRoot, assetsDir),
 		EditorDir: editorDir,
+		// Hermetic release pin (lab/stock-oracle/release-pin):
+		// explicit/env values still win when set; stockless
+		// CI runners fall through to the vendored libs+mirror
+		// instead of skipping the whole sweep.
+		ReleaseHints: []string{filepath.Join(repoRoot, "lab", "stock-oracle", "release-pin")},
 	})
 	if err != nil {
 		t.Skipf("oracle generation unavailable (assets %s, editor %s): %v", assetsDir, editorDir, err)
@@ -287,7 +292,21 @@ func assertDivergenceStillPresent(t *testing.T, name, reason string, panicVal an
 	}
 }
 
-func TestStockDiagnosticParity(t *testing.T) {
+// oracleTestEnv is the shared setup for the stock-parity
+// sweep and the candidate golden-bundle gate: editor pin
+// resolution, seed/matrix loading, and per-editor-kind
+// generations (built eagerly on the parent test so a
+// missing stock release skips cleanly instead of failing
+// from inside a subtest).
+type oracleTestEnv struct {
+	repoRoot      string
+	seeds         []oracleSeed
+	matrix        map[string]oracleMatrixRow
+	generationFor func(seed oracleSeed) *backend.PreparedInputs
+}
+
+func loadOracleTestEnv(t *testing.T) oracleTestEnv {
+	t.Helper()
 	repoRoot, err := filepath.Abs("../../..")
 	if err != nil {
 		t.Fatal(err)
@@ -346,6 +365,20 @@ func TestStockDiagnosticParity(t *testing.T) {
 		}
 		generationFor(seed)
 	}
+	return oracleTestEnv{
+		repoRoot:      repoRoot,
+		seeds:         seeds,
+		matrix:        matrix,
+		generationFor: generationFor,
+	}
+}
+
+func TestStockDiagnosticParity(t *testing.T) {
+	env := loadOracleTestEnv(t)
+	repoRoot := env.repoRoot
+	seeds := env.seeds
+	matrix := env.matrix
+	generationFor := env.generationFor
 
 	checked, acceptChecked, patternAccepted := 0, 0, 0
 	seenDivergence := map[string]bool{}

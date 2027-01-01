@@ -82,6 +82,36 @@ against the extension build.
   is stock's file compile ordering; candidate analog is
   `sema.TopoOrder`.
 
+## Hermetic CI operation (spec, 2027-01-01)
+
+Goal: both oracle gates run on stockless CI runners.
+
+- **Release pin** (`lab/stock-oracle/release-pin/`): vendored
+  subset of the stock release dir — every `*.fcc` library plus
+  `BuiltinSymbol.json` (~1.7MB total; executables and
+  `UGCMetaTypeMap.bytes` excluded: `LoadInputs` reads only the
+  mirror JSON and the `.fcc` libs). Tests pass the pin as a
+  `ReleaseHints` candidate, so resolution order is:
+  explicit `-release` / `CRAFTLAND_STOCK_RELEASE` env → vendored
+  pin → standard install roots. Dev machines with an env override
+  still test against the live install; default CI falls through
+  to the pin and the parity sweep runs in full instead of
+  skipping. Refresh: re-copy `*.fcc` + `BuiltinSymbol.json`
+  from the install release dir, regenerate `sha256sums.txt`,
+  and re-run the matrix generator so pin and matrix stay paired.
+- **Candidate goldens** (`lab/stock-oracle/candidate-goldens.json`):
+  per-accept-row bundle file SHA-256s produced by the *candidate*
+  under the pins. `TestCandidateGoldenBundles` recompiles every
+  stock-accepted seed and compares every output file hash, so
+  bundle-byte regressions fail CI even where the diag sweep only
+  checks accept/reject. Goldens are candidate-only evidence
+  (they do not replace the stock matrix); regenerate with
+  `UPDATE_CANDIDATE_GOLDENS=1` after an intentional output
+  change and review the diff like a golden file. Bundle file
+  names are editor-blob IDs derived from the pinned snapshot,
+  and seed paths are logical (`Assets/<name>`), so hashes are
+  machine-independent.
+
 ## Subsystem map (stock owner → candidate owner)
 
 Stock compiles via ANTLR walker listener types sharing

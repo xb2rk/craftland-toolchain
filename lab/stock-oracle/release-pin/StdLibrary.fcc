@@ -1,0 +1,6648 @@
+//Big decimal: Large numbers are high precision floating point numbers
+[preview]
+[notnull]
+define BigFloat : object
+//Number: Numbers are type aliases that refer to integer, 64-bit integer, or floating-point types
+alias Number = int | int64 | float | BigFloat
+//UUID: Unique ID
+define UUID : object
+//Asset Config ID: Type describing the asset configuration ID, used to indicate that the parent package comes with the asset configuration ID, which needs to be parsed through the configuration table before loading
+[notnull]
+define AssetConfigID : int
+//Asset ID: Describe the type of asset, used to indicate the identifier of the asset, can be loaded directly.
+define AssetID : string
+//Plot ID: Dialog stream asset ID
+define PlotID : AssetID
+//Collection ID: Collection ID, used for resource information collection
+[notnull]
+define CollectionID : AssetConfigID
+//Item ID: Consumable ID, when the version only has the weapon ID
+[notnull]
+define ItemID : AssetConfigID
+//Level Object ID: Describes the type of the object
+[notnull]
+define LevelObjectID : AssetConfigID
+//Human Model ID: Indicates a humanoid model resource, which can be replaced with a player character.
+[notnull]
+define HumanModelID : CollectionID
+//Function Pointer: Function pointer to a function instance, used to implement dummy functions or delegate mechanism.
+define FuncPoint : object
+//Coroutine handle: A handle to a concurrent program, which can be used to perform some handle operations.
+define CoroutineID : object
+//List or Map: A list or dictionary that can be traversed in a loop.
+alias ListOrMap = List<object> | Map<object, object>
+//Type or Type List: Type or Type List
+alias TypeOrTypeList = Type | List<Type>
+//Bezier Curve: Bezier Curve
+define BezierCurve : object
+//Direction point: (Deprecated, please do not use)
+[deprecated]
+[accept Vector3]
+define DirectedPoint_Deprecated : object
+//Mesh ID: Types used to describe mesh assets
+define MeshID : AssetID
+//Preset Character Type: Custom character resource ID
+define PlayerDataID : AssetID
+//Animation Clip ID: Custom animation resource ID
+define AnimationClipID : AssetID
+//Material ID: A type used to describe a material asset
+define MaterialID : AssetID
+//Collider Collection ID: ColliderID
+define ColliderCollectionID : AssetID
+//@deprecated Use `ColliderCollectionID` instead
+[deprecated]
+define ColliderID : AssetID
+//Texture ID: A type to describe a texture asset
+define TextureID : AssetID
+//Sprite ID: An ID that describes a gallery sprite asset
+define SpriteID : AssetID
+//Atlas ID: The ID used to describe atlas assets
+define AtlasID : AssetID
+//Script ID: ID to describe the script asset
+define ScriptID : AssetID
+//@deprecated Use `ScriptID` instead
+[deprecated]
+define GraphID : AssetID
+//Static Script ID: to describe the ID of a static script asset
+define StaticScriptID : AssetID
+//@deprecated Use `StaticScriptID` instead
+[deprecated]
+define StaticGraphID : AssetID
+//Custom UI ID: to describe the ID of a custom UI asset
+[notnull]
+define CustomUIID : AssetConfigID
+//@deprecated Use `CustomUIID` instead
+[deprecated]
+define CustomHudID : AssetConfigID
+//Custom UI Widget ID: to describe the ID of a widget in a custom UI asset
+[notnull]
+define CustomUIWidgetID : AssetConfigID
+//@deprecated Use `CustomUIWidgetID` instead
+[deprecated]
+define CustomHudWidgetID : AssetConfigID
+//Prefab ID: ID for describing the body of a preconfigured asset
+define PrefabID : AssetID
+//Resource ID: Resource ID
+define ResourceID : AssetID
+//Custom UI Asset ID: The ID that describes the custom HUD asset
+define CustomUIAssetID : AssetID
+//Weapon Asset ID: Use to describe the custom weapon asset ID.
+define WeaponAssetID : AssetID
+//Audio ID: to describe the ID of an audio asset
+define AudioID : AssetID
+//CSV ID: ID to describe the configuration table asset
+define CsvID : AssetID
+//Effect ID: ID to describe the effects asset
+define EffectID : AssetID
+//Animation Controller ID: ID to describe the Animation Controller asset
+define AnimationControllerID : AssetID
+//@deprecated Use `AnimationControllerID` instead
+[deprecated]
+define AnimationCtrlID : AssetID
+//Particles ID: Particle asset ID
+define ParticlesID : AssetID
+//Playable Controller ID: Playable Controller ID
+define PlayableControllerID : AssetID
+//Int or Int List: Indicates an integer or integer array type.
+alias IntOrIntList = int | List<int>
+//entity: Entity base component, all components will combine this component
+component Entity {
+	//Enabled: (Deprecated, please do not use)
+	[deprecated]
+	Enable_Deprecated bool
+
+	//Tags: Tag List
+	Tags List<string>
+
+	//@deprecated Use `Tags` instead
+	[deprecated]
+	TagsList List<string>
+
+	//Active Self: Is it available for itself
+	ActiveSelf bool
+
+	//Parent available or not: Available in all parents
+	[preview]
+	[readonly]
+	ActiveParent bool
+
+	//Active in Hierarchy: Whether it is available in the Scene or not
+	[readonly]
+	ActiveInHierarchy bool
+
+	//Turn on logic refresh or not: Whether logic update is turned on, when it is turned off, the script on this entity stops updating every frame
+	Enable bool
+
+	//Name: Entity name
+	Name string
+
+	//AOI Setting: Region filtering options, 0 for automatic calculation of controlled or uncontrolled, 1 for uncontrolled always synchronized, 2 for controlled
+	[readonly]
+	AOISetting int
+}
+//Terrain: Surface or decorations on the map itself
+component Terrain {
+}
+//Transform: Position rotation and scaling, supports parent-child structure
+abstract component Transform {
+	//Position: Position in the world coordinate system
+	Position Vector3
+
+	//Rotation: Rotation angle in the world coordinate system, XYZ components are pitch, yaw, and roll, respectively, and rotation order YXZ.
+	Rotation Vector3
+
+	//Scale: Zoom size in the world coordinate system
+	Scale Vector3
+
+	//Parent: Parent node of this node
+	Parent entity<Transform>
+
+	//Rotation Quaternion: Rotation in the world coordinate system, expressed in quaternions
+	RotationQ Quaternion
+
+	//Local Position: Position in local coordinate system
+	LocalPosition Vector3
+
+	//Local Rotation Quaternion: Rotation in the local coordinate system, expressed in quaternions
+	LocalRotationQ Quaternion
+
+	//Local Rotation: Rotation angle in the local coordinate system, with XYZ components for pitch, yaw, and roll, respectively, and rotation order YXZ.
+	LocalRotation Vector3
+
+	//Local Scale: Scaling dimension in the local coordinate system
+	LocalScale Vector3
+
+	//Up: Local coordinate axis y-axis orientation
+	Up Vector3
+
+	//Right: Local coordinate axis x-axis orientation
+	Right Vector3
+
+	//Forward: Local axis z-axis orientation
+	Forward Vector3
+}
+//Visibility: Indicates whether visibility can be set
+abstract component Visibility {
+	//Visible: Visible or not, client stops rendering the target when it is not visible.
+	IsVisible bool
+
+	//@deprecated Use `IsVisible` instead
+	[deprecated]
+	Visible bool
+
+	//Visibility Layer: Visibility level, value in the range [0,15], affects the visibility in the camera.
+	VisibilityLayer int
+}
+//Basic Appearance: Can modify the base appearance of objects, such as mapping and transparency
+[combine Visibility]
+abstract component BasicAppearance {
+	//Diffuse Color: Diffuse Color
+	DiffuseColor Color
+
+	//Border Color: (Deprecated, please do not use)
+	[deprecated]
+	RimColor Color
+
+	//Diffuse Texture: Diffuse Texture
+	DiffuseTexture TextureID
+
+	//Border Texture: (Deprecated, please do not use)
+	[deprecated]
+	RimTexture TextureID
+
+	//Diffuse Alpha: Diffuse Alpha
+	DiffuseAlpha int
+
+	//Rim Alpha: (Deprecated, please do not use)
+	[deprecated]
+	RimAlpha int
+}
+//Collider: Collision box component
+abstract component Collider {
+	//Enable: Whether to enable collision
+	Enable bool
+
+	//Is trigger: Whether or not to act as a trigger
+	[preview]
+	[readonly]
+	IsTrigger bool
+
+	//Physical Layer: Physical layers, configure layers in the physics module, up to 16.
+	PhysicalLayer int
+}
+//Entity or Prefab ID: Entity or Prefab ID
+alias EntityOrPrefabID = entity<Entity> | PrefabID
+//Animation Controller Attachable: Managing Animation Controllers and Resources
+abstract component AnimationControllerAttachable {
+}
+//@deprecated Use `AnimationControllerAttachable` instead
+[deprecated]
+abstract component AnimationControllerAble {
+}
+//Appearance: Configure dressing according to each component
+abstract component Appearance {
+	//Resource: Resource ID
+	[readonly]
+	Resource string
+
+	//@deprecated Use `Resource` instead
+	[deprecated]
+	[readonly]
+	AvatarResID string
+
+	//Part Mask 1: Part Mask 1
+	[readonly]
+	PartMaskA int
+
+	//@deprecated Use `PartMaskA` instead
+	[deprecated]
+	[readonly]
+	PartVisableMask1 int
+
+	//Part Mask 1: Part Mask 2
+	[readonly]
+	PartMaskB int
+
+	//@deprecated Use `PartMaskB` instead
+	[deprecated]
+	[readonly]
+	PartVisableMask2 int
+
+	//Part Mask 1: Part Mask 3
+	[readonly]
+	PartMaskC int
+
+	//@deprecated Use `PartMaskC` instead
+	[deprecated]
+	[readonly]
+	PartVisableMask3 int
+
+	//Part Mask 1: Part Mask 4
+	[readonly]
+	PartMaskD int
+
+	//@deprecated Use `PartMaskD` instead
+	[deprecated]
+	[readonly]
+	PartVisableMask4 int
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	FFAvatarID int
+}
+//@deprecated Use `Appearance` instead
+[deprecated]
+abstract component AvatarAble {
+	//Resource: Resource ID
+	[readonly]
+	Resource string
+
+	//@deprecated Use `Resource` instead
+	[deprecated]
+	[readonly]
+	AvatarResID string
+
+	//Part Mask 1: Part Mask 1
+	[readonly]
+	PartMaskA int
+
+	//@deprecated Use `PartMaskA` instead
+	[deprecated]
+	[readonly]
+	PartVisableMask1 int
+
+	//Part Mask 1: Part Mask 2
+	[readonly]
+	PartMaskB int
+
+	//@deprecated Use `PartMaskB` instead
+	[deprecated]
+	[readonly]
+	PartVisableMask2 int
+
+	//Part Mask 1: Part Mask 3
+	[readonly]
+	PartMaskC int
+
+	//@deprecated Use `PartMaskC` instead
+	[deprecated]
+	[readonly]
+	PartVisableMask3 int
+
+	//Part Mask 1: Part Mask 4
+	[readonly]
+	PartMaskD int
+
+	//@deprecated Use `PartMaskD` instead
+	[deprecated]
+	[readonly]
+	PartVisableMask4 int
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	FFAvatarID int
+}
+//Built-In Render: Bridge rendering component for rendering with built-in model resources
+[combine Visibility]
+component BuiltinRender {
+	//Resource ID: The UUID of the resource to be rendered.
+	ResourceID string
+
+	//@deprecated Use `ResourceID` instead
+	[deprecated]
+	ResID string
+}
+//@deprecated Use `BuiltinRender` instead
+[combine Visibility]
+[deprecated]
+component SimpleRender {
+	//Resource ID: The UUID of the resource to be rendered.
+	ResourceID string
+
+	//@deprecated Use `ResourceID` instead
+	[deprecated]
+	ResID string
+}
+//Batch Combine Render: Batch Combine Render
+[combine Visibility]
+component BatchCombineRender {
+	//Resource ID: Specifies the UUID of the Batch resource to render.
+	ResourceID string
+
+	//@deprecated Use `ResourceID` instead
+	[deprecated]
+	ResID string
+}
+//Custom Render Component: Custom rendering component for rendering with custom model resources
+[combine Visibility]
+abstract component CustomRender {
+	//Mesh ID: Model mesh to use for rendering
+	MeshID MeshID
+
+	//Materials: The list of materials to use for rendering
+	MaterialIDList List<MaterialID>
+}
+//@deprecated Use `CustomRender` instead
+[combine Visibility]
+[deprecated]
+abstract component MeshRender {
+	//Mesh ID: Model mesh to use for rendering
+	MeshID MeshID
+
+	//Materials: The list of materials to use for rendering
+	MaterialIDList List<MaterialID>
+}
+//Aimable: Entities that can be targeted and hit, but not necessarily harmed
+abstract component Aimable {
+}
+//@deprecated Use `Aimable` instead
+[deprecated]
+abstract component AimableEntity {
+}
+//Container: Entity containers that generate entities of the corresponding type at the location.
+component Container {
+}
+//Game entity: Global entity, unique for the entire game
+component Global {
+	//Invalid status: Whether the current game is in illegal state, when it is in illegal state, it means the game has lost the value of confrontation, so it is recommended to end the game directly.
+	[preview]
+	[readonly]
+	IsInvalid bool
+
+	//Game Time: The length of the current game, in milliseconds.
+	[readonly]
+	GameTimeCount int
+
+	//@deprecated Use `GameTimeCount` instead
+	[deprecated]
+	[readonly]
+	GameTime int
+
+	//Mode template ID: Preset template ID for UGC mode.
+	[preview]
+	[readonly]
+	ModeTemplateID int
+
+	//Frame Count: Cumulative running frames since game start
+	[readonly]
+	GameFrameCount int
+
+	//@deprecated Use `GameFrameCount` instead
+	[deprecated]
+	[readonly]
+	FrameCount int
+
+	//Custom Game Result: Whether to customize the settlement
+	[preview]
+	CustomGameResult bool
+
+	//@deprecated Use `CustomGameResult` instead
+	[deprecated]
+	[preview]
+	CustomMatchResult bool
+
+	//Allow joining midway: Whether to allow joining in the middle of the game
+	[preview]
+	[readonly]
+	EnableJoin bool
+
+	//Enable low-graphics mode: Enable low frame rate mode, the game will run at 15FPS, otherwise 30FPS
+	[preview]
+	[readonly]
+	EnableLowFrame bool
+
+	//Delta Time: Logical frame update interval between two game server updates
+	[readonly]
+	DeltaTime int
+
+	//Fixed Delta Time: Fixed frame update interval in milliseconds
+	[readonly]
+	FixedDeltaTime int
+
+	//Distance Volumes: Dynamically adjust the audio volume based on the distance between players
+	[preview]
+	[readonly]
+	DistanceVolumes string
+}
+//Rankable: Rankable entity, capable of being ranked
+abstract component Rankable {
+}
+//@deprecated Use `Rankable` instead
+[deprecated]
+abstract component RankableEntity {
+}
+//Scoreable: Scoreable entity, has its own score
+abstract component Scoreable {
+}
+//@deprecated Use `Scoreable` instead
+[deprecated]
+abstract component ScoreableEntity {
+}
+//Team: In-game team entities, one per team
+[combine Scoreable, Rankable]
+component Team {
+	//Is Team Wipeout: Whether all players in the team are currently dead
+	[readonly]
+	IsAced bool
+
+	//@deprecated Use `IsAced` instead
+	[deprecated]
+	[readonly]
+	IsACE bool
+
+	//All Teammates: List of all players in the team
+	[readonly]
+	AllTeammates List<entity<Player>>
+
+	//@deprecated Use `AllTeammates` instead
+	[deprecated]
+	[readonly]
+	AllPlayers List<entity<Player>>
+
+	//Index: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	TeamIndex int
+
+	//Team Sequence: Team number
+	[readonly]
+	TeamSeq int
+
+	//Is Show Teammate Name: Whether to show teammates' names on the top of their heads
+	IsShowTeammateName bool
+}
+//Combatable: Combat entities, can attack, take hits, kill, etc.
+[combine Aimable]
+abstract component Combatable {
+}
+//@deprecated Use `Combatable` instead
+[combine Aimable]
+[deprecated]
+abstract component CombatEntity {
+}
+//Buffable: Add buffs, remove buffs, and get a list of buffs already added.
+abstract component Buffable {
+}
+//@deprecated Use `Buffable` instead
+[deprecated]
+abstract component BuffableEntity {
+}
+//Spawn: A generator entity that can generate and refresh objects.
+abstract component Spawn {
+}
+//@deprecated Use `Spawn` instead
+[deprecated]
+abstract component SpawnEntity {
+}
+//Spawnable: A unit entity that can be used by the unit generator to absorb and generate units in batches.
+abstract component Spawnable {
+}
+//@deprecated Use `Spawnable` instead
+[deprecated]
+abstract component SpawnableEntity {
+}
+//Resetable: Reset at the beginning of each round.
+abstract component Resettable {
+	//Reset per Round: Whether or not the team can reset every round.
+	ResetPerRound bool
+}
+//@deprecated Use `Resettable` instead
+[deprecated]
+abstract component ResetableEntity {
+	//Reset per Round: Whether or not the team can reset every round.
+	ResetPerRound bool
+}
+//@deprecated Use `Resettable` instead
+[deprecated]
+abstract component Resetable {
+	//Reset per Round: Whether or not the team can reset every round.
+	ResetPerRound bool
+}
+//Formulable: Entities with formulable properties
+abstract component Formulable {
+}
+//@deprecated Use `Formulable` instead
+[deprecated]
+abstract component FormulableEntity {
+}
+//Player: In-game player entities, one per user
+[combine Combatable, Scoreable, Rankable, Visibility, Buffable, Formulable, AnimationControllerAttachable, Appearance]
+component Player {
+	//HP: Player's current blood level
+	HP int
+
+	//Max. HP: Player's current blood maximum
+	MaxHP int
+
+	//@deprecated Use `MaxHP` instead
+	[deprecated]
+	HPMAX int
+
+	//Is AI: Determine the current player is AI player, AI is usually NPC or PVE monster
+	[readonly]
+	IsMonster bool
+
+	//@deprecated Use `IsMonster` instead
+	[deprecated]
+	[readonly]
+	IsAI bool
+
+	//Last Survival Time: The player's survival time, if the player dies, the time will be recalculated.
+	[readonly]
+	LastSurvivalTime int
+
+	//Invincible: Player's invincibility
+	Invincible bool
+
+	//@deprecated Use `Invincible` instead
+	[deprecated]
+	GodState bool
+
+	//Revival point: (Deprecated, please do not use)
+	[deprecated]
+	RevivePosition_Deprecated DirectedPoint_Deprecated
+
+	//Character 3D model: Use the exact same rig as the male or female character, 0 means no model replacement
+	[preview]
+	HumanModel HumanModelID
+
+	//Movement Speed Scale: Does not conflict with existing velocity scaling
+	RunSpeedScale float
+
+	//Jump Height Scale: Does not conflict with existing jump height scaling
+	JumpHeightScale float
+
+	//Direction point: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	DirectPosition_Deprecated DirectedPoint_Deprecated
+
+	//Nickname: Player's nickname
+	[readonly]
+	NickName string
+
+	//EP: Player's current EP
+	EP int
+
+	//Max. EP: Player's maximum EP
+	EPMAX int
+
+	//Whether eliminate upon knockdown: (Deprecated, please do not use)
+	[deprecated]
+	SkipKnockdown bool
+
+	//Gravity: Custom Gravity
+	Gravity float
+
+	//@deprecated Use `Gravity` instead
+	[deprecated]
+	CustomGravity float
+
+	//Crouch-Walk Speed Scale: Does not conflict with existing velocity scaling
+	CrouchWalkSpeedScale float
+
+	//@deprecated Use `CrouchWalkSpeedScale` instead
+	[deprecated]
+	CrouchSpeedScale float
+
+	//Sprint Speed Scale: Does not conflict with existing velocity scaling
+	SprintSpeedScale float
+
+	//Downed Crawl Speed Scale: Does not conflict with existing velocity scaling
+	DownedCrawlSpeedScale float
+
+	//@deprecated Use `DownedCrawlSpeedScale` instead
+	[deprecated]
+	KnockDownSpeedScale float
+
+	//Crawl Speed Scale: Does not conflict with existing velocity scaling
+	CrawlSpeedScale float
+
+	//@deprecated Use `CrawlSpeedScale` instead
+	[deprecated]
+	ProneSpeedScale float
+
+	//Head scale: (Deprecated, please do not use)
+	[deprecated]
+	HeadBonesScale_Deprecated Vector3
+
+	//Body scale: (Deprecated, please do not use)
+	[deprecated]
+	BodyBonesScale_Deprecated Vector3
+
+	//Limbs scale: (Deprecated, please do not use)
+	[deprecated]
+	LimbBonesScale_Deprecated Vector3
+
+	//User UID: User UID
+	[readonly]
+	UserUID UUID
+
+	//Spawn Point: Player's spwan point
+	[readonly]
+	SpawnPoint Vector3
+
+	//@deprecated Use `SpawnPoint` instead
+	[deprecated]
+	[readonly]
+	BornPosition Vector3
+
+	//Revival Point: Player's resurrection point, if no checkpoints are recorded then the spwan point is used, otherwise checkpoints are used
+	RevivalPoint Vector3
+
+	//@deprecated Use `RevivalPoint` instead
+	[deprecated]
+	RevivePosition Vector3
+
+	//Position: Player's current position
+	[readonly]
+	Position Vector3
+
+	//Forward: The player's current orientation
+	[readonly]
+	Forward Vector3
+
+	//Temporary Shield Points: Temporary Shield Points
+	TemporaryShieldPoints int
+
+	//@deprecated Use `TemporaryShieldPoints` instead
+	[deprecated]
+	TemporaryShield int
+
+	//Is Skip Stagger Animation: Is Skip Stagger Animation
+	IsSkipStaggerAnimation bool
+
+	//Is No Fall Damage: Is No Fall Damage
+	DisableFallDamage bool
+
+	//@deprecated Use `DisableFallDamage` instead
+	[deprecated]
+	IsNOFallDamage bool
+
+	//Current Handheld Item: Current Handheld Item
+	[readonly]
+	CurrentItemInHand entity<Entity>
+
+	//@deprecated Use `CurrentItemInHand` instead
+	[deprecated]
+	[readonly]
+	HandHeldItem entity<Entity>
+
+	//Item Pickup Banlist: Item Pickup Banlist
+	ItemPickupBanlist List<ItemIDType>
+
+	//@deprecated Use `ItemPickupBanlist` instead
+	[deprecated]
+	DisablePickUpItems List<ItemIDType>
+
+	//Custom Character Resource: Player's resource ID
+	CustomCharacterResource PlayerDataID
+
+	//@deprecated Use `CustomCharacterResource` instead
+	[deprecated]
+	ResPlayerUUID PlayerDataID
+
+	//Current Animation Resource: The resource ID of the currently playing Emote
+	[readonly]
+	CurrentAnimationResource AnimationClipID
+
+	//@deprecated Use `CurrentAnimationResource` instead
+	[deprecated]
+	[readonly]
+	CurrentEmoteClip AnimationClipID
+
+	//Is Current Animation Loop: Whether the currently playing Emote is looping or not
+	[readonly]
+	IsCurrentAnimationLoop bool
+
+	//@deprecated Use `IsCurrentAnimationLoop` instead
+	[deprecated]
+	[readonly]
+	IsCurrentEmoteLoop bool
+
+	//Can Quit Midway: Whether to quit in the middle of the game
+	[preview]
+	[readonly]
+	[platform_client]
+	CanQuitMdiway bool
+
+	//Bound Custom Player: When bound to a Custom Player, the classic character model is hidden, and the target object's position, rotation (facing), and other data are synchronized to it.
+	[readonly]
+	BindCustomPlayer entity<Entity>
+
+	//Platform Player Level: Platform Player Level
+	[readonly]
+	PlatformPlayerLevel int
+
+	//Falling Angular Speed Scale: Player's turning speed scale while jumping or falling, default value is 1.
+	FallingAngularSpeedScale float
+
+	//Run Angular Speed Scale: Player's turning speed scale while standing or running, default value is 1.
+	RunAngularSpeedScale float
+
+	//Crouch Angular Speed Scale: Player's turning speed scale while crouching, default value is 1.
+	CrouchAngularSpeedScale float
+
+	//Prone Angular Speed Scale: Player's turning speed scale while prone, default value is 1.
+	CrawlAngularSpeedScale float
+
+	//Knock Down Angular Speed Scale: Player's turning speed scale while knocked down, default value is 1.
+	KnockDownAngularSpeedScale float
+
+	//Camera Sensitivity: Current client-local general camera sensitivity. Effective for the current round only; not synchronized with the server.
+	[platform_client]
+	CameraSensitivity float
+
+	//Character ID: The ID of the character that the player chose when entering the match.
+	[readonly]
+	CharacterID int
+
+	//Velocity (m/s): The current actual velocity of the player
+	[readonly]
+	Velocity Vector3
+}
+//Level Object: Level object entities
+[combine Transform, Visibility]
+abstract component LevelObject {
+}
+//VFX Type: Special effects
+[element EffectID]
+[accept EffectID]
+enum VFXType {
+	//Sphere: Sphere
+	Sphere 
+
+	//Light Beam: Light Beam
+	LightBeamPreDiscarded 
+
+	//RingPreDiscarded: Boom
+	RingPreDiscarded 
+
+	//Boom: Boom
+	Boom 
+
+	//TelePort: Boom
+	TelePort 
+
+	//Recover: Boom
+	Recover 
+
+	//Foot Beam: Foot Halo
+	CircleofHeat 
+
+	//Ground Marker: Ground Marker
+	Symbolic 
+
+	//Smoke: Smoke
+	Smokey 
+
+	//Talisman Explosion: Talisman Explosion
+	CurseExplosion 
+
+	//Freezing Grenade: A pillar of light under the feet, now used for feedback when entering the finish line
+	FrozenGrenade 
+
+	//Freeze: Freeze
+	Frozen 
+
+	//Light: Light
+	Spotlight 
+
+	//Updraft: Updraft
+	UpwardTurbulence 
+
+	//Gas Explosion: Gas Explosion
+	AtmosphereExplosion 
+
+	//Hider Eliminated: Hider Eliminated
+	HiderKill 
+
+	//Rampage: Rampage
+	Rampage 
+
+	//Clone Death: Clone Death
+	CloneKill 
+
+	//Shooting Feedback: Shooting Feedback
+	HitFeedback 
+
+	//Look Changer: Clone Death
+	Clone 
+
+	//Clone: Clone
+	Disguise 
+
+	//Portal: Portal
+	Portal 
+
+	//Flashbang Smoke: Flashbang Smoke
+	FlashbangSparks 
+
+	//Fireball: Fireball
+	FireCharge 
+
+	//Burning in a Loop: Burning in a Loop
+	CyclicCombustion 
+
+	//Poison Gas: Poison Gas
+	PoisonGasPreDiscarded 
+
+	//Heart: Heart
+	Heart 
+
+	//Soccer: Football
+	Soccer 
+
+	//@deprecated Use `Soccer` instead
+	[deprecated]
+	FootBall 
+
+	//Motion Trail: Football
+	MotionTrail 
+
+	//Door: Door
+	Door 
+
+	//Fireworks: Fireworks
+	FireWork 
+
+	//Running Shoes VFX: Running Shoes VFX
+	Sneakers 
+
+	//Explosion VFX: Explosion VFX
+	Explosion 
+
+	//Spawn Point VFX: Spawn Point VFX
+	Spawnpoint 
+
+	//Laser VFX: Laser VFX
+	Laser 
+
+	//Skill Cast VFX: Skill Cast VFX
+	ReleasingSkill 
+
+	//Bullet VFX: Bullet VFX
+	Ammo 
+
+	//Bullet Hit VFX: Bullet Hit VFX
+	HitEffect 
+
+	//Shooting VFX: Shooting VFX
+	FiringEffect 
+
+	//Skill VFX: Skill VFX
+	SpiderWeb 
+
+	//Halo: Halo
+	Halo 
+
+	//Bubble: Bubbles
+	Bubble 
+
+	//Smoke and Dust: Smoke and Dust
+	Dust 
+
+	//Flying Debris: Flying Debris
+	StoneSplash 
+
+	//Line: Lines
+	Line 
+
+	//Flicker: Flicker
+	Flicker 
+
+	//Ring Mechanism: Boom
+	Ring 
+
+	//Rising Particles: Rising Particles
+	RisingParticle 
+
+	//Smoke: Smoke
+	Smoke 
+
+	//Talisman: Talisman
+	Curse 
+
+	//Frozen Area: Frozen Area
+	FreezeZone 
+
+	//Fog: Fog
+	ColdAir 
+
+	//Snowflake: Snowflake
+	Snowflake 
+
+	//Fire: Fire
+	Flame 
+
+	//Light Beam: Light Beam
+	LightBeam 
+
+	//Diffusing Poison Gas: Diffusing Poison Gas
+	SpreadofPoisonGas 
+
+	//Poison Gas: Poison Gas
+	PoisonGas 
+
+	//Explosion Flames: Explosion Flames
+	ExplosiveBlaze 
+
+	//Light Effect: Light Effect
+	LightEffect 
+
+	//Star: Star
+	Star 
+
+	//Blazing Bonfire: Blazing Bonfire
+	Bonfire 
+
+	//Water Splash: Water Splash
+	WaterRing 
+
+	//Electric Shock: Electric Shock
+	Thunder 
+
+	//Ink VFX: Ink VFX
+	Ink 
+
+	//Blackhole VFX: Blackhole VFX
+	BloodBall 
+
+	//Blackhole Explosion VFX: Blackhole Explosion VFX
+	BlackHole 
+
+	//Crystal Ball VFX: Crystal Ball VFX
+	BlackHoleBoom 
+
+	//Lighting VFX: Laser bullet effect
+	Tracerlight 
+
+	//Trailing VFX: Drag effects
+	Trailing 
+
+	//Question Mark: Question Mark
+	Ques 
+
+	//Halo: Halo
+	HaloEffect 
+
+	//Laser: Laser
+	LaserEffect 
+
+	//Bonfire Special Effects: Bonfire Special Effects
+	BonfireEffect 
+
+	//Fog VFX: Clouds
+	Fog 
+}
+//@deprecated Use `VFXType` instead
+[element EffectID]
+[accept EffectID]
+[deprecated]
+enum EffectType {
+	//Sphere: Sphere
+	Sphere 
+
+	//Light Beam: Light Beam
+	LightBeamPreDiscarded 
+
+	//RingPreDiscarded: Boom
+	RingPreDiscarded 
+
+	//Boom: Boom
+	Boom 
+
+	//TelePort: Boom
+	TelePort 
+
+	//Recover: Boom
+	Recover 
+
+	//Foot Beam: Foot Halo
+	CircleofHeat 
+
+	//Ground Marker: Ground Marker
+	Symbolic 
+
+	//Smoke: Smoke
+	Smokey 
+
+	//Talisman Explosion: Talisman Explosion
+	CurseExplosion 
+
+	//Freezing Grenade: A pillar of light under the feet, now used for feedback when entering the finish line
+	FrozenGrenade 
+
+	//Freeze: Freeze
+	Frozen 
+
+	//Light: Light
+	Spotlight 
+
+	//Updraft: Updraft
+	UpwardTurbulence 
+
+	//Gas Explosion: Gas Explosion
+	AtmosphereExplosion 
+
+	//Hider Eliminated: Hider Eliminated
+	HiderKill 
+
+	//Rampage: Rampage
+	Rampage 
+
+	//Clone Death: Clone Death
+	CloneKill 
+
+	//Shooting Feedback: Shooting Feedback
+	HitFeedback 
+
+	//Look Changer: Clone Death
+	Clone 
+
+	//Clone: Clone
+	Disguise 
+
+	//Portal: Portal
+	Portal 
+
+	//Flashbang Smoke: Flashbang Smoke
+	FlashbangSparks 
+
+	//Fireball: Fireball
+	FireCharge 
+
+	//Burning in a Loop: Burning in a Loop
+	CyclicCombustion 
+
+	//Poison Gas: Poison Gas
+	PoisonGasPreDiscarded 
+
+	//Heart: Heart
+	Heart 
+
+	//Soccer: Football
+	Soccer 
+
+	//@deprecated Use `Soccer` instead
+	[deprecated]
+	FootBall 
+
+	//Motion Trail: Football
+	MotionTrail 
+
+	//Door: Door
+	Door 
+
+	//Fireworks: Fireworks
+	FireWork 
+
+	//Running Shoes VFX: Running Shoes VFX
+	Sneakers 
+
+	//Explosion VFX: Explosion VFX
+	Explosion 
+
+	//Spawn Point VFX: Spawn Point VFX
+	Spawnpoint 
+
+	//Laser VFX: Laser VFX
+	Laser 
+
+	//Skill Cast VFX: Skill Cast VFX
+	ReleasingSkill 
+
+	//Bullet VFX: Bullet VFX
+	Ammo 
+
+	//Bullet Hit VFX: Bullet Hit VFX
+	HitEffect 
+
+	//Shooting VFX: Shooting VFX
+	FiringEffect 
+
+	//Skill VFX: Skill VFX
+	SpiderWeb 
+
+	//Halo: Halo
+	Halo 
+
+	//Bubble: Bubbles
+	Bubble 
+
+	//Smoke and Dust: Smoke and Dust
+	Dust 
+
+	//Flying Debris: Flying Debris
+	StoneSplash 
+
+	//Line: Lines
+	Line 
+
+	//Flicker: Flicker
+	Flicker 
+
+	//Ring Mechanism: Boom
+	Ring 
+
+	//Rising Particles: Rising Particles
+	RisingParticle 
+
+	//Smoke: Smoke
+	Smoke 
+
+	//Talisman: Talisman
+	Curse 
+
+	//Frozen Area: Frozen Area
+	FreezeZone 
+
+	//Fog: Fog
+	ColdAir 
+
+	//Snowflake: Snowflake
+	Snowflake 
+
+	//Fire: Fire
+	Flame 
+
+	//Light Beam: Light Beam
+	LightBeam 
+
+	//Diffusing Poison Gas: Diffusing Poison Gas
+	SpreadofPoisonGas 
+
+	//Poison Gas: Poison Gas
+	PoisonGas 
+
+	//Explosion Flames: Explosion Flames
+	ExplosiveBlaze 
+
+	//Light Effect: Light Effect
+	LightEffect 
+
+	//Star: Star
+	Star 
+
+	//Blazing Bonfire: Blazing Bonfire
+	Bonfire 
+
+	//Water Splash: Water Splash
+	WaterRing 
+
+	//Electric Shock: Electric Shock
+	Thunder 
+
+	//Ink VFX: Ink VFX
+	Ink 
+
+	//Blackhole VFX: Blackhole VFX
+	BloodBall 
+
+	//Blackhole Explosion VFX: Blackhole Explosion VFX
+	BlackHole 
+
+	//Crystal Ball VFX: Crystal Ball VFX
+	BlackHoleBoom 
+
+	//Lighting VFX: Laser bullet effect
+	Tracerlight 
+
+	//Trailing VFX: Drag effects
+	Trailing 
+
+	//Question Mark: Question Mark
+	Ques 
+
+	//Halo: Halo
+	HaloEffect 
+
+	//Laser: Laser
+	LaserEffect 
+
+	//Bonfire Special Effects: Bonfire Special Effects
+	BonfireEffect 
+
+	//Fog VFX: Clouds
+	Fog 
+}
+//Icon Type: Icon
+[element SpriteID]
+[accept SpriteID]
+enum IconType {
+	//Square: Square
+	Square 
+
+	//Quadrilateral: Quadrilateral
+	Quadrilateral 
+
+	//Right-Angled Trapezoid: Right-Angled Trapezoid
+	RightTrapezoid 
+
+	//Trapezoid: Trapezoid
+	Trapezoid 
+
+	//Hexagon: Hexagon
+	Hexagon 
+
+	//Circle: Circles
+	Circle 
+
+	//Triangle: Triangle
+	Triangle 
+
+	//Exclamation Mark: Exclamation Mark
+	ExclamationMark 
+
+	//Question Mark: Question Mark
+	QuestionMark 
+
+	//Mark: Mark
+	Mark 
+
+	//Arrow: Arrow
+	Arrow 
+
+	//Callout: Callout
+	Pin 
+
+	//Rock: Rock
+	Stone 
+
+	//Scissors: Scissors
+	Scissors 
+
+	//Paper: Paper
+	Palm 
+
+	//Like: Like
+	ThumbsUp 
+
+	//Right: Right
+	Right 
+
+	//Wrong: Wrong
+	Wrong 
+
+	//Plus: Plus
+	Plus 
+
+	//Lightning: Lightning
+	Lightning 
+
+	//Heart: Hearts
+	Heart 
+
+	//Star: Star
+	Star 
+
+	//Moon: Moon
+	Moon 
+
+	//Sun: Sun
+	Sun 
+
+	//Glasses: Glasses
+	Eye 
+
+	//Key: Key
+	Key 
+
+	//Trophy: Trophy
+	Trophy 
+
+	//Flag: Flag
+	Flag 
+
+	//Hourglass: Hourglass
+	Hourglass 
+
+	//Folder: Folder
+	Folder 
+
+	//Open Folder: Open Folder
+	OpenFolder 
+
+	//House: House
+	House 
+
+	//Rest: Rest
+	Rest 
+
+	//Refresh: Refresh
+	Refresh 
+
+	//Loop: Loop
+	Loop 
+
+	//Magnifier: Magnifier
+	MagnifyingGlass 
+
+	//Trash Can: Trash Can
+	TrashCan 
+
+	//Return: Return
+	Back 
+
+	//Diamond: Diamond
+	Diamond 
+
+	//Swim Ring: Swim Ring
+	SwimRing 
+
+	//Money: Money
+	Money 
+
+	//Lock: Lock
+	Lock 
+
+	//Settings: Settings
+	Setting 
+
+	//Exit: Exit
+	SignOut 
+
+	//Dialogue: Dialogue
+	Dialogue 
+
+	//Crosshairs: Crosshairs
+	Crosshair 
+
+	//Gun: Guns
+	Gun 
+
+	//Sword: Sword
+	Sword 
+
+	//Explosion: Explosion
+	Blast 
+
+	//Aim: Aim
+	Aim 
+
+	//Cross: Cross
+	Cross 
+
+	//Defense: Defense
+	Shield 
+
+	//Zombie: Zombie
+	Monster 
+
+	//@deprecated Use `Monster` instead
+	[deprecated]
+	Zombie 
+
+	//Recycle: Recycle
+	Recycle 
+
+	//Gift: Gift
+	Gift 
+
+	//Clothes: Clothes
+	Clothes 
+
+	//Game: Game
+	Game 
+
+	//Player: Player
+	Player 
+
+	//Store: Store
+	Store 
+
+	//Exit: Exit
+	Exit 
+
+	//Warning: Warning
+	Warning 
+
+	//Text: Text
+	Text 
+
+	//Countdown: Timer Objects
+	CountDown 
+
+	//Bell: Bell
+	Bell 
+
+	//Pet: Pet
+	PetTabBG 
+
+	//Boom: Bomb
+	Boom 
+
+	//Repair: Repair
+	Repair 
+
+	//Smiling Face: Smiling Face
+	Smiley 
+
+	//Speaker: Speaker
+	LoudSpeaker 
+
+	//Loop: Loop
+	CircleBack 
+
+	//Crown: Crown
+	Crown 
+
+	//Battle: Battle
+	Duel 
+
+	//Guild: Guild
+	Guild 
+
+	//Heartbeat: Heartbeat
+	HeartBeat 
+
+	//Music: Music
+	Music 
+
+	//Vehicle: Vehicle
+	Vehicle 
+
+	//Melee Weapon: Melee
+	MeleeWeapons 
+
+	//Pistol: Pistol
+	Pistol 
+
+	//Rifle: Rifle
+	Rifle 
+
+	//Sniper Rifle: Sniper Rifle
+	Sniper 
+
+	//Shotgun: Shotgun
+	Shotgun 
+
+	//SMG: SMG
+	MachineGun 
+
+	//Healing Gun: Healing Gun
+	HealPistol 
+
+	//Shatter Armor: Shatter Armor
+	ArmorPiercing 
+
+	//Headshot: Headshot
+	Headshoot 
+
+	//Skill 1: Skill 1
+	ArmorSpecialist 
+
+	//Skill 2: Skill 2
+	WallBrawl 
+
+	//Skill 3: Skill 3
+	TracingSteps 
+
+	//Skill 4: Skill 4
+	DropBeat 
+
+	//Skill 5: Skill 5
+	ThrillBattle 
+
+	//Skill 6: Skill 6
+	Camouflage 
+
+	//Skill 7: Skill 7
+	NuttyMovement 
+
+	//Skill 8: Skill 8
+	HatTrick 
+
+	//Skill 9: Skill 9
+	RiptideRhythm 
+
+	//Skill 10: Skill 10
+	SensesShockwave 
+}
+//SoundEffect Type: Sound Effects
+[element AudioID]
+[accept AudioID]
+enum SoundEffectType {
+	//Explosion VFX: Grenade Explosion
+	Explosion 
+
+	//Gunfire: Gun Sound
+	Gunfire 
+
+	//Countdown Beep: Countdown Beep
+	CountDownDiDi 
+
+	//UI Tap: UI Tap
+	UITap 
+
+	//@deprecated Use `UITap` instead
+	[deprecated]
+	Clicking 
+
+	//Female Screaming on Hit: Female Screaming on Hit
+	InjuredFemale 
+
+	//Male Screaming on Hit: Male Screaming on Hit
+	InjuredMale 
+
+	//Coin Generator: Gold Pickup Sound
+	[preview]
+	CoinGenerator 
+
+	//Endpoint: Race past the finish line trigger sound effect
+	FinishingPoint 
+
+	//Trigger: Trigger Trigger Sound
+	Triggers 
+
+	//Rank Down: Degradation Sound
+	RankDown 
+
+	//Hit: Hit Damage Sound
+	SuccessfulHit 
+
+	//Rank Up: Upgrade Sound
+	LevelUpDiscarded 
+
+	//Gentle Tap: Weakness hit sound effect
+	GentleTap 
+
+	//@deprecated Use `GentleTap` instead
+	[deprecated]
+	GentleClick 
+
+	//Activate Mechanism: Player stepping sound effect
+	StepTrigger 
+
+	//Repair Equipment: Equipment Repair Sound Effect
+	RepairEquip 
+
+	//Heartbeat: Equipment repair sound effect
+	HeartBeat 
+
+	//Mistake: Missing or lost sound effect
+	Mistake 
+
+	//Reminder: Reminder Sound
+	Reminder 
+
+	//Soccer: Soccer Ball Landing Sound Effect
+	Football 
+
+	//Cheer: Cheers Sound Effect
+	Cheer 
+
+	//Bomb Warning: Bomb Alert Sound Effect
+	BombIndication 
+
+	//Before Bomb Explosion: Bomb Before Explosion Sound Effect
+	PriorExplosion 
+
+	//Prior to explosion: Hunter Appearance Sound Effect
+	[preview]
+	CharacterAppears 
+
+	//Prior to explosion: Final BGM Sound Effect
+	[preview]
+	EndBGM 
+
+	//Prior to explosion: Resupply Box Refresh Sound Effect
+	[preview]
+	SupplyBox 
+
+	//Acceleration: Accelerator sound effect
+	Acceleration 
+
+	//Disappearance Prompt: Disappearing Sound
+	DisappearNotification 
+
+	//Visual Effects: Visual Effects
+	VisualEffects 
+
+	//Insect Chirping: Night Bugs
+	InsectChirping 
+
+	//@deprecated Use `InsectChirping` instead
+	[deprecated]
+	NightChirps 
+
+	//Dull Hit: Dull percussion sound effect
+	HitBlunt 
+
+	//Respond: Response Sound Effect
+	Reaction 
+
+	//Discover Surprise: Discovery Surprise sound effect
+	SurpriseFind 
+
+	//Apparition: Ghosts playing sound effect
+	Apparition 
+
+	//Phase Start: Phase Start Sound Effect
+	PhaseStart 
+
+	//Zombie: Zombie sound effect
+	Monsters 
+
+	//@deprecated Use `Monsters` instead
+	[deprecated]
+	Zombies 
+
+	//Horror: Scary sound effect
+	Horror 
+
+	//Look Changer: Transformation sound effect
+	Transformation 
+
+	//Fast Heartbeat: Fast Heartbeat Sound Effect
+	PoundingHeart 
+
+	//Medium Heartbeat: Medium Heartbeat
+	MediumHeartbeat 
+
+	//Slow Heartbeat: Slow heartbeat sound effect
+	SlowHeartbeat 
+
+	//Rampage: Stampede sound effect
+	RushTime 
+
+	//Tap: Clicking Sound
+	Tap 
+
+	//@deprecated Use `Tap` instead
+	[deprecated]
+	Click 
+
+	//Skill Recovery: Skill Recovery Sound
+	SkillRecover 
+
+	//Join Game: Join Game Sound Effects
+	JoinGame 
+
+	//Mechanical Device Echo: Mechanism Echo Sound
+	MechanicalDeviceEcho 
+
+	//Mosquito: Mosquito sound effect
+	Mosquito 
+
+	//Rapid Clinking 1: Clank 1 sound effect
+	SharpMechanical 
+
+	//Rapid Clinking 2: Clank 2 sound effect
+	Mechanical 
+
+	//Mechanism Activated: Mechanism opening sound effect
+	GearSwitchedOn 
+
+	//Charge 1: Energy Charge 1 sound effect
+	Charge 
+
+	//Footstep: Footsteps sound effect
+	Step 
+
+	//Mission Success 1: Mission Success 1 sound effect
+	MissionComplete 
+
+	//Danger 1: Danger Tone 1 sound effect
+	DangerVibrating 
+
+	//Danger 2: Danger tone 2 sound effect
+	DangerAlarm 
+
+	//Countdown 3: Countdown 3 sound effect
+	CountdownWithinGame 
+
+	//Show Tips: Show Tips sound effect
+	TipsSound 
+
+	//Crow Caw: Crow cawing ambient sound effect
+	CrowCaw 
+
+	//Wrong Destination Beaconing: Sound effect of teleporting to the wrong area with a teleport point
+	TeleportWrong 
+
+	//Correct Destination Beaconing: Sound effect of teleporting to the right area with a teleport point
+	TeleportCorrect 
+
+	//TelePort: Teleport sound effect
+	Teleport 
+
+	//Electric Shock: Electric shock sound effect
+	ElectricShock 
+
+	//Get Consumable: Consumable sound effect
+	FallingStar 
+
+	//Cute Electronic Fantasy BGM: Electronic Fantasy Cute Background Music Sound Effects
+	ElectronicBGM 
+
+	//Leisure Game BGM: Casual Game Background Music Sound Effects
+	CasualGameBGM 
+
+	//Open Box: Open Box
+	OpeningBox 
+
+	//Level Up: Level Up
+	LevelUp 
+
+	//Max. Level: Max. Level
+	LevelMaxed 
+
+	//Tap Button: Tap Button
+	TappingButton 
+
+	//Countdown: Countdown
+	CountdownDengDeng 
+
+	//Defeat Enemy: Defeat Enemy
+	Whistle 
+
+	//End: End
+	UIFinish 
+
+	//Forward: Forward
+	Forward 
+
+	//Victory: Victory
+	Booyah 
+
+	//Checkpoint: Training Base Checkpoints
+	Checkpoint 
+
+	//Countdown: Countdown
+	CountdownMechanical 
+
+	//Game Start: Game Start
+	GameStart 
+
+	//Get Big Gold: Get Big Gold
+	ObtainedManyCoins 
+
+	//Get Medium Gold: Get Medium Gold
+	ObtainedCoins 
+
+	//Get Small Gold: Get Small Gold
+	ObtainedSomeCoins 
+
+	//Join the Fray: Join the Fray
+	JoinedGameDull 
+
+	//Guild Supply: Guild Supply
+	OpeningGuildSupply 
+
+	//Speaker: Speaker
+	Horn 
+
+	//Impeach Guild Leader: Impeach Guild Leader
+	EliminatedBoss 
+
+	//Save Warehouse: Save Warehouse
+	OpeningWarChest 
+
+	//Special Gun Sound: Special Gun Sound
+	SpecialFiringSound 
+
+	//Bullet Hit: Bullet Hit
+	BulletHitting 
+
+	//Move: Move
+	Movement 
+
+	//Tap Disable Button: Tap Disable Button
+	TappingDisabledButton 
+
+	//Skill Charge Complete: Skill Charge Complete
+	SkillChargingComplete 
+
+	//Laser Skill: Laser Skill
+	LaserSkill 
+
+	//Get Consumable 2: Get Consumable 2
+	GetItem 
+
+	//Countdown: Countdown 3
+	Countdown 
+
+	//Game Over 2: Game Over 2
+	GameOver 
+
+	//Elimination Prompt: Elimination Prompt
+	EliminationNotification 
+
+	//Boom: Explosion
+	Boom 
+
+	//Energy Orb Skill: Energy Orb Skill
+	ExplosivePaintSkill 
+
+	//Crimson Pool Skill: Crimson Pool Skill
+	PaintShieldSkill 
+
+	//Tung Tung Tung Sahur!: Tung Tung Tung Sahur!
+	TUNG 
+}
+//@deprecated Use `SoundEffectType` instead
+[element AudioID]
+[accept AudioID]
+[deprecated]
+enum SoundEffects {
+	//Explosion VFX: Grenade Explosion
+	Explosion 
+
+	//Gunfire: Gun Sound
+	Gunfire 
+
+	//Countdown Beep: Countdown Beep
+	CountDownDiDi 
+
+	//UI Tap: UI Tap
+	UITap 
+
+	//@deprecated Use `UITap` instead
+	[deprecated]
+	Clicking 
+
+	//Female Screaming on Hit: Female Screaming on Hit
+	InjuredFemale 
+
+	//Male Screaming on Hit: Male Screaming on Hit
+	InjuredMale 
+
+	//Coin Generator: Gold Pickup Sound
+	[preview]
+	CoinGenerator 
+
+	//Endpoint: Race past the finish line trigger sound effect
+	FinishingPoint 
+
+	//Trigger: Trigger Trigger Sound
+	Triggers 
+
+	//Rank Down: Degradation Sound
+	RankDown 
+
+	//Hit: Hit Damage Sound
+	SuccessfulHit 
+
+	//Rank Up: Upgrade Sound
+	LevelUpDiscarded 
+
+	//Gentle Tap: Weakness hit sound effect
+	GentleTap 
+
+	//@deprecated Use `GentleTap` instead
+	[deprecated]
+	GentleClick 
+
+	//Activate Mechanism: Player stepping sound effect
+	StepTrigger 
+
+	//Repair Equipment: Equipment Repair Sound Effect
+	RepairEquip 
+
+	//Heartbeat: Equipment repair sound effect
+	HeartBeat 
+
+	//Mistake: Missing or lost sound effect
+	Mistake 
+
+	//Reminder: Reminder Sound
+	Reminder 
+
+	//Soccer: Soccer Ball Landing Sound Effect
+	Football 
+
+	//Cheer: Cheers Sound Effect
+	Cheer 
+
+	//Bomb Warning: Bomb Alert Sound Effect
+	BombIndication 
+
+	//Before Bomb Explosion: Bomb Before Explosion Sound Effect
+	PriorExplosion 
+
+	//Prior to explosion: Hunter Appearance Sound Effect
+	[preview]
+	CharacterAppears 
+
+	//Prior to explosion: Final BGM Sound Effect
+	[preview]
+	EndBGM 
+
+	//Prior to explosion: Resupply Box Refresh Sound Effect
+	[preview]
+	SupplyBox 
+
+	//Acceleration: Accelerator sound effect
+	Acceleration 
+
+	//Disappearance Prompt: Disappearing Sound
+	DisappearNotification 
+
+	//Visual Effects: Visual Effects
+	VisualEffects 
+
+	//Insect Chirping: Night Bugs
+	InsectChirping 
+
+	//@deprecated Use `InsectChirping` instead
+	[deprecated]
+	NightChirps 
+
+	//Dull Hit: Dull percussion sound effect
+	HitBlunt 
+
+	//Respond: Response Sound Effect
+	Reaction 
+
+	//Discover Surprise: Discovery Surprise sound effect
+	SurpriseFind 
+
+	//Apparition: Ghosts playing sound effect
+	Apparition 
+
+	//Phase Start: Phase Start Sound Effect
+	PhaseStart 
+
+	//Zombie: Zombie sound effect
+	Monsters 
+
+	//@deprecated Use `Monsters` instead
+	[deprecated]
+	Zombies 
+
+	//Horror: Scary sound effect
+	Horror 
+
+	//Look Changer: Transformation sound effect
+	Transformation 
+
+	//Fast Heartbeat: Fast Heartbeat Sound Effect
+	PoundingHeart 
+
+	//Medium Heartbeat: Medium Heartbeat
+	MediumHeartbeat 
+
+	//Slow Heartbeat: Slow heartbeat sound effect
+	SlowHeartbeat 
+
+	//Rampage: Stampede sound effect
+	RushTime 
+
+	//Tap: Clicking Sound
+	Tap 
+
+	//@deprecated Use `Tap` instead
+	[deprecated]
+	Click 
+
+	//Skill Recovery: Skill Recovery Sound
+	SkillRecover 
+
+	//Join Game: Join Game Sound Effects
+	JoinGame 
+
+	//Mechanical Device Echo: Mechanism Echo Sound
+	MechanicalDeviceEcho 
+
+	//Mosquito: Mosquito sound effect
+	Mosquito 
+
+	//Rapid Clinking 1: Clank 1 sound effect
+	SharpMechanical 
+
+	//Rapid Clinking 2: Clank 2 sound effect
+	Mechanical 
+
+	//Mechanism Activated: Mechanism opening sound effect
+	GearSwitchedOn 
+
+	//Charge 1: Energy Charge 1 sound effect
+	Charge 
+
+	//Footstep: Footsteps sound effect
+	Step 
+
+	//Mission Success 1: Mission Success 1 sound effect
+	MissionComplete 
+
+	//Danger 1: Danger Tone 1 sound effect
+	DangerVibrating 
+
+	//Danger 2: Danger tone 2 sound effect
+	DangerAlarm 
+
+	//Countdown 3: Countdown 3 sound effect
+	CountdownWithinGame 
+
+	//Show Tips: Show Tips sound effect
+	TipsSound 
+
+	//Crow Caw: Crow cawing ambient sound effect
+	CrowCaw 
+
+	//Wrong Destination Beaconing: Sound effect of teleporting to the wrong area with a teleport point
+	TeleportWrong 
+
+	//Correct Destination Beaconing: Sound effect of teleporting to the right area with a teleport point
+	TeleportCorrect 
+
+	//TelePort: Teleport sound effect
+	Teleport 
+
+	//Electric Shock: Electric shock sound effect
+	ElectricShock 
+
+	//Get Consumable: Consumable sound effect
+	FallingStar 
+
+	//Cute Electronic Fantasy BGM: Electronic Fantasy Cute Background Music Sound Effects
+	ElectronicBGM 
+
+	//Leisure Game BGM: Casual Game Background Music Sound Effects
+	CasualGameBGM 
+
+	//Open Box: Open Box
+	OpeningBox 
+
+	//Level Up: Level Up
+	LevelUp 
+
+	//Max. Level: Max. Level
+	LevelMaxed 
+
+	//Tap Button: Tap Button
+	TappingButton 
+
+	//Countdown: Countdown
+	CountdownDengDeng 
+
+	//Defeat Enemy: Defeat Enemy
+	Whistle 
+
+	//End: End
+	UIFinish 
+
+	//Forward: Forward
+	Forward 
+
+	//Victory: Victory
+	Booyah 
+
+	//Checkpoint: Training Base Checkpoints
+	Checkpoint 
+
+	//Countdown: Countdown
+	CountdownMechanical 
+
+	//Game Start: Game Start
+	GameStart 
+
+	//Get Big Gold: Get Big Gold
+	ObtainedManyCoins 
+
+	//Get Medium Gold: Get Medium Gold
+	ObtainedCoins 
+
+	//Get Small Gold: Get Small Gold
+	ObtainedSomeCoins 
+
+	//Join the Fray: Join the Fray
+	JoinedGameDull 
+
+	//Guild Supply: Guild Supply
+	OpeningGuildSupply 
+
+	//Speaker: Speaker
+	Horn 
+
+	//Impeach Guild Leader: Impeach Guild Leader
+	EliminatedBoss 
+
+	//Save Warehouse: Save Warehouse
+	OpeningWarChest 
+
+	//Special Gun Sound: Special Gun Sound
+	SpecialFiringSound 
+
+	//Bullet Hit: Bullet Hit
+	BulletHitting 
+
+	//Move: Move
+	Movement 
+
+	//Tap Disable Button: Tap Disable Button
+	TappingDisabledButton 
+
+	//Skill Charge Complete: Skill Charge Complete
+	SkillChargingComplete 
+
+	//Laser Skill: Laser Skill
+	LaserSkill 
+
+	//Get Consumable 2: Get Consumable 2
+	GetItem 
+
+	//Countdown: Countdown 3
+	Countdown 
+
+	//Game Over 2: Game Over 2
+	GameOver 
+
+	//Elimination Prompt: Elimination Prompt
+	EliminationNotification 
+
+	//Boom: Explosion
+	Boom 
+
+	//Energy Orb Skill: Energy Orb Skill
+	ExplosivePaintSkill 
+
+	//Crimson Pool Skill: Crimson Pool Skill
+	PaintShieldSkill 
+
+	//Tung Tung Tung Sahur!: Tung Tung Tung Sahur!
+	TUNG 
+}
+//Sort Type: Sort by: ascending ignore zero value, descending, ascending
+enum SortType {
+	//Ascending Order Excludes Zeroes: Ascending order ignores zero values, zero values come last
+	AscIgnoreZero = 0
+
+	//Descending Order: Descending order, large to small
+	Desc = 1
+
+	//Ascending Order: Ascending, smallest to largest
+	Asc = 2
+}
+//Item ID Type: Item ID
+[element ItemID]
+[accept ItemID]
+enum ItemIDType {
+	//Fist: Default Fist
+	DefaultFist 
+
+	//Kar98K: Kar98K
+	Kar98K 
+
+	//Crossbow: CROSSBOW
+	CrossBow 
+
+	//FootballShield: Loot Soccer Shield
+	FootballShield 
+
+	//FootballIce: FootballIce
+	FootballIce 
+
+	//Bizon: Bizon
+	Bizon 
+
+	//VSK94: VSK94
+	VSK94 
+
+	//M4A1: M4A1
+	M4A1 
+
+	//USP: USP
+	USP 
+
+	//AWM: AWM
+	AWM 
+
+	//AWM2: AWM2
+	AWM2 
+
+	//M1014: M1014
+	M1014 
+
+	//M10142: M10142
+	M10142 
+
+	//FGL-24: Flame Grenade Gun
+	FGL24 
+
+	//AK: AK
+	AK 
+
+	//AK2: AK2
+	AK2 
+
+	//UMP: UMP
+	UMP 
+
+	//UMP2: UMP2
+	UMP2 
+
+	//MP5: MP5
+	MP5 
+
+	//EAGLE: Desert Eagle
+	EAGLE 
+
+	//G18: G18
+	G18 
+
+	//M14: M14
+	M14 
+
+	//SCAR: SCAR
+	SCAR 
+
+	//SCAR2: SCAR
+	SCAR2 
+
+	//GOLD_SCAR_I: SCAR-I
+	GOLD_SCAR_I 
+
+	//GOLD_SCAR_II: SCAR-II
+	GOLD_SCAR_II 
+
+	//GOLD_SCAR_III: SCAR-III
+	GOLD_SCAR_III 
+
+	//GOLD_M1014_I: M1014-I
+	GOLD_M1014_I 
+
+	//GOLD_M1014_II: M1014-II
+	GOLD_M1014_II 
+
+	//GOLD_M1014_III: M1014-III
+	GOLD_M1014_III 
+
+	//HeatGun: Superheated Energy Gun
+	HeatGun 
+
+	//GOLD_HEATGUN_I: Superheated Gun-I
+	GOLD_HEATGUN_I 
+
+	//GOLD_HEATGUN_II: Superheat Gun-II
+	GOLD_HEATGUN_II 
+
+	//GOLD_HEATGUN_III: Superheat Gun-III
+	GOLD_HEATGUN_III 
+
+	//PLASMA_X: PLASMA-X
+	PLASMA_X 
+
+	//HealingPistol_X: Heal Pistol-Y
+	HealingPistol_X 
+
+	//Healinggun_Sniper: Heal Sniper
+	Healinggun_Sniper 
+
+	//Healing Gun: Heal Pistol
+	HealPistol 
+
+	//VSS: VSS
+	VSS 
+
+	//Groza: Groza
+	GROZA 
+
+	//GROZA2: Groza
+	GROZA2 
+
+	//MP40: MP40
+	MP40 
+
+	//MP402: MP40
+	MP402 
+
+	//Pot: Pan
+	Pot 
+
+	//Parang: Machete
+	Machete 
+
+	//SKS: SKS
+	SKS 
+
+	//M249: M249
+	M249 
+
+	//M2492: M249-X
+	M2492 
+
+	//M1873: M1873
+	M1873 
+
+	//M79: M79
+	M79 
+
+	//FAMAS: FAMAS
+	FAMAS 
+
+	//M500: M500
+	M500 
+
+	//SVD: SVD
+	SVD 
+
+	//SVD2: SVD
+	SVD2 
+
+	//AC80: AC80
+	AC80 
+
+	//BaseballPole: Baseball Bat
+	BaseballPole 
+
+	//XM8: XM8
+	XM8 
+
+	//XM82: XM8
+	XM82 
+
+	//SPAS12: SPAS12
+	SPAS12 
+
+	//SPAS122: SPAS12
+	SPAS122 
+
+	//M60: M60
+	M60 
+
+	//MGL140: MGL140
+	MGL140 
+
+	//P90: P90
+	P90 
+
+	//P902: P90
+	P902 
+
+	//AN94: AN94
+	AN94 
+
+	//Katana: Samurai Sword
+	Katana 
+
+	//CG15: CG15
+	CG15 
+
+	//RG550: RG550
+	RG550 
+
+	//Gatling: Gatling
+	Gatling 
+
+	//Hook Gun: Hook Gun
+	HookGun 
+
+	//Super Hook Gun: Power Hook Gun
+	[preview]
+	NewHookGun 
+
+	//ThrowingKnife: FF Knife
+	ThrowingKnife 
+
+	//M1887: M1887
+	M1887 
+
+	//M1887X: 1887 with 3 bullets
+	M1887X 
+
+	//M18872: M18872
+	M18872 
+
+	//THOMPSON: THOMPSON
+	THOMPSON 
+
+	//THOMPSON2: THOMPSON
+	THOMPSON2 
+
+	//BLT: M82B
+	BLT 
+
+	//BLT2: M82B
+	BLT2 
+
+	//AUG: AUG
+	AUG 
+
+	//PARAFAL: PARAFAL
+	PARAFAL 
+
+	//PARAFAL2: PARAFAL
+	PARAFAL2 
+
+	//M21A5: Woodpecker
+	M21A5 
+
+	//VECTOR: VECTOR
+	VECTOR 
+
+	//MAG7: MAG-7
+	MAG7 
+
+	//MAG72: MAG-7
+	MAG72 
+
+	//Scythe: Scythe
+	Sickle 
+
+	//Fancy Hammer: Big Head Hammer
+	BigHeadHammer 
+
+	//Knife: Flying Dagger (pickable)
+	Knife 
+
+	//Kord: Kord
+	Kord 
+
+	//M1917: M1917
+	M1917 
+
+	//USP_2: USP-2
+	USP_2 
+
+	//AR15: Kingfisher
+	AR15 
+
+	//UZI: UZI
+	UZI 
+
+	//GoldMP5_I: MP5-I
+	GoldMP5_I 
+
+	//GoldM60_I: M60-I
+	GoldM60_I 
+
+	//GoldVSS_I: VSS-I
+	GoldVSS_I 
+
+	//GoldM14_I: M14-I
+	GoldM14_I 
+
+	//GoldKar98K_I: Kar98K-I
+	GoldKar98K_I 
+
+	//GoldAWM: AWM_Y
+	GoldAWM 
+
+	//GoldFamas_I: Famas-I
+	GoldFamas_I 
+
+	//GoldGroza: Groza-X
+	GoldGroza 
+
+	//GoldSVD: SVD-Y
+	GoldSVD 
+
+	//G36: G36
+	G36 
+
+	//M24: M24
+	M24 
+
+	//GoldM4A1_I: M4A1-I
+	GoldM4A1_I 
+
+	//GoldM4A1_II: M4A1-II
+	GoldM4A1_II 
+
+	//GoldM4A1_III: M4A1-III
+	GoldM4A1_III 
+
+	//GoldM4A1_III_ForInfection: M4A1-III
+	GoldM4A1_III_ForInfection 
+
+	//ChargeBuster: Shotgun
+	ChargeBuster 
+
+	//MAC10: MAC10
+	MAC10 
+
+	//HandCannon: Hand Cannon
+	HandCannon 
+
+	//IceGun: IceGun
+	IceGun 
+
+	//Shield Gun: Shield Gun
+	ShieldGun 
+
+	//GoldMP5_II: MP5-II
+	GoldMP5_II 
+
+	//GoldMP5_III: MP5-III
+	GoldMP5_III 
+
+	//GoldMP5_III_ForInfection: Shield Gun
+	GoldMP5_III_ForInfection 
+
+	//GoldM60_II: M60-II
+	GoldM60_II 
+
+	//GoldM60_III: M60-III
+	GoldM60_III 
+
+	//GoldM60_III_ForInfection: M60-III
+	GoldM60_III_ForInfection 
+
+	//GoldVSS_II: VSS-II
+	GoldVSS_II 
+
+	//GoldVSS_III: VSS-III
+	GoldVSS_III 
+
+	//GoldM14_II: M14-II
+	GoldM14_II 
+
+	//GoldM14_III: M14-III
+	GoldM14_III 
+
+	//GoldM14_III_ForInfection: M14-III
+	GoldM14_III_ForInfection 
+
+	//GoldKar98K_II: Kar98K-II
+	GoldKar98K_II 
+
+	//GoldKar98K_III: Kar98K-III
+	GoldKar98K_III 
+
+	//GoldKar98K_III_ForInfection: Kar98K-III
+	GoldKar98K_III_ForInfection 
+
+	//GoldFamas_II: Kar98K-Ⅲ - Kar98K-III
+	GoldFamas_II 
+
+	//GoldFamas_III: Famas-III
+	GoldFamas_III 
+
+	//Grenade: Throw Attack
+	Grenade 
+
+	//Flashbang: Flashbang
+	Flashbang 
+
+	//@deprecated Use `Flashbang` instead
+	[deprecated]
+	FlashGrenade 
+
+	//Smoke Grenade: Smoke Grenade
+	SmokeGrenade 
+
+	//Flash Freeze: Freezing Grenade
+	FlashFreeze 
+
+	//@deprecated Use `FlashFreeze` instead
+	[deprecated]
+	FreezeGrenade 
+
+	//Vest1: Bulletproof Vest Lv1
+	Vest1 
+
+	//Vest2: Body armor Lv2
+	Vest2 
+
+	//Lv.3 Vest: Body armor Lv3
+	Vest3 
+
+	//Helmet1: Helmet Lv1
+	Helmet1 
+
+	//Helmet2: Helmet Lv2
+	Helmet2 
+
+	//Helmet3: Helmet Lv3
+	Helmet3 
+
+	//Lv.4 Vest: Explosion-proof Armor
+	Vest4 
+
+	//Bag1: Backpack Lv1
+	Bag1 
+
+	//Bag2: Backpack Lv2
+	Bag2 
+
+	//Bag3: Backpack Lv3
+	Bag3 
+
+	//Muzzle1: Muzzle Lv1
+	Muzzle1 
+
+	//Muzzle2: Muzzle Lv2
+	Muzzle2 
+
+	//Muzzle3: Muzzle Lv3
+	Muzzle3 
+
+	//Silencer: Silencer
+	Silencer 
+
+	//SMGMuzzle: Assault Muzzle
+	SMGMuzzle 
+
+	//ShotgunMuzzle: Wide Muzzle
+	ShotgunMuzzle 
+
+	//Magazine 1: Magazine Lv1
+	Magazine1 
+
+	//@deprecated Use `Magazine1` instead
+	[deprecated]
+	Magezine1 
+
+	//Magezine2: Magazine Lv2
+	Magazine2 
+
+	//@deprecated Use `Magazine2` instead
+	[deprecated]
+	Magezine2 
+
+	//Magezine3: Magazine Lv3
+	Magazine3 
+
+	//@deprecated Use `Magazine3` instead
+	[deprecated]
+	Magezine3 
+
+	//DoubleMagezine: Double Bundle Magazine
+	DoubleMagazine 
+
+	//@deprecated Use `DoubleMagazine` instead
+	[deprecated]
+	DoubleMagezine 
+
+	//ARMagazine: Chain Magazine
+	ARMagazine 
+
+	//Foregrip1: Grip Lv1
+	Foregrip1 
+
+	//Foregrip Lv.2: Grip Lv2
+	Foregrip2 
+
+	//Foregrip3: Grip Lv3
+	Foregrip3 
+
+	//Bipod: Folding Bracket
+	Bipod 
+
+	//FOREGRIP_MR: Shooter's Rifle Grip
+	FOREGRIP_MR 
+
+	//STOCK_S: Shotgun Stocks
+	STOCK_S 
+
+	//STOCK_SR: Sniper Stocks
+	STOCK_SR 
+
+	//Thermal Scope: Thermal Imaging Scope
+	ThermalScope 
+
+	//Stock1: Stock Lv1
+	Stock1 
+
+	//Stock2: Stock Lv2
+	Stock2 
+
+	//Stock3: Stock Lv3
+	Stock3 
+
+	//Attachment1ForCompatibility: Shield Expander
+	Attachment1ForCompatibility 
+
+	//Attachment4ForCompatibility: Full Body Armor
+	Attachment4ForCompatibility 
+
+	//Attachment5ForCompatibility: Excess Jacket
+	Attachment5ForCompatibility 
+
+	//Attachment6ForCompatibility: Explosion-proof Jacket
+	Attachment6ForCompatibility 
+
+	//Attachment8ForCompatibility: Backpack Expander
+	Attachment8ForCompatibility 
+
+	//Inhaler: Healing Breather
+	Inhaler 
+
+	//Cardiotonic: Horizaline
+	Cardiotonic 
+
+	//MedKit: MedKit
+	MedKit 
+
+	//Repair Kit: Armor Repair Kit
+	RepairKit 
+
+	//MiniHandle: An AI sentry tower made of high-tech materials that actively searches and attacks enemies within a certain range
+	MiniHandle 
+
+	//Mushroom 1: Level 1 Mushroom
+	Mushroom1 
+
+	//Mushroom2: Level 2 Mushroom
+	Mushroom2 
+
+	//Mushroom3: Level 3 Mushroom
+	Mushroom3 
+
+	//Mushroom4: Level 4 Mushroom
+	Mushroom4 
+
+	//UAVLite: Personal UAV
+	UAVLite 
+
+	//Gloo Wall: Gloo Wall
+	GlooWall 
+
+	//Landmine: Sensor Mines
+	Landmine 
+
+	//Flyshoe: Jet Flying Shoes
+	Flyshoe 
+
+	//DoubleJumpShoe: Bouncing Power Shoes
+	DoubleJumpShoe 
+
+	//Foldwings: Glider
+	Foldwings 
+
+	//Dummy: Bait Grenade
+	Dummy 
+
+	//Electric Surfboard: Maglev Skateboard
+	ElectricSurfboard 
+
+	//BombPliers: Bomb Disposal Pliers
+	BombPliers 
+
+	//Replacer: Gun Upgrader
+	Replacer 
+
+	//AR Ammo: Rifle Ammo
+	ARAmmo 
+
+	//HG Ammo: Pistol Ammo
+	HGAmmo 
+
+	//SN Ammo: Sniper Rifle Ammo
+	SNAmmo 
+
+	//SG Ammo: Shotgun Ammo
+	SGAmmo 
+
+	//SMG Ammo: SMG Ammo
+	SMGAmmo 
+
+	//Bow Ammo: Arrows
+	BOWAmmo 
+
+	//LanuncherAMMO: M79 Grenade
+	LauncherAMMO 
+
+	//@deprecated Use `LauncherAMMO` instead
+	[deprecated]
+	LanuncherAMMO 
+
+	//FlameGun: Flamethrower Bullets
+	FlameGun 
+
+	//ThowingKnife2ForCompatibility: THROWINGKNIFE2
+	ThowingKnife2ForCompatibility 
+
+	//Hook: Hook
+	HookGunAMMO 
+
+	//Football Gun: Football Gun
+	FootballGun 
+
+	//Fist: Boxing
+	Fist 
+
+	//Hide-and-seek Flamethrower: Flamethrower
+	HideAndSeekFlamethrower 
+
+	//@deprecated Use `HideAndSeekFlamethrower` instead
+	[deprecated]
+	FlameGunForPeekaboo 
+
+	//Camouflage: Camouflage
+	MonkeygodCard 
+
+	//Thrill of Battle: Thrill of Battle
+	MadeManACard 
+
+	//Drop the Beat: Drop the Beat
+	DjmaleCard 
+
+	//Painted Refuge: Painted Refuge
+	GraffitistCard 
+
+	//Tracing Steps: Tracing Steps
+	DetectiveCard 
+
+	//Master of All: Master of All
+	ProfessorCard 
+
+	//Time Turner: Time Turner
+	BountyHunterCard 
+
+	//Riptide Rhythm: Riptide Rhythm
+	SuperstarCard 
+
+	//Xtreme Encounter: Xtreme Encounter
+	XtremeCard 
+
+	//Healing Heartbeat: Healing Heartbeat
+	MusicBroCard 
+
+	//Skill: {0}: Skill: {0}
+	KentaCard 
+
+	//Senses Shockwave: Senses Shockwave
+	TRACKERCard 
+
+	//Wall Brawl: Wall Brawl
+	CrazygirlCard 
+
+	//Rebel Rush: Rebel Rush
+	RunSpeedUpCard 
+
+	//Stunt Double: Stunt Double
+	SantinoCard 
+
+	//Crimson Crush: Crimson Crush
+	VillainCard 
+
+	//Heal UAV-Lite: Heal UAV-Lite
+	HealUAV 
+
+	//Bonfire: Bonfire
+	NewLoadoutTBonfire 
+
+	//Flame Mirage: Flame Mirage
+	SkillCradIgnis 
+
+	//Aurora Vision: Aurora Vision
+	SkillCradKoda 
+
+	//Camouflage: Camouflage
+	SkillCradCamouflage 
+
+	//Thrill of Battle: Thrill of Battle
+	SkillCradThrillOfBattle 
+
+	//Drop the Beat: Drop the Beat
+	SkillCradDropTheBeat 
+
+	//Painted Refuge: Painted Refuge
+	SkillCradPaintedRefuge 
+
+	//Tracing Steps: Tracing Steps
+	SkillCradTracingSteps 
+
+	//Master of All: Master of All
+	SkillCradMasterOfAll 
+
+	//Time Turner: Time Turner
+	SkillCradTimeTurner 
+
+	//Riptide Rhythm: Riptide Rhythm
+	SkillCradRiptideRhythm 
+
+	//Xtreme Encounter: Xtreme Encounter
+	SkillCradXtremeEncounter 
+
+	//Healing Heartbeat: Healing Heartbeat
+	SkillCradHealingHeartbeat 
+
+	//Swordsman's Wrath: Swordsman's Wrath
+	SkillCradSwordsmansWrath 
+
+	//Senses Shockwave: Senses Shockwave
+	SkillCradSensesShockwave 
+
+	//Wall Brawl: Wall Brawl
+	SkillCradWallBrawl 
+
+	//Rebel Rush: Rebel Rush
+	SkillCradRebelRush 
+
+	//Stunt Double: Stunt Double
+	SkillCradStuntDouble 
+
+	//Crimson Crush: Crimson Crush
+	SkillCradCrimsonCrush 
+
+	//Crimson Crush: Crimson Crush
+	SkillCradFlameMirage 
+
+	//Spider Trap: Spider Trap
+	SkillCradSpiderTrap 
+
+	//Aurora Vision: Aurora Vision
+	SkillCradAuroraVision 
+
+	//Electro Therapy: Electro Therapy
+	SkillCradElectroTherapy 
+
+	//Valiant Dash: Valiant Dash
+	SkillCradValiantDash 
+
+	//Cryo Mind: Cryo Mind
+	SkillCradCryoMind 
+
+	//Stealth Bytes: Stealth Bytes
+	SkillCradStealthBytes 
+
+	//Dragon Freeze: An upgraded Flash Freeze that will detonate three times consecutively upon impact
+	GrenadeDragon 
+
+	//Trampoline: Creates a jump pad on the ground. It can be used to jump high in the air and enables air firing.
+	GrenadeJumpPad 
+
+	//Supply Box: Contains essential battle supplies such as ammo and medical items
+	SupplkyBox 
+
+	//Mini Turret: Auto turret made out of modern technology. It will scan and attack enemies near by.
+	GrenadeMinisentry 
+
+	//Dragon Sprinters: A pair of special jumping shoes that allow for sprinting in the air during a double jump
+	JumpShoesX 
+
+	//Mystery Vehicle: Throw a signal flare towards the designated area to summon a random vehicle
+	VehicledropRandom 
+
+	//Portal Go: Place a portal anywhere and teleport away!
+	VehicledropRandomPORTALSPERSONAL 
+
+	//Heavy Shuriken: A type of shuriken suitable for mid-to-long-range combat. One throw launches one piece quickly, dealing a great amount of damage.
+	[preview]
+	Shuriken_Heavy 
+
+	//Light Shuriken: A type of shuriken suitable for close-to-mid-range combat with two attack modes. One throw launches three pieces, dealing a small amount of damage.
+	[preview]
+	Shuriken_Light 
+
+	//Fiery Kunai: A special knife that sticks to the point of impact after being thrown, triggering a fiery explosion after a short delay to deal burn damage.
+	[preview]
+	Kunai_Explode 
+
+	//Lightning Kunai: A special knife that sticks to the point of impact after being thrown, triggering a Lightning strike after a short delay to paralyze the target.
+	[preview]
+	Kunai_Thunder 
+
+	//Wind Kunai: A special knife that sticks to the point of impact after being thrown, triggering a windstorm after a short delay to slow down the target moving towards its center.
+	[preview]
+	Kunai_Wind 
+
+	//Cryo Mind: Cryo Mind
+	SkillCradDreamlandBoy 
+
+	//Stealth Bytes: Stealth Bytes
+	SkillCradMysteryman 
+}
+//Icon entity: (Deprecated, please do not use)
+[deprecated]
+component PresentIcon_Deprecated {
+	//Design: (Deprecated, please do not use)
+	IconResID SpriteID
+
+	//Color: (Deprecated, please do not use)
+	Color Color
+
+	//Scale: (Deprecated, please do not use)
+	ScaleDiscarded float
+
+	//Position of display: (Deprecated, please do not use)
+	Offset Vector3
+
+	//Follow target: (Deprecated, please do not use)
+	FollowTarget entity<Entity>
+
+	//Visible through walls: (Deprecated, please do not use)
+	IsIgnoreDepth bool
+
+	//Always on screen: (Deprecated, please do not use)
+	IsAlwaysInScreen bool
+
+	//Is Billboard: (Deprecated, please do not use)
+	IsBillboard bool
+
+	//Euler angles: (Deprecated, please do not use)
+	Rotation Vector3
+
+	//3D Zoom: (Deprecated, please do not use)
+	Scale Vector3
+}
+//Text entity: (Deprecated, please do not use)
+[deprecated]
+component PresentText_Deprecated {
+	//Content: (Deprecated, please do not use)
+	TextKey string
+
+	//Color: (Deprecated, please do not use)
+	Color Color
+
+	//Scale: (Deprecated, please do not use)
+	ScaleDiscarded float
+
+	//Position of display: (Deprecated, please do not use)
+	Offset Vector3
+
+	//Follow target: (Deprecated, please do not use)
+	FollowTarget entity<Entity>
+
+	//Visible through walls: (Deprecated, please do not use)
+	IsIgnoreDepth bool
+
+	//Is Billboard: (Deprecated, please do not use)
+	IsBillboard bool
+
+	//Euler angles: (Deprecated, please do not use)
+	Rotation Vector3
+
+	//3D Zoom: (Deprecated, please do not use)
+	Scale Vector3
+
+	//Font Size: (Deprecated, please do not use)
+	FontSize int
+}
+//Visual effects entity: (Deprecated, please do not use)
+[deprecated]
+component PresentEffect_Deprecated {
+	//Design: (Deprecated, please do not use)
+	EffectResID VFXType
+
+	//Color: (Deprecated, please do not use)
+	Color Color
+
+	//Scale: (Deprecated, please do not use)
+	ScaleDiscarded float
+
+	//Position of display: (Deprecated, please do not use)
+	Offset Vector3
+
+	//Follow target: (Deprecated, please do not use)
+	FollowTarget entity<Entity>
+
+	//Euler angles: (Deprecated, please do not use)
+	Rotation Vector3
+
+	//3D Zoom: (Deprecated, please do not use)
+	Scale Vector3
+
+	//Playback speed percentage: (Deprecated, please do not use)
+	PlaySpeed int
+
+	//Particle Mapping: (Deprecated, please do not use)
+	PresentEffectTextureType TextureID
+
+	//Surface Transparency: (Deprecated, please do not use)
+	DiffuseAlpha int
+}
+//Wave Count Type: Wave
+enum WaveCountType {
+	//Wave1: Wave 1
+	Wave1 = 1
+
+	//Wave2: Wave 2
+	Wave2 = 2
+
+	//Wave3: Wave 3
+	Wave3 = 3
+
+	//Continuous: Continuous
+	Continuous = 255
+}
+//Wave Interval Type: Interval between waves
+enum WaveIntervalType {
+	//3s: 3s
+	Interval3Seconds = 3
+
+	//5s: 5s
+	Interval5Seconds = 5
+
+	//10s: 10s
+	Interval10Seconds = 10
+
+	//15s: 15s
+	Interval15Seconds = 15
+
+	//30s: 30s
+	Interval30Seconds = 30
+
+	//9999s: 9999s
+	Interval9999Seconds = 9999
+}
+//Playable: Playable Components
+abstract component Playable {
+}
+//Loopable: Loopable component
+abstract component Loopable {
+}
+//Sound entity: (Deprecated, please do not use)
+[deprecated]
+[combine Playable]
+component PresentSound_Deprecated {
+	//Sound effects: (Deprecated, please do not use)
+	SoundResID SoundEffectType
+
+	//Follow target: (Deprecated, please do not use)
+	FollowTarget entity<Entity>
+
+	//Times played: (Deprecated, please do not use)
+	PlayTime int
+
+	//Replay: (Deprecated, please do not use)
+	IsLoop bool
+
+	//Volume: (Deprecated, please do not use)
+	Volume int
+
+	//Max. distance: (Deprecated, please do not use)
+	PlayDistance float
+
+	//Location: (Deprecated, please do not use)
+	Position Vector3
+
+	//3D sound effect: (Deprecated, please do not use)
+	Is3D bool
+
+	//Is Playing: (Deprecated, please do not use)
+	[deprecated]
+	IsPlaying int
+
+	//@deprecated Use `IsPlaying` instead
+	[deprecated]
+	[deprecated]
+	State_Deprecated int
+}
+//Sound Effect Entity or List: (Deprecated, please do not use)
+[deprecated]
+alias PresentSoundOrPresentSoundList_Deprecated = entity<PresentSound_Deprecated> | List<entity<PresentSound_Deprecated>>
+//Custom Path: Custom Path
+[combine LevelObject]
+component CustomPath {
+	//Instance ID: InstanceID
+	[readonly]
+	InstanceID int
+
+	//Points: Path Point
+	[readonly]
+	Points List<Vector3>
+}
+//Path Point: Path Point
+[combine LevelObject]
+component PathPoint {
+}
+//@deprecated Use `PathPoint` instead
+[combine LevelObject]
+[deprecated]
+component CustomPathPoint {
+}
+//Weapon Type: Weapon Type
+enum WeaponType {
+	//Rifle: Rifle
+	Rifle = 0
+
+	//Sniper Rifle: Sniper Rifle
+	Sniper = 1
+
+	//Pistol: Pistol
+	Pistol = 2
+
+	//Melee: Melee
+	Melee = 3
+
+	//Shotgun: Shotgun
+	Shotgun = 4
+
+	//SMG: SMG
+	SubMachineGun = 6
+
+	//Special Gun: Special Gun
+	SpecialGun = 7
+
+	//Crossbow: Crossbow
+	CrossBow = 8
+
+	//CG15: Accumulator
+	CG15 = 12
+
+	//Hook Gun: Hook Gun
+	GrapplingHookGun = 15
+
+	//HandCannon: Hand Cannon
+	HandCannon = 16
+
+	//ThrowingKnife: Throwing Knife
+	ThrowingKnife = 18
+
+	//IceGun: Ice Wall Gun
+	IceGun = 19
+
+	//Flamethrower: Flamethrower
+	FlameThrower = 21
+
+	//Throwing Knife: Throwing Knife
+	Dagger = 22
+}
+//Ammo Type: Ammo Type
+enum AmmoType {
+	//Rifle Ammo: Rifle Ammo
+	RifleAmmo = 201
+
+	//Pistol Ammo: Pistol Ammo
+	PistolAmmo = 202
+
+	//Sniper Rifle Ammo: Sniper Rifle Ammo
+	SniperAmmo = 203
+
+	//Shotgun Ammo: Shotgun Ammo
+	ShotgunAmmo = 204
+
+	//SMG Ammo: SMG Ammo
+	SubMachineGunAmmo = 205
+
+	//Bow Ammo: Arrows
+	BowAmmo = 206
+
+	//M79 Grenade: M79 Grenade
+	M79Ammo = 207
+
+	//Hook: Hook
+	Hook = 209
+
+	//M79 Specialized Grenade: M79 Specialized Grenade
+	M79Ammo_Exclusive = 219
+}
+//Unit Spawn: Instances of the type can be generated on demand
+[combine LevelObject, Spawn, Resettable]
+component UnitSpawn {
+	//Spawn Count per Wave: The number of unit bodies that will be generated in each wave
+	SpawnCountPerWave int
+
+	//@deprecated Use `SpawnCountPerWave` instead
+	[deprecated]
+	PerWaveGenerateNum int
+
+	//Wave Count: How many waves of unit generators will be generated in total
+	WaveCount int
+
+	//Current Wave: How many waves are currently generated
+	CurrentWave int
+
+	//Wave interval (s): (Deprecated, please do not use)
+	[deprecated]
+	WaveInterval_Deprecated int
+
+	//Template Entity: Which entity will be used as a template for each wave of generation
+	TemplateEntity entity<Entity>
+
+	//@deprecated Use `TemplateEntity` instead
+	[deprecated]
+	Maternal entity<Entity>
+
+	//Start Spawn Time (s): When the units will start generating
+	StartSpawnTime float
+
+	//@deprecated Use `StartSpawnTime` instead
+	[deprecated]
+	StartGenTime float
+
+	//Is Continuous: Whether or not to spawn consecutively, but there will be an upper limit of the same screen
+	IsContinuous bool
+
+	//Wave Interval: The time interval between the next wave and the previous wave.
+	WaveInterval float
+
+	//Template prefab ID: The prefabID of the template
+	[preview]
+	TemplatePrefabID PrefabID
+}
+//@deprecated Use `UnitSpawn` instead
+[combine LevelObject, Spawn, Resettable]
+[deprecated]
+component UnitGenerator {
+	//Spawn Count per Wave: The number of unit bodies that will be generated in each wave
+	SpawnCountPerWave int
+
+	//@deprecated Use `SpawnCountPerWave` instead
+	[deprecated]
+	PerWaveGenerateNum int
+
+	//Wave Count: How many waves of unit generators will be generated in total
+	WaveCount int
+
+	//Current Wave: How many waves are currently generated
+	CurrentWave int
+
+	//Wave interval (s): (Deprecated, please do not use)
+	[deprecated]
+	WaveInterval_Deprecated int
+
+	//Template Entity: Which entity will be used as a template for each wave of generation
+	TemplateEntity entity<Entity>
+
+	//@deprecated Use `TemplateEntity` instead
+	[deprecated]
+	Maternal entity<Entity>
+
+	//Start Spawn Time (s): When the units will start generating
+	StartSpawnTime float
+
+	//@deprecated Use `StartSpawnTime` instead
+	[deprecated]
+	StartGenTime float
+
+	//Is Continuous: Whether or not to spawn consecutively, but there will be an upper limit of the same screen
+	IsContinuous bool
+
+	//Wave Interval: The time interval between the next wave and the previous wave.
+	WaveInterval float
+
+	//Template prefab ID: The prefabID of the template
+	[preview]
+	TemplatePrefabID PrefabID
+}
+//Item Base: Item Base
+abstract component ItemBase {
+	//Weapon ID: The prop id of the accessory.
+	[readonly]
+	ItemID ItemIDType
+}
+//Custom Object: A blank object component that can be used in conjunction with a renderer component, collider component, etc.
+[combine LevelObject]
+component CustomLevelObject {
+}
+//NPC: NPC
+[combine CustomLevelObject]
+component NPC {
+}
+//Coordinate System Type: Coordinate System
+enum CoordinateSystemType {
+	//Local Position: Local Position
+	LocalPosition = 1
+
+	//World Coordinates: World Position
+	WorldPosition = 2
+}
+//@deprecated Use `CoordinateSystemType` instead
+[deprecated]
+enum CoordinateType {
+	//Local Position: Local Position
+	LocalPosition = 1
+
+	//World Coordinates: World Position
+	WorldPosition = 2
+}
+//Game Result Type: results of a competition
+enum GameResultType {
+	//Victory: Victory
+	Win = 1
+
+	//Defeat: Defeat
+	Lose = 2
+
+	//Booyah: Booyah
+	Booyah = 3
+
+	//Draw: Draw
+	Draw = 4
+}
+//@deprecated Use `GameResultType` instead
+[deprecated]
+enum MatchResultType {
+	//Victory: Victory
+	Win = 1
+
+	//Defeat: Defeat
+	Lose = 2
+
+	//Booyah: Booyah
+	Booyah = 3
+
+	//Draw: Draw
+	Draw = 4
+}
+//Font Type: Font Type
+[deprecated]
+enum FontType {
+	//FZLanTingHei: FZLanTingHei
+	FZLanTingHei = "FONT_FF_CN_T"
+
+	//SimplifiedArabic: SimplifiedArabic
+	SimplifiedArabic = "FONT_SIMPBDO"
+
+	//NotoNastaliqUrdu: NotoNastaliqUrdu
+	NotoNastaliqUrdu = "FONT_NOTOSANS"
+
+	//GFFLatin: GFFLatin
+	GFFLatin = "UIFONT_LATIN_BOLD"
+
+	//AgencyFB: AgencyFB
+	AgencyFB = "UIFONT_LATIN"
+
+	//Supermarket: Supermarket
+	Supermarket = "FONT_SUPERMARKET"
+
+	//HindSiliguri: HindSiliguri
+	HindSiliguri = "FONT_HINDSILIGURI"
+}
+//Overflow Type: The method for handling text overflow
+enum OverflowType {
+	//Shrink font: Shrink font
+	Shrink = 0
+
+	//Wrap around: Wrap around
+	Clamp = 1
+
+	//Overflow: Overflow
+	ResizeFreely = 2
+}
+//Text Entity: Text entity represents a displayed text
+[combine LevelObject]
+component Text {
+	//Content: Text content to be displayed
+	Content string
+
+	//@deprecated Use `Content` instead
+	[deprecated]
+	TextKey string
+
+	//Color: Color
+	Color Color
+
+	//Follow Target: Follow Target
+	FollowTarget entity<Entity>
+
+	//Is Ignore Depth: When depth is ignored it can be displayed through the wall, otherwise it won't work
+	IsIgnoreDepth bool
+
+	//Is Billboard: Always Facing Camera
+	IsBillboard bool
+
+	//Is Always In Screen: When set to true, when the position is outside the screen, it will be displayed inside the screen.
+	IsAlwaysInScreen bool
+
+	//Font Style: Font Style
+	FontStyle int
+
+	//Font Type: Font type
+	[deprecated]
+	FontType FontType
+
+	//Font Size: Font size
+	FontSize int
+
+	//Offset: Display position, when there is a target to follow, it is the offset relative to the target origin, when there is no target to follow, it is the screen coordinates.
+	Offset Vector3
+
+	//VisiblePlayers: List of players who can see this entity
+	VisiblePlayers List<entity<Player>>
+
+	//@deprecated Use `VisiblePlayers` instead
+	[deprecated]
+	VisiblePlayersList List<entity<Player>>
+
+	//Depth: Display level
+	Depth int
+
+	//@deprecated Use `Depth` instead
+	[deprecated]
+	ShowDepth int
+
+	//Width: The text box width
+	Width int
+
+	//Height: The text box height
+	Height int
+
+	//Overflow Type: The overflow type
+	OverflowType OverflowType
+
+	//Alignment Horizontal: Alignment method
+	AlignmentHorizontal int
+
+	//Alignment Vertical: Alignment Vertical
+	AlignmentVertical int
+
+	//Line Spacing: Line Spacing
+	LineSpacing float
+
+	//Is Apply Shadow: Is Apply Shadow
+	IsApplyShadow bool
+
+	//Shadow Color: Shadow Color
+	ShadowColor Color
+
+	//Shadow Offset: Shadow Offset
+	ShadowOffset Vector2
+
+	//Shadow Alpha: The transparency of the shadow
+	ShadowAlpha float
+
+	//Is Apply Outline: Apply outline or not
+	IsApplyOutline bool
+
+	//Outline Color: The color of the outline
+	OutlineColor Color
+
+	//Outline Alpha: The transparency of the outline
+	OutlineAlpha float
+
+	//Outline Offset: The offset of the outline
+	OutlineOffset float
+
+	//Gradient: Gradient
+	Gradient int
+
+	//Gradient Top: Gradient Top
+	GradientTop Color
+
+	//Gradient Bottom: Gradient Bottom
+	GradientBottom Color
+
+	//Top Alpha: Top Alpha
+	TopAlpha float
+
+	//Bottom Alpha: Bottom Alpha
+	BottomAlpha float
+}
+//@deprecated Use `Text` instead
+[combine LevelObject]
+[deprecated]
+component TextEntity {
+	//Content: Text content to be displayed
+	Content string
+
+	//@deprecated Use `Content` instead
+	[deprecated]
+	TextKey string
+
+	//Color: Color
+	Color Color
+
+	//Follow Target: Follow Target
+	FollowTarget entity<Entity>
+
+	//Is Ignore Depth: When depth is ignored it can be displayed through the wall, otherwise it won't work
+	IsIgnoreDepth bool
+
+	//Is Billboard: Always Facing Camera
+	IsBillboard bool
+
+	//Is Always In Screen: When set to true, when the position is outside the screen, it will be displayed inside the screen.
+	IsAlwaysInScreen bool
+
+	//Font Style: Font Style
+	FontStyle int
+
+	//Font Type: Font type
+	[deprecated]
+	FontType FontType
+
+	//Font Size: Font size
+	FontSize int
+
+	//Offset: Display position, when there is a target to follow, it is the offset relative to the target origin, when there is no target to follow, it is the screen coordinates.
+	Offset Vector3
+
+	//VisiblePlayers: List of players who can see this entity
+	VisiblePlayers List<entity<Player>>
+
+	//@deprecated Use `VisiblePlayers` instead
+	[deprecated]
+	VisiblePlayersList List<entity<Player>>
+
+	//Depth: Display level
+	Depth int
+
+	//@deprecated Use `Depth` instead
+	[deprecated]
+	ShowDepth int
+
+	//Width: The text box width
+	Width int
+
+	//Height: The text box height
+	Height int
+
+	//Overflow Type: The overflow type
+	OverflowType OverflowType
+
+	//Alignment Horizontal: Alignment method
+	AlignmentHorizontal int
+
+	//Alignment Vertical: Alignment Vertical
+	AlignmentVertical int
+
+	//Line Spacing: Line Spacing
+	LineSpacing float
+
+	//Is Apply Shadow: Is Apply Shadow
+	IsApplyShadow bool
+
+	//Shadow Color: Shadow Color
+	ShadowColor Color
+
+	//Shadow Offset: Shadow Offset
+	ShadowOffset Vector2
+
+	//Shadow Alpha: The transparency of the shadow
+	ShadowAlpha float
+
+	//Is Apply Outline: Apply outline or not
+	IsApplyOutline bool
+
+	//Outline Color: The color of the outline
+	OutlineColor Color
+
+	//Outline Alpha: The transparency of the outline
+	OutlineAlpha float
+
+	//Outline Offset: The offset of the outline
+	OutlineOffset float
+
+	//Gradient: Gradient
+	Gradient int
+
+	//Gradient Top: Gradient Top
+	GradientTop Color
+
+	//Gradient Bottom: Gradient Bottom
+	GradientBottom Color
+
+	//Top Alpha: Top Alpha
+	TopAlpha float
+
+	//Bottom Alpha: Bottom Alpha
+	BottomAlpha float
+}
+//Icon Entity: Icon entity represents a displayed icon
+[combine LevelObject]
+component Icon {
+	//Resource: Effect Resource Path
+	Resource SpriteID
+
+	//@deprecated Use `Resource` instead
+	[deprecated]
+	IconResID SpriteID
+
+	//Color: Icon Color
+	Color Color
+
+	//Follow Target: Follow Target
+	FollowTarget entity<Entity>
+
+	//Is Ignore Depth: When ignore depth, it can be displayed through the wall, otherwise it won't work.
+	IsIgnoreDepth bool
+
+	//Is Always In Screen: When set to true, when the position is outside the screen, it will be displayed inside the screen.
+	IsAlwaysInScreen bool
+
+	//Is Billboard: Always Facing Camera
+	IsBillboard bool
+
+	//Render Type: Render Type
+	RenderType int
+
+	//Width: Width
+	Width int
+
+	//Height: Height
+	Height int
+
+	//Offset: Display position, when there is a target to follow, it is the offset relative to the target origin, when there is no target to follow, it is the screen coordinates.
+	Offset Vector3
+
+	//VisiblePlayers: List of players who can see this entity
+	VisiblePlayers List<entity<Player>>
+
+	//@deprecated Use `VisiblePlayers` instead
+	[deprecated]
+	VisiblePlayersList List<entity<Player>>
+
+	//Depth: Display Layers
+	Depth int
+
+	//@deprecated Use `Depth` instead
+	[deprecated]
+	ShowDepth int
+}
+//@deprecated Use `Icon` instead
+[combine LevelObject]
+[deprecated]
+component IconEntity {
+	//Resource: Effect Resource Path
+	Resource SpriteID
+
+	//@deprecated Use `Resource` instead
+	[deprecated]
+	IconResID SpriteID
+
+	//Color: Icon Color
+	Color Color
+
+	//Follow Target: Follow Target
+	FollowTarget entity<Entity>
+
+	//Is Ignore Depth: When ignore depth, it can be displayed through the wall, otherwise it won't work.
+	IsIgnoreDepth bool
+
+	//Is Always In Screen: When set to true, when the position is outside the screen, it will be displayed inside the screen.
+	IsAlwaysInScreen bool
+
+	//Is Billboard: Always Facing Camera
+	IsBillboard bool
+
+	//Render Type: Render Type
+	RenderType int
+
+	//Width: Width
+	Width int
+
+	//Height: Height
+	Height int
+
+	//Offset: Display position, when there is a target to follow, it is the offset relative to the target origin, when there is no target to follow, it is the screen coordinates.
+	Offset Vector3
+
+	//VisiblePlayers: List of players who can see this entity
+	VisiblePlayers List<entity<Player>>
+
+	//@deprecated Use `VisiblePlayers` instead
+	[deprecated]
+	VisiblePlayersList List<entity<Player>>
+
+	//Depth: Display Layers
+	Depth int
+
+	//@deprecated Use `Depth` instead
+	[deprecated]
+	ShowDepth int
+}
+//Effect: Effects entity represents a displayed effect
+[combine Playable, Loopable, LevelObject]
+component Effect {
+	//Effect Resource Path: Effect Resource Path
+	EffectResID VFXType
+
+	//Color: Special effect color, RGBA four channels, single channel value range 0~255, stored in an Int32.
+	Color Color
+
+	//Play Speed: Play Speed
+	PlaySpeed int
+
+	//VFX Texture Type: VFX Texture Type
+	VFXTextureType TextureID
+
+	//@deprecated Use `VFXTextureType` instead
+	[deprecated]
+	PresentEffectTextureType TextureID
+
+	//Diffuse Alpha: Diffuse Alpha
+	DiffuseAlpha int
+}
+//@deprecated Use `Effect` instead
+[combine Playable, Loopable, LevelObject]
+[deprecated]
+component EffectEntity {
+	//Effect Resource Path: Effect Resource Path
+	EffectResID VFXType
+
+	//Color: Special effect color, RGBA four channels, single channel value range 0~255, stored in an Int32.
+	Color Color
+
+	//Play Speed: Play Speed
+	PlaySpeed int
+
+	//VFX Texture Type: VFX Texture Type
+	VFXTextureType TextureID
+
+	//@deprecated Use `VFXTextureType` instead
+	[deprecated]
+	PresentEffectTextureType TextureID
+
+	//Diffuse Alpha: Diffuse Alpha
+	DiffuseAlpha int
+}
+//Particles: Particle entity component
+[combine Playable, Loopable]
+abstract component Particles {
+	//Resource: Resource ID
+	Resource ParticlesID
+
+	//Elapsed Percentage: Percentage passed
+	[readonly]
+	[platform_client]
+	ElapsedPercentage float
+
+	//Renderer Only: Only the renderer is provided; once enabled, it cannot dynamically set particles, but it offers better performance.
+	[platform_client]
+	RendererOnly bool
+}
+//Timestamp Localization String: Timestamp Localization String
+[notnull]
+define TimestampLocString : string
+//Timestamp Localized String (ms): Format a millisecond-level timestamp into a readable text format
+[notnull]
+define TimestampLocStringMs : string
+//Timestamp Format Style Type: Timestamp Format Style Type
+enum TimestampFormatStyleType {
+	//Date Time: 2017-10-10 13:38:10 
+	DateTime = 1
+
+	//Short Time: 13:45 
+	ShortTime = 2
+
+	//Short Date Time: 10/10/2017 1:45 PM 
+	ShortDateTime = 3
+
+	//Short Date: 10/10/2017
+	ShortDate = 4
+}
+//@deprecated Use `TimestampFormatStyleType` instead
+[deprecated]
+enum TimestampFormatStyle {
+	//Date Time: 2017-10-10 13:38:10 
+	DateTime = 1
+
+	//Short Time: 13:45 
+	ShortTime = 2
+
+	//Short Date Time: 10/10/2017 1:45 PM 
+	ShortDateTime = 3
+
+	//Short Date: 10/10/2017
+	ShortDate = 4
+}
+//3-Status Switch: A switch with three states, with the option to keep the original logic except for on and off.
+enum ThreeStatusSwitch {
+	//Keep original logic: Default
+	[preview]
+	OriginalLogic = -1
+
+	//Close: Close
+	Close = 0
+
+	//Show: Show
+	Show = 1
+}
+//@deprecated Use `ThreeStatusSwitch` instead
+[deprecated]
+enum CommonHudSwitchValue {
+	//Keep original logic: Default
+	[preview]
+	OriginalLogic = -1
+
+	//Close: Close
+	Close = 0
+
+	//Show: Show
+	Show = 1
+}
+//@deprecated Use `ThreeStatusSwitch` instead
+[deprecated]
+enum CommonUISwitchValue {
+	//Keep original logic: Default
+	[preview]
+	OriginalLogic = -1
+
+	//Close: Close
+	Close = 0
+
+	//Show: Show
+	Show = 1
+}
+//Skeleton Part: Individual part nodes in the skeleton
+component SkeletonPart {
+	//Skeleton Scale: Skeleton Scale
+	BoneScale Vector3
+
+	//Bone Position: World coordinates of rig nodes
+	[readonly]
+	[platform_client]
+	BonePosition Vector3
+
+	//Bone Rotation: World‑space rotation of the bone node as Euler angles (X, Y, Z = rotation around the corresponding axis in degrees)
+	[readonly]
+	[platform_client]
+	BoneRotation Vector3
+}
+//Vehicle ID Type: Vehicle enumeration
+enum VehicleIDType {
+	//Sports Car: Sports Car
+	SportsCar = 118
+
+	//Motorbike: Motorbike
+	Motorbike = 117
+
+	//Jeep: Jeep
+	Jeep = 113
+
+	//SUV: SUV
+	SUV = 112
+
+	//@deprecated Use `SUV` instead
+	[deprecated]
+	Suv = 112
+
+	//Monster_Truck: Monster Truck
+	MonsterTruck = 116
+
+	//Tuk Tuk: Mutant Truck
+	TukTuk = 114
+}
+//@deprecated Use `VehicleIDType` instead
+[deprecated]
+enum VehicleID {
+	//Sports Car: Sports Car
+	SportsCar = 118
+
+	//Motorbike: Motorbike
+	Motorbike = 117
+
+	//Jeep: Jeep
+	Jeep = 113
+
+	//SUV: SUV
+	SUV = 112
+
+	//@deprecated Use `SUV` instead
+	[deprecated]
+	Suv = 112
+
+	//Monster_Truck: Monster Truck
+	MonsterTruck = 116
+
+	//Tuk Tuk: Mutant Truck
+	TukTuk = 114
+}
+//Sound Effect: The sound entity represents a playing sound effect.
+[combine Transform, Playable, Loopable]
+component SoundEffect {
+	//Resource: Resource path, default is empty
+	Resource AudioID
+
+	//@deprecated Use `Resource` instead
+	[deprecated]
+	SoundResID AudioID
+
+	//Times played: Play count, default is 1
+	RepeatTimes int
+
+	//Volume: Volume, default is 50
+	Volume int
+
+	//Max. Distance: Max. Distance
+	MaxDistance float
+
+	//Min. Distance: Min. Distance
+	MinDistance float
+
+	//Is 3D: Whether the music is 3D or not
+	Is3D bool
+
+	//Priority: Priority
+	Priority int
+
+	//Start Time (ms): Wait time before start, in seconds
+	StartTime float
+
+	//Is Playing: Is Playing
+	[preview]
+	[readonly]
+	IsPlaying int
+
+	//@deprecated Use `IsPlaying` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	State int
+
+	//Elapsed Time (ms): The playback duration of the sound effect in milliseconds. This property can only be accessed on the client side.
+	[readonly]
+	[platform_client]
+	ElapsedTime int
+
+	//Speed: The playback speed (valid value > 0, default = 1)
+	Speed float
+}
+//@deprecated Use `SoundEffect` instead
+[combine Transform, Playable, Loopable]
+[deprecated]
+component SoundEntity {
+	//Resource: Resource path, default is empty
+	Resource AudioID
+
+	//@deprecated Use `Resource` instead
+	[deprecated]
+	SoundResID AudioID
+
+	//Times played: Play count, default is 1
+	RepeatTimes int
+
+	//Volume: Volume, default is 50
+	Volume int
+
+	//Max. Distance: Max. Distance
+	MaxDistance float
+
+	//Min. Distance: Min. Distance
+	MinDistance float
+
+	//Is 3D: Whether the music is 3D or not
+	Is3D bool
+
+	//Priority: Priority
+	Priority int
+
+	//Start Time (ms): Wait time before start, in seconds
+	StartTime float
+
+	//Is Playing: Is Playing
+	[preview]
+	[readonly]
+	IsPlaying int
+
+	//@deprecated Use `IsPlaying` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	State int
+
+	//Elapsed Time (ms): The playback duration of the sound effect in milliseconds. This property can only be accessed on the client side.
+	[readonly]
+	[platform_client]
+	ElapsedTime int
+
+	//Speed: The playback speed (valid value > 0, default = 1)
+	Speed float
+}
+//Sound Effect or Sound Effect List: Sound Effect or Sound Effect List
+alias SoundEffectOrSoundEffectList = entity<SoundEffect> | List<entity<SoundEffect>>
+//@deprecated Use `SoundEffectOrSoundEffectList` instead
+[deprecated]
+alias SoundEntityOrSoundEntityList = entity<SoundEffect> | List<entity<SoundEffect>>
+//Bot Difficulty Type: Bot Difficulty Type
+enum BotDifficultyType {
+	//Easy: Easy
+	Easy = 0
+
+	//Simple: Simple
+	Simple = 1
+
+	//Normal: Normal
+	Normal = 2
+
+	//Moderate: Moderate
+	Moderate = 3
+
+	//Hard: Hard
+	Hard = 4
+
+	//Very Hard: Inferno
+	Hell = 5
+}
+//@deprecated Use `BotDifficultyType` instead
+[deprecated]
+enum BotDifficulty {
+	//Easy: Easy
+	Easy = 0
+
+	//Simple: Simple
+	Simple = 1
+
+	//Normal: Normal
+	Normal = 2
+
+	//Moderate: Moderate
+	Moderate = 3
+
+	//Hard: Hard
+	Hard = 4
+
+	//Very Hard: Inferno
+	Hell = 5
+}
+//Player or NPC: Player or NPC entities
+alias PlayerOrNPC = entity<Player> | entity<NPC>
+//Hierarchical: Hierarchical
+alias Hierarchical = entity<Player> | entity<Transform> | entity<SkeletonPart>
+//Mid-Game Exit Configuration: Mid-Game Exit Configuration
+component MidGameExitConfig {
+	//Title: Title
+	[readonly]
+	Title string
+
+	//Content: Content
+	[readonly]
+	Content string
+
+	//Options: Options
+	[readonly]
+	Options List<string>
+
+	//Show Background: ShowBackground
+	[readonly]
+	ShowBackground bool
+}
+//@deprecated Use `MidGameExitConfig` instead
+[deprecated]
+component QuitMidwayConfig {
+	//Title: Title
+	[readonly]
+	Title string
+
+	//Content: Content
+	[readonly]
+	Content string
+
+	//Options: Options
+	[readonly]
+	Options List<string>
+
+	//Show Background: ShowBackground
+	[readonly]
+	ShowBackground bool
+}
+//String or Localization String: String or Localization String
+alias StringOrLocString = string | LocString
+//Platform Type: Platform Type
+enum PlatformType {
+	//Local: Local
+	Local = 0
+
+	//Client: Client
+	Client = 1
+
+	//Server: Server
+	Server = 2
+
+	//Both: Both
+	Both = 3
+}
+//Any Base Data Type: Base Data Alias
+alias BaseDataAlias = bool | int | int64 | float | string | Vector2 | Vector3 | Quaternion | Color
+//@deprecated Use `BaseDataAlias` instead
+[deprecated]
+alias BaseData = bool | int | int64 | float | string | Vector2 | Vector3 | Quaternion | Color
+//Status Code: Error code enumeration
+enum StatusCode {
+	//No Error: No errors
+	NoError = 0
+
+	//@deprecated Use `NoError` instead
+	[deprecated]
+	None = 0
+
+	//Data Storage Timeout: Data storage timeout, mainly for read operations
+	DataStorageTimeout = 1
+
+	//@deprecated Use `DataStorageTimeout` instead
+	[deprecated]
+	DB_Timeout = 1
+
+	//Data Storage Limit Exceeded: Data storage read/write frequency exceeds the limit
+	DataStorageLimitExceeded = 2
+
+	//@deprecated Use `DataStorageLimitExceeded` instead
+	[deprecated]
+	DB_Overlimit = 2
+
+	//Data Storage Parameter Error: Parameter exceptions
+	DataStorageParameterError = 3
+
+	//@deprecated Use `DataStorageParameterError` instead
+	[deprecated]
+	DB_ParamError = 3
+
+	//Failed to create room: no valid Persona IDs: Room creation failed: no valid PersonaIDs available
+	Failed_InvalidAllIDsOnCreate = 4
+
+	//Common Error: Undefined error status
+	CommonError = 5
+
+	//Membership Closed: Commercialization service shut down, users can no longer use the developer's service
+	PremiumClosed = 6
+
+	//Change Team Failed_Not Supported: Failed to change team - mode not supported
+	ChangeTeamFailed_NotSupported = 7
+
+	//Change Team Failed_Already In Team: Failed to change team-Currently already in target team
+	ChangeTeamFailed_AlreadyInTeam = 8
+
+	//Change Team Failed_Invalid Target: Queue change failed-invalid target
+	ChangeTeamFailed_InvalidTarget = 9
+
+	//Change Team Failed_Invalid Team: Failed team change - invalid target team
+	ChangeTeamFailed_InvalidTeam = 10
+
+	//Change Team Failed_Eliminated: Failed team change - Dead player not allowed to change teams
+	ChangeTeamFailed_Dead = 11
+
+	//Change Team Failed_In Vehicle: Failed team change - not allowed to change team in vehicle
+	ChangeTeamFailed_InVehicle = 12
+
+	//LLM_OK: LLM_OK
+	LLM_OK = 101
+
+	//LLM_Failed: LLM_Failed
+	LLM_FAILED = 102
+
+	//LLM_Timeout: LLM_Timeout
+	LLM_TIMEOUT = 103
+
+	//LLM_Invalid_Persona: LLM_Invalid_PersonaOrRoom
+	LLM_INVALID_PERSONA = 104
+
+	//LLM_Token_Limit: LLM_Token_Limit
+	LLM_TOKEN_LIMIT = 105
+
+	//LLM_Violation: LLM_Frequent_Request
+	LLM_VIOLATION = 106
+
+	//LLM_Frequent_Request: LLM_Frequent_Request
+	LLM_FREQUENT_REQUEST = 107
+
+	//IO_Create_File_Failed: IO operation failed: an error occurred while creating the file.
+	IO_CREATE_FILE_FAILED = 108
+
+	//IO_Invalid_File_Name: IO operation failed. Invalid file name.
+	IO_INVALID_FILE_NAME = 109
+
+	//Parameter Error: Parameter error
+	PARAM_ERROR = 110
+
+	//In-Game_Matching_Out-of-Range: The current player number in the match queue exceeds the target room capacity
+	INGAME_MATCHING_OUTOFRANGE = 1001
+
+	//In-Game_Matching_Timeout: Matchmaking timed out and failed
+	INGAME_MATCHING_TIMEOUT = 1002
+
+	//In-Game_Matching_Fail: Failed due to transient issues like server issues
+	INGAME_MATCHING_FAIL = 1003
+
+	//In-Game_Matching_Cancel: Matchmaking cancelled by the player
+	INGAME_MATCHING_CANCEL = 1004
+
+	//Matchmaking Download Cancel: Ingame Matchmaking Download Cancel
+	INGAME_MATCHING_DOWNLOAD_CANCEL = 1005
+
+	//Data Store Value Size Exceeds Limit: The value written to the data store exceeds the maximum length limit.
+	DataStorageValueSizeOverLimit = 14
+
+	//Cross Map Code Data Store Access Denied: No permission to read or write the cross-map code data store
+	DataStorageWorkshopCodeAccessDenied = 15
+
+	//Data Store Value Obsolete: The value written to the data store has expired.
+	DataStorageValueObsolete = 16
+
+	//Invalid data store table name: Invalid data store table name. Please check if the table name is correct.
+	DataStorageInvalidSheetName = 17
+
+	//Map Resource Not Found: The specified mapCode has no downloadable resources, or the resource index cannot be parsed.
+	MapResourceNotFound = 1012
+
+	//Map Resource Target Unavailable: The current client is not ready, or the download module cannot receive requests.
+	MapResourceTargetUnavailable = 1006
+
+	//Map Resource Access Denied: Region, review, whitelist, release status, or access permissions are not met.
+	MapResourceAccessDenied = 1007
+
+	//Map Resource Busy: The system is busy, download queue is full, or the download module is temporarily unavailable
+	MapResourceBusy = 1008
+
+	//Map Resource Download Failed: After the request was initiated, the download, save, or transfer stage failed.
+	MapResourceDownloadFailed = 1009
+
+	//Map Resource Verify Failed: After the download is complete, the local file is missing, corrupted, or verification failed.
+	MapResourceVerifyFailed = 1010
+
+	//Map Resource Network Restricted: No WiFi, weak network, no network, or auto-download prohibited by the existing download policy.
+	MapResourceNetworkRestricted = 1011
+
+	//Wardrobe Resource Download Unknown: Cannot obtain the download status of the specified outfit resource.
+	WardrobeResourceDownloadUnknown = 1013
+
+	//Wardrobe Resource Ready For Download: The specified outfit resource has not downloaded yet and can start download now.
+	WardrobeResourceReadyForDownload = 1014
+
+	//Wardrobe Resource Downloading: Downloading specified outfit resources.
+	WardrobeResourceDownloading = 1015
+
+	//Wardrobe Resource Download Pending: The specified outfit resource is waiting to be downloaded.
+	WardrobeResourceDownloadPending = 1016
+
+	//Wardrobe Resource Download Paused: Download paused for specified outfit resources.
+	WardrobeResourceDownloadPaused = 1017
+
+	//Wardrobe Resource Download Finished: Download complete for specified outfit resources.
+	WardrobeResourceDownloadFinished = 1018
+
+	//Achievement Not Found: The achievement does not exist.
+	AchievementNotFound = 1019
+
+	//Achievement Map Code Not Found: The map code does not exist.
+	AchievementMapCodeNotFound = 1020
+
+	//Achievement Player Not Found: The player is not found.
+	AchievementPlayerNotFound = 1021
+
+	//Achievement Progress Not Found: The achievement does not have any progress.
+	AchievementProgressNotFound = 1022
+
+	//Achievement Map Has No Achievements: This map code does not have any achievement.
+	AchievementMapHasNoAchievements = 1023
+
+	//Achievement Access Denied: Insufficient permission to access achievements.
+	AchievementAccessDenied = 1024
+
+	//Achievement Module Disabled: The achievement module is not enabled yet.
+	AchievementModuleDisabled = 1025
+
+	//Achievement Disabled: The achievement is diabled.
+	AchievementDisabled = 1026
+
+	//Achievement Request Timeout: Achievement request has timed out.
+	AchievementRequestTimeout = 1027
+
+	//Achievement Rate Limited: Achievement calls are too frequent.
+	AchievementRateLimited = 1028
+
+	//Not Friend: Indicates that the target account is neither a game friend nor a platform friend of the local account. This status is not used when friend data is not yet available or the request has failed.
+	NotFriend = 18
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	FriendOutfitBatchSizeExceeded = 19
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	FriendOutfitQueryLimitExceeded = 20
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	FriendOutfitRateLimited = 21
+}
+//@deprecated Use `StatusCode` instead
+[deprecated]
+enum ErrorCode {
+	//No Error: No errors
+	NoError = 0
+
+	//@deprecated Use `NoError` instead
+	[deprecated]
+	None = 0
+
+	//Data Storage Timeout: Data storage timeout, mainly for read operations
+	DataStorageTimeout = 1
+
+	//@deprecated Use `DataStorageTimeout` instead
+	[deprecated]
+	DB_Timeout = 1
+
+	//Data Storage Limit Exceeded: Data storage read/write frequency exceeds the limit
+	DataStorageLimitExceeded = 2
+
+	//@deprecated Use `DataStorageLimitExceeded` instead
+	[deprecated]
+	DB_Overlimit = 2
+
+	//Data Storage Parameter Error: Parameter exceptions
+	DataStorageParameterError = 3
+
+	//@deprecated Use `DataStorageParameterError` instead
+	[deprecated]
+	DB_ParamError = 3
+
+	//Failed to create room: no valid Persona IDs: Room creation failed: no valid PersonaIDs available
+	Failed_InvalidAllIDsOnCreate = 4
+
+	//Common Error: Undefined error status
+	CommonError = 5
+
+	//Membership Closed: Commercialization service shut down, users can no longer use the developer's service
+	PremiumClosed = 6
+
+	//Change Team Failed_Not Supported: Failed to change team - mode not supported
+	ChangeTeamFailed_NotSupported = 7
+
+	//Change Team Failed_Already In Team: Failed to change team-Currently already in target team
+	ChangeTeamFailed_AlreadyInTeam = 8
+
+	//Change Team Failed_Invalid Target: Queue change failed-invalid target
+	ChangeTeamFailed_InvalidTarget = 9
+
+	//Change Team Failed_Invalid Team: Failed team change - invalid target team
+	ChangeTeamFailed_InvalidTeam = 10
+
+	//Change Team Failed_Eliminated: Failed team change - Dead player not allowed to change teams
+	ChangeTeamFailed_Dead = 11
+
+	//Change Team Failed_In Vehicle: Failed team change - not allowed to change team in vehicle
+	ChangeTeamFailed_InVehicle = 12
+
+	//LLM_OK: LLM_OK
+	LLM_OK = 101
+
+	//LLM_Failed: LLM_Failed
+	LLM_FAILED = 102
+
+	//LLM_Timeout: LLM_Timeout
+	LLM_TIMEOUT = 103
+
+	//LLM_Invalid_Persona: LLM_Invalid_PersonaOrRoom
+	LLM_INVALID_PERSONA = 104
+
+	//LLM_Token_Limit: LLM_Token_Limit
+	LLM_TOKEN_LIMIT = 105
+
+	//LLM_Violation: LLM_Frequent_Request
+	LLM_VIOLATION = 106
+
+	//LLM_Frequent_Request: LLM_Frequent_Request
+	LLM_FREQUENT_REQUEST = 107
+
+	//IO_Create_File_Failed: IO operation failed: an error occurred while creating the file.
+	IO_CREATE_FILE_FAILED = 108
+
+	//IO_Invalid_File_Name: IO operation failed. Invalid file name.
+	IO_INVALID_FILE_NAME = 109
+
+	//Parameter Error: Parameter error
+	PARAM_ERROR = 110
+
+	//In-Game_Matching_Out-of-Range: The current player number in the match queue exceeds the target room capacity
+	INGAME_MATCHING_OUTOFRANGE = 1001
+
+	//In-Game_Matching_Timeout: Matchmaking timed out and failed
+	INGAME_MATCHING_TIMEOUT = 1002
+
+	//In-Game_Matching_Fail: Failed due to transient issues like server issues
+	INGAME_MATCHING_FAIL = 1003
+
+	//In-Game_Matching_Cancel: Matchmaking cancelled by the player
+	INGAME_MATCHING_CANCEL = 1004
+
+	//Matchmaking Download Cancel: Ingame Matchmaking Download Cancel
+	INGAME_MATCHING_DOWNLOAD_CANCEL = 1005
+
+	//Data Store Value Size Exceeds Limit: The value written to the data store exceeds the maximum length limit.
+	DataStorageValueSizeOverLimit = 14
+
+	//Cross Map Code Data Store Access Denied: No permission to read or write the cross-map code data store
+	DataStorageWorkshopCodeAccessDenied = 15
+
+	//Data Store Value Obsolete: The value written to the data store has expired.
+	DataStorageValueObsolete = 16
+
+	//Invalid data store table name: Invalid data store table name. Please check if the table name is correct.
+	DataStorageInvalidSheetName = 17
+
+	//Map Resource Not Found: The specified mapCode has no downloadable resources, or the resource index cannot be parsed.
+	MapResourceNotFound = 1012
+
+	//Map Resource Target Unavailable: The current client is not ready, or the download module cannot receive requests.
+	MapResourceTargetUnavailable = 1006
+
+	//Map Resource Access Denied: Region, review, whitelist, release status, or access permissions are not met.
+	MapResourceAccessDenied = 1007
+
+	//Map Resource Busy: The system is busy, download queue is full, or the download module is temporarily unavailable
+	MapResourceBusy = 1008
+
+	//Map Resource Download Failed: After the request was initiated, the download, save, or transfer stage failed.
+	MapResourceDownloadFailed = 1009
+
+	//Map Resource Verify Failed: After the download is complete, the local file is missing, corrupted, or verification failed.
+	MapResourceVerifyFailed = 1010
+
+	//Map Resource Network Restricted: No WiFi, weak network, no network, or auto-download prohibited by the existing download policy.
+	MapResourceNetworkRestricted = 1011
+
+	//Wardrobe Resource Download Unknown: Cannot obtain the download status of the specified outfit resource.
+	WardrobeResourceDownloadUnknown = 1013
+
+	//Wardrobe Resource Ready For Download: The specified outfit resource has not downloaded yet and can start download now.
+	WardrobeResourceReadyForDownload = 1014
+
+	//Wardrobe Resource Downloading: Downloading specified outfit resources.
+	WardrobeResourceDownloading = 1015
+
+	//Wardrobe Resource Download Pending: The specified outfit resource is waiting to be downloaded.
+	WardrobeResourceDownloadPending = 1016
+
+	//Wardrobe Resource Download Paused: Download paused for specified outfit resources.
+	WardrobeResourceDownloadPaused = 1017
+
+	//Wardrobe Resource Download Finished: Download complete for specified outfit resources.
+	WardrobeResourceDownloadFinished = 1018
+
+	//Achievement Not Found: The achievement does not exist.
+	AchievementNotFound = 1019
+
+	//Achievement Map Code Not Found: The map code does not exist.
+	AchievementMapCodeNotFound = 1020
+
+	//Achievement Player Not Found: The player is not found.
+	AchievementPlayerNotFound = 1021
+
+	//Achievement Progress Not Found: The achievement does not have any progress.
+	AchievementProgressNotFound = 1022
+
+	//Achievement Map Has No Achievements: This map code does not have any achievement.
+	AchievementMapHasNoAchievements = 1023
+
+	//Achievement Access Denied: Insufficient permission to access achievements.
+	AchievementAccessDenied = 1024
+
+	//Achievement Module Disabled: The achievement module is not enabled yet.
+	AchievementModuleDisabled = 1025
+
+	//Achievement Disabled: The achievement is diabled.
+	AchievementDisabled = 1026
+
+	//Achievement Request Timeout: Achievement request has timed out.
+	AchievementRequestTimeout = 1027
+
+	//Achievement Rate Limited: Achievement calls are too frequent.
+	AchievementRateLimited = 1028
+
+	//Not Friend: Indicates that the target account is neither a game friend nor a platform friend of the local account. This status is not used when friend data is not yet available or the request has failed.
+	NotFriend = 18
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	FriendOutfitBatchSizeExceeded = 19
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	FriendOutfitQueryLimitExceeded = 20
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	FriendOutfitRateLimited = 21
+}
+//Player or Transform: Alias that refers to a player entity or Transform entity type
+alias PlayerOrTransform = entity<Player> | entity<Transform>
+//Custom Curve Path Type: Custom curve path waypoint types
+enum CustomCurvePathType {
+	//Linear: Tween straight lines between path points
+	Linear = 0
+
+	//Smooth: Tween curves between path points for smooth motion.
+	Smooth = 1
+
+	//Custom: Supports manual adjustment of tangents to curve points
+	Custom = 2
+}
+//Group: Combine
+[combine CustomLevelObject]
+component Group {
+}
+//Custom Curve Path: Custom Curve Paths
+[combine Group]
+component CustomCurvePath {
+	//Type: Path type
+	[readonly]
+	PathType CustomCurvePathType
+
+	//Length: Total length of the path
+	[readonly]
+	Length float
+
+	//Closed Loop: Whether the path begins and ends at the same time
+	[readonly]
+	ClosedLoop bool
+
+	//Waypoints: Collection of waypoints
+	[preview]
+	[readonly]
+	WayPoints List<List<float>>
+}
+//Performance: Timeline
+[combine Playable]
+abstract component Performance {
+	//Elapsed Time (ms): Time Played (ms)
+	[readonly]
+	ElapsedTime int
+
+	//Resource: Performance asset ID
+	[readonly]
+	Resource TimeLineID
+}
+//Performance ID: Timeline Resource ID
+define TimeLineID : AssetID
+//Language Type: Language Type
+enum LanguageType {
+	//English: English
+	English = 1
+
+	//Simplified Chinese: Simplified Chinese
+	Chinese_Simplified = 2
+
+	//Traditional Chinese: Traditional Chinese
+	Chinese_Traditional = 3
+
+	//Thai: Thai
+	Thai = 4
+
+	//Vietnamese: Vietnamese
+	Vietnamese = 5
+
+	//Indonesian: Indonesian
+	Indonesian = 6
+
+	//Portuguese: Chinese (Simplified)
+	Portuguese = 7
+
+	//Spanish: Spanish
+	Spanish = 8
+
+	//Russian: Russian
+	Russian = 9
+
+	//Korean: Korean
+	Korean = 10
+
+	//French: French
+	French = 11
+
+	//German: German
+	German = 12
+
+	//Turkish: Turkish
+	Turkish = 13
+
+	//Hindi: Hindi
+	Hindi = 14
+
+	//Japanese: Japanese
+	Japanese = 15
+
+	//Romanian: Romanian
+	Romanian = 16
+
+	//Arabic: Romanian
+	Arabic = 17
+
+	//Burmese: Burmese
+	Burmese = 18
+
+	//Urdu: Urdu
+	Urdu = 19
+
+	//Bengali: Bengali
+	Bengali = 20
+
+	//Malay: Malay
+	Malay = 21
+}
+//Playable Controller Attachable: Playable Controller Attachable
+abstract component PlayableControllerAttachable {
+	//Playable Controller: Playable Controller
+	PlayableController PlayableControllerID
+}
+//Render Quality Type: The rendering quality enum
+enum RenderQualityType {
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	Low = 0
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	Medium = 1
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	High = 2
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	Ultra = 3
+}
+//Material Property: Use to set the material property for an object
+alias MaterialProperty = int | float | Vector2 | Vector3 | Color | TextureID
+//Entity Flag: The property flag for a specific entity, can be used in combination
+enum EntityFlag {
+	//Default: Default property
+	Default = 0
+
+	//Static: Static entity
+	Static = 1
+
+	//Local: Localy entity
+	Locally = 2
+
+	//Render Only: Render only
+	RenderOnly = 4
+}
+//Line Render Entity: A component for rendering polylines/trajectories in the scene as a series of points. It includes a point list and material settings.
+component LineRenderEntity {
+	//Points: A set of three-dimensional coordinates rendered in order.
+	[platform_client]
+	Points List<Vector3>
+
+	//Material: The ID of the material asset used for rendering the line
+	[platform_client]
+	Material MaterialID
+
+	//Width: Width
+	[platform_client]
+	Width float
+}
+//Projectile Trajectory: Use to render the trajectory of projectiles in the scene as a sequence of point markers
+component ProjectileTrajectory {
+	//Start Point: The starting point of the projectile
+	[platform_client]
+	StartPoint Vector3
+
+	//Initial Velocity: Initial Velocity
+	[platform_client]
+	InitialSpeed Vector3
+
+	//Gravity: Custom Gravity
+	[platform_client]
+	Gravity float
+
+	//Drag Coefficient: The drag coefficient along velocity to simulate air resistance
+	[platform_client]
+	DragCoefficient float
+
+	//Acceleration: The duration of the projectile in seconds
+	[platform_client]
+	Acceleration Vector3
+
+	//Duration (ms): Duration (ms)
+	[platform_client]
+	DurationTimeMS int
+
+	//Layer Mask: Layers to test for collisions during the cast
+	LayerMask List<int>
+
+	//Material: The ID of the material asset used for rendering the line
+	[platform_client]
+	Material MaterialID
+
+	//Width: Width
+	[platform_client]
+	Width float
+}
+//Debug Command Type: The command type used for debug
+enum DebugCommandType {
+	//Invulnerable: Enable the invulnerable mode.
+	Invulnerable = 1
+
+	//Restore HP: Restore the player's HP
+	RestoreHP = 2
+
+	//Self-Eliminated: Player eliminated themself.
+	Suicide = 3
+
+	//Teleport to Spawn Point: Teleport to the spawn point
+	TeleportToSpawnPoint = 4
+
+	//Add Bot: Add a bot
+	AddBot = 5
+
+	//Change Viewport: Change the viewport setting
+	ChangeViewport = 6
+
+	//End Current Phase: End the current phase of the match.
+	EndCurrentPhase = 7
+}
+//Spectator: The spectator entity, used for the observer in the spectator mode.
+component Spectator {
+}
+//Player or Spectator: The alia for the player/spectator entity type
+alias PlayerOrSpectator = entity<Player> | entity<Spectator>
+//Combine Mesh: Combine meshes
+[combine CustomLevelObject, BatchCombineRender]
+component CombineMesh {
+}
+//Can Attach Animation Controller or Player: Support both the animation controller and the player type.
+alias AnimationControllerAbleOrPlayer = entity<AnimationControllerAttachable> | entity<Player>
+//{NameDesc missing configuration}: {Desc missing configuration}
+[preview]
+component ProfilerEntity {
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	SourceID string
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	[preview]
+	CodeID string
+}
+//Distance Source Type: Distance source type, used to select the reference object for distance calculation.
+enum DistanceSourceType {
+	//Player Camera: Calculate based on player camera distance
+	PlayerCamera = 0
+
+	//Player Character: Calculate based on player character distance.
+	PlayerCharacter = 1
+
+	//Custom Entity: Calculate based on the distance of the specified entity.
+	CustomEntity = 2
+}
+//Distance Space Type: Distance space type, used to select whether distance calculations use 3D world space, the horizontal XZ plane, or screen space.
+enum DistanceSpaceType {
+	//3D World: Use 3D world space distance.
+	World3D = 0
+
+	//Horizontal XZ: Use horizontal XZ distance, ignoring height differences; suitable for map markers.
+	HorizontalXZ = 1
+
+	//Screen Space: Use screen-space distance; only valid when distance Source = Player Camera.
+	ScreenSpace = 2
+}
+//Distance Visibility: Automatically control the visibility, opacity, scale, and screen size limits of Text Entity, Icon Entity, and Custom UI based on the distance between the player's camera, the player's Avatar, or the specified Entity and the target.
+component DistanceVisibility {
+	//Distance Source: Select the reference object for distance calculation. Player Camera uses the player's camera position, Player Character uses the player's Avatar position, and Custom Entity uses the custom Source Entity position.
+	DistanceSource DistanceSourceType
+
+	//Custom Source Entity: The reference Entity used to calculate distance when distance Source = Custom Entity.
+	CustomSourceEntity entity<Entity>
+
+	//Distance Space: Select the space for distance calculation. World3D calculates 3D distance, Horizontal XZ calculates XZ-plane distance, and Screen Space is valid only when distance Source = Player Camera.
+	DistanceSpace DistanceSpaceType
+
+	//Fade Start Distance: The starting distance for distance-normalized sampling of fade curve and scale curve.
+	FadeStartDistance float
+
+	//Fade End Distance: The end distance for distance-normalized sampling of fade curve and scale curve.
+	FadeEndDistance float
+
+	//Fade Curve: A transparency curve sampled using normalized distance.
+	FadeCurve BezierCurve
+
+	//Hide Threshold: When opacity is below this threshold, hide the Entity or stop rendering; otherwise, apply opacity, sharpness, and scaling.
+	HideThreshold float
+
+	//Scale Curve: Scaling curve sampled by normalized distance.
+	ScaleCurve BezierCurve
+
+	//Screen Size Clamp: Whether to set size limits for converting 3D UI to screen space, restricting screen size via min Screen Size and max Screen Size.
+	ScreenSizeClamp bool
+
+	//Min Screen Size: Minimum screen size, x/y indicates the screen ratio. Recommended range: 0.0 - 1.0.
+	MinScreenSize Vector2
+
+	//Max Screen Size: Upper limit for screen size; x/y indicates the screen ratio. Recommended range: 0.0 - 1.0.
+	MaxScreenSize Vector2
+}
+//Director: References a performance (pfm) resource and controls its playback.
+component Director {
+	//Resource: The performance (pfm) resource to play.
+	Resource TimeLineID
+
+	//Auto Play: Whether to play the performance automatically.
+	AutoPlay bool
+
+	//Performance: Timeline
+	[readonly]
+	[platform_client]
+	Performance entity<Performance>
+}
+//Json Asset ID: The registered json file asset in Craftland Studio project.
+define JsonAssetID : AssetID
+//Collection Type: The enum of the collection type.
+enum CollectionType {
+	//Outfit: Outfit.
+	Cloth = 1
+
+	//Emote: Emote.
+	Emote = 2
+
+	//Weapon Skin: Weapon skin.
+	WeaponSkin = 3
+}
+
+/**
+	Get All Players: Get all the players in the current game, and return a list of players.
+
+	@return {List<entity<Player>>}
+		Player List
+*/
+func GetAllPlayers() List<entity<Player>>
+
+/**
+	Get All Teams: Get all teams in the current game and return the team list.
+
+	@return {List<entity<Team>>}
+		Team List
+*/
+func GetAllTeams() List<entity<Team>>
+
+/**
+	Set All Players Move Status: Sets whether all players can move
+
+	@param {bool} status
+		True: Can be moved
+		False: Cannot be moved
+*/
+[platform_server]
+func SetAllPlayersMoveStatus(status bool)
+
+//@deprecated Use `SetAllPlayersMoveStatus` instead
+[deprecated]
+func SetGameCanMove(status bool)
+
+/**
+	Log Info: Print logs to the console
+
+	@param {object} content
+		Content to be printed
+*/
+func LogInfo(content object)
+
+/**
+	Profanity Filter: Dirty word filtering
+
+	@param {string} content
+		The original text that needs to be filtered for dirty words
+	@return {string}
+		Filtered text
+*/
+[platform_server]
+func ProfanityFilter(content string) string
+
+//@deprecated Use `ProfanityFilter` instead
+[deprecated]
+func DirtyWordFilter(content string) string
+
+/**
+	Has Component: Determine if the target entity has a component
+
+	@param {entity} target
+		Target Entity
+	@param {Type} componentID
+		Component Type
+	@return {bool}
+		Exist or not
+*/
+func HasComponent(target entity, componentID Type) bool
+
+/**
+	Create Bot: Add Bot
+
+	@param {BotDifficultyType} difficulty
+		Bot Difficulty Level
+	@param {int} teamSeq
+		Bot's team
+	@out {entity<Player>} createdEntity
+		Created Bot player entity
+*/
+[platform_server]
+func CreateBot(difficulty BotDifficultyType, teamSeq int, out var createdEntity entity<Player>)
+
+//@deprecated Use `CreateBot` instead
+[deprecated]
+func AddBot(difficulty BotDifficultyType, teamSeq int, out var createdEntity entity<Player>)
+
+/**
+	Log Warning: Print the target content to the console as a warning
+
+	@param {object} content
+		Content to be printed
+*/
+func LogWarning(content object)
+
+//@deprecated Use `LogWarning` instead
+[deprecated]
+func PrintWarning(content object)
+
+/**
+	Log Error: Print the target content to the console as an error
+
+	@param {object} content
+		Content to be printed
+*/
+func LogError(content object)
+
+//@deprecated Use `LogError` instead
+[deprecated]
+func PrintError(content object)
+
+/**
+	Upload Game Result: Upload custom settlement information
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {GameResultType} result
+		Result of the game
+	@param {List<string>} scoreName
+		Points Title
+	@param {List<string>} score
+		Points
+*/
+[platform_server]
+func UploadGameResult(target entity<Player>, result GameResultType, scoreName List<string>, score List<string>)
+
+//@deprecated Use `UploadGameResult` instead
+[deprecated]
+func UploadMatchResult(target entity<Player>, result GameResultType, scoreName List<string>, score List<string>)
+
+/**
+	Get Local Player: Get the current client's corresponding player
+
+	@return {entity<Player>}
+		Player Entity
+*/
+[platform_client]
+func GetLocalPlayer() entity<Player>
+
+/**
+	Get Child By Name: Get the specified child node of the target parent node entity by 
+	name
+
+	@param {entity<Entity>} parent
+		Parent node entity
+	@param {string} name
+		Child node name
+	@return {entity<Entity>}
+		Child node entity
+*/
+func GetChildByName(parent entity<Entity>, name string) entity<Entity>
+
+/**
+	Add AOI Special Follow: Added AOI special attention, always synchronized regardless 
+	of distance
+
+	@param {entity} target
+		Target of special concern
+	@param {entity<Player>} observer
+		Observer
+*/
+[platform_server]
+func AddAOISpecialFollow(target entity, observer entity<Player>)
+
+//@deprecated Use `AddAOISpecialFollow` instead
+[deprecated]
+func AddSpecialFollow(target entity, observer entity<Player>)
+
+/**
+	Remove AOI Special Follow: Remove AOI special attention and cancel AOI synchronization 
+	outside line of sight
+
+	@param {entity} target
+		Targets of special concern
+	@param {entity<Player>} observer
+		Observer
+*/
+[platform_server]
+func RemoveAOISpecialFollow(target entity, observer entity<Player>)
+
+//@deprecated Use `RemoveAOISpecialFollow` instead
+[deprecated]
+func RemoveSpecialFollow(target entity, observer entity<Player>)
+
+/**
+	Clear AOI Special Follow: Clear all AOIs of the specified target.
+
+	@param {entity} target
+		Target of special concern
+*/
+[platform_server]
+func ClearAOISpecialFollow(target entity)
+
+//@deprecated Use `ClearAOISpecialFollow` instead
+[deprecated]
+func CleanSpecialFollow(target entity)
+
+/**
+	Has AOI Special Follow: Determine whether there is AOI of special concern
+
+	@param {entity} target
+		Target of special concern
+	@param {entity<Player>} observer
+		Deprecated
+	@return {bool}
+		Exist or not
+*/
+[platform_server]
+func HasAOISpecialFollow(target entity, observer entity<Player>) bool
+
+//@deprecated Use `HasAOISpecialFollow` instead
+[deprecated]
+func HasSpecialFollow(target entity, observer entity<Player>) bool
+
+/**
+	Switch AOI Proxy Observer: Toggle the player's proxy observer
+
+	@param {entity<Player>} target
+		Player
+	@param {PlayerOrTransform} proxyObserver
+		Proxy Observer
+*/
+[platform_server]
+func SwitchAOIProxyObserver(target entity<Player>, proxyObserver PlayerOrTransform)
+
+/**
+	Set Player Can Quit Midway: Set whether the player can exit freely
+
+	@param {entity<Player>} target
+		Target Player
+	@param {bool} canQuitMdiway
+		Can or cannot exit freely
+*/
+[platform_client]
+func SetPlayerCanQuitMidway(target entity<Player>, canQuitMdiway bool)
+
+/**
+	Instantiate Prefab: Create a prefab instance with the option to process it asynchronously
+
+	@out {entity<Entity>} createdEntity
+		Created Entity
+	@param {PrefabID} prefab
+		Prefab ID
+	@param {bool} asyncLoad
+		Whether loading is asynchronous
+*/
+func InstantiatePrefab(out var createdEntity entity<Entity>, prefab PrefabID, asyncLoad bool)
+
+/**
+	Get Local Timestamp (ms): Get the local timestamp with millisecond precision
+
+	@return {int64}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetLocalTimestampMs() int64
+
+/**
+	Get Server Timestamp (ms): Get the server timestamp with millisecond precision
+
+	@return {int64}
+		{Desc missing configuration}
+*/
+[platform_server]
+func GetServerTimestampMs() int64
+
+/**
+	Timestamp to Localized String (ms): Convert timestamps (in ms) into strings based 
+	on certain formats
+
+	@param {int64} timestampMs
+		A timestamp in millisecond
+	@param {TimestampFormatStyleType} style
+		Formatting Style
+	@return {TimestampLocStringMs}
+		{Desc missing configuration}
+*/
+func TimestampToLocalStringMs(timestampMs int64, style TimestampFormatStyleType) TimestampLocStringMs
+
+/**
+	Play One-Shot Sound: Play a one-shot sound effect with adjustable volume
+
+	@param {AudioID} resource
+		The sound effect resource ID to be played
+	@param {float} volume
+		The playback volume for the sound effect, ranging from 0 to 1.
+*/
+[deprecated]
+[platform_client]
+func PlayOneShotSound(resource AudioID, volume float)
+
+/**
+	Notify Play Sound: Notify the target player device to play the audio
+
+	@param {entity<Player>} target
+		The target player
+	@param {AudioID} resource
+		The audio asset
+	@param {float} speed
+		The playback speed (valid range: 0.1~3.0; 1 = normal, <1 = slow down, >1 = speed 
+		up)
+*/
+[platform_server]
+func NotifyPlaySoundV2(target entity<Player>, resource AudioID, speed float)
+
+/**
+	Play One-Shot Sound: Play the one-time audio file
+
+	@param {AudioID} resource
+		Audio resources
+	@param {float} speed
+		Play Speed
+*/
+[platform_client]
+func PlayOneShotSoundV2(resource AudioID, speed float)
+
+/**
+	Paste Component: Copy or add component data
+
+	@param {entity<Entity>} source
+		The source entity
+	@param {entity<Entity>} target
+		Target Entity
+	@param {Type} componentType
+		Component Type
+	@out {bool} isSuc
+		Whether it is successful or not
+*/
+func PasteComponent(source entity<Entity>, target entity<Entity>, componentType Type, out var isSuc bool)
+
+/**
+	Bind Custom Player: Dynamically set the target that this player binds to that will 
+	override existing bindings. Returns false if failed.
+
+	@param {entity<Entity>} customPlayer
+		After binding this Custom Player to the player, data such as position and direction 
+		will be automatically synced
+	@param {entity<Player>} player
+		Target Player
+	@out {bool} isSuccess
+		Whether the execution is successful
+*/
+[platform_server]
+func BindCustomPlayer(customPlayer entity<Entity>, player entity<Player>, out var isSuccess bool)
+
+/**
+	Unbind Custom Player: Cancel the binding. Returns false if failed.
+
+	@param {entity<Player>} bindedPlayer
+		Clear all bindings for this target. After unbinding, data such as position and 
+		direction will no longer be automcatically synced.
+	@out {bool} isSuccess
+		{Desc missing configuration}
+*/
+[platform_server]
+func UnbindCustomPlayer(bindedPlayer entity<Player>, out var isSuccess bool)
+
+/**
+	Set Entity Outline: Specifies an entity to highlight its edges. Supported types include 
+	Player, Custom Render, NPC, Appearance, and Basic Appearance.
+
+	@param {entity<Entity>} target
+		The entity to be outlined
+	@param {float} width
+		Value between 0 and 1 (0 = no outline, 1 = max. outline thickness)
+	@param {Color} color
+		The color used for drawing the outline
+	@param {float} alpha
+		Value between 0 and 1 (0 = fully transparent,1 = fully opaque)
+	@param {bool} noBlock
+		Makes the outline render through all objects, always visible on top.
+*/
+[platform_client]
+func SetLevelObjectOutlineEffect(target entity<Entity>, width float, color Color, alpha float, noBlock bool)
+
+/**
+	Set Custom Player State: Automatically upload to the sever and sync with all clients. 
+	Returns false if failed.
+
+	@param {entity<Entity>} customPlayer
+		A custom player
+	@param {int} state
+		Usually used to save the animation states. Get the synced state with Get Custom 
+		Player State.
+	@out {bool} isSuccess
+		Whether the execution is successful
+*/
+[platform_client]
+func SetCustomPlayerState(customPlayer entity<Entity>, state int, out var isSuccess bool)
+
+/**
+	Get Custom Player State: The state data is automatically synced to the server. Returns 
+	false if failed.
+
+	@param {entity<Entity>} customPlayer
+		A custom player
+	@out {bool} isSuccess
+		Whether the execution is successful
+	@out {int} state
+		Set the state with Set Custom Player State
+*/
+[platform_client]
+func GetCustomPlayerState(customPlayer entity<Entity>, out var isSuccess bool, out var state int)
+
+/**
+	Broadcast Custom Event: Broadcast a custom event for any entity to receive (listen 
+	to) this event
+
+	@param {EventID} eventID
+		Custom event ID
+	@param {PlatformType} platform
+		The operating platform is server or client
+	@param {List<object>} params
+		Parameter List
+*/
+func BroadcastCustomEvent(eventID EventID, platform PlatformType, params List<object>)
+
+/**
+	Dispatch Event to Entity: Send the custom event to the target entity
+
+	@param {EventID} eventID
+		Custom event ID
+	@param {entity} target
+		Target Entity
+	@param {PlatformType} platform
+		The operating platform is server or client
+	@param {List<object>} params
+		Parameter List
+*/
+func DispatchEventToEntity(eventID EventID, target entity, platform PlatformType, params List<object>)
+
+/**
+	Get Type Name: Return the name of the target object's type
+
+	@param {object} target
+		The target object to get type name for
+	@return {string}
+		{Desc missing configuration}
+*/
+func GetTypeName(target object) string
+
+/**
+	Create Entity: Create an entity. You can specify an owner (a specific player client). 
+	In combination with the AddComponent API, you can synchronize data targeted to that 
+	particular client.
+
+	@out {entity<Entity>} createdEntity
+		The target entity to be created
+	@param {Type} type
+		The type of the created custom component
+	@param {entity<Player>} owner
+		The owner of the entity
+	@param {EntityFlag} flag
+		Entity flag. See Entity Flag enum for more details. Can be used in combination.
+*/
+func CreateEntity(out var createdEntity entity<Entity>, type Type, owner entity<Player>, flag EntityFlag)
+
+/**
+	Set Material Property: This API allows you to modify certain properties of an object's 
+	material.
+
+	@param {entity<LevelObject>} target
+		The target object to get the material property for
+	@param {string} propertyName
+		Set the name of the property
+	@param {MaterialProperty} propertyValue
+		Set the value of the property
+	@out {bool} success
+		Set whether it's successful or not
+*/
+[platform_client]
+func SetMaterialProperty(target entity<LevelObject>, propertyName string, propertyValue MaterialProperty, out var success bool)
+
+/**
+	Get Client Region: Get the client region
+
+	@return {string}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetClientRegion() string
+
+/**
+	Get All Spectators: Get all spectators in the current game.
+
+	@return {List<entity<Spectator>>}
+		The list of spectators
+*/
+[platform_server]
+func GetAllSpectators() List<entity<Spectator>>
+
+/**
+	Get Local Spectator: Get the spectator of the current client.
+
+	@return {entity<Spectator>}
+		The spectator of the current client.
+*/
+[platform_client]
+func GetLocalSpectator() entity<Spectator>
+
+/**
+	Online Log: Records the online log. This works the same way as LogInfo, but calls 
+	are not stripped by the compiler and will be recorded on online servers. For server 
+	security, OnlineLog enforces a per‑frame write limit. When that limit is exceeded, 
+	the write will fail and the dropped entry is recorded as an intercepted log.
+
+	@param {object} content
+		The content to log. Accepts any object type.
+*/
+[platform_server]
+func OnlineLog(content object)
+
+/**
+	String To Big Float: Parse the string into a Big Float, retaining at least 15 significant 
+	decimal digits and preserving the sign; supports parameter control of scientific 
+	notation, comma separators, and the K, M, B, T, Qa abbreviated suffixes; returns 
+	nil for invalid input.
+
+	@param {string} value
+		String to be parsed.
+	@param {bool} allowScientificNotation
+		Whether to allow scientific notation. If allowed, e and E can be used as exponent 
+		markers.
+	@param {bool} allowSeparators
+		Whether to allow commas as numeric separators.
+	@param {bool} allowSuffix
+		Whether allow abbreviations such as K, M, B, T, Qa as suffix.
+	@return {BigFloat}
+		{Desc missing configuration}
+*/
+func StringToBigFloat(value string, allowScientificNotation bool, allowSeparators bool, allowSuffix bool) BigFloat
+
+/**
+	Get Camera Pixel Color: Retrieves the color rendered by the player's currently controlled 
+	camera at the specified screen coordinates. This is an asynchronous operation; the 
+	result is returned on the next frame after the call.
+
+	@param {Vector2} screenPosition
+		The position of the screen.
+	@out {Color} color
+		The color rendered by the currently controlled camera at the specified screen 
+		coordinates, returned asynchronously on the next frame after the call. Returns 
+		transparent black (0) if the read fails.
+*/
+[platform_client]
+async func GetCameraPixelColor(screenPosition Vector2, out var color Color)
+
+/**
+	Dispatch Event To Player: A point-to-point custom event. When dispatched by the game 
+	server (GS), it is sent only to the specified player. On the client, it executes 
+	locally without being forwarded to the server.
+
+	@param {EventID} eventID
+		Custom event ID.
+	@param {entity} target
+		Target entity.
+	@param {List<object>} eventParams
+		Event parameters. Supports BigFloat.
+	@param {entity<Player>} player
+		The player who receives the event.
+*/
+func DispatchEventToPlayer(eventID EventID, target entity, eventParams List<object>, player entity<Player>)
+
+/**
+	Json Decode: Decode a JSON string into script Map/List structures and primitive values. 
+	Supports nested structures.
+
+	@param {string} json
+		The json text to be decoded.
+	@out {object} data
+		The decoded script data. Empty if failed.
+	@out {StatusCode} status
+		The successful or failed status code.
+*/
+func JSONDecode(json string, out var data object, out var status StatusCode)
+
+/**
+	Json Encode: Encode script Map/List structures and primitive values into JSON string. 
+	Supports nested structures.
+
+	@param {object} data
+		The script data that can be encoded as JSON
+	@out {string} json
+		Encoding result. Returns an empty string if failed.
+	@out {StatusCode} status
+		The successful or failed status code.
+*/
+func JSONEncode(data object, out var json string, out var status StatusCode)
+
+/**
+	Read Json Asset: Read a registered JSON asset and decode it directly into script data, 
+	such as Map or List, that can be accessed and modified.
+
+	@param {JsonAssetID} jsonAssetID
+		The registered JSON file asset that needs to be read.
+	@out {object} data
+		The decoded script data. Empty if reading or parsing fails.
+*/
+func ReadJsonAsset(jsonAssetID JsonAssetID, out var data object)
+
+/**
+	Wait For Next Frame: Wait until the next logical frame starts
+	On the server, if you turn on the low frame rate mode, you will wait longer
+	On the client, the waiting time is affected by the device performance and the complexity 
+	of the current frame logic
+	The function using 
+*/
+async func WaitForNextFrame()
+
+/**
+	Wait for Millisecond: To wait for a certain period of time, the function using this 
+	API needs to be declared as async.
+
+	@param {int} duration
+		Waiting time, in milliseconds
+*/
+async func WaitForMillisecond(duration int)
+
+//@deprecated Use `WaitForMillisecond` instead
+[deprecated]
+async func WaitForSeconds(duration int)
+
+//@deprecated Use `WaitForMillisecond` instead
+[deprecated]
+async func WaitForMilesecond(duration int)
+
+/**
+	Get Type: Get the target type when calling this API
+
+	@param {object} target
+		The target of the query
+	@return {Type}
+		Variable Type
+*/
+func GetType(target object) Type
+
+/**
+	Type Is: Determine whether the target variable is of the specified type
+
+	@param {object} target
+		The target of the query
+	@param {Type} type
+		Types being compared
+	@return {bool}
+		Is it consistent?
+*/
+func TypeIs(target object, type Type) bool
+
+/**
+	Is Sub Type Of: Determines whether the target variable is a subtype of a certain type. 
+	The return value is a Boolean value.
+
+	@param {object} target
+		The target variable being queried
+	@param {Type} type
+		Types being compared
+	@return {bool}
+		Is it a subclass?
+*/
+func IsSubTypeOf(target object, type Type) bool
+
+/**
+	Dispatch Event: Make the target entity to trigger a specified custom event
+
+	@param {EventID} eventID
+		The custom event ID sent
+	@param {entity} target
+		Target Entity
+	@param {List<object>} params
+		Parameter List
+*/
+func DispatchEvent(eventID EventID, target entity, params List<object>)
+
+/**
+	Destroy Bot: Destroy the specified Bot
+
+	@param {entity<Player>} target
+		The bot player that need to be destroyed
+*/
+[platform_server]
+func DestroyBot(target entity<Player>)
+
+//@deprecated Use `DestroyBot` instead
+[deprecated]
+func DeleteBot(target entity<Player>)
+
+/**
+	Create Damage Num: Create damage tick
+
+	@param {string} content
+		Tick content
+	@param {int} fontSize
+		Font size
+	@param {Color} fontColor
+		Font Color
+	@param {int} duration
+		Dwell time, in milliseconds
+	@param {entity<Entity>} target
+		Entity that takes damage
+	@param {Vector3} offset
+		The offset of the damage tick relative to the target entity's world coordinates
+	@param {Vector2} randomRange
+		The range of random position correction at the damage tick position
+	@param {bool} doTween
+		Whether to perform interpolation animation
+*/
+[platform_client]
+func CreateDamageNum(content string, fontSize int, fontColor Color, duration int, target entity<Entity>, offset Vector3, randomRange Vector2, doTween bool)
+
+//@deprecated Use `CreateDamageNum` instead
+[deprecated]
+func CreateUGCDamageNum(content string, fontSize int, fontColor Color, duration int, target entity<Entity>, offset Vector3, randomRange Vector2, doTween bool)
+
+/**
+	Dispatch Event With Platform: Deprecated
+
+	@param {EventID} eventID
+		Deprecated
+	@param {entity} target
+		Target Entity
+	@param {bool} crossPlatform
+		After selection, if it is called on the server, it will be sent to the client, 
+		and if it is called on the client, it will be sent to the server.
+	@param {List<object>} params
+		Parameter List
+*/
+[deprecated]
+func DispatchEventWithPlatform_Deprecated(eventID EventID, target entity, crossPlatform bool, params List<object>)
+
+/**
+	Set Parent: Set the parent node of the object entity, supporting entities with Transform, 
+	SkeletonPart, Player, and MountPoint components mounted on them
+
+	@param {Hierarchical} parent
+		Parent Node
+	@param {entity<Transform>} child
+		Child Node
+	@param {bool} worldPositionStays
+		Whether to keep the current world position, rotation and scale of the child node. 
+		This option is invalid in UI settings.
+*/
+[platform_client]
+func SetParentClient(parent Hierarchical, child entity<Transform>, worldPositionStays bool)
+
+/**
+	Notify Play Icon Animation: Play icon animation effect, the icon moves from the starting 
+	position to the end position at the play speed
+
+	@param {SpriteID} resource
+		Icon resource ID
+	@param {Color} color
+		Color
+	@param {Vector2} scale
+		Icon Scaling
+	@param {Vector2} startAreaCenter
+		Starting position center
+	@param {Vector2} startAreaRange
+		Starting area range
+	@param {Vector2} endAreaCenter
+		End Location Center
+	@param {Vector2} endAreaRange
+		End position range
+	@param {float} playSpeed
+		Playback speed, which is the distance per second that the icon moves
+*/
+[platform_client]
+func NotifyPlayIconAnimation(resource SpriteID, color Color, scale Vector2, startAreaCenter Vector2, startAreaRange Vector2, endAreaCenter Vector2, endAreaRange Vector2, playSpeed float)
+
+//@deprecated Use `NotifyPlayIconAnimation` instead
+[deprecated]
+func PlayIconAnimation(resource SpriteID, color Color, scale Vector2, startAreaCenter Vector2, startAreaRange Vector2, endAreaCenter Vector2, endAreaRange Vector2, playSpeed float)
+
+/**
+	Add Component: Add components to entities. Only custom components created by users 
+	are supported
+
+	@param {entity} target
+		Target Entity
+	@param {Type} componentID
+		Component type ID. Only custom components created by users are supported
+	@out {bool} isSuccess
+		Whether the addition is successful. Existing components or non-custom components 
+		will fail to be added.
+*/
+func AddComponent(target entity, componentID Type, out var isSuccess bool)
+
+/**
+	Remove Component: Remove component from an entity. Only custom components are supported
+
+	@param {entity} target
+		Target Entity
+	@param {Type} componentID
+		Component type ID. Only custom components created by users are supported
+	@out {bool} isSuccess
+		Whether the removal is successful. Non-existent components or non-custom components 
+		will fail to be removed.
+*/
+func RemoveComponent(target entity, componentID Type, out var isSuccess bool)
+
+/**
+	Apply Quit Midway UI Config: Customize the interface of player quitting mid-game
+
+	@param {StringOrLocString} title
+		Title
+	@param {StringOrLocString} content
+		Content
+	@param {List<StringOrLocString>} options
+		Options
+	@param {bool} showBackground
+		Whether to display the background
+*/
+[platform_server]
+func ApplyQuitMidwayUIConfig(title StringOrLocString, content StringOrLocString, options List<StringOrLocString>, showBackground bool)
+
+//@deprecated Use `ApplyQuitMidwayUIConfig` instead
+[deprecated]
+func ApplyQuitMidwayHudConfig(title StringOrLocString, content StringOrLocString, options List<StringOrLocString>, showBackground bool)
+
+/**
+	Send Event: Trigger custom events
+
+	@param {EventID} eventID
+		Custom event ID
+	@param {entity} target
+		Target Entity
+	@param {PlatformType} platform
+		The operating platform is server or client
+	@param {List<object>} params
+		Parameter List
+*/
+[deprecated]
+func DispatchEventWithPlatform(eventID EventID, target entity, platform PlatformType, params List<object>)
+
+//@deprecated Use `DispatchEventWithPlatform` instead
+[deprecated]
+func DispatchCustomEvent(eventID EventID, target entity, platform PlatformType, params List<object>)
+
+/**
+	Notify Start Plot: Start playing the specified plot for the triggering player
+
+	@param {entity<Player>} target
+		The triggering player
+	@param {PlotID} plotID
+		The plot ID
+*/
+[platform_server]
+func NotifyStartPlot(target entity<Player>, plotID PlotID)
+
+/**
+	Get Local Language: Get the client language used by the player 
+
+	@return {LanguageType}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetLocalLanguage() LanguageType
+
+/**
+	Color Get: Construct a color value with a fixed transparency of decimal 255. First, 
+	convert the channel to a binary number, with each 8 bits representing a channel. 
+	Concatenate the numbers according to R, G, B, and transparency, and then convert 
+	the binary number to
+
+	@param {int} r
+		The red channel value of the color, the value range is [0,255], if it exceeds 
+		the range, it will be clamped to a legal value
+	@param {int} g
+		The green channel value of the color, the value range is [0,255]. If it exceeds 
+		the range, it will be clamped to a legal value.
+	@param {int} b
+		The blue channel value of the color, the value range is [0,255]. If it exceeds 
+		the range, it will be clamped to a legal value.
+	@param {int} a
+		Alpha channel value, ranging from 0 to 255. A value of 0 indicates full transparency, 
+		and 255 indicates full opacity.
+	@return {Color}
+		Constructed color value
+*/
+func ColorGet(r int, g int, b int, a int = 255) Color
+
+//@deprecated Use `ColorGet` instead
+[deprecated]
+func ColorRGB(r int, g int, b int, a int = 255) Color
+
+/**
+	Get Color Channel: Get the channel values of the target color
+
+	@param {Color} color
+		Target Color
+	@out {int} r
+		The R value of the color, range [0, 255]
+	@out {int} g
+		The G value of the color, range [0, 255]
+	@out {int} b
+		The B value of the color, range [0 , 255]
+	@out {int} a
+		The A value of the color, range [0, 255]
+*/
+func GetColorChannel(color Color, out var r int, out var g int, out var b int, out var a int)
+
+/**
+	Get Server Timestamp: Get server timestamp
+
+	@return {int}
+		Return the number of seconds since 00:00:00, January 1, 1970
+*/
+[platform_server]
+func GetServerTimestamp() int
+
+//@deprecated Use `GetServerTimestamp` instead
+[deprecated]
+func GetServerTime() int
+
+/**
+	Get Server Region: Get Server Region
+
+	@return {string}
+		Return the region abbreviation (BR,SAC,ID,NA,US,IND,SG,BD,VN,TH,ME,RU,EUROPE,PK,TW)
+*/
+[platform_server]
+func GetServerRegion() string
+
+/**
+	Assert: Send assertion results to Craftland Studio PC for statistical use
+
+	@param {bool} assertionExpression
+		Assertion Expression
+	@param {string} tips
+		Hint
+*/
+[preview]
+func Assert(assertionExpression bool, tips string)
+
+/**
+	Add Script: Add script to target entity
+
+	@param {entity} target
+		Target Entity
+	@param {ScriptID} script
+		Script ID
+*/
+func AddScript(target entity, script ScriptID)
+
+/**
+	Remove Script: Uninstall the script for the target entity
+
+	@param {entity} target
+		Target Entity
+	@param {ScriptID} script
+		Script ID
+*/
+func RemoveScript(target entity, script ScriptID)
+
+/**
+	Has Script: Check if the specified script exists on the target entity
+
+	@param {entity} target
+		Target Entity
+	@param {ScriptID} script
+		Script ID
+	@return {bool}
+		The specified script exists or not
+*/
+func HasScript(target entity, script ScriptID) bool
+
+/**
+	Create Icon: Create an icon using the specified icon type. If there are more properties 
+	to set, further set its entity properties through the entity (deprecated, please 
+	use CreateLevelObject)
+
+	@out {entity<PresentIcon_Deprecated>} entityVarName
+		The name of the parameter used to create the icon entity in the code, and its 
+		corresponding local variable value is the entity that creates the icon
+	@param {entity<Player>} ownerPlayer
+		The player entity it belongs to, only visible to that player
+	@param {IconType} iconType
+		Resource path, the resource path corresponding to the icon selected by the player
+*/
+[deprecated]
+[platform_server]
+func CreateIconEntity_Deprecated(out var entityVarName entity<PresentIcon_Deprecated>, ownerPlayer entity<Player>, iconType IconType)
+
+/**
+	Remove icon: Remove the specified icon (deprecated, please use DeleteEntity)
+
+	@param {entity<PresentIcon_Deprecated>} targetEntity
+		The icon entity to remove
+*/
+[deprecated]
+[platform_server]
+func RemoveIconEntity_Deprecated(targetEntity entity<PresentIcon_Deprecated>)
+
+/**
+	Create text: Create a text with the specified text content. If there are more properties 
+	to be set, further set its entity properties through the entity (deprecated, please 
+	use CreateLevelObject)
+
+	@out {entity<PresentText_Deprecated>} entityVarName
+		The code is used to indicate the name of the parameter for creating a text entity. 
+		The corresponding local variable value is the entity for creating the text.
+	@param {entity<Player>} ownerPlayer
+		The player entity it belongs to, only visible to that player
+	@param {object} text
+		The text content that needs to be presented
+*/
+[deprecated]
+[platform_server]
+func CreateTextEntity_Deprecated(out var entityVarName entity<PresentText_Deprecated>, ownerPlayer entity<Player>, text object)
+
+/**
+	Remove text: Remove the specified text (deprecated, please use DeleteEntity)
+
+	@param {entity<PresentText_Deprecated>} targetEntity
+		The text entity to remove
+*/
+[deprecated]
+[platform_server]
+func RemoveTextEntity_Deprecated(targetEntity entity<PresentText_Deprecated>)
+
+/**
+	Create visual effects: Create an icon using the specified effect type. If there are 
+	more properties to set, further set its entity properties through the entity (deprecated, 
+	please use CreateEffect)
+
+	@out {entity<PresentEffect_Deprecated>} entityVarName
+		In the code, it is used to indicate the name of the parameter for creating a special 
+		effect entity. The corresponding local variable value is the entity that creates 
+		the special effect.
+	@param {entity<Player>} ownerPlayer
+		The player entity it belongs to, only visible to that player
+	@param {VFXType} effectType
+		Special effect type, the type of special effect that players can choose
+*/
+[deprecated]
+[platform_server]
+func CreateEffectEntity_Deprecated(out var entityVarName entity<PresentEffect_Deprecated>, ownerPlayer entity<Player>, effectType VFXType)
+
+/**
+	Delete visual effects: Remove the specified effect (deprecated, please use DeleteEntity)
+
+	@param {entity<PresentEffect_Deprecated>} targetEntity
+		The effect entity to remove
+*/
+[deprecated]
+[platform_server]
+func RemoveEffectEntity_Deprecated(targetEntity entity<PresentEffect_Deprecated>)
+
+/**
+	Play sound effect: Play the specified sound effect. If there are more properties to 
+	set, further set its entity properties through the entity (deprecated, please use 
+	CreateSound)
+
+	@out {entity<PresentSound_Deprecated>} createdEntity
+		In the code, it is used to indicate the name of the parameter for creating a sound 
+		effect entity. The corresponding local variable value is the entity that creates 
+		the sound effect.
+	@param {entity<Player>} owner
+		The player entity it belongs to, only visible to that player
+	@param {SoundEffectType} soundType
+		Sound effect type, the type of sound effect that players can choose
+*/
+[deprecated]
+[platform_server]
+func CreateSoundEntity_Deprecated(out var createdEntity entity<PresentSound_Deprecated>, owner entity<Player>, soundType SoundEffectType)
+
+/**
+	{NameDesc missing configuration}: Remove the specified sound effect (deprecated, please 
+	use DeleteEntity)
+
+	@param {entity<PresentSound_Deprecated>} soundEntityDiscarded
+		The sound entity to remove
+*/
+[deprecated]
+[platform_server]
+func RemoveSoundEntity_Deprecated(soundEntityDiscarded entity<PresentSound_Deprecated>)
+
+/**
+	Pause sound effect: Interrupt the playing sound entity (deprecated, please use PauseSound)
+
+	@param {PresentSoundOrPresentSoundList_Deprecated} targetEntity
+		The sound entity that needs to be paused
+*/
+[deprecated]
+[platform_server]
+func PauseSoundEntity_Deprecated(targetEntity PresentSoundOrPresentSoundList_Deprecated)
+
+/**
+	Play sound effect: Continue playing the sound effect, you can choose whether to play 
+	it from the beginning (deprecated, please use ResumeSound)
+
+	@param {PresentSoundOrPresentSoundList_Deprecated} targetEntity
+		The sound effect entity that needs to continue playing after being paused
+	@param {bool} isReplay
+		Start from scratch
+*/
+[deprecated]
+[platform_server]
+func ResumeSoundEntity_Deprecated(targetEntity PresentSoundOrPresentSoundList_Deprecated, isReplay bool)
+
+/**
+	Timestamp To Localization String: Create a timestamp localized string
+
+	@param {int} timestamp
+		Timestamp
+	@param {TimestampFormatStyleType} style
+		Formatting Style
+	@return {TimestampLocString}
+		Timestamp localization string
+*/
+func TimestampToLocalString(timestamp int, style TimestampFormatStyleType) TimestampLocString
+
+//@deprecated Use `TimestampToLocalString` instead
+[deprecated]
+func ToLocalString(timestamp int, style TimestampFormatStyleType) TimestampLocString
+
+/**
+	Create visual effects: Create an icon using the specified special effect type. If 
+	there are more properties that need to be set, further set its entity properties 
+	through the entity.
+
+	@out {entity<Effect>} createdEntity
+		In the code, it is used to indicate the name of the parameter for creating a special 
+		effect entity. The corresponding local variable value is the entity that creates 
+		the special effect.
+	@param {entity<Player>} owner
+		The player entity it belongs to, only visible to that player
+	@param {VFXType} effectType
+		Special effect type, the type of special effect that players can choose
+*/
+[deprecated]
+func CreateEffect_Deprecated(out var createdEntity entity<Effect>, owner entity<Player>, effectType VFXType)
+
+/**
+	Delete visual effects: Remove the specified effect (deprecated, please use DeleteEntity)
+
+	@param {entity<Effect>} targetEntity
+		The effect entity to remove
+*/
+[deprecated]
+[platform_server]
+func RemoveEffectEntityNew_Deprecated(targetEntity entity<Effect>)
+
+/**
+	Notify Play Effect: Notify the target player's client to play VFX
+
+	@param {entity<Player>} target
+		Target Player
+	@param {VFXType} resource
+		SFX resource path
+	@param {Color} color
+		Color
+	@param {float} scale
+		Zoom size, default is 1
+	@param {entity} followTarget
+		Bind the object, the effect will be attached as its child node
+	@param {Vector3} offset
+		World coordinate offset relative to the bound object
+*/
+[platform_server]
+func NotifyPlayEffect(target entity<Player>, resource VFXType, color Color, scale float, followTarget entity, offset Vector3)
+
+//@deprecated Use `NotifyPlayEffect` instead
+[deprecated]
+func PlayEffect(target entity<Player>, resource VFXType, color Color, scale float, followTarget entity, offset Vector3)
+
+/**
+	Notify Play Sound: Notify the target player's client to play the sound effect
+
+	@param {entity<Player>} target
+		Target Player
+	@param {SoundEffectType} resource
+		Sound Effect Type
+*/
+[deprecated]
+[platform_server]
+func NotifyPlaySound(target entity<Player>, resource SoundEffectType)
+
+//@deprecated Use `NotifyPlaySound` instead
+[deprecated]
+func PlaySound(target entity<Player>, resource SoundEffectType)
+
+/**
+	Notify Show Tips: Notify the target player's client to display Pop-up text
+
+	@param {entity<Player>} target
+		Target Player
+	@param {object} content
+		Pop-up content
+	@param {Color} color
+		Pop-up color, type is Color
+	@param {int} duration
+		The duration of pop-up, in milliseconds
+*/
+func NotifyShowTips(target entity<Player>, content object, color Color, duration int)
+
+//@deprecated Use `NotifyShowTips` instead
+[deprecated]
+func ShowTips(target entity<Player>, content object, color Color, duration int)
+
+/**
+	Teleport: Teleport player to specific coordinates (deprecated, use Teleport)
+
+	@param {entity<Player>} player
+		Teleported players
+	@param {DirectedPoint_Deprecated} pos
+		Coordinates of the transported point
+*/
+[deprecated]
+[platform_server]
+func TeleportPlayer_Deprecated(player entity<Player>, pos DirectedPoint_Deprecated)
+
+/**
+	Obtain nearby teammates' locations: Gets the position near teammates, will circumvent 
+	the position of players who can't stand (deprecated, please use GetTeammateNearPosition)
+
+	@param {entity<Player>} player
+		target player
+	@return {DirectedPoint_Deprecated}
+		Coordinates near teammates
+*/
+[deprecated]
+[platform_server]
+func GetTeammateNearPos_Deprecated(player entity<Player>) DirectedPoint_Deprecated
+
+/**
+	Get Owner: Get the player to which the entity belongs
+
+	@param {entity} target
+		Target entity, the entity will only synchronize with the player it belongs to
+	@return {entity<Player>}
+		The player to which the target entity belongs
+*/
+[platform_server]
+func GetOwner(target entity) entity<Player>
+
+//@deprecated Use `GetOwner` instead
+[deprecated]
+func GetEntityOwner(target entity) entity<Player>
+
+/**
+	Clone: Clone the selected entity and all its properties in the original position
+
+	@out {entity<Entity>} createdEntity
+		Created entity
+	@param {entity} target
+		Entity to be cloned
+*/
+func Clone(out var createdEntity entity<Entity>, target entity)
+
+//@deprecated Use `Clone` instead
+[deprecated]
+func CloneEntity(out var createdEntity entity<Entity>, target entity)
+
+/**
+	SpawnNextWave: The generator immediately spawns the next wave of unit entities
+
+	@param {entity<Spawn>} target
+		generator entity
+*/
+[platform_server]
+func SpawnNextWave(target entity<Spawn>)
+
+//@deprecated Use `SpawnNextWave` instead
+[deprecated]
+func GeneratorSpawn(target entity<Spawn>)
+
+/**
+	Filter Entity: Get all the entities in the game that meet the filter criteria
+
+	@param {TypeOrTypeList} must
+		The filter result must contain the type entered within this parameter
+	@param {TypeOrTypeList} not
+		The filter result must not contain the type entered within this parameter
+	@param {TypeOrTypeList} any
+		The filter results contain at least one of the types entered within this parameter
+	@return {List<entity<Entity>>}
+		Filter Resulting Entity List
+*/
+func FilterEntity(must TypeOrTypeList, not TypeOrTypeList, any TypeOrTypeList) List<entity<Entity>>
+
+//@deprecated Use `FilterEntity` instead
+[deprecated]
+func FilterEntities(must TypeOrTypeList, not TypeOrTypeList, any TypeOrTypeList) List<entity<Entity>>
+
+/**
+	Destroy: Destroy designated entities
+
+	@param {entity} target
+		Target entities to be destroyed
+*/
+func Destroy(target entity)
+
+//@deprecated Use `Destroy` instead
+[deprecated]
+func DeleteEntity(target entity)
+
+/**
+	Add Tag: Add labels to entities
+
+	@param {entity} target
+		target entity
+	@param {string} customTag
+		Custom labels
+*/
+func AddTag(target entity, customTag string)
+
+/**
+	Remove Tag: Remove labels for entities
+
+	@param {entity} target
+		target entity
+	@param {string} customTag
+		Custom labels
+*/
+func RemoveTag(target entity, customTag string)
+
+//@deprecated Use `RemoveTag` instead
+[deprecated]
+func DeleteTag(target entity, customTag string)
+
+/**
+	Has Tag: Determine whether the target entity contains the specified label
+
+	@param {entity} target
+		target entity
+	@param {string} customTag
+		Custom labels
+	@return {bool}
+		Whether to include the specified label
+*/
+func HasTag(target entity, customTag string) bool
+
+/**
+	Set Active: Set the active state of the target entity and its children nodes; availability, 
+	visibility, collisions, etc. are turned off for inactive objects
+
+	@param {entity<Entity>} target
+		target entity
+	@param {bool} active
+		Active or inactive
+*/
+func SetActive(target entity<Entity>, active bool)
+
+/**
+	Set Parent: Setting the parent node requires that both parent and child have the Transform 
+	component
+
+	@param {entity<Transform>} parent
+		parent node
+	@param {entity<Transform>} child
+		child node
+	@param {bool} worldPositionStays
+		Whether to keep the current world position, rotation and scaling of child nodes, 
+		this item is invalid when setting the UI.
+*/
+[platform_server]
+func SetParent(parent entity<Transform>, child entity<Transform>, worldPositionStays bool)
+
+/**
+	Set Property Smoothly: Smoothly sets the properties of the target entity, the properties 
+	change immediately, but the client plays a smooth transition performance
+
+	@param {entity} target
+		target entity
+	@param {Property} property
+		A property of the target entity
+	@param {object} value
+		The target value, which needs to match the type required when the property was 
+		defined
+*/
+[platform_server]
+func SetPropertySmoothly(target entity, property Property, value object)
+
+/**
+	Create From Prefab: Using prefab as template to create entity
+
+	@out {entity<Entity>} createdEntity
+		Created Entity
+	@param {PrefabID} prefab
+		Prefab ID
+*/
+func CreateFromPrefab(out var createdEntity entity<Entity>, prefab PrefabID)
+
+/**
+	Get Children: Get all child nodes of the target parent node entity
+
+	@param {entity<Entity>} parent
+		Parent Node Entity
+	@return {List<entity<Entity>>}
+		Child node list
+*/
+func GetChildren(parent entity<Entity>) List<entity<Entity>>
+
+/**
+	Get Child By Index: Get the specified child node of the target parent node entity 
+	according to the index
+
+	@param {entity<Entity>} parent
+		Parent Node Entity
+	@param {int} index
+		Child node index
+	@return {entity<Entity>}
+		Child node entity
+*/
+func GetChildByIndex(parent entity<Entity>, index int) entity<Entity>
+
+/**
+	Get Parent: Get the parent node of the target child node entity
+
+	@param {entity<Entity>} child
+		Child node entity
+	@return {entity<Entity>}
+		Parent Node Entity
+*/
+func GetParent(child entity<Entity>) entity<Entity>
+
+/**
+	Clear All Children: Delete all child nodes under the specified parent node entity. 
+	The node must have a Transform component.
+
+	@param {entity<Entity>} parent
+		Parent Node Entity
+*/
+func ClearAllChildren(parent entity<Entity>)
+
+//@deprecated Use `ClearAllChildren` instead
+[deprecated]
+func DeleteAllChildren(parent entity<Entity>)
+
+/**
+	Create Sound Effect: Play the specified sound effect. If there are more properties 
+	that need to be set, further set its entity properties through the entity.
+
+	@out {entity<SoundEffect>} entityVarName
+		In the code, it is used to indicate the name of the parameter for creating a sound 
+		effect entity. The corresponding local variable value is the entity that creates 
+		the sound effect.
+	@param {entity<Player>} ownerPlayer
+		The player entity it belongs to, only visible to that player
+	@param {SoundEffectType} soundType
+		Sound effect type, the type of sound effect that players can choose
+*/
+[deprecated]
+func CreateSound_Deprecated(out var entityVarName entity<SoundEffect>, ownerPlayer entity<Player>, soundType SoundEffectType)
+
+/**
+	Pause sound effect: Interrupt the playing sound entity
+
+	@param {SoundEffectOrSoundEffectList} targetEntity
+		The sound entity that needs to be paused
+*/
+[deprecated]
+func PauseSound_Deprecated(targetEntity SoundEffectOrSoundEffectList)
+
+//@deprecated Use `PauseSound_Deprecated` instead
+[deprecated]
+func PauseSound(targetEntity SoundEffectOrSoundEffectList)
+
+/**
+	Play sound effect: Continue playing the sound effect, you can choose whether to play 
+	from the beginning
+
+	@param {SoundEffectOrSoundEffectList} targetEntity
+		The sound effect entity that needs to continue playing after being paused
+	@param {bool} isReplay
+		Start from scratch
+*/
+[deprecated]
+func ResumeSound_Deprecated(targetEntity SoundEffectOrSoundEffectList, isReplay bool)
+
+//@deprecated Use `ResumeSound_Deprecated` instead
+[deprecated]
+func ResumeSound(targetEntity SoundEffectOrSoundEffectList, isReplay bool)
+
+/**
+	Capture Screenshot: Capture screenshot (for internal testing)
+
+	@param {string} fileName
+		The file name
+	@out {StatusCode} status
+		The result of the execution. Check the Status Code enum.
+*/
+[platform_client]
+func CaptureScreenshot(fileName string, out var status StatusCode)
+
+/**
+	Create Line Render Entity: Create lines connecting multiple points, and you can specify 
+	the rendering appearance of the lines.
+
+	@out {entity<LineRenderEntity>} createdEntity
+		The created line render entity
+	@param {List<Vector3>} points
+		The list of points on the line
+	@param {MaterialID} material
+		The ID of the material asset used for rendering the line
+*/
+[platform_client]
+async func CreateLineRenderEntity(out var createdEntity entity<LineRenderEntity>, points List<Vector3>, material MaterialID)
+
+/**
+	Create Projectile Trajectory: Create a trajectory that mimics the path of a projectile
+
+	@out {entity<ProjectileTrajectory>} createdEntity
+		The created projectile trajectory entity
+	@param {Vector3} startPosition
+		The start position of the projectile
+	@param {Vector3} initialVelocity
+		The starting velocity of the projectile
+	@param {MaterialID} material
+		The material ID for the projectile trajectory
+*/
+[platform_client]
+async func CreateProjectileTrajectory(out var createdEntity entity<ProjectileTrajectory>, startPosition Vector3, initialVelocity Vector3, material MaterialID)
+
+/**
+	On Game Start: Triggered when the game starts, the server will be ready some time 
+	earlier than the client.
+	Owner Type: Global
+*/
+event OnGameStart()
+
+/**
+	On Update: Triggered when a logic frame is updated. The frequency of this event triggering 
+	will vary depending on the platform and settings..
+	Owner Type: Entity
+*/
+event OnUpdate()
+
+/**
+	On Game End: Triggered at the end of the game. This event is triggered before the 
+	game ends on the server..
+	Owner Type: Global
+*/
+event OnGameEnd()
+
+/**
+	On Custom Property Change: When a monitored custom property changes, this event will 
+	trigger. Note: if a custom property is modified multiple times within a single frame, 
+	this event is only triggered once. When the server modifies a custom property, the 
+	event is sent to both endpoints; when a client modifies a local entity's custom property, 
+	the event is only delivered locally..
+	Owner Type: Entity
+
+	@param {Property} propertyIndex
+		The property's index
+	@param {object} propertyValue
+		The property's new value
+*/
+event OnCustomPropertyChange(propertyIndex Property, propertyValue object)
+
+/**
+	On Custom Player State Changed: This event will trigger when the state of the custom 
+	player changes.
+	Owner Type: Entity
+
+	@param {int} customPlayerState
+		The state of the custom player
+*/
+[platform_client]
+event OnCustomPlayerStateChanged(customPlayerState int)
+
+/**
+	On Late Update: Call after Update, used for logic that needs to be executed after 
+	all Update processes, such as camera following..
+	Owner Type: Entity
+*/
+[platform_client]
+event OnLateUpdate()
+
+/**
+	On Receive Debug Command: Trigger when a debug command is received, used to handle 
+	various commands sent from the debug console..
+	Owner Type: Global
+
+	@param {DebugCommandType} commandType
+		Current debug instruction type enum value.
+*/
+event OnReceiveDebugCommand(commandType DebugCommandType)
+
+/**
+	On Spectator Join: Triggers when the spectator joins the game.
+	Owner Type: Global
+
+	@param {entity<Spectator>} spectator
+		Joined spectator
+*/
+event OnSpectatorJoin(spectator entity<Spectator>)
+
+/**
+	On Spectator Quit: Triggers when the spectator leaves the game.
+	Owner Type: Global
+
+	@param {entity<Spectator>} spectator
+		Quit spectator
+*/
+event OnSpectatorQuit(spectator entity<Spectator>)
+
+/**
+	On Late Visual Tick: Called during the Unity Late Update-driven visual Tick phase, 
+	used for camera follow and other pure client-side presentation logic..
+	Owner Type: Entity
+*/
+[platform_client]
+event OnLateVisualTick()
+
+/**
+	On Logic Tick: Called whenever the independent UGC logic clock advances. Each call 
+	corresponds one-to-one with Pre Tick and Post Tick within the same logical frame..
+	Owner Type: Entity
+*/
+[platform_client]
+event OnLogicTick()
+
+/**
+	On Client Load Finish: Triggers when the current client finishes loading..
+	Owner Type: Global
+*/
+[platform_client]
+event OnClientLoadFinish()
+
+/**
+	On Awake: Triggered after the current entity is created.
+	Owner Type: Entity
+*/
+event OnAwake()
+
+/**
+	On Destroy: Triggered before the current entity is destroyed..
+	Owner Type: Entity
+*/
+event OnDestroy()
+
+/**
+	On Enable: Triggered after the current entity becomes available..
+	Owner Type: Entity
+*/
+event OnEnable()
+
+/**
+	On Disable: Triggered after the current entity becomes unavailable..
+	Owner Type: Entity
+*/
+event OnDisable()
+
+/**
+	On Spawn: Fired when a spawner spawns an entity..
+	Owner Type: Spawn
+
+	@param {List<entity<Spawnable>>} spawnables
+		Generated Entity List
+	@param {int} waves
+		Wave number
+*/
+[platform_server]
+event OnSpawn(spawnables List<entity<Spawnable>>, waves int)
+
+/**
+	On Plot Start: Triggers when the plot starts to play.
+	Owner Type: Player
+
+	@param {string} plotID
+		The plot ID
+*/
+[platform_server]
+event OnPlotStart(plotID string)
+
+/**
+	On Plot End: Triggers when the plot ends.
+	Owner Type: Player
+
+	@param {string} plotID
+		The plot ID
+*/
+[platform_server]
+event OnPlotEnd(plotID string)
+
+/**
+	On Trigger Plot Option: Triggers when an option is selected in the plot.
+	Owner Type: Player
+
+	@param {string} plotID
+		The plot ID
+	@param {int} optionID
+		The ID of the option selected
+*/
+[platform_server]
+event OntriggerPlotOption(plotID string, optionID int)
+
+/**
+	On Player Out Of Sync: If no new status packet is received in 1 second, is Out Of 
+	Sync = true; receiving a packet sets is Out Of Sync = false..
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		The player entity that triggered the event.
+	@param {bool} isOutOfSync
+		True: Out of Sync; False: In Sync
+*/
+[platform_server]
+event OnPlayerOutOfSync(player entity<Player>, isOutOfSync bool)

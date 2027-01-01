@@ -1,0 +1,283 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+partial component AnimationControllerAttachable {
+	//Animation Controller Resource ID: Animation controller resource ID.
+	AnimationControllerResID AnimationControllerID
+
+	//Animation Controller: Animation Controller
+	[readonly]
+	AnimationController entity<AnimationController>
+}
+partial component AnimationControllerAble {
+	//Animation Controller Resource ID: Animation controller resource ID.
+	AnimationControllerResID AnimationControllerID
+
+	//Animation Controller: Animation Controller
+	[readonly]
+	AnimationController entity<AnimationController>
+}
+//Animation State: State
+component AnimationState {
+	//{NameDesc missing configuration}: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	Name string
+
+	//Is Looping: Is Loop
+	IsLoop bool
+
+	//Play Speed: Play Speed
+	PlaySpeed float
+
+	//@deprecated Use `PlaySpeed` instead
+	[deprecated]
+	Speed float
+}
+//Animation Clip: Animation Clip
+component AnimationClip {
+	//{NameDesc missing configuration}: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	Name string
+
+	//Clip Length: Clip Length
+	[readonly]
+	ClipLength float
+
+	//@deprecated Use `ClipLength` instead
+	[deprecated]
+	[readonly]
+	Length float
+
+	//Play Speed: Play Speed
+	PlaySpeed float
+
+	//@deprecated Use `PlaySpeed` instead
+	[deprecated]
+	Speed float
+
+	//Is Looping: Is Loop
+	IsLoop bool
+}
+//Animation Controller: Animation Controller
+component AnimationController {
+	//Attach Target: Bound objects
+	[readonly]
+	AttachTarget entity<Entity>
+
+	//Current State: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	CurrentState entity<AnimationState>
+
+	//Current Clip: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	CurrentClip entity<AnimationClip>
+
+	//Current Clip Progress: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	CurrentClipProgress float
+
+	//Resource: Resource ID
+	[readonly]
+	Resource string
+
+	//@deprecated Use `Resource` instead
+	[deprecated]
+	[readonly]
+	ResID string
+}
+//LoopType: Loop Type
+enum LoopType {
+	//Default: Default
+	Default = 0
+
+	//@deprecated Use `Default` instead
+	[deprecated]
+	NotChange = 0
+
+	//Loop: Loop
+	Loop = 1
+
+	//Once: Once
+	Once = 2
+}
+
+/**
+	Play Animation: The target plays the animation in the specified state
+
+	@param {entity<AnimationControllerAttachable>} target
+		The entity component that plays the animation. Can be mounted with an animation 
+		controller
+	@param {string} state
+		The specified state of the animation controller
+	@param {float} playSpeed
+		Animation playback speed scaling
+	@param {LoopType} loopType
+		Loop type, you can keep the original logic of the animation, play it only once 
+		or repeat
+*/
+func PlayAnimation(target entity<AnimationControllerAttachable>, state string, playSpeed float, loopType LoopType)
+
+/**
+	Set Body Part Weight: Set the weight of the target body part when blending it with 
+	other lower-priority animations
+
+	@param {entity<AnimationControllerAttachable>} target
+		The addable animation controller component that the body part belongs to
+	@param {string} bodyPartName
+		The body part name
+	@param {float} weight
+		Weight with a value range of [0, 1], representing the degree of blending with 
+		lower-priority animations.
+*/
+func SetBodyPartWeight(target entity<AnimationControllerAttachable>, bodyPartName string, weight float)
+
+/**
+	Stop Animation: Stop playing the animation for the target in the specified status
+
+	@param {entity<AnimationControllerAttachable>} target
+		The entity component that plays the animation. Can be mounted with an animation 
+		controller
+	@param {string} state
+		The specified state of the animation controller
+*/
+[deprecated]
+func StopAnimation_Deprecated(target entity<AnimationControllerAttachable>, state string)
+
+//@deprecated Use `StopAnimation_Deprecated` instead
+[deprecated]
+func StopAnimation(target entity<AnimationControllerAttachable>, state string)
+
+/**
+	Pause Animation: Pause the playback of the animation controller by body part.
+
+	@param {entity<AnimationControllerAttachable>} target
+		The entity component that plays the animation. Can be mounted with an animation 
+		controller
+	@param {List<int>} bodyIndexes
+		Index list of body parts to pause animation for.
+*/
+func PauseAnimation(target entity<AnimationControllerAttachable>, bodyIndexes List<int>)
+
+/**
+	Resume Animation: Continue the playback of the animation controller by body part.
+
+	@param {entity<AnimationControllerAttachable>} target
+		The entity component that plays the animation. Can be mounted with an animation 
+		controller
+	@param {List<int>} bodyIndexes
+		Index list of body parts to restore animation for.
+*/
+func ResumeAnimation(target entity<AnimationControllerAttachable>, bodyIndexes List<int>)
+
+/**
+	Reset Animation: Reset play progress of the corresponding body part's animation.
+
+	@param {entity<AnimationControllerAttachable>} target
+		The entity component that plays the animation. Can be mounted with an animation 
+		controller
+	@param {List<int>} bodyIndexes
+		Index list of body parts to reset animation for.
+*/
+func ResetAnimation(target entity<AnimationControllerAttachable>, bodyIndexes List<int>)
+
+/**
+	Stop Animation: Stop the animation controller's playback by body part. In general, 
+	when no animation is playing on a body part, it will attempt to play the Idle animation.
+
+	@param {entity<AnimationControllerAttachable>} target
+		The entity component that plays the animation. Can be mounted with an animation 
+		controller
+	@param {List<int>} bodyIndexes
+		A list of body part indices that need to stop animation.
+*/
+func StopAnimationV2(target entity<AnimationControllerAttachable>, bodyIndexes List<int>)
+
+/**
+	Play Player Data Animation By Controller: Plays the currently active Player Data weapon 
+	animation for the player. Takes effect only when the Player Data weapon animation 
+	controller is overriding the player's animation controller.
+
+	@param {entity<Player>} player
+		Players who need to play the PlayerData weapon animation.
+	@param {string} state
+		The state name of the animation to be played.
+	@param {float} playSpeed
+		The play speed of the animation.
+	@param {LoopType} loopType
+		The loop type of the animation.
+*/
+func PlayPlayerdataAnimationByController(player entity<Player>, state string, playSpeed float, loopType LoopType)
+
+/**
+	Stop Player Data Animation By Controller: Stops the player's currently active Player 
+	Data weapon animation. Takes effect only when the Player Data weapon animation controller 
+	is overriding the player's animation controller.
+
+	@param {entity<Player>} player
+		The player who needs to stop the Player Data weapon animation.
+	@param {List<int>} bodyIndexes
+		A list of body part indices for which animation playback should be stopped.
+*/
+func StopPlayerdataAnimationByController(player entity<Player>, bodyIndexes List<int>)
+
+/**
+	Pause Player data Animation By Controller: Pauses the player's currently active Player 
+	Data weapon animation. Takes effect only when the Player Data weapon animation controller 
+	is overriding the player's animation controller.
+
+	@param {entity<Player>} player
+		The player who need to pause the Player Data weapon animation.
+	@param {List<int>} bodyIndexes
+		Index list of body parts to pause animation for.
+*/
+func PausePlayerdataAnimationByController(player entity<Player>, bodyIndexes List<int>)
+
+/**
+	Resume Player Data Animation By Controller: Resumes the player's currently active 
+	Player Data weapon animation. Takes effect only when the Player Data weapon animation 
+	controller is overriding the player's animation controller.
+
+	@param {entity<Player>} player
+		The player whose Player Data weapon animation should be resumed.
+	@param {List<int>} bodyIndexes
+		A list of body part indices for which animation playback should be resumed.
+*/
+func ResumePlayerdataAnimationByController(player entity<Player>, bodyIndexes List<int>)
+
+/**
+	Reset Player Data Animation Controller: Resets the player's currently active Player 
+	Data weapon animation controller. Takes effect only when the Player Data weapon animation 
+	controller is overriding the player's animation controller.
+
+	@param {entity<Player>} player
+		The player whose Player Data weapon animation controller should be reset.
+	@param {List<int>} bodyIndexes
+		A list of body part indices for which the Player Data weapon animation should 
+		be reset.
+*/
+func ResetPlayerdataAnimationController(player entity<Player>, bodyIndexes List<int>)
+
+/**
+	On Clip End: Fired when the animation clip has finished playing.
+	Owner Type: AnimationController
+
+	@param {string} clipName
+		Animation Clip Name
+*/
+[deprecated]
+event OnClipEnd(clipName string)
+
+/**
+	On State End: Triggered when the animation state is finished playing.
+	Owner Type: AnimationController
+
+	@param {string} stateName
+		Animation state name
+*/
+[deprecated]
+event OnStateEnd(stateName string)

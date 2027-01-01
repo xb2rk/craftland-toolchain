@@ -1,0 +1,49 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Buff enum: Corresponds to the Id column in BuffData.csv, please check with GPP before adding new items.
+[preview]
+enum InternalBuffType {
+	//Add max. HP: Add Max. Player HP
+	Test_AddPlayerMaxHP = 262
+
+	//Continuously recover HP: Restore Player HP Continuously
+	Test_RecoverPlayerHPContinusly = 285
+}
+
+/**
+	Add Buff: Add a buff to the target
+
+	@param {entity<Buffable>} target
+		The target entity. It must be an entity that can add buffs
+	@param {InternalBuffType} buff
+		Buff id
+*/
+[platform_server]
+func AddBuff(target entity<Buffable>, buff InternalBuffType)
+
+/**
+	Remove Buff: Removes the Buff from the target
+
+	@param {entity<Buffable>} target
+		The target entity. It must be an entity that can add buffs
+	@param {InternalBuffType} buff
+		Buff id
+*/
+[platform_server]
+func RemoveBuff(target entity<Buffable>, buff InternalBuffType)
+
+//@deprecated Use `RemoveBuff` instead
+[deprecated]
+func DeleteBuff(target entity<Buffable>, buff InternalBuffType)
+
+/**
+	Get Buffs: Get the target's current Buffs
+
+	@param {entity<Buffable>} target
+		The target entity. It must be an entity that can add buffs
+	@return {List<InternalBuffType>}
+		Buff List
+*/
+[platform_server]
+func GetBuffs(target entity<Buffable>) List<InternalBuffType>

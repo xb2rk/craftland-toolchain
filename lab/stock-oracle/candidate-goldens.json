@@ -1,0 +1,454 @@
+{
+  "I0P2_enum_mirror_alias": {
+    "ScriptManifest.json": "ce594165ea3c7195ee77eafccf657f12bb305d60742d8ca48c0ee532351f7554",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "88e12e9388cfaa56bec7c8a43924ed4274294829f21699a7010ba03e20b96698"
+  },
+  "I0P3_number_bigfloat_accept": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "ecfe9e543e5d2659a3959a29b92bd33d63f44d91eb335bc08a05c283b497de0b"
+  },
+  "I0P4_range_widget": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "679538a51ac7ba2578983ab445954567754c218111afadcf847fffd126d810d5"
+  },
+  "I0P6_bigfloat_literals": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "59f013a2d4bd6008896f005bf10199c8b10af58363ac7aac5831781d67cc011e"
+  },
+  "I0P7_bigfloat_rounding": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "c9d746bf51df8cd74a297742b4ad2199ae444b8bf0ad274b1371876196e225dc"
+  },
+  "I0P8_derived_sig": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "89dad0be19e534d55e22a671e56d037879019a89029460a37c635e90832a4fb5"
+  },
+  "I0P9_postfix_alias_graph": {
+    "ScriptManifest.json": "7c23e9cdde40cc4f59486d9ab65911e107264144066ffdadba90e764a61f5589",
+    "u61z4Fw9Li9Bc3NldHMvTGliLmZjZw==": "1e033c86b7dc89da9fc7970504c46d0c4a0d927680755bac08ef73d6e79b3ab2",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "7df5e257d112c4fc56f6cc74685a583a4ef19c97270b2b5028daeb06009a5bd5"
+  },
+  "I4P10_color_forms": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "4f2b9366bf16d0f30f4521eabb06e36671b20bacc64832178e61d8e2b1a3a9c7"
+  },
+  "I4P15_leadzero_only": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "bd83e87f941571ce37fb4090754a90ac125f9f158b358d307312db7fa9e62e89"
+  },
+  "I4P19_string_forms": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "a14529c441aecc0ec98203b35111ebcf18746b2317d06f33e9bc93c4f1c9f4cf"
+  },
+  "I4P22_bigfloat_misc": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "004d627f2ec5b9c95133b0d4ed96d494bcf053af1d233db449a908320db7a4db"
+  },
+  "I4P2_int_forms": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "701d6dcc58a67e17c4110d836694ac7387d39766c1db5b82408ed59927b5679d"
+  },
+  "I4P4_for_bounds_hex": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "2826d567d123705d3e026f6867827a9e9820c839e6ede2d33b76540db5e5fed8"
+  },
+  "I4P5_for_bounds_underscore": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "be34cab4370154479a14b3ed769a84ad392522cf528b35f406ac3a8f1aa79b17"
+  },
+  "I4P8_float_forms": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "931c2c4870e159c807170950a3955212d80dee6f0a780d10668a0b856e4a9bb2"
+  },
+  "I5P10_int_assign_float": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "d612322338ac26ce245655ed95d66adbdc711447b58cc1472fda33dc830fea04"
+  },
+  "I5P12_string_as_int": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "b6e70849a01a151a7714e2a08c1340938da1e928235348f1d5f7d1dff6d05aa2"
+  },
+  "I5P13_float_as_string": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "564a61cc72c6be6969455ff771b23c9b39cb211f43be0e5fc833ed7d1178a3a3"
+  },
+  "I5P14_int_as_bool": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "8cd52203752d491f927120426fda26da5393144b70f62b708b452239ad5c0569"
+  },
+  "I5P15_float_as_float": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "0ec43af88d6a76cd7f6b6f8295229ca5554ceba5da3d793ad495feba74828241"
+  },
+  "I5P1_int_as_float": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "6ec89385ce75221342ab63dddc750b6cd676b89a843747b154d07ddc920dd734"
+  },
+  "I5P3_float_as_int64": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "da5eb52023a87b012faa4372a63f520847a1d93ff37397c1499aa26e800abab7"
+  },
+  "I5P6_int_as_string": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "564a61cc72c6be6969455ff771b23c9b39cb211f43be0e5fc833ed7d1178a3a3"
+  },
+  "I5P7_float_as_int": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "b6e70849a01a151a7714e2a08c1340938da1e928235348f1d5f7d1dff6d05aa2"
+  },
+  "I5P8_int_as_int64": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "0551db05e0d8223fb3930f13424a496ece0cd10e0588e733d58197b0390d63a6"
+  },
+  "I5P9_bool_as_int": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "b6e70849a01a151a7714e2a08c1340938da1e928235348f1d5f7d1dff6d05aa2"
+  },
+  "I6P03_neg_number_accept": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "de06d84e6efd9679115105021818887469cc88047eb951a1739d801b62755f72"
+  },
+  "I6P04_neg_bigfloat_accept": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "3c07640984446fbddcfc108989344e8992a17a8a9ae02371e4409130c3b64d24"
+  },
+  "I6P05_unary_accepts_batch": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "a625de7aaafdeb4871e81a30b884c3695da7a94fd796c9a8a9bc9d6732baef41"
+  },
+  "I6P09_not_int64_accept": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "e1a6ff6a101ea657e8a9401cf1a7bc04db7fcf24e3875a674b368f06121eee24"
+  },
+  "I6P10_not_string_accept": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "7922718e0f424df4e3e4f7a6acbc2f4171cbc0f15c5b05066740b1918bc38f3b"
+  },
+  "I6P11_not_vector_accept": {
+    "ScriptManifest.json": "cabfd7051b08dcdf6e9d4e64aff8e89b2bbd97360f14bc72df6e0b739aa1473a",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "52863882f1dba12f533f970b1228d84b606faf7c67fffe1b166b1152ac281047"
+  },
+  "I6P12_not_nil": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "21ef75cfa1d4d820cbec1592612add9e0542f153c63cc9ce60a17c06ef86b382"
+  },
+  "I6P15_arith_promotion_accepts": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "2a58745764e5f191fe2a0e4419278b186739f2678037814e11191f425a76122d"
+  },
+  "I6P22_string_concat_accepts": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "7a7fcf9fb1d08ab9b9a8c7e8318857616ce022bbce667efe4ef27d5d779081a6"
+  },
+  "I6P24_stringenum_concat": {
+    "ScriptManifest.json": "5d646eb62624b154666c2f88d4793ea07e7b4482c05c286fbf9495456f519072",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "72e5864dfdbc90a9e61b758a96ecb44b789d72816551185132eb789ad7d7c7c0",
+    "u61z4Fw9Li9Bc3NldHMvVHlwZXMuZmNj.fccb": "0db3b6994b218762a86a44b93046dd55559203f1fcf864c86ae277c40d806a53"
+  },
+  "I6P27_eq_anypair_accepts": {
+    "ScriptManifest.json": "cabfd7051b08dcdf6e9d4e64aff8e89b2bbd97360f14bc72df6e0b739aa1473a",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "6169dc7b3749f6e793fcf50682763d18744957a6fc7229fa4223cf315c9f2493"
+  },
+  "I6P30_order_nil_accepts": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "352022fb4534cf12b78582b7bce1632830e078b528af6437911362393a4562ef"
+  },
+  "I6P31_eq_nil_nil": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "cd9daf347f515a9069b219ab10f74368b470d6d923c07e91333e9ce7c5ff2a1c"
+  },
+  "I6P33_order_intenum_accept": {
+    "ScriptManifest.json": "5d646eb62624b154666c2f88d4793ea07e7b4482c05c286fbf9495456f519072",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "97e746e610ea70c6e74418f56821a2e7add6468b421487cb9e90f94f91f8839b",
+    "u61z4Fw9Li9Bc3NldHMvVHlwZXMuZmNj.fccb": "c5593b36cb1a82595da5aa14ce612d82eabdf9af6202f9dc0b727eec76059945"
+  },
+  "I6P37_order_int64_bigfloat_accept": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "ee2db790a6c0c72e6f57e454048e72211e32a5e9ddc8cd8146ee92d9120b51b4"
+  },
+  "I6P41_vector_scale_accepts": {
+    "ScriptManifest.json": "cabfd7051b08dcdf6e9d4e64aff8e89b2bbd97360f14bc72df6e0b739aa1473a",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "31783c643cf02d350dae87428e6c68c922ebed2047d106e5abe8133160a85460"
+  },
+  "I6P42_vector_div_reject": {
+    "ScriptManifest.json": "cabfd7051b08dcdf6e9d4e64aff8e89b2bbd97360f14bc72df6e0b739aa1473a",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "dae93c850ab7a07f40711b852376eba2f290bf11e43cf9d7e0399636f3824b4c"
+  },
+  "I6P44_vector_string_concat": {
+    "ScriptManifest.json": "cabfd7051b08dcdf6e9d4e64aff8e89b2bbd97360f14bc72df6e0b739aa1473a",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "5a6d8fab2d21d6416edde24b5f0173198220fdd0d5309b74dc28e560909919a8"
+  },
+  "I6P45_compound_int64_accept": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "fe936b4d5cd860cf884027a1580776d979f9a26d0d6002542d5191175515e10f"
+  },
+  "I6P48_compound_string_accept": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "7c8659bcee7986fe32c5f70856e7f956a2aca1dc8aac371803f3f6fc2b72b78c"
+  },
+  "I6P51_compound_bitwise_accepts": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "e09c63eb049daa43227f312a8b072ca0b617b678bc308d19d9ee5e1b9877379b"
+  },
+  "I6P52_indexed_compound_int64_accept": {
+    "ScriptManifest.json": "820b553e317ae8246b7807b5beb48d2017728086328f758d5e6b93338aab9a11",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "77db00e6eaba84d993fe928f47a0c74a034997a3527a46491633aa2ab0a35ab5"
+  },
+  "I6P53_indexed_compound_string": {
+    "ScriptManifest.json": "820b553e317ae8246b7807b5beb48d2017728086328f758d5e6b93338aab9a11",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "ac76885e6dd737d34bc12aa4799e1a38ac7b161f7033cbed0b3ad0cfc0d8abfc"
+  },
+  "I6P54_indexed_compound_map_accept": {
+    "ScriptManifest.json": "21b9c964ff13a63b87bfeeb8863d976a50893851c698a50b4dda653469e4bace",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "b827e72faec88c83919e85a417b577fcf06b964ca8d7c3ee6bc5454f71210534"
+  },
+  "I6P57_axis_compound_accept": {
+    "ScriptManifest.json": "cabfd7051b08dcdf6e9d4e64aff8e89b2bbd97360f14bc72df6e0b739aa1473a",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "37603e09969ad4837cb5ae84890426b5b66d7c6bdf7c37411d1e7118100d30bd"
+  },
+  "I6P58_compound_number_int64": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "c0b78b7687ac16ac092ce765317ad77a8d3bc5e2bb45df2bdb6d084e36952f79"
+  },
+  "I6P60_compound_number_bigfloat": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "c8cfc435e874e0738d344508873805568452a2ee283d6da3c352740a33c75a4b"
+  },
+  "S001_scope": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "76c9e8b99565a17b73987915fa92c485ebc85783468e6bbb26d0150ca072f732"
+  },
+  "S002_for": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "4605cd0d964c60ad90668ce59ead5ca1d1ddaf90a6c724736dbf3c05fea9715f"
+  },
+  "S003_out": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "0975cb4ce45ef117656ce6a4f572ca32891ea150395f7bfa9ac390cdb525771d"
+  },
+  "S004_callmode": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "e2c588c8839ce3de33cc577b65c4aa508226ff00833b118bfa3df252506adb5a"
+  },
+  "S005_unary": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "880df9fe469f0eaf8e945b96360237b82d3c2168b8a336b97e6c49b131d43947"
+  },
+  "S006_alias": {
+    "ScriptManifest.json": "d4a7b52d1f0272558b5c10b1e1f1dfc0032d6771c8d0d77535297eed81845572"
+  },
+  "S007_vector": {
+    "ScriptManifest.json": "cabfd7051b08dcdf6e9d4e64aff8e89b2bbd97360f14bc72df6e0b739aa1473a",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "13e8039a0d34f13d7c557f115c7a3e6cf3a2591e7f5060179432afef9fefbf55"
+  },
+  "S008_bitwise": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "e235a74aff3861b925e507eab7406df4016343e9905374b26db1fd4aebbdfe79"
+  },
+  "S009_cast": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "c024642c6c0013a7aa9f4d063b1fc1cd4e727c10a80d4a45b4da818462bcbcfc"
+  },
+  "S010_collection": {
+    "ScriptManifest.json": "a0846daaa27665790707de0be9f52adf0f7151e1f7ea126a0cea5d11fba56b17",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "fe915d08343bfac10ad9f13dba6497278f7d9e98affb244a271984de1db716bd"
+  },
+  "S011a_editor_accept": {
+    "ScriptManifest.json": "33c3c17e32c465e40642333ecb89c20ae7d79c3674d16d719f66ad1423ec407b",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "dfa504c65ed8e7935a7130b0c917b52ad353dcde810f0e4041d6a17b89cb6f4b"
+  },
+  "S012_numeric": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "644d07eebd3c4b0b43011c4ab1c866ed13fc8ce86060119afb338d029b24e2a8"
+  },
+  "S013_localstring": {
+    "ScriptManifest.json": "9971e759c1251a670bcae95aca85e99501215d3889dcd5eb312cd8069091f3a3",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "14ccee555537b8c0e6239a7e45ff41a2bb5e97cf21ba77a35a6098cbfcfb261b"
+  },
+  "S016_ambiguous_import": {
+    "ScriptManifest.json": "cabfd7051b08dcdf6e9d4e64aff8e89b2bbd97360f14bc72df6e0b739aa1473a",
+    "u61z4Fw9Li9Bc3NldHMvR3JhcGguZmNn": "afff184a098bf26d5b5b537970f778e70f197606ca79303a997d6028f44c45b7"
+  },
+  "v1carrier_accept": {
+    "AAAALi9Bc3NldHMvT3BlcmF0aW9ucy5mY2c=": "8660872c6a9be872ab129836c6ad1dab393e3dd24d33e7310e596258257af491",
+    "AAAALi9Bc3NldHMvUHJvYmUuZmNn": "f223caa746cb9acfae9a487aa0be4f8d2868080c3b9d12b5055d23c268c8bf44",
+    "AAAALi9Bc3NldHMvVHlwZXMuZmNj.fccb": "562b428f55f73a84aa4a3cc6c788eabe3336cf2d48fffc1117d6ebc5f658d4ec",
+    "ScriptManifest.json": "9e2eb66abfd45a48d9052aa014c9297359008abeb9ec0ec4ad57a1352c7282bf"
+  },
+  "v1corpus_bindingeffects": {
+    "ScriptManifest.json": "f7ee53271678e5bea29f8349c85444b3d3769cfbcbb306f96f69a383a6224534",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "6851d245049b8fd7d3b6dc802e62ab10a8fc749b32b651d41f8d5a2a334f52fb",
+    "u61z4Fw9Li9Bc3NldHMvVHlwZXMuZmNj.fccb": "56a1aa906850527f3659833c656b3b13ed01e2599fabd30172c7c0e0fff2a460"
+  },
+  "v1corpus_bodyir": {
+    "ScriptManifest.json": "881cbbde1ecca08875f31cf289c80195eb0a900c73e2a535ab3510caa7c53817",
+    "u61z4Fw9Li9Bc3NldHMvU2lnbmF0dXJlcy5mY2M=.fccb": "cc697a8f808e263ea1aa11efc782a988509981a448105d593c5b62070f4bafa0",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "641b7f3849b31fa88b97d85b23f4e91e6300ff95bae33d7c55ef642a8f3beb28"
+  },
+  "v1corpus_callaliases": {
+    "ScriptManifest.json": "fd1641592397b7f984e9b38e6d9e07753956bc583aebd2414140e608ee04264c",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "12dff78d7213899b007b0cbe70d2f14d0f954815a0bb7c2796b2b9f726dfba6d"
+  },
+  "v1corpus_calleroperand": {
+    "ScriptManifest.json": "c23044bc349c0b8d941ed65dd4389d110a2f17da668cf562c7af936a363c423c",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "39b63d8b2dfd0034613f270873549caac72ad5b5f0e8467dbb5eaff5d3d47b97",
+    "u61z4Fw9Li9Bc3NldHMvVHlwZXMuZmNj.fccb": "5dc9313307d3b7445fd893440a432a030eefa47d2c8fda03897cc90854af06f6"
+  },
+  "v1corpus_callmodes": {
+    "ScriptManifest.json": "9f01fa11639731ec13a1cf500c68c9adb5cd41f80d3368e4ebcb561770d2a3e6",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "aa3f2852c08d54b77ecea9c1597e5e9ac808059843c4d6b5719306d1bff8f681"
+  },
+  "v1corpus_casepaths": {
+    "ScriptManifest.json": "69ed5057bd1c4cf02759b576056c8a2c31085be9cccb677caf3422160b66408b",
+    "u61z4Fw9Li9Bc3NldHMvUGVlci5mY2c=": "bc49bdac3c3e4057b48dff2675db86ff6c9ea1fec8d4d089696be960209f0d96",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "d3cc43926b23cd302d4f6553abcc7654a1e46465f309087564c8a9a2490c7d8f"
+  },
+  "v1corpus_collections": {
+    "ScriptManifest.json": "cc63fc6d42534d482effcd229789d77ad67c39e40b5dd86e598c4e37c5fbe7ed",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "704b4400587565e8b7f8e3cf73614f774724caa8509be27fa3c9c00ce33aa94f"
+  },
+  "v1corpus_collectionwrites": {
+    "ScriptManifest.json": "ec5b11269995d4d6c38d0b4e722054c04a1d1c505fb73593bd088a99d7640b58",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "a38e86a3ba3812088747955f73ef4612df31ecfc7546a94277a449c65e279c24"
+  },
+  "v1corpus_colorenum": {
+    "ScriptManifest.json": "86c2341c81072513dbe53f74549f7c54db2c42b4dcadb2b3c2ecef05f8e2e920",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "30282674d8541718248d403f2d65280b29945f0a45c297c65b77b34308bf3c31",
+    "u61z4Fw9Li9Bc3NldHMvUGFsZXR0ZS5mY2M=.fccb": "eb5f431ae3b4db8588b984ee5873fef632bb2f0c2075838e8ba09a8294ee25d8"
+  },
+  "v1corpus_control": {
+    "ScriptManifest.json": "cbf537f726ae46fa5fdf7804d90ff091b63cba3233b9e961da0b442f8a89d420",
+    "u61z4Fw9Li9Bc3NldHMvQ29udHJhY3QuZmNj.fccb": "4b4aa107bc953d9dd2a3efb1e3cc6259c53ae01aa5e66df5107cf87aafdadb35",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "76c01bdc304c0844352505f50d6b4fcacb247f15f15963fb3bd64d8cde3d0907"
+  },
+  "v1corpus_controlconditions": {
+    "ScriptManifest.json": "14788fdb52d3d641c82c98273183db92a69f9082a8ed9f0349234d9941e877a0",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "747cf3069e6f04bf8cea4626d32e9268eafc8d19e2d3f35dbb00f9322fa81b87"
+  },
+  "v1corpus_declarationaliases": {
+    "ScriptManifest.json": "b11de0f5fd4924287955d363b6711b740e2127d0cf40d2b03262efed37aa3331",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "667256b57baf9e9c338e5736091644b00e4b7564e425b57d3667a8ab1dc81ba9",
+    "u61z4Fw9Li9Bc3NldHMvVHlwZXMuZmNj.fccb": "ccf049707c428136e00688fa4fc9010a87fddc34b0263c1828c6ee3d6160ff16"
+  },
+  "v1corpus_declarationregistry": {
+    "ScriptManifest.json": "033bf6cc3643856afc97427d82c057a16aa803cedb58cb0b5e7564b6457f0ac9",
+    "u61z4Fw9Li9Bc3NldHMvQ29udHJhY3QuZmNj.fccb": "7bf9d9cb4ccd40e62d88d09ceca528425ae0a7cbd6c3044056118847367fdeb0",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "73d6a9c179983961f7c9e1444f9b1d0a124510e49cffc2839f5f5d6adb4b0b8a"
+  },
+  "v1corpus_declarationtypes": {
+    "ScriptManifest.json": "b11de0f5fd4924287955d363b6711b740e2127d0cf40d2b03262efed37aa3331",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "01ac6a2b68c7a584ab91518e4a89f572a3a2b38522d6f762afbd0d1e945bf89c",
+    "u61z4Fw9Li9Bc3NldHMvVHlwZXMuZmNj.fccb": "7fd51eb4689ecf0cc48e2aabb95222381cf5350e2f008f4bb5b6aa143ce69145"
+  },
+  "v1corpus_dualevents": {
+    "ScriptManifest.json": "924483db2ca11e07ab1e70ca1d970bb463a169461a9de8efc7088f66670f9a07",
+    "u61z4Fw9Li9Bc3NldHMvRXZlbnRPbmUuZmNj.fccb": "100f7adb17bba0b757786ea5863139357e10a3ab206c11c970bbf74e984b9ea1",
+    "u61z4Fw9Li9Bc3NldHMvRXZlbnRUd28uZmNj.fccb": "e4f21bd483a57737f91a709158a5fa5c4456656794920f68ef6eb1865109dc1e",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "754c3635d2bf8668d01df363fce8b80bd6ad4484630bb69b0c63c8512a6a0890"
+  },
+  "v1corpus_duplicateevent": {
+    "ScriptManifest.json": "cbf537f726ae46fa5fdf7804d90ff091b63cba3233b9e961da0b442f8a89d420",
+    "u61z4Fw9Li9Bc3NldHMvQ29udHJhY3QuZmNj.fccb": "8d2cf8802c1f562ebb021e856903d0878145ff9b66bf8d8e41f6aeb0cf9aec28",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "76c01bdc304c0844352505f50d6b4fcacb247f15f15963fb3bd64d8cde3d0907"
+  },
+  "v1corpus_editorresources": {
+    "ScriptManifest.json": "77b44508b2f29c2dd5d7d83ac1519e4dfb10ef208dad3362ab26c5578ab4ebc6",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "b3f0917f4e7caf6701cfa16ae35789c6046cf0ab91833ce6542f1b79a7b26bea"
+  },
+  "v1corpus_eventvisibility": {
+    "ScriptManifest.json": "924483db2ca11e07ab1e70ca1d970bb463a169461a9de8efc7088f66670f9a07",
+    "u61z4Fw9Li9Bc3NldHMvRXZlbnRPbmUuZmNj.fccb": "100f7adb17bba0b757786ea5863139357e10a3ab206c11c970bbf74e984b9ea1",
+    "u61z4Fw9Li9Bc3NldHMvRXZlbnRUd28uZmNj.fccb": "e03caf883f33ea863d400febe3f4761bc67ecd04399465cf230a07e9386b4942",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "754c3635d2bf8668d01df363fce8b80bd6ad4484630bb69b0c63c8512a6a0890"
+  },
+  "v1corpus_generation": {
+    "ScriptManifest.json": "c87f97ba8df73480bd4db66b4d0ae216ab4971257eba56fb54868206b7eaf929",
+    "u61z4Fw9Li9Bc3NldHMvQ29udHJhY3QuZmNj.fccb": "7fc1cff423e649bc2dad5dfed6b210ef82e4e82d6cf7be311faae4c054884224",
+    "u61z4Fw9Li9Bc3NldHMvUGFydGlhbFByb2JlLmZjZw==": "397538df84a481653218c5a949d6e469db9bed8b333350f46a8044d0ee363526"
+  },
+  "v1corpus_graphbody": {
+    "ScriptManifest.json": "35473286615d9d5fdd4429be772785010241a2ca437ba2ccea8ebf4c074da5a9",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "16d3c5cd8aec4d30d8c07ba7b20b4b853f235dec0f2d7a0e0bac82c3785c4b16"
+  },
+  "v1corpus_initializers": {
+    "ScriptManifest.json": "0fe16fb79f39515b4dd962a501ac9712d17b8e74774adbc0ce1eb2899d891265",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "f8fe794c806c97cf571472d1caf94e98301c786124c19236c150b2e75da4e719"
+  },
+  "v1corpus_instances": {
+    "ScriptManifest.json": "bd52a12043592b05ae296478d8abbc8637e6ea22483cfbb7770b603fb45cb940",
+    "u61z4Fw9Li9Bc3NldHMvUGVlci5mY2c=": "b5ffef141e950b3ea0a3a93a393f1c31a4ad5df1cdfdb8f7345baf51366e2ac7",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "e6ca2ee69782e0fa718e2e926ba420febdf982527c0824819837aec8e8b33274"
+  },
+  "v1corpus_links": {
+    "ScriptManifest.json": "a4cfaa8d84a725b674097ffe5952e419a011af71a221dc2e91667adc8bc4d400",
+    "u61z4Fw9Li9Bc3NldHMvUGVlci5mY2c=": "f1a03663c0d2d139cebfeeb727d9615aa13b997751c61d45febaa1825ccd9de4",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "8bb3fd46f243baebbe606d39706a61c26b2174cdbb7a18d49ccbf75f0536f238",
+    "u61z4Fw9Li9Bc3NldHMvUmVjb3Jkcy5mY2M=.fccb": "910f4d7e7bbe9646164f63af17e70cf75cfd6dfb604ae44acea7637cafbdcb33"
+  },
+  "v1corpus_localdefaults": {
+    "ScriptManifest.json": "36ecd88eaea55017ebf04e839b6a58af6ffffa1a97780a8b19b99018903e1be1",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "a76e6ef2388d76ca445f5cb5a263e24b8aa29a162c3269a347f751e242aebbde",
+    "u61z4Fw9Li9Bc3NldHMvVG9uZS5mY2M=.fccb": "4bc8a9ba04e77c54f4b41eb4926201874a3a9b802661378e8eb8d1deffd10532"
+  },
+  "v1corpus_modern_assembly": {
+    "ScriptManifest.json": "35f29357bdf8bda2a251187a7a44849d9c286c3b635009bef936c4fefbef4954",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "3a5f9d123d36f1cff79651823277a7e2aee43ae9aefc82cb1c7ebbeffd44f934",
+    "u61z4Fw9Li9Bc3NldHMvUmVjb3Jkcy5mY2M=.fccb": "397414acb0e1be3bfe453bcd0c02ee5eefb0c46f0a859afcc5105489e10a6319"
+  },
+  "v1corpus_multilinestring": {
+    "ScriptManifest.json": "60e81ede149e04b6fed39d3ccbce22971d24d9f211e97604d1ad9d99d72e6fd0",
+    "u61z4Fw9Li9Bc3NldHMvQ29tcC5mY2M=.fccb": "53ba2f7c4d44a66b6a571848966a59ffb7eac20785ce380ba150da79fb69001f",
+    "u61z4Fw9Li9Bc3NldHMvQWxpYXMuZmNj.fccb": "bf777fddfc7d93c737e215696c729665b0697ca9237c030c38bc2bb6b9a9b576",
+    "u61z4Fw9Li9Bc3NldHMvTGliLmZjZw==": "ef4656f13dbc57918a83b835c3924e4819ed8f1d43bcfa94ce9877c84a9684ad",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "8970597a4fb66224795d12a0293f3ffc38756e3be27cd674c3f47c4304daeec1",
+    "u61z4Fw9Li9Bc3NldHMvVXNlcy5mY2c=": "4d3edcb9b7ae8add18d4b563987a96037a5ef7751a56bc12016a0d8f25a82ccf"
+  },
+  "v1corpus_nilcast": {
+    "ScriptManifest.json": "5b9f6ba29e46afb936159289d5ae255621b6c9fa057879e49c46606c06d4e5f8",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "2b6ff13ab295dd88bb27704ca06ac230f333cc387eaea45c9ee90af932048c27"
+  },
+  "v1corpus_outargs": {
+    "ScriptManifest.json": "8121d97aeda2d428896ddf3090bcb73f752f84b7124c2a2c9d7c49ef932e0723",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "f6583b0eccd6d74596d03107302659f7447dcd39c5987b942a79c45508280c4a"
+  },
+  "v1corpus_propertyvalues": {
+    "ScriptManifest.json": "5af418fd547c0cfb735c669337c8ee6cfe4fdf422e87c8d1d3cde601a07a5780",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "01142bca668994da12bf2e349ad2a3fa05f32d8fcd021d1d94080cbe9e9921f2"
+  },
+  "v1corpus_qualifiedevent": {
+    "ScriptManifest.json": "00018c14da05441749fa8236661fe9f966852881ef0efc5cc9bb01bd8e7f410a",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "71a4102c01570172276943f0880974d25419e8ba4a1de0c56c5a185ee0317d84",
+    "u61z4Fw9Li9Bc3NldHMvVHlwZXMuZmNj.fccb": "b3a8a3afda4611d5b36d8683263b08d7e5584fb3f1a130d44b5925b0d3923de8"
+  },
+  "v1corpus_tuplefields": {
+    "ScriptManifest.json": "d80f0096bd6a0bb10e0411f170670f702a2b15a248c687d4d3475cc7c25c9dec",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "4ac2eda5361429263eb0525cc6d10d4d3fda65bd8972db09b46db4eea19bc78e",
+    "u61z4Fw9Li9Bc3NldHMvVHVwbGUuZmNj.fccb": "c57af9415eaf6f6f819b285d2666296b5557d85aa7c0b66b06532e8ce4eb9dca"
+  },
+  "v1corpus_typeofoperands": {
+    "ScriptManifest.json": "d55f14739d04b6e80bcb30da3e6675335f793bdb493a48f3027c4cc1c8039963",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "cf0675cacc83ca216578ddf3ab4943fa7a791251c554645910d458d81df3bd71",
+    "u61z4Fw9Li9Bc3NldHMvUmV1c2UuZmNn": "bbae964304fef70d3a36f5573a9afbbeb7e4c6bc01854119e13cbd4f5c63eafb",
+    "u61z4Fw9Li9Bc3NldHMvVHlwZXMuZmNj.fccb": "68d8972d819c7f90cc0d9249902b88399347e49d9bccc989c1a5e21ba2625515"
+  },
+  "v1corpus_vectorexpr": {
+    "ScriptManifest.json": "5c2a23aea23c12b28a3051d0143a4c1b06a6775fdd6c2d153d86bb20a6dfea0e",
+    "u61z4Fw9Li9Bc3NldHMvUHJvYmUuZmNn": "88b6e3f91d7cdbf389e4aa88149d6024f518c88cff062367cdb6c91a18f47c71"
+  },
+  "v1enums": {
+    "ScriptManifest.json": "b54cadf3e4caa7ab0c832bff5e186c30bc6e891a616a6202cd81c2952b75bac8",
+    "u61z4Fw9Li9Bc3NldHMvRW51bXMuZmNn": "1f99010edf2e5866210ce16dae0830a9af87b5e597f07bfead4de469af0aa165"
+  },
+  "v1mini": {
+    "ScriptManifest.json": "60e81ede149e04b6fed39d3ccbce22971d24d9f211e97604d1ad9d99d72e6fd0",
+    "u61z4Fw9Li9Bc3NldHMvQ29tcC5mY2M=.fccb": "53ba2f7c4d44a66b6a571848966a59ffb7eac20785ce380ba150da79fb69001f",
+    "u61z4Fw9Li9Bc3NldHMvQWxpYXMuZmNj.fccb": "bf777fddfc7d93c737e215696c729665b0697ca9237c030c38bc2bb6b9a9b576",
+    "u61z4Fw9Li9Bc3NldHMvTGliLmZjZw==": "ef4656f13dbc57918a83b835c3924e4819ed8f1d43bcfa94ce9877c84a9684ad",
+    "u61z4Fw9Li9Bc3NldHMvTWFpbi5mY2c=": "600f458db5dade9156bea8b39f280ab906cb148cd6afcd93fa3a05d1e498d631",
+    "u61z4Fw9Li9Bc3NldHMvVXNlcy5mY2c=": "4d3edcb9b7ae8add18d4b563987a96037a5ef7751a56bc12016a0d8f25a82ccf"
+  },
+  "v1symbols": {
+    "ScriptManifest.json": "397cd49313378af91ee199cc82616ade8098f03c9ef7219e5fd3c5a4230dbab2",
+    "u61z4Fw9Li9Bc3NldHMvU3ltYm9scy5mY2c=": "d715d0c51b9a8309db614e5e0488de2f60326b71994834432a62a883047a81af"
+  }
+}

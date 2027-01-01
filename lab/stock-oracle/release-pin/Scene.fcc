@@ -1,0 +1,493 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//SkyboxType: Enumeration of skybox base types
+enum SkyboxType {
+	//Daytime: Day
+	Day = "UGC_SKYENV_DAY"
+
+	//Night: Night
+	Night = "UGC_SKYENV_NIGHT"
+
+	//Dusk: Dusk
+	Dusk = "UGC_SKYENV_EVE"
+
+	//City: City View
+	City = "UGC_SKYENV_CITY"
+
+	//@deprecated Use `City` instead
+	[deprecated]
+	CityBuilding = "UGC_SKYENV_CITY"
+
+	//Colorful Sky: Colorful Sky
+	Colorful = "UGC_SKYENV_COLORFULSKY"
+
+	//Frost Galaxy: Frost Moon
+	FrostGalaxy = "UGC_SKYENV_SNOW"
+
+	//@deprecated Use `FrostGalaxy` instead
+	[deprecated]
+	Snow = "UGC_SKYENV_SNOW"
+}
+//Skybox: Skybox
+component SkyBox {
+	//Skybox Resource: Skybox Resource
+	SkyBoxResource SkyboxType
+
+	//@deprecated Use `SkyBoxResource` instead
+	[deprecated]
+	BaseSkyBoxEnvRes SkyboxType
+
+	//Light Color: Light Color
+	LightColor Color
+
+	//Light Source Brightness: Light Intensity
+	LightIntensity float
+
+	//Darkness: Darkness
+	Darkness float
+
+	//Shadow Strength: Shadow Strength
+	ShadowStrength float
+
+	//Terrain Wetness: Terrain Wetness
+	TerrainWetness float
+
+	//Lens Flare: Lens Flare
+	LensFlare float
+
+	//Fog Color: Fog Color
+	FogColor Color
+
+	//Ambient Color: Ambient Color
+	AmbientColor Color
+
+	//Night mode: (Deprecated, please do not use)
+	[deprecated]
+	NightMode_Deprecated bool
+
+	//GUID of child scenery: The GUID of the sub-scene it belongs to
+	OwnerSubLevelGUID string
+
+	//Fog: Fog function switch
+	Fog bool
+
+	//Fog Mode: Fog Effect Mode
+	FogMode FogModeType
+
+	//Fog Density: Exponential fog density
+	FogDensity float
+
+	//Fog Start Distance: Start distance of linear fog
+	FogStartDistance float
+
+	//Fog End Distance: End distance of linear fog
+	FogEndDistance float
+
+	//Enable Fog Feature: Turn on the fog effect feature
+	[preview]
+	EnableUGCFogFeature bool
+
+	//Light Rotation: Rotation angle of main light source
+	LightRotate Quaternion
+
+	//Enable Light Rotation Feature: Enable the main light source rotation angle feature
+	EnableUGCLightRotateFeature bool
+
+	//Custom Material: Allow for replacing the skybox with a custom material
+	CustomMaterial MaterialID
+
+	//Enable Skybox Fog Blend: Whether skybox supports fog effects.
+	EnableSkyboxFogBlend bool
+}
+//@deprecated Use `SkyBox` instead
+[deprecated]
+component SkyBoxEnv {
+	//Skybox Resource: Skybox Resource
+	SkyBoxResource SkyboxType
+
+	//@deprecated Use `SkyBoxResource` instead
+	[deprecated]
+	BaseSkyBoxEnvRes SkyboxType
+
+	//Light Color: Light Color
+	LightColor Color
+
+	//Light Source Brightness: Light Intensity
+	LightIntensity float
+
+	//Darkness: Darkness
+	Darkness float
+
+	//Shadow Strength: Shadow Strength
+	ShadowStrength float
+
+	//Terrain Wetness: Terrain Wetness
+	TerrainWetness float
+
+	//Lens Flare: Lens Flare
+	LensFlare float
+
+	//Fog Color: Fog Color
+	FogColor Color
+
+	//Ambient Color: Ambient Color
+	AmbientColor Color
+
+	//Night mode: (Deprecated, please do not use)
+	[deprecated]
+	NightMode_Deprecated bool
+
+	//GUID of child scenery: The GUID of the sub-scene it belongs to
+	OwnerSubLevelGUID string
+
+	//Fog: Fog function switch
+	Fog bool
+
+	//Fog Mode: Fog Effect Mode
+	FogMode FogModeType
+
+	//Fog Density: Exponential fog density
+	FogDensity float
+
+	//Fog Start Distance: Start distance of linear fog
+	FogStartDistance float
+
+	//Fog End Distance: End distance of linear fog
+	FogEndDistance float
+
+	//Enable Fog Feature: Turn on the fog effect feature
+	[preview]
+	EnableUGCFogFeature bool
+
+	//Light Rotation: Rotation angle of main light source
+	LightRotate Quaternion
+
+	//Enable Light Rotation Feature: Enable the main light source rotation angle feature
+	EnableUGCLightRotateFeature bool
+
+	//Custom Material: Allow for replacing the skybox with a custom material
+	CustomMaterial MaterialID
+
+	//Enable Skybox Fog Blend: Whether skybox supports fog effects.
+	EnableSkyboxFogBlend bool
+}
+//Fog Mode Type: Fog effect base type
+enum FogModeType {
+	//Linear: Linear Fog
+	Linear = 1
+
+	//Exponential: Exponential Fog
+	Exponential = 2
+
+	//Exponential Squared: Exponential Square Fog
+	ExponentialSquared = 3
+}
+partial component Global {
+	//Skybox: Skybox Entity
+	SkyboxEnv entity<SkyBox>
+
+	//Filter: Filter entity with Base Filter component
+	Filter entity<BaseFilter>
+}
+//Filter Type: Post-Processing Filter Type
+enum FilterType {
+	//None: Apply only shared brightness/saturation/contrast.
+	NormalFilter = 0
+
+	//Comic Book: Comic book style.
+	Comic = 1
+
+	//Sketch: Sketch style.
+	Drawing = 2
+
+	//Pixel: Pixel style.
+	Pixel = 3
+
+	//RGB Split: RGB split style.
+	RGBSplit = 4
+
+	//Golden Era: Warm Golden Era style.
+	GoldenAge = 5
+
+	//Cyberpunk: Cyberpunk glitch style.
+	Cyberpunk = 6
+}
+//Filter: Universal part of filter properties carrying filter type and global brightness/saturation/contrast parameters.
+component BaseFilter {
+	//Type: The currently active filter types.
+	Type FilterType
+
+	//Brightness: Universal Brightness
+	Brightness float
+
+	//Saturation: Universal Saturation
+	Saturation float
+
+	//Contrast: Universal Contrast
+	Contrast float
+}
+//Comic Book Filter: Comic book filter parameter set.
+[combine BaseFilter]
+component ComicFilterStyle {
+	//Threshold: Binarization Threshold.
+	Threshold float
+
+	//Range: Threshold range.
+	Range float
+
+	//Flash Speed: The speed of the flash.
+	FlashSpeed float
+
+	//Line Intensity: The intensity of the line.
+	LineIntensity float
+
+	//Line Size: The size of the line.
+	LineSize float
+
+	//Pencil Size: The size of the pencil.
+	PencilSize float
+
+	//Pencil Correction: The correction of the pencil.
+	PencilCorrection float
+
+	//Pencil Color: Color of the pencil.
+	PencilColor Color
+}
+//Sketch Filter: Sketch filter parameter set.
+[combine BaseFilter]
+component DrawingFilterStyle {
+	//Pencil Size: The size of the pencil.
+	PencilSize float
+
+	//Pencil Correction: The correction of the pencil.
+	PencilCorrection float
+
+	//Pencil Color: Color of the pencil.
+	PencilColor Color
+
+	//Paper Color: Color of the paper.
+	PaperColor Color
+
+	//Corner Lose: Corner loss.
+	CornerLose float
+
+	//Paper Texture: Paper texture. If blank, uses the default texture.
+	PaperTexture TextureID
+}
+//Pixel Filter: Pixel filter parameter set.
+[combine BaseFilter]
+component PixelFilterStyle {
+	//Pixelisation: Intensity of the pixelization.
+	Pixelisation float
+
+	//Color Offset: Color offset.
+	ColorOffset Color
+}
+//RGB Split Filter: RGB split parameter set.
+[combine BaseFilter]
+component RGBSplitFilterStyle {
+	//Split Offset: RGB split offset.
+	SplitOffset float
+}
+//Golden Era Filter: Golden Era filter parameter set.
+[combine BaseFilter]
+component GoldenAgeFilterStyle {
+	//Intensity: Golden Era filter intensity.
+	Intensity float
+
+	//Warmth: Warmth intensity.
+	Warmth float
+}
+//Cyberpunk Filter: Cyberpunk filter parameter set
+[combine BaseFilter]
+component CyberpunkFilterStyle {
+	//Edge Intensity: Edge intensity
+	EdgeIntensity float
+
+	//Edge Size: The size of the edge.
+	EdgeSize float
+
+	//Edge Sensitivity: The sensitivity of the edge.
+	EdgeSensitivity float
+
+	//Glitch Interval: The interval of glitch trigger.
+	GlitchInterval float
+
+	//Glitch Duration: The duration of the glitch.
+	GlitchDuration float
+
+	//Edge Color 1: Edge color 1 (HDR)
+	EdgeColor1 Color
+
+	//Edge Color 2: Edge color 2 (HDR)
+	EdgeColor2 Color
+
+	//Edge Noise Texture: Edge noise texture. If empty, uses the default texture.
+	EdgeNoiseTex TextureID
+}
+
+/**
+	Get Map ID: Get the scene map ID
+
+	@param {string} sceneID
+		Scene ID
+	@return {int}
+		Map ID
+*/
+[platform_server]
+func GetMapID(sceneID string) int
+
+/**
+	Load Scene: Load Scenes without automatically unloading already loaded Scenes
+
+	@param {string} sceneID
+		ID of the Scene to be loaded
+*/
+func LoadScene(sceneID string)
+
+//@deprecated Use `LoadScene` instead
+[deprecated]
+func Load(sceneID string)
+
+/**
+	Unload Scene: Unload the specified scene
+
+	@param {string} sceneID
+		The scene ID to unload
+*/
+func UnloadScene(sceneID string)
+
+//@deprecated Use `UnloadScene` instead
+[deprecated]
+func Unload(sceneID string)
+
+/**
+	Switch Scene: Switching to the specified scene will unload other loaded scenes
+
+	@param {string} sceneID
+		The scene ID to switch to
+*/
+func SwitchScene(sceneID string)
+
+//@deprecated Use `SwitchScene` instead
+[deprecated]
+func Switch(sceneID string)
+
+/**
+	Set Skybox: Change the game's skybox environment style, you can choose day, dusk, 
+	night, etc.
+
+	@param {SkyboxType} type
+		Skybox Type
+*/
+[platform_server]
+func SetSkybox(type SkyboxType)
+
+//@deprecated Use `SetSkybox` instead
+[deprecated]
+func SetSkyboxType(type SkyboxType)
+
+/**
+	Switch Area: Switch the player to the specified location of the specified scene. Unloaded 
+	scenes will be automatically loaded, and loaded scenes will not be automatically 
+	unloaded.
+
+	@param {entity<Player>} target
+		Player
+	@param {string} sceneID
+		The scene ID to load
+	@param {Vector3} position
+		The player's position in the new scene
+	@param {Vector3} forward
+		The player's orientation in the new scene
+*/
+[deprecated]
+[platform_server]
+func SwitchArea(target entity<Player>, sceneID string, position Vector3, forward Vector3)
+
+/**
+	Get Scene Skybox: Get the scene's skybox
+
+	@param {string} sceneID
+		Scene ID
+	@return {entity<SkyBox>}
+		Skybox
+*/
+[deprecated]
+[platform_server]
+func GetSceneSkybox(sceneID string) entity<SkyBox>
+
+/**
+	Get Loaded Scenes: Get all currently loaded scenes
+
+	@return {List<string>}
+		Scene List
+*/
+func GetLoadedScenes() List<string>
+
+/**
+	Find Path: Create a path from the start point to the end point, will avoid obstacles, 
+	and can be used for AI pathfinding
+
+	@param {Vector3} startPosition
+		Starting point coordinate
+	@param {Vector3} endPosition
+		End point coordinate
+	@out {bool} isSuccess
+		Whether the pathfinding path is successfully established
+	@out {List<Vector3>} pathPoints
+		Path point collection
+*/
+[platform_server]
+async func FindPath(startPosition Vector3, endPosition Vector3, out var isSuccess bool, out var pathPoints List<Vector3>)
+
+//@deprecated Use `FindPath` instead
+[deprecated]
+async func FindShortestPath(startPosition Vector3, endPosition Vector3, out var isSuccess bool, out var pathPoints List<Vector3>)
+
+/**
+	On Scene Load: Triggered when a scene is loaded successfully.
+	Owner Type: Global
+
+	@param {string} sceneName
+		Scene Name
+*/
+event OnSceneLoad(sceneName string)
+
+//@deprecated Use `OnSceneLoad` instead
+[deprecated]
+event OnSceneLoadSuccessed(sceneName string)
+
+/**
+	On Scene Switch: Triggered when the scene switches successfully.
+	Owner Type: Global
+
+	@param {string} sceneName
+		Scene Name
+*/
+event OnSceneSwitch(sceneName string)
+
+//@deprecated Use `OnSceneSwitch` instead
+[deprecated]
+event OnSceneSwitchSuccessed(sceneName string)
+
+/**
+	On Player Switch Scene: Triggered when the player switches scenes.
+	Owner Type: Player
+
+	@param {string} sceneName
+		Scene Name
+*/
+event OnPlayerSwitchScene(sceneName string)
+
+//@deprecated Use `OnPlayerSwitchScene` instead
+[deprecated]
+event OnSwitchArea(sceneName string)
+
+/**
+	On Scene All Awake: Triggers when the scene is loaded and all objects in the scene 
+	are awakened..
+	Owner Type: Global
+*/
+event OnSceneAllAwake()

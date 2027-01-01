@@ -1,0 +1,246 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+partial component Player {
+	//Disable Voice Chat: Switch voice chat on/off: true to turn off voice, false to turn on voice
+	[readonly]
+	MuteVoiceChat bool
+
+	//@deprecated Use `MuteVoiceChat` instead
+	[deprecated]
+	[readonly]
+	MuteVoice bool
+
+	//Disable Quick Chat: Switch quick chat: trueClose voice, falseOpen voice
+	[readonly]
+	MuteQuickChat bool
+
+	//Chat Channel: Channel
+	[readonly]
+	ChatChannel entity<ChatChannel>
+}
+//ChatChannel: The chat channel entity is a container that contains its channel ID and players.
+component ChatChannel {
+	//Chat Channel ID: Chat Channel ID
+	[preview]
+	[readonly]
+	ChannelID string
+
+	//Player List: Player List
+	[preview]
+	PlayerList List<entity<Player>>
+}
+//Chat Channel Type: Idle chat channel
+enum ChatChannelType {
+	//ChannelA: ChannelA
+	ChannelA = 0
+
+	//@deprecated Use `ChannelA` instead
+	[deprecated]
+	Channel_1 = 0
+
+	//ChannelB: ChannelB
+	ChannelB = 1
+
+	//@deprecated Use `ChannelB` instead
+	[deprecated]
+	Channel_2 = 1
+
+	//ChannelC: ChannelC
+	ChannelC = 2
+
+	//@deprecated Use `ChannelC` instead
+	[deprecated]
+	Channel_3 = 2
+
+	//ChannelD: ChannelD
+	ChannelD = 3
+
+	//@deprecated Use `ChannelD` instead
+	[deprecated]
+	Channel_4 = 3
+
+	//ChannelE: ChannelE
+	ChannelE = 4
+
+	//@deprecated Use `ChannelE` instead
+	[deprecated]
+	Channel_5 = 4
+
+	//ChannelF: ChannelF
+	ChannelF = 5
+
+	//@deprecated Use `ChannelF` instead
+	[deprecated]
+	Channel_6 = 5
+}
+//@deprecated Use `ChatChannelType` instead
+[deprecated]
+enum FreeChatChannel {
+	//ChannelA: ChannelA
+	ChannelA = 0
+
+	//@deprecated Use `ChannelA` instead
+	[deprecated]
+	Channel_1 = 0
+
+	//ChannelB: ChannelB
+	ChannelB = 1
+
+	//@deprecated Use `ChannelB` instead
+	[deprecated]
+	Channel_2 = 1
+
+	//ChannelC: ChannelC
+	ChannelC = 2
+
+	//@deprecated Use `ChannelC` instead
+	[deprecated]
+	Channel_3 = 2
+
+	//ChannelD: ChannelD
+	ChannelD = 3
+
+	//@deprecated Use `ChannelD` instead
+	[deprecated]
+	Channel_4 = 3
+
+	//ChannelE: ChannelE
+	ChannelE = 4
+
+	//@deprecated Use `ChannelE` instead
+	[deprecated]
+	Channel_5 = 4
+
+	//ChannelF: ChannelF
+	ChannelF = 5
+
+	//@deprecated Use `ChannelF` instead
+	[deprecated]
+	Channel_6 = 5
+}
+
+/**
+	Get Chat Channel: Get the chat channel entity by index
+
+	@param {ChatChannelType} index
+		Chat channel index, range [1,8]
+	@return {entity<ChatChannel>}
+		Chat Channel Entity
+*/
+[platform_server]
+func GetChatChannel(index ChatChannelType) entity<ChatChannel>
+
+/**
+	Get Current Chat Channel: Get the chat channel entity that the specified player is 
+	currently in
+
+	@param {entity<Player>} target
+		Target Player
+	@return {entity<ChatChannel>}
+		Chat Channel Entity
+*/
+[platform_server]
+func GetCurrentChatChannel(target entity<Player>) entity<ChatChannel>
+
+/**
+	Join Chat Channel: Makes the player join the specified chat channel. If the player 
+	is already in another chat channel, it will switch to the target channel.
+
+	@param {entity<Player>} target
+		Target Player
+	@param {entity<ChatChannel>} channel
+		Chat Channel Entity
+*/
+[platform_server]
+func JoinChatChannel(target entity<Player>, channel entity<ChatChannel>)
+
+/**
+	Quit Chat Channel: Make the player exit the current channel and then be in a state 
+	of not being in any chat channel
+
+	@param {entity<Player>} target
+		Target Player
+*/
+[platform_server]
+func QuitChatChannel(target entity<Player>)
+
+/**
+	Is Chat Channel Empty: Obsoleted
+
+	@param {entity<ChatChannel>} channel
+		Chat channel entity, empty if there are no players in the channel
+	@return {bool}
+		{Desc missing configuration}
+*/
+[platform_server]
+func IsChatChannelEmpty(channel entity<ChatChannel>) bool
+
+/**
+	Set Player Voice Status: Toggle player voice chat
+
+	@param {entity<Player>} target
+		Target Player
+	@param {bool} disable
+		Whether to turn off voice chat, True: turn off False: turn on
+*/
+[platform_server]
+func SetPlayerVoiceStatus(target entity<Player>, disable bool)
+
+//@deprecated Use `SetPlayerVoiceStatus` instead
+[deprecated]
+func MutePlayerVoice(target entity<Player>, disable bool)
+
+/**
+	Set Player Quick Message Status: Toggle player quick chat
+
+	@param {entity<Player>} target
+		Target Player
+	@param {bool} disable
+		Whether to close quick chat, True: Close False: Open
+*/
+[platform_server]
+func SetPlayerQuickMessageStatus(target entity<Player>, disable bool)
+
+//@deprecated Use `SetPlayerQuickMessageStatus` instead
+[deprecated]
+func MutePlayerQuickChat(target entity<Player>, disable bool)
+
+/**
+	On Join Chat Channel Successfully: Triggered when a player successfully joins a voice 
+	channel.
+	Owner Type: Player
+
+	@param {entity<ChatChannel>} chatChannel
+		Voice Channel Entity
+*/
+[platform_server]
+event OnJoinChatChannelSuccessfully(chatChannel entity<ChatChannel>)
+
+//@deprecated Use `OnJoinChatChannelSuccessfully` instead
+[deprecated]
+event OnPlayerJoinChatChannelSuccessed(chatChannel entity<ChatChannel>)
+
+/**
+	On Join Chat Channel Failure: Triggered when a player fails to join a voice channel.
+	Owner Type: Player
+
+	@param {entity<ChatChannel>} chatChannel
+		Voice Channel Entity
+*/
+[platform_server]
+event OnPlayerJoinChatChannelFailure(chatChannel entity<ChatChannel>)
+
+/**
+	On Leave Chat Channel: Triggered when a player leaves a voice channel.
+	Owner Type: Player
+
+	@param {entity<ChatChannel>} chatChannel
+		Voice Channel Entity
+*/
+[platform_server]
+event OnLeaveChatChannel(chatChannel entity<ChatChannel>)
+
+//@deprecated Use `OnLeaveChatChannel` instead
+[deprecated]
+event OnPlayerLeaveChatChannel(chatChannel entity<ChatChannel>)

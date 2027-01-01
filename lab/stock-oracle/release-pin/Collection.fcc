@@ -1,0 +1,1120 @@
+import "StdLibrary.fcc" as stdlibrary
+import "Items.fcc" as items
+
+
+//Weapon Skin ID: Weapon Skin ID
+[notnull]
+define WeaponSkinID : CollectionID
+//Outfit ID: Clothing ID
+[notnull]
+define OutfitID : CollectionID
+//@deprecated Use `OutfitID` instead
+[deprecated]
+define ClothID : CollectionID
+//Backpack Skin ID: Backpack Skin ID
+[notnull]
+define BackpackSkinID : CollectionID
+//Vehicle Skin ID: Vehicle Skin ID
+[notnull]
+define VehicleSkinID : CollectionID
+//Emote Type: Emote is deprecated. Please use Emote ID instead.
+[deprecated]
+[element AnimationClipID]
+enum EmoteType {
+	//Ridicule: Emote1
+	Ridicule 
+
+	//RidiculeFunny: Emote2
+	RidiculeFunny 
+
+	//GreatConductor: Emote3
+	GreatConductor 
+
+	//Energetic: Emote4
+	Energetic 
+
+	//Battle In Style: Emote5
+	BattleInStyle 
+}
+//Player Outfit: The player's equipment.
+component PlayerOutfit {
+	//Owner: Owner
+	[readonly]
+	Owner entity<Player>
+
+	//Set: Set ID
+	[readonly]
+	Set OutfitID
+
+	//@deprecated Use `Set` instead
+	[deprecated]
+	[readonly]
+	ClothSetID OutfitID
+
+	//Head: Headwear ID
+	[readonly]
+	Head OutfitID
+
+	//@deprecated Use `Head` instead
+	[deprecated]
+	[readonly]
+	ClothHairID OutfitID
+
+	//Mask: Face ID
+	[readonly]
+	Mask OutfitID
+
+	//@deprecated Use `Mask` instead
+	[deprecated]
+	[readonly]
+	ClothHeadAdditiveID OutfitID
+
+	//Facepaint: Makeup ID
+	[readonly]
+	Facepaint OutfitID
+
+	//@deprecated Use `Facepaint` instead
+	[deprecated]
+	[readonly]
+	ClothFaceID OutfitID
+
+	//Top Wear: Upper Body ID
+	[readonly]
+	Top OutfitID
+
+	//@deprecated Use `Top` instead
+	[deprecated]
+	[readonly]
+	ClothChestID OutfitID
+
+	//Bottom: Bottom ID
+	[readonly]
+	Bottom OutfitID
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	[readonly]
+	ClothLegsID OutfitID
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	[readonly]
+	Buttom OutfitID
+
+	//Shoes: Shoe ID
+	[readonly]
+	Shoes OutfitID
+
+	//@deprecated Use `Shoes` instead
+	[deprecated]
+	[readonly]
+	ClothFeetID OutfitID
+}
+//@deprecated Use `PlayerOutfit` instead
+[deprecated]
+component PlayerAvatarInfo {
+	//Owner: Owner
+	[readonly]
+	Owner entity<Player>
+
+	//Set: Set ID
+	[readonly]
+	Set OutfitID
+
+	//@deprecated Use `Set` instead
+	[deprecated]
+	[readonly]
+	ClothSetID OutfitID
+
+	//Head: Headwear ID
+	[readonly]
+	Head OutfitID
+
+	//@deprecated Use `Head` instead
+	[deprecated]
+	[readonly]
+	ClothHairID OutfitID
+
+	//Mask: Face ID
+	[readonly]
+	Mask OutfitID
+
+	//@deprecated Use `Mask` instead
+	[deprecated]
+	[readonly]
+	ClothHeadAdditiveID OutfitID
+
+	//Facepaint: Makeup ID
+	[readonly]
+	Facepaint OutfitID
+
+	//@deprecated Use `Facepaint` instead
+	[deprecated]
+	[readonly]
+	ClothFaceID OutfitID
+
+	//Top Wear: Upper Body ID
+	[readonly]
+	Top OutfitID
+
+	//@deprecated Use `Top` instead
+	[deprecated]
+	[readonly]
+	ClothChestID OutfitID
+
+	//Bottom: Bottom ID
+	[readonly]
+	Bottom OutfitID
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	[readonly]
+	ClothLegsID OutfitID
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	[readonly]
+	Buttom OutfitID
+
+	//Shoes: Shoe ID
+	[readonly]
+	Shoes OutfitID
+
+	//@deprecated Use `Shoes` instead
+	[deprecated]
+	[readonly]
+	ClothFeetID OutfitID
+}
+//Player Transform or NPC Outfit: Clothing information to be retained when the player transforms into another character.
+component TransformClothInfo {
+	//Weapon Skin IDs: Weapon Skin IDs
+	[preview]
+	[readonly]
+	CurWeaponSkinID WeaponSkinID
+
+	//Backpack Skin ID: Backpack Skin ID
+	[preview]
+	[readonly]
+	BackpackSkinID int
+
+	//@deprecated Use `BackpackSkinID` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	BagSkinID int
+
+	//Set: Suit ID
+	[preview]
+	[readonly]
+	Set OutfitID
+
+	//@deprecated Use `Set` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	ClothSetID OutfitID
+
+	//Head: Headwear ID
+	[preview]
+	[readonly]
+	Head OutfitID
+
+	//@deprecated Use `Head` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	ClothHairID OutfitID
+
+	//Mask: Face ID
+	[preview]
+	[readonly]
+	Mask OutfitID
+
+	//@deprecated Use `Mask` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	ClothHeadAdditiveID OutfitID
+
+	//Facepaint: Facepaint ID
+	[preview]
+	[readonly]
+	Facepaint OutfitID
+
+	//@deprecated Use `Facepaint` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	ClothFaceID OutfitID
+
+	//Top Wear: Upper Body ID
+	[preview]
+	[readonly]
+	Top OutfitID
+
+	//@deprecated Use `Top` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	ClothChestID OutfitID
+
+	//Bottom: Bottom ID
+	[preview]
+	[readonly]
+	Bottom OutfitID
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	ClothLegsID OutfitID
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	Buttom OutfitID
+
+	//Shoes: Shoe ID
+	[preview]
+	[readonly]
+	Shoes OutfitID
+
+	//@deprecated Use `Shoes` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	ClothFeetID OutfitID
+}
+partial component Player {
+	//Outfit: AVATAR the player is bound to
+	[readonly]
+	Outfit entity<PlayerOutfit>
+
+	//@deprecated Use `Outfit` instead
+	[deprecated]
+	[readonly]
+	PlayerClothes entity<PlayerOutfit>
+
+	//Weapon Skin IDs: Weapon Skin IDs
+	[readonly]
+	WeaponSkinIDs List<WeaponSkinID>
+
+	//@deprecated Use `WeaponSkinIDs` instead
+	[deprecated]
+	[readonly]
+	WeaponSkinID List<WeaponSkinID>
+
+	//Vehicle Skin ID: Vehicle Skin ID
+	[readonly]
+	VehicleSkinIDs List<int>
+
+	//Backpack Skin ID: Backpack Skin ID
+	[readonly]
+	BackpackSkinID int
+
+	//@deprecated Use `BackpackSkinID` instead
+	[deprecated]
+	[readonly]
+	BagSkinID int
+
+	//{NameDesc missing configuration}: Clothing information to be kept when the player transforms into another character
+	[preview]
+	[readonly]
+	TransformClothInfo entity<TransformClothInfo>
+}
+partial component Weapon {
+	//Skin ID: Gunskin ID
+	SkinID WeaponSkinID
+
+	//@deprecated Use `SkinID` instead
+	[deprecated]
+	WeaponSkinID WeaponSkinID
+
+	//Prioritize Player Configuration: When player configuration is prioritized, the gun skin configuration on the player overrides the gun skin property of the weapon itself
+	OverloadByPlayerConfiguration bool
+
+	//@deprecated Use `OverloadByPlayerConfiguration` instead
+	[deprecated]
+	PrioritizePlayerWeaponSkin bool
+}
+partial component Backpack {
+	//Skin: Skin ID of the backpack, Skin configuration of the backpack itself
+	Skin BackpackSkinID
+
+	//@deprecated Use `Skin` instead
+	[deprecated]
+	SkinID BackpackSkinID
+}
+partial component Bag {
+	//Skin: Skin ID of the backpack, Skin configuration of the backpack itself
+	Skin BackpackSkinID
+
+	//@deprecated Use `Skin` instead
+	[deprecated]
+	SkinID BackpackSkinID
+}
+partial component Grenade {
+	//Skin: Skin
+	Skin WeaponSkinID
+
+	//@deprecated Use `Skin` instead
+	[deprecated]
+	AssetConfigID WeaponSkinID
+
+	//Prioritize Player Configuration: When player configuration is prioritized, the gun skin configuration on the player overrides the gun skin property of the weapon itself
+	OverloadByPlayerConfiguration bool
+
+	//@deprecated Use `OverloadByPlayerConfiguration` instead
+	[deprecated]
+	PrioritizePlayerWeaponSkin bool
+}
+partial component GrenadeFlashbang {
+	//Skin: Skin
+	Skin WeaponSkinID
+
+	//@deprecated Use `Skin` instead
+	[deprecated]
+	AssetConfigID WeaponSkinID
+
+	//Prioritize Player Configuration: When player configuration is prioritized, the gun skin configuration on the player overrides the gun skin property of the weapon itself
+	OverloadByPlayerConfiguration bool
+
+	//@deprecated Use `OverloadByPlayerConfiguration` instead
+	[deprecated]
+	PrioritizePlayerWeaponSkin bool
+}
+partial component GrenadeFlash {
+	//Skin: Skin
+	Skin WeaponSkinID
+
+	//@deprecated Use `Skin` instead
+	[deprecated]
+	AssetConfigID WeaponSkinID
+
+	//Prioritize Player Configuration: When player configuration is prioritized, the gun skin configuration on the player overrides the gun skin property of the weapon itself
+	OverloadByPlayerConfiguration bool
+
+	//@deprecated Use `OverloadByPlayerConfiguration` instead
+	[deprecated]
+	PrioritizePlayerWeaponSkin bool
+}
+partial component GrenadeSmoke {
+	//Skin: Skin
+	Skin WeaponSkinID
+
+	//@deprecated Use `Skin` instead
+	[deprecated]
+	AssetConfigID WeaponSkinID
+
+	//Prioritize Player Configuration: When player configuration is prioritized, the gun skin configuration on the player overrides the gun skin property of the weapon itself
+	OverloadByPlayerConfiguration bool
+
+	//@deprecated Use `OverloadByPlayerConfiguration` instead
+	[deprecated]
+	PrioritizePlayerWeaponSkin bool
+}
+partial component NPC {
+	//{NameDesc missing configuration}: Player (NPC) transformed costume
+	[preview]
+	[readonly]
+	TransformClothInfo entity<TransformClothInfo>
+}
+partial component IceWall {
+	//Skin: Skin
+	Skin WeaponSkinID
+
+	//@deprecated Use `Skin` instead
+	[deprecated]
+	AssetConfigID WeaponSkinID
+
+	//Prioritize Player Configuration: When player configuration is prioritized, the gun skin configuration on the player overrides the gun skin property of the weapon itself
+	OverloadByPlayerConfiguration bool
+
+	//@deprecated Use `OverloadByPlayerConfiguration` instead
+	[deprecated]
+	PrioritizePlayerWeaponSkin bool
+}
+//Outfit Slot Type: Clothing slots
+enum OutfitSlotType {
+	//Top: Top Wear
+	Top = 3
+
+	//@deprecated Use `Top` instead
+	[deprecated]
+	Chest = 3
+
+	//Bottom: Bottom Wear
+	Bottom = 4
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	Legs = 4
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	Buttom = 4
+
+	//Shoes: Shoes
+	Shoes = 5
+
+	//@deprecated Use `Shoes` instead
+	[deprecated]
+	Feet = 5
+
+	//Mask: Mask
+	Mask = 8
+
+	//@deprecated Use `Mask` instead
+	[deprecated]
+	Face = 8
+
+	//@deprecated Use `Mask` instead
+	[deprecated]
+	Facepaint = 8
+
+	//Head: Headwear
+	Head = 11
+
+	//@deprecated Use `Head` instead
+	[deprecated]
+	Hair = 11
+
+	//Onesie: Bodysuit
+	Onesie = 12
+
+	//@deprecated Use `Onesie` instead
+	[deprecated]
+	Set = 12
+
+	//Facepaint: Facepaint
+	Facepaint = 14
+
+	//@deprecated Use `Facepaint` instead
+	[deprecated]
+	HeadAdditive = 14
+
+	//@deprecated Use `Facepaint` instead
+	[deprecated]
+	Mask = 14
+}
+//@deprecated Use `OutfitSlotType` instead
+[deprecated]
+enum WardrobeType {
+	//Top: Top Wear
+	Top = 3
+
+	//@deprecated Use `Top` instead
+	[deprecated]
+	Chest = 3
+
+	//Bottom: Bottom Wear
+	Bottom = 4
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	Legs = 4
+
+	//@deprecated Use `Bottom` instead
+	[deprecated]
+	Buttom = 4
+
+	//Shoes: Shoes
+	Shoes = 5
+
+	//@deprecated Use `Shoes` instead
+	[deprecated]
+	Feet = 5
+
+	//Mask: Mask
+	Mask = 8
+
+	//@deprecated Use `Mask` instead
+	[deprecated]
+	Face = 8
+
+	//@deprecated Use `Mask` instead
+	[deprecated]
+	Facepaint = 8
+
+	//Head: Headwear
+	Head = 11
+
+	//@deprecated Use `Head` instead
+	[deprecated]
+	Hair = 11
+
+	//Onesie: Bodysuit
+	Onesie = 12
+
+	//@deprecated Use `Onesie` instead
+	[deprecated]
+	Set = 12
+
+	//Facepaint: Facepaint
+	Facepaint = 14
+
+	//@deprecated Use `Facepaint` instead
+	[deprecated]
+	HeadAdditive = 14
+
+	//@deprecated Use `Facepaint` instead
+	[deprecated]
+	Mask = 14
+}
+//Additional  WardrobeOutfit Sort Type: Modify Additional Wardrobe Outfit: Front, back, Default
+enum AdditionalWardrobeOutfitSortType {
+	//Prepend: Prepend to the front.
+	Prepend = 0
+
+	//Append: Append to the end.
+	Append = 1
+
+	//Default: Default
+	Default = 2
+}
+//Emote ID: Emote asset ID. The asset selector dynamically loads available emotes from a table.
+[notnull]
+define EmoteID : CollectionID
+
+/**
+	Get Local Owned Emotes: obtain the list of all Emote IDs owned by the local player 
+	account; client-side only, read synchronously from the local Backpack cache.
+
+	@return {List<EmoteID>}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetLocalOwnedEmotes() List<EmoteID>
+
+/**
+	Get Local Owned Outfit: Obtain the list of all Outfit IDs owned by the local player 
+	account; client-only implementation, synchronously read from the local Backpack cache.
+
+	@return {List<OutfitID>}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetLocalOwnedOutfit() List<OutfitID>
+
+/**
+	Get Local Owned Vehicle Skin: Obtain the list of all Vehicle Skin IDs owned by the 
+	local player account; client-side only, read synchronously from the local Backpack 
+	cache.
+
+	@return {List<VehicleSkinID>}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetLocalOwnedVehicleSkin() List<VehicleSkinID>
+
+/**
+	Get Local Owned Weapon Skin: Obtain the list of all WeaponSkin IDs owned by the local 
+	player account; client-only implementation, synchronously reads from the local Backpack 
+	cache.
+
+	@return {List<WeaponSkinID>}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetLocalOwnedWeaponSkin() List<WeaponSkinID>
+
+/**
+	Get Local Owned Backpack Skin: Obtain the list of all BackpackSkin IDs owned by the 
+	local player account; client-only implementation, synchronously read from the local 
+	Backpack cache.
+
+	@return {List<BackpackSkinID>}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetLocalOwnedBackpackSkin() List<BackpackSkinID>
+
+/**
+	Open In Match Wardrobe: Show In Match Wardrobe
+
+	@out {StatusCode} statusCode
+		Request Initiation Phase Result Status Code
+*/
+[platform_client]
+func OpenInGameWardrobe(out var statusCode StatusCode)
+
+/**
+	Close In Match Wardrobe: Close In Match Wardrobe
+
+	@out {StatusCode} statusCode
+		Request Initiation Phase Result Status Code
+*/
+[platform_client]
+func CloseInGameWardrobe(out var statusCode StatusCode)
+
+/**
+	Modify Additional Wardrobe Outfit: Modify Additional Wardrobe Outfit
+
+	@param {List<OutfitID>} outfits
+		Outfit List
+	@param {AdditionalWardrobeOutfitSortType} sortType
+		The sort type.
+	@out {StatusCode} statusCode
+		Request Initiation Phase Result Status Code
+*/
+[deprecated]
+[platform_client]
+func ModifyAdditionalWardrobeOutfit(outfits List<OutfitID>, sortType AdditionalWardrobeOutfitSortType, out var statusCode StatusCode)
+
+/**
+	Check Wardrobe Resource Download Status: Check the download status of resources corresponding 
+	to the specified list of outfit IDs.
+
+	@param {List<OutfitID>} outfits
+		Outfit List
+	@out {StatusCode} statusCode
+		Request Initiation Phase Result Status Code
+*/
+[deprecated]
+[platform_client]
+func CheckWardrobeResourceDownloadStatus(outfits List<OutfitID>, out var statusCode StatusCode)
+
+/**
+	{NameDesc missing configuration}: {Desc missing configuration}
+
+	@param {PlayerOrNPC} target
+		{Desc missing configuration}
+	@param {OutfitID} clothID
+		{Desc missing configuration}
+*/
+[preview]
+[platform_server]
+func SetOutfitInternal(target PlayerOrNPC, clothID OutfitID)
+
+/**
+	Batch Get Friend Outfit: Each player may call this API only once per match, with a 
+	limit of six friends per call. Successfully retrieved results are cached and may 
+	be queried again. Non-friends are excluded from the results, and an error code is 
+	returned.
+
+	@param {List<UUID>} list_FriendUUID
+		UUID string list, up to 6 elements.
+	@out {StatusCode} status
+		Success, not a friend, invalid UUID, query size limit exceeded, per-session query 
+		limit exceeded, and traffic monitoring triggered.
+	@out {Map<UUID,List<OutfitID>>} clothMap
+		Friend UUID as key, outfit list as value.
+	@out {Map<UUID,int>} avataridMap
+		Friend UUID as key, the current avatar ID as value.
+*/
+[preview]
+[platform_client]
+async func GetFriendOutfitBatch(list_FriendUUID List<UUID>, out var status StatusCode, out var clothMap Map<UUID,List<OutfitID>>, out var avataridMap Map<UUID,int>)
+
+/**
+	Get Friend Info: Asynchronously retrieve the intimacy level and last-online time of 
+	a friend of the local account. If complete friend data is available locally, the 
+	operation may complete immediately, but its API remains asynchronous.
+
+	@param {UUID} friendUUID
+		A game-friend or platform-friend account of the local account, normalized to ulong 
+		account_id.
+	@out {StatusCode} status
+		Returns No Error on success; Not Friend if the target is confirmed not to be a 
+		friend of the current player; and Common Error for network failures, timeouts, 
+		missing responses, or runtime unavailability. Returns existing parameter error 
+		for invalid UUIDs.
+	@out {int} affinity
+		friend_intimacy_value / FriendAccountInfo.friendIntimacyValue. Returns 0 if failed.
+	@out {TimestampLocString} lastOnline
+		Use the seconds-precision timestamp from last_login_at / Last Login At to construct 
+		a Date Time with the default Time stamp Loc String format. Do not convert it 
+		to a plain relative-time string. On failure, return a valid default time value 
+		of the expected type.
+	@out {string} nickname
+		{Desc missing configuration}
+*/
+[preview]
+[platform_client]
+async func GetFriendInfo(friendUUID UUID, out var status StatusCode, out var affinity int, out var lastOnline TimestampLocString, out var nickname string)
+
+/**
+	Modify Additional Wardrobe Outfit: Modify Additional Wardrobe Outfit
+
+	@param {CollectionType} type
+		Type.
+	@param {List<CollectionID>} outfits
+		Outfit List
+	@param {AdditionalWardrobeOutfitSortType} sortType
+		The sort type.
+	@out {StatusCode} statusCode
+		Request Initiation Phase Result Status Code
+*/
+[platform_client]
+func ModifyAdditionalWardrobeOutfit_V2(type CollectionType, outfits List<CollectionID>, sortType AdditionalWardrobeOutfitSortType, out var statusCode StatusCode)
+
+/**
+	Check Wardrobe Resource Download Status: Check the download status of resources corresponding 
+	to the specified list of outfit IDs.
+
+	@param {CollectionType} type
+		Type.
+	@param {List<CollectionID>} outfits
+		Outfit List
+	@out {StatusCode} statusCode
+		Request Initiation Phase Result Status Code
+*/
+[platform_client]
+func CheckWardrobeResourceDownloadStatus_V2(type CollectionType, outfits List<CollectionID>, out var statusCode StatusCode)
+
+/**
+	Get Backpack Skin: Get the target player's backpack skin
+
+	@param {PlayerOrNPC} target
+		Target Player
+	@return {BackpackSkinID}
+		Backpack Skin ID
+*/
+[platform_server]
+func GetBackpackSkin(target PlayerOrNPC) BackpackSkinID
+
+//@deprecated Use `GetBackpackSkin` instead
+[deprecated]
+func GetBagSkin(target PlayerOrNPC) BackpackSkinID
+
+/**
+	Set Backpack Skin: Set the target player's backpack skin
+
+	@param {PlayerOrNPC} target
+		Target Player
+	@param {BackpackSkinID} skin
+		Backpack Skin ID
+*/
+[platform_server]
+func SetBackpackSkin(target PlayerOrNPC, skin BackpackSkinID)
+
+//@deprecated Use `SetBackpackSkin` instead
+[deprecated]
+func SetBagSkin(target PlayerOrNPC, skin BackpackSkinID)
+
+/**
+	Reset Backpack Skin: Restore the target player's backpack skin to the default out-of-game 
+	configuration
+
+	@param {entity<Player>} target
+		Target Player
+*/
+[platform_server]
+func ResetBackpackSkin(target entity<Player>)
+
+//@deprecated Use `ResetBackpackSkin` instead
+[deprecated]
+func ResetBagSkin(target entity<Player>)
+
+/**
+	Remove Backpack Skin: Clear the target player's backpack skin
+
+	@param {PlayerOrNPC} target
+		Target Player
+*/
+[platform_server]
+func RemoveBackpackSkin(target PlayerOrNPC)
+
+//@deprecated Use `RemoveBackpackSkin` instead
+[deprecated]
+func RemoveBagSkin(target PlayerOrNPC)
+
+/**
+	Get Outfit: Get the clothing ID of the target player or NPC
+
+	@param {PlayerOrNPC} target
+		Target player or NPC
+	@param {OutfitSlotType} type
+		Clothing Type
+	@return {OutfitID}
+		Clothing ID
+*/
+[platform_server]
+func GetOutfit(target PlayerOrNPC, type OutfitSlotType) OutfitID
+
+//@deprecated Use `GetOutfit` instead
+[deprecated]
+func GetCloth(target PlayerOrNPC, type OutfitSlotType) OutfitID
+
+/**
+	Set Outfit: Set the clothing ID of the target player or NPC
+
+	@param {PlayerOrNPC} target
+		Target player or NPC
+	@param {OutfitID} outfit
+		Clothing ID
+*/
+[platform_server]
+func SetOutfit(target PlayerOrNPC, outfit OutfitID)
+
+//@deprecated Use `SetOutfit` instead
+[deprecated]
+func SetCloth(target PlayerOrNPC, outfit OutfitID)
+
+/**
+	Reset Outfit: Restore the target player's default clothing. Does not work on NPCs.
+
+	@param {entity<Player>} target
+		Target Player
+*/
+[platform_server]
+func ResetOutfit(target entity<Player>)
+
+//@deprecated Use `ResetOutfit` instead
+[deprecated]
+func ResetCloth(target entity<Player>)
+
+/**
+	Get Weapon Skin: Get the target player or NPC's weapon skin
+
+	@param {PlayerOrNPC} target
+		Target player or NPC
+	@param {ItemIDType} weapon
+		Weapon Skin ID
+	@return {WeaponSkinID}
+		Weapon Skin ID
+*/
+[platform_server]
+func GetWeaponSkin(target PlayerOrNPC, weapon ItemIDType) WeaponSkinID
+
+/**
+	Set Weapon Skin: Sets the target player's or NPC's weapon skin
+
+	@param {PlayerOrNPC} target
+		Target player or NPC
+	@param {WeaponSkinID} weaponSkin
+		Weapon Skin ID
+*/
+[platform_server]
+func SetWeaponSkin(target PlayerOrNPC, weaponSkin WeaponSkinID)
+
+/**
+	Reset Weapon Skin: Restores the target player's default weapon skin. Does not work 
+	on NPC
+
+	@param {entity<Player>} target
+		Target Player
+	@param {ItemIDType} weapon
+		Weapon ID
+*/
+[platform_server]
+func ResetWeaponSkin(target entity<Player>, weapon ItemIDType)
+
+/**
+	Set Bundle: Set the player's outfit
+
+	@param {entity<Player>} target
+		Target Player
+	@param {List<OutfitID>} outfits
+		Clothing List
+*/
+[platform_server]
+func SetBundle(target entity<Player>, outfits List<OutfitID>)
+
+//@deprecated Use `SetBundle` instead
+[deprecated]
+func SetClothSuit(target entity<Player>, outfits List<OutfitID>)
+
+/**
+	Remove Outfit: Remove all clothing of the specified clothing type from the target 
+	player or NPC
+
+	@param {PlayerOrNPC} target
+		Target player or NPC
+	@param {OutfitSlotType} type
+		Clothing Type
+*/
+[platform_server]
+func RemoveOutfit(target PlayerOrNPC, type OutfitSlotType)
+
+//@deprecated Use `RemoveOutfit` instead
+[deprecated]
+func RemoveCloth(target PlayerOrNPC, type OutfitSlotType)
+
+/**
+	Remove Weapon Skin: Remove the skin from player's or NPC's specified weapon
+
+	@param {PlayerOrNPC} target
+		Target player or NPC
+	@param {ItemIDType} weapon
+		Weapon ID
+*/
+[platform_server]
+func RemoveWeaponSkin(target PlayerOrNPC, weapon ItemIDType)
+
+/**
+	Get Vehicle Skin: Get the target player's vehicle skin
+
+	@param {entity<Player>} target
+		Target Player
+	@param {VehicleIDType} vehicle
+		Vehicle ID
+	@return {VehicleSkinID}
+		Vehicle Skin
+*/
+[platform_server]
+func GetVehicleSkin(target entity<Player>, vehicle VehicleIDType) VehicleSkinID
+
+/**
+	Set Vehicle Skin: Set the target player's vehicle skin
+
+	@param {entity<Player>} target
+		Target Player
+	@param {VehicleSkinID} vehicleSkin
+		Vehicle Skin ID
+*/
+[platform_server]
+func SetVehicleSkin(target entity<Player>, vehicleSkin VehicleSkinID)
+
+/**
+	Remove Vehicle Skin: Clear the skin of the target player's specified vehicle
+
+	@param {entity<Player>} target
+		Target Player
+	@param {VehicleIDType} vehicle
+		Vehicle ID
+*/
+[platform_server]
+func RemoveVehicleSkin(target entity<Player>, vehicle VehicleIDType)
+
+/**
+	Reset Vehicle Skin: Restore the target player's default vehicle skin
+
+	@param {entity<Player>} target
+		Target Player
+	@param {VehicleIDType} vehicle
+		Vehicle ID
+*/
+[platform_server]
+func ResetVehicleSkin(target entity<Player>, vehicle VehicleIDType)
+
+/**
+	Play Emote: Makes the target unit play an Emote action expression
+
+	@param {PlayerOrNPC} target
+		Play Emote's target
+	@param {AnimationClipID} emote
+		Emote Type
+*/
+[deprecated]
+func PlayEmote(target PlayerOrNPC, emote AnimationClipID)
+
+/**
+	Pause Emote: Pause/resume unit's Emote
+
+	@param {PlayerOrNPC} target
+		Pause/resume Emote's target
+	@param {bool} isPause
+		True: Pause playback, False: Resume playback
+*/
+func PauseEmote(target PlayerOrNPC, isPause bool)
+
+/**
+	Play Emote: Makes the target unit play an Emote action expression
+
+	@param {PlayerOrNPC} target
+		Play Emote's target
+	@param {EmoteID} emote
+		Emote Type
+*/
+func PlayEmoteV2(target PlayerOrNPC, emote EmoteID)
+
+/**
+	On Drop Emote To Slot: Drag to equip emote..
+	Owner Type: Player
+
+	@param {ItemID} itemID
+		The ID of the emote item.
+	@param {int} slotID
+		The slot ID of the emote wheel.
+	@param {StatusCode} statusCode
+		The resource download status code.
+*/
+[platform_client]
+event OnDropEmoteToSlot(itemID ItemID, slotID int, statusCode StatusCode)
+
+/**
+	On In Match Wardrobe Closed: On In Match Wardrobe Closed.
+	Owner Type: Player
+*/
+[platform_client]
+event OnInGameWardrobeClosed()
+
+/**
+	On Player Confirm Outfit Wardrobe: Triggers when the player confirms to change outfit 
+	in the wardrobe..
+	Owner Type: Player
+*/
+[deprecated]
+[platform_client]
+event OnPlayerConfirmOutfitWardrobe()
+
+/**
+	When the player clicks an outfit entry: Triggers when player taps on an outfit item, 
+	and returns entry type and the corresponding outfit ID list..
+	Owner Type: Player
+
+	@param {List<OutfitID>} outfits
+		Outfit List
+*/
+[deprecated]
+[platform_client]
+event OnTapWardrobeItem(outfits List<OutfitID>)
+
+/**
+	On Receive Wardrobe Resource Download Result: Triggers when download is completed 
+	or failed, and returns entry type, outfit ID list and download result..
+	Owner Type: Player
+
+	@param {List<OutfitID>} outfits
+		Outfit List
+	@param {StatusCode} statusCode
+		The resource download status code.
+*/
+[deprecated]
+[platform_client]
+event OnReceiveWardrobeResourceDownloadResult(outfits List<OutfitID>, statusCode StatusCode)
+
+/**
+	On Player Confirm Outfit Wardrobe: Triggers when the player confirms to change outfit 
+	in the wardrobe..
+	Owner Type: Player
+
+	@param {CollectionType} type
+		Type.
+	@param {List<CollectionID>} outfits
+		Outfit List
+	@param {StatusCode} statusCode
+		The resource download status code.
+*/
+[platform_client]
+event OnPlayerConfirmOutfitWardrobe_V2(type CollectionType, outfits List<CollectionID>, statusCode StatusCode)
+
+/**
+	When the player clicks an outfit entry: Triggers when player taps on an outfit item, 
+	and returns entry type and the corresponding outfit ID list..
+	Owner Type: Player
+
+	@param {CollectionType} type
+		Type.
+	@param {List<CollectionID>} outfits
+		Outfit List
+*/
+[platform_client]
+event OnTapWardrobeItem_V2(type CollectionType, outfits List<CollectionID>)
+
+/**
+	On Receive Wardrobe Resource Download Result: Triggers when download is completed 
+	or failed, and returns entry type, outfit ID list and download result..
+	Owner Type: Player
+
+	@param {CollectionType} type
+		Type.
+	@param {List<CollectionID>} outfits
+		Outfit List
+	@param {StatusCode} statusCode
+		The resource download status code.
+*/
+[platform_client]
+event OnReceiveWardrobeResourceDownloadResult_V2(type CollectionType, outfits List<CollectionID>, statusCode StatusCode)

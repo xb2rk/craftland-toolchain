@@ -1,0 +1,944 @@
+import "StdLibrary.fcc" as stdlibrary
+import "LevelObject.fcc" as levelobject
+
+
+//Rigidbody Type: Rigidbody Type
+enum RigidbodyType {
+	//Static: Completely stationary. Minimum Performance
+	Static = 1
+
+	//Dynamic: Normal force application. Least performance
+	Dynamic = 2
+
+	//Kinematic: Motion can be controlled by scripting and can be considered as mass infinite
+	Kinematic = 3
+}
+//Rigidbody: Rigid body components
+abstract component Rigidbody {
+	//Type: Functions of different types of rigid bodies
+	Type RigidbodyType
+
+	//Use Gravity: Use Gravity
+	UseGravity bool
+
+	//@deprecated Use `UseGravity` instead
+	[deprecated]
+	IsEnableGravity bool
+
+	//Mass (kg): Mass (kg), the minimum effective mass is 0.001kg, if it is 0, then it is infinite mass and will not move under force.
+	Mass float
+
+	//Center of Mass: Position of the center of gravity, local coordinate system
+	[readonly]
+	CenterOfMass Vector3
+
+	//Velocity (m/s): Linear velocity of rigid body motion
+	Velocity Vector3
+
+	//Angular Velocity (rad/s): Angular velocity of rigid body motion
+	AngularVelocity Vector3
+
+	//Drag: Coefficient of natural decay of linear velocity, the larger the coefficient, the faster the decay of velocity.
+	Drag float
+
+	//Angular Drag: Angular velocity natural decay coefficient, the larger the coefficient, the faster the velocity decays.
+	AngularDrag float
+
+	//Constrain: The constraints imposed on the rigid body, a collection of RigidbodyConstrainType.
+	Constrain int
+}
+//Rigidbody Constrain Type: Rigid body motion constraints, each of which can be used in combination
+enum RigidbodyConstrainType {
+	//None: None
+	None = 0
+
+	//@deprecated Use `None` instead
+	[deprecated]
+	FreezeNone = 0
+
+	//Freeze Position X: Freeze Position X
+	FreezePositionX = 2
+
+	//Freeze Position Y: Freeze Position Y
+	FreezePositionY = 4
+
+	//Freeze Position Z: Freeze Position Z
+	FreezePositionZ = 8
+
+	//Freeze Rotation X: Restricted rotation around X-axis
+	FreezeRotationX = 16
+
+	//Freeze Rotation Y: Restriction of rotation around the Y-axis
+	FreezeRotationY = 32
+
+	//Freeze Rotation Z: Limit rotation around the Z-axis
+	FreezeRotationZ = 64
+
+	//Freeze Position: Freeze Position
+	FreezePosition = 14
+
+	//Freeze Rotation: Freeze Rotation
+	FreezeRotation = 112
+
+	//Freeze All: Freeze All
+	FreezeAll = 126
+}
+//Force Type: Several different effects of rigid body forces. Note that this only works for Dynamic types.
+enum ForceType {
+	//Force: Generate a specified amount of force
+	Force = 1
+
+	//Acceleration: Generate an acceleration of a specified magnitude
+	Acceleration = 2
+
+	//Impulse: Generate an impulse of a specified magnitude
+	Impulse = 3
+
+	//Velocity: Generate a specified amount of velocity
+	Velocity = 4
+}
+//Character Controller: Player controller with physics effects to apply forces.
+abstract component CharacterController {
+	//Use Physical CCT: Whether to use a player controller with physics effects
+	UsePhysicalCCT bool
+
+	//Slope Limit: Placed on a slope above this angle, it will slide downward
+	SlopeLimit float
+
+	//Step Offset: Only obstacles above this height will have a blocking effect, in the range [0,Height]
+	StepOffset float
+
+	//Skin Width: Allows embedding to change the depth of the capsule body. It can prevent the character from getting stuck or shaking, and is not recommended to be changed without special needs. Value range (0,Radius]
+	SkinWidth float
+
+	//Min. Move Distance: Minimum movement distance, any movement less than this value will not be executed. If there is no special need, it is recommended to keep it at 0.
+	MinMoveDistance float
+
+	//Center Offset: The offset of the center of the collision box from the local coordinate origin.
+	[readonly]
+	CenterOffset Vector3
+
+	//Radius: Radius of the capsule, minimum value 0.01.
+	Radius float
+
+	//Height: Total height of the capsule, including the upper and lower hemispheres, min. 2*Radius
+	Height float
+
+	//Velocity (m/s): Current linear velocity, in m/s
+	[readonly]
+	Velocity Vector3
+
+	//Max Speed: (Deprecated, please do not use)
+	[deprecated]
+	MaxSpeed float
+
+	//Gravity: This gravity acceleration is only applied to this player's controller.
+	Gravity Vector3
+
+	//Mass (kg): Mass in kg
+	Mass float
+
+	//Is Sliding: If the slope exceeds the maximum uphill angle, the capsule will slide downward.
+	[readonly]
+	IsSliding bool
+
+	//Is Top Colliding: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	[platform_server]
+	IsTopColliding bool
+
+	//Is Side Colliding: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	[platform_server]
+	IsSideColliding bool
+
+	//Is Bottom Colliding: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	[platform_server]
+	IsBottomColliding bool
+
+	//Is Server-Driven: When enabled, movement is controlled by server-side blocks or scripts.
+	IsServerDriven bool
+
+	//Use Custom Push Force: When enabled, the force applied when the character pushes on a rigid body can be customized.
+	UseCustomPushForce bool
+
+	//Custom Push Force: The amount of force applied when the character pushes the rigid body
+	CustomPushForce float
+
+	//Is Grounded: True when the lower part of the body touches the collision body, usually used to determine if the player is on the ground.
+	[readonly]
+	IsGrounded bool
+
+	//Physical Layer: Customizable physics level, value [0,15].
+	[readonly]
+	PhysicalLayer int
+
+	//Enable Rotate With Gravity: Enable Rotate With Gravity
+	[readonly]
+	EnableRotateWithGravity bool
+}
+//@deprecated Use `CharacterController` instead
+[deprecated]
+abstract component PhysicalCCT {
+	//Use Physical CCT: Whether to use a player controller with physics effects
+	UsePhysicalCCT bool
+
+	//Slope Limit: Placed on a slope above this angle, it will slide downward
+	SlopeLimit float
+
+	//Step Offset: Only obstacles above this height will have a blocking effect, in the range [0,Height]
+	StepOffset float
+
+	//Skin Width: Allows embedding to change the depth of the capsule body. It can prevent the character from getting stuck or shaking, and is not recommended to be changed without special needs. Value range (0,Radius]
+	SkinWidth float
+
+	//Min. Move Distance: Minimum movement distance, any movement less than this value will not be executed. If there is no special need, it is recommended to keep it at 0.
+	MinMoveDistance float
+
+	//Center Offset: The offset of the center of the collision box from the local coordinate origin.
+	[readonly]
+	CenterOffset Vector3
+
+	//Radius: Radius of the capsule, minimum value 0.01.
+	Radius float
+
+	//Height: Total height of the capsule, including the upper and lower hemispheres, min. 2*Radius
+	Height float
+
+	//Velocity (m/s): Current linear velocity, in m/s
+	[readonly]
+	Velocity Vector3
+
+	//Max Speed: (Deprecated, please do not use)
+	[deprecated]
+	MaxSpeed float
+
+	//Gravity: This gravity acceleration is only applied to this player's controller.
+	Gravity Vector3
+
+	//Mass (kg): Mass in kg
+	Mass float
+
+	//Is Sliding: If the slope exceeds the maximum uphill angle, the capsule will slide downward.
+	[readonly]
+	IsSliding bool
+
+	//Is Top Colliding: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	[platform_server]
+	IsTopColliding bool
+
+	//Is Side Colliding: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	[platform_server]
+	IsSideColliding bool
+
+	//Is Bottom Colliding: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	[platform_server]
+	IsBottomColliding bool
+
+	//Is Server-Driven: When enabled, movement is controlled by server-side blocks or scripts.
+	IsServerDriven bool
+
+	//Use Custom Push Force: When enabled, the force applied when the character pushes on a rigid body can be customized.
+	UseCustomPushForce bool
+
+	//Custom Push Force: The amount of force applied when the character pushes the rigid body
+	CustomPushForce float
+
+	//Is Grounded: True when the lower part of the body touches the collision body, usually used to determine if the player is on the ground.
+	[readonly]
+	IsGrounded bool
+
+	//Physical Layer: Customizable physics level, value [0,15].
+	[readonly]
+	PhysicalLayer int
+
+	//Enable Rotate With Gravity: Enable Rotate With Gravity
+	[readonly]
+	EnableRotateWithGravity bool
+}
+//Player CCT: Character Controller with Physical Effects, for FF characters only.
+[combine CharacterController]
+abstract component PlayerCCT {
+	//Jump Height: Jump Height
+	JumpHeight float
+
+	//Max Jump Count: The number of consecutive jumps that can be performed before landing
+	MaxJumpCount int
+
+	//Remain Jump Count: How many jumps can be performed before landing
+	[readonly]
+	RemainJumpCount int
+
+	//Enable Move In Midair: Enable Move In Midair
+	EnableMoveInMidair bool
+}
+//Physical Mover: Entities with PhysicalCCT or PlayerCCT components can move along with them.
+abstract component PhysicalMover {
+}
+//Physical Object: Entities with PhysicalCCT or Rigidbody component
+alias PhysicalObject = entity<CharacterController> | entity<Rigidbody>
+//Ray Cast Layer Type: (Deprecated, please do not use)
+[deprecated]
+enum RaycastLayerType {
+	//Static: (Deprecated, please do not use)
+	Static = 0
+
+	//Character: (Deprecated, please do not use)
+	Charactor = 1
+}
+//@deprecated Use `RaycastLayerType` instead
+[deprecated]
+enum RayCastLayerType {
+	//Static: (Deprecated, please do not use)
+	Static = 0
+
+	//Character: (Deprecated, please do not use)
+	Charactor = 1
+}
+//Complex Rigidbody: Combination with addable RigidBody (collision & collision shape & custom object)
+alias ComplexRigidbody = entity<Collider> & entity<ColliderCollection> & entity<CustomLevelObject>
+
+/**
+	Box Cast: Use a box-shaped area with linear motion for detection, and return all entities 
+	encountered on the route of the box-shaped area from near to far. If they are initially 
+	within the box range, they will not be detected; if the level parameter is filled 
+	in, the terrain can be detected
+
+	@param {Vector3} halfExtents
+		Half the length of the three sides of the box area, only positive values are accepted
+	@param {Vector3} center
+		Box area center point
+	@param {Vector3} rotation
+		Box area rotation
+	@param {Vector3} direction
+		Box area moving direction
+	@param {float} maxDistance
+		Box area traverse distance, only positive values are accepted
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {List<entity<Entity>>} hitEntities
+		List of entities hit
+*/
+func BoxCast(halfExtents Vector3, center Vector3, rotation Vector3, direction Vector3, maxDistance float, layerMask List<int>, includeTrigger bool, out var hitEntities List<entity<Entity>>)
+
+/**
+	Sphere Cast: Use a spherical area with linear motion for detection, and return all 
+	entities encountered on the route of the spherical area from near to far. If they 
+	are initially in the spherical area, they will not be detected; if the level parameter 
+	is filled in, the terrain can be detected
+
+	@param {float} radius
+		Spherical region radius, only positive values are accepted
+	@param {Vector3} center
+		Center point of spherical area
+	@param {Vector3} direction
+		Spherical area travel direction
+	@param {float} maxDistance
+		Spherical area travel distance, only positive values are accepted
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {List<entity<Entity>>} hitEntities
+		List of entities hit
+*/
+func SphereCast(radius float, center Vector3, direction Vector3, maxDistance float, layerMask List<int>, includeTrigger bool, out var hitEntities List<entity<Entity>>)
+
+/**
+	Capsule Cast: Use a linear capsule area for detection, returning all entities encountered 
+	on the route of the capsule area from near to far. If they are initially in the capsule 
+	area, they will not be detected; if the level parameter is filled in, the terrain 
+	can be detected
+
+	@param {float} radius
+		The radius of the hemispheres at both ends of the capsule area. Only positive 
+		values are accepted
+	@param {float} height
+		The distance between the centers of the two hemispheres at both ends of the capsule 
+		area. This value must be greater than twice the radius of the two hemispheres.
+	@param {Vector3} center
+		The center point of the capsule area
+	@param {Vector3} rotation
+		Rotation of the capsule area
+	@param {Vector3} direction
+		The direction of travel of the capsule area
+	@param {float} maxDistance
+		The distance traveled in the capsule area, only positive values are accepted
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {List<entity<Entity>>} hitEntities
+		List of entities hit
+*/
+func CapsuleCast(radius float, height float, center Vector3, rotation Vector3, direction Vector3, maxDistance float, layerMask List<int>, includeTrigger bool, out var hitEntities List<entity<Entity>>)
+
+/**
+	Box Overlap: Use a static box-shaped area for detection and return all entities within 
+	the box-shaped area. If the level parameter is filled in, the terrain can be detected.
+
+	@param {Vector3} halfExtents
+		Half the length of the three sides of the box area, only positive values are accepted
+	@param {Vector3} center
+		Box area center point
+	@param {Vector3} rotation
+		Box area rotation
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {List<entity<Entity>>} hitEntities
+		List of entities hit
+*/
+func BoxOverlap(halfExtents Vector3, center Vector3, rotation Vector3, layerMask List<int>, includeTrigger bool, out var hitEntities List<entity<Entity>>)
+
+/**
+	Sphere Overlap: Use a static spherical area for detection and return all entities 
+	in the spherical area. If the level parameter is filled in, the terrain can be detected.
+
+	@param {float} radius
+		Spherical region radius, only positive values are accepted
+	@param {Vector3} center
+		Center point of spherical area
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {List<entity<Entity>>} hitEntities
+		List of entities hit
+*/
+func SphereOverlap(radius float, center Vector3, layerMask List<int>, includeTrigger bool, out var hitEntities List<entity<Entity>>)
+
+/**
+	Capsule Overlap: Use a static capsule area for detection and return all entities in 
+	the capsule area. If the level parameter is filled in, the terrain can be detected.
+
+	@param {float} radius
+		The radius of the hemispheres at both ends of the capsule area. Only positive 
+		values are accepted.
+	@param {float} height
+		The distance between the centers of the two hemispheres at both ends of the capsule 
+		area. This value must be greater than twice the radius of the two hemispheres.
+	@param {Vector3} center
+		The center point of the capsule area
+	@param {Vector3} rotation
+		Rotation of the capsule region
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {List<entity<Entity>>} hitEntities
+		List of entities hit
+*/
+func CapsuleOverlap(radius float, height float, center Vector3, rotation Vector3, layerMask List<int>, includeTrigger bool, out var hitEntities List<entity<Entity>>)
+
+/**
+	Add Force: Apply a force to the target. The target must be a physical object.
+
+	@param {PhysicalObject} target
+		Target physical object
+	@param {Vector3} force
+		Force Vector
+	@param {ForceType} forceMode
+		Type of force
+*/
+func AddForce(target PhysicalObject, force Vector3, forceMode ForceType)
+
+/**
+	Add Force At Position: Apply a force at a point. The target must be a rigidbody.
+
+	@param {entity<Rigidbody>} target
+		Target Rigidbody
+	@param {Vector3} force
+		Force Vector
+	@param {Vector3} position
+		Force application position
+	@param {ForceType} forceMode
+		Type of force
+*/
+func AddForceAtPosition(target entity<Rigidbody>, force Vector3, position Vector3, forceMode ForceType)
+
+/**
+	Add Torque: Apply a torque to the target. The target must be a rigidbody.
+
+	@param {entity<Rigidbody>} target
+		Target Rigidbody
+	@param {Vector3} torque
+		Torque
+	@param {ForceType} forceMode
+		Force type
+*/
+func AddTorque(target entity<Rigidbody>, torque Vector3, forceMode ForceType)
+
+/**
+	Move Position: Move the target rigidbody to the specified position
+
+	@param {entity<Rigidbody>} target
+		Target Rigidbody
+	@param {Vector3} position
+		Specify location
+*/
+func MovePosition(target entity<Rigidbody>, position Vector3)
+
+//@deprecated Use `MovePosition` instead
+[deprecated]
+func MovingPosition(target entity<Rigidbody>, position Vector3)
+
+/**
+	Move Rotation: Rotate the target rigidbody
+
+	@param {entity<Rigidbody>} target
+		Target Rigidbody
+	@param {Quaternion} position
+		Rotation Quaternion
+*/
+func MoveRotation(target entity<Rigidbody>, position Quaternion)
+
+//@deprecated Use `MoveRotation` instead
+[deprecated]
+func MovingRotation(target entity<Rigidbody>, position Quaternion)
+
+/**
+	Sleep: Sleep target, only available for Dynamic type rigid body
+
+	@param {entity<Rigidbody>} target
+		Target Rigidbody
+*/
+func Sleep(target entity<Rigidbody>)
+
+/**
+	Wake Up: Wake up the target, only available for Dynamic type rigid bodies
+
+	@param {entity<Rigidbody>} target
+		Target Rigidbody
+*/
+func Wakeup(target entity<Rigidbody>)
+
+/**
+	Is Sleeping: Check if the target rigidbody is in sleep state
+
+	@param {entity<Rigidbody>} target
+		Target Rigidbody
+	@return {bool}
+		Is in sleep state or not
+*/
+func IsSleeping(target entity<Rigidbody>) bool
+
+/**
+	Set Sleep Threshold: Setting the sleep threshold
+
+	@param {entity<Rigidbody>} target
+		Target Rigidbody
+	@param {float} threshold
+		Sleep threshold. When the movement and rotation of a rigid body are less than 
+		this value for a period of time, it will enter a sleep state. The rigid body 
+		in sleep state will no longer perform physical calculations.
+*/
+func SetSleepThreshold(target entity<Rigidbody>, threshold float)
+
+/**
+	Get Sleep Threshold: Get the sleep threshold
+
+	@param {entity<Rigidbody>} target
+		Target Rigidbody
+	@return {float}
+		Sleep threshold. When the movement and rotation of a rigid body are less than 
+		this value for a period of time, it will enter a sleep state. The rigid body 
+		in sleep state will no longer perform physical calculations.
+*/
+func GetSleepThreshold(target entity<Rigidbody>) float
+
+/**
+	Set Global Sleep Threshold: Set the global sleep threshold, which is only valid for 
+	newly generated Dynamic rigid bodies.
+
+	@param {float} threshold
+		Sleep threshold. When the movement and rotation of a rigid body are less than 
+		this value for a period of time, it will enter a sleep state. The rigid body 
+		in sleep state will no longer perform physical calculations.
+*/
+func SetGlobalSleepThreshold(threshold float)
+
+/**
+	Get Global Sleep Threshold: Get the global sleep threshold
+
+	@return {float}
+		The sleep threshold is 0.005 by default. When the rigid body's movement and rotation 
+		are less than this value for a period of time, it will enter the sleep state. 
+		The rigid body in the sleep state will no longer perform physical calculations.
+*/
+func GetGlobalSleepThreshold() float
+
+/**
+	Move CCT: Deprecated
+
+	@param {entity<CharacterController>} target
+		Deprecated
+	@param {Vector3} displacement
+		Deprecated
+	@out {bool} isTopColliding
+		Deprecated
+	@out {bool} isSideColliding
+		Deprecated
+	@out {bool} isBottomColliding
+		Deprecated
+*/
+[deprecated]
+[platform_server]
+func MoveCCT_Deprecated(target entity<CharacterController>, displacement Vector3, out var isTopColliding bool, out var isSideColliding bool, out var isBottomColliding bool)
+
+/**
+	Teleport CCT: Move the character controller to the specified position. If it acts 
+	on the player,the player must turn on the physical CCT for it to take effect.
+
+	@param {entity<CharacterController>} target
+		Target Character Controller
+	@param {Vector3} position
+		Specify location
+*/
+func TeleportCCT(target entity<CharacterController>, position Vector3)
+
+/**
+	Move CCT: Displace the character controller once. If it acts on the player,the player 
+	must turn on the physical CCT for it to take effect.
+
+	@param {entity<CharacterController>} target
+		The target object, if it is a player, the player must turn on the physical CCT 
+		for this to take effect
+	@param {Vector3} movement
+		Displacement Vector
+*/
+func MoveCCT(target entity<CharacterController>, movement Vector3)
+
+/**
+	Single Capsule Cast: Performs one capsule cast and returns the first intersected entity 
+	along with hit details
+
+	@param {float} radius
+		The radius of the hemispheres at both ends of the capsule area. Only positive 
+		values are accepted
+	@param {float} height
+		The distance between the centers of the two hemispheres at both ends of the capsule 
+		area. This value must be greater than twice the radius of the two hemispheres.
+	@param {Vector3} center
+		The center point of the capsule area
+	@param {Vector3} rotation
+		Rotation of the capsule area
+	@param {Vector3} direction
+		The direction of travel of the capsule area
+	@param {float} maxDistance
+		The distance traveled in the capsule area, only positive values are accepted
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {entity<Entity>} hitEntity
+		Entity hit
+	@out {Vector3} hitPosition
+		Hit point coordinate
+	@out {float} hitDistance
+		Distance from hit point to start point
+	@out {Vector3} hitNormal
+		Hit Surface Normal
+*/
+func SingleCapsuleCast(radius float, height float, center Vector3, rotation Vector3, direction Vector3, maxDistance float, layerMask List<int>, includeTrigger bool, out var hitEntity entity<Entity>, out var hitPosition Vector3, out var hitDistance float, out var hitNormal Vector3)
+
+/**
+	Set CCT Forward: Set the direction the Character Controller is facing.
+
+	@param {entity<CharacterController>} target
+		Target Character Controller
+	@param {Vector3} forward
+		Forward
+*/
+func SetCCTForward(target entity<CharacterController>, forward Vector3)
+
+/**
+	{NameDesc missing configuration}: {Desc missing configuration}
+
+	@param {entity<Entity>} target
+		{Desc missing configuration}
+	@param {Vector3} velocity
+		{Desc missing configuration}
+	@param {Vector3} acceleration
+		{Desc missing configuration}
+	@param {float} duration
+		{Desc missing configuration}
+	@param {float} damping
+		{Desc missing configuration}
+	@param {int} blendMode
+		{Desc missing configuration}
+	@param {int} flags
+		{Desc missing configuration}
+	@return {int}
+		{Desc missing configuration}
+*/
+[platform_client]
+func AddMovementEffect(target entity<Entity>, velocity Vector3, acceleration Vector3, duration float, damping float, blendMode int, flags int) int
+
+/**
+	Is Inside Sphere: Determines whether the target entity is within the specified sphere. 
+	If the entity has no position attribute, it will return false.
+
+	@param {entity} target
+		Target Entity
+	@param {Vector3} center
+		Specify the center of a sphere
+	@param {float} radius
+		Specify the radius of a sphere
+	@return {bool}
+		Determination result
+*/
+func IsInsideSphere(target entity, center Vector3, radius float) bool
+
+//@deprecated Use `IsInsideSphere` instead
+[deprecated]
+func IsEntityInsideSphere(target entity, center Vector3, radius float) bool
+
+/**
+	Is Inside Cylinder: Determine whether the target entity is within the specified cylindrical 
+	range. If the entity has no position attribute, it will return false.
+
+	@param {entity} target
+		Target Entity
+	@param {Vector3} center
+		Specify the center point of the cylinder
+	@param {float} radius
+		Specify the cross-sectional radius of the cylinder
+	@param {float} height
+		Specify the height of the cylinder
+	@param {Vector3} rotation
+		Specify the three-dimensional rotation Euler angle of the cylinder around the 
+		center point
+	@return {bool}
+		Determination result
+*/
+func IsInsideCylinder(target entity, center Vector3, radius float, height float, rotation Vector3) bool
+
+//@deprecated Use `IsInsideCylinder` instead
+[deprecated]
+func IsEntityInsideCylinder(target entity, center Vector3, radius float, height float, rotation Vector3) bool
+
+/**
+	Is Inside Box: Determine whether the target entity is within the specified cube range
+
+	@param {entity} target
+		Target Entity
+	@param {Vector3} center
+		Specify the center point of the cube
+	@param {float} length
+		Specify the length of the cube
+	@param {float} width
+		Specify the width of the cube
+	@param {float} height
+		Specify the height of the cube
+	@param {Vector3} rotation
+		Specify the Euler angles for the three-dimensional rotation of a cube around its 
+		center point
+	@return {bool}
+		Determination result
+*/
+func IsInsideBox(target entity, center Vector3, length float, width float, height float, rotation Vector3) bool
+
+//@deprecated Use `IsInsideBox` instead
+[deprecated]
+func IsEntityInsideBox(target entity, center Vector3, length float, width float, height float, rotation Vector3) bool
+
+/**
+	Is Inside Sector: Determine whether the target entity is within the specified fan-shaped 
+	cylinder range
+
+	@param {entity} target
+		Target Entity
+	@param {Vector3} center
+		Specify the center of the mid-section of the sector
+	@param {float} radius
+		Specify the radius of the mid-section of the sector
+	@param {float} cutRadius
+		The radius of the section of the sector column that is not to be determined. Using 
+		center point as the center, the small sector column area will not be determined, 
+		and only the difference between the specified sector column and the small sector 
+		column wil
+	@param {float} height
+		Specifies the height of the fan-shaped column
+	@param {float} angle
+		The central angle of the section of the sector cylinder to be tested. When it 
+		is greater than 360, it is tested as a cylinder. When it is less than 0, the 
+		detection area size is 0.
+	@param {Vector3} rotation
+		Specifies the three-dimensional rotation Euler angle of the fan-shaped cylinder 
+		around the center point
+	@return {bool}
+		Determination result
+*/
+func IsInsideSector(target entity, center Vector3, radius float, cutRadius float, height float, angle float, rotation Vector3) bool
+
+//@deprecated Use `IsInsideSector` instead
+[deprecated]
+func IsEntityInsideSector(target entity, center Vector3, radius float, cutRadius float, height float, angle float, rotation Vector3) bool
+
+/**
+	Single Raycast: Perform a ray detection and return the first entity hit in the ray 
+	direction. The hit entity needs to have a collision component. If the level parameter 
+	is filled in, the terrain can be detected.
+
+	@param {Vector3} startPosition
+		Start position coordinate
+	@param {Vector3} direction
+		Direction of ray detection
+	@param {float} distance
+		Ray detection distance, only positive values are accepted
+	@param {List<int>} layerMask
+		Ray detection layer mask, only filled layers will participate in the scan, leaving 
+		it blank means all layers participate in the scan
+	@param {bool} includeTrigger
+		Whether triggers can be detected
+	@out {entity<Entity>} hitEntity
+		hit entity
+	@out {Vector3} hitPosition
+		hit point coordinates
+	@out {float} hitDistance
+		Distance of hit point from start point
+	@out {Vector3} hitNormal
+		Hit surface normal vector
+*/
+func SingleRaycast(startPosition Vector3, direction Vector3, distance float, layerMask List<int>, includeTrigger bool, out var hitEntity entity<Entity>, out var hitPosition Vector3, out var hitDistance float, out var hitNormal Vector3)
+
+/**
+	Multi-Raycast: Perform a ray detection and return all entities hit in the ray direction 
+	from near to far. If the level parameter is filled in, the terrain can be detected.
+
+	@param {Vector3} startPosition
+		Starting position coordinates
+	@param {Vector3} direction
+		Ray detection direction
+	@param {float} distance
+		Ray detection distance, only positive values are accepted
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {List<entity<Entity>>} hitEntities
+		List of entities hit
+	@out {List<Vector3>} hitPoints
+		List of hit points
+	@out {List<float>} hitDistances
+		List of distances from the hit point to the start point
+	@out {List<Vector3>} hitNormals
+		Hit surface normal vector
+*/
+func MultiRaycast(startPosition Vector3, direction Vector3, distance float, layerMask List<int>, includeTrigger bool, out var hitEntities List<entity<Entity>>, out var hitPoints List<Vector3>, out var hitDistances List<float>, out var hitNormals List<Vector3>)
+
+/**
+	On Collision Enter: Players or Entity with a Collider component support this event. 
+	Note: On the client, only the local player triggers this event, players other than 
+	the local player will not trigger..
+	Owner Type: Collider
+
+	@param {entity<Entity>} collidedEntity
+		Entities Encountered
+*/
+event OnCollisionEnter(collidedEntity entity<Entity>)
+
+/**
+	On Collision Exit: Players or Entity with a Collider component support this event. 
+	Note: On the client, only the local player triggers this event, players other than 
+	the local player will not trigger..
+	Owner Type: Collider
+
+	@param {entity<Entity>} collidedEntity
+		Entities Encountered
+*/
+event OnCollisionExit(collidedEntity entity<Entity>)
+
+/**
+	On Character Controller Hit: Triggered when the player controller touches an entity. 
+	This is only triggered when the controller actively moves..
+	Owner Type: CharacterController
+
+	@param {entity<Entity>} collidedEntity
+		Entities encountered
+*/
+event OnCharacterControllerHit(collidedEntity entity<Entity>)
+
+//@deprecated Use `OnCharacterControllerHit` instead
+[deprecated]
+event OnControllerColliderHit(collidedEntity entity<Entity>)
+
+/**
+	On Trigger Happen: Triggered when an entity enters a trigger. When a trigger event 
+	is triggered, both parties receive the event. One party must be a rigid body and 
+	the other party must be a trigger. In particular, when the trigger is a custom trigger 
+	object, only the trigger will receive the event..
+	Owner Type: CustomizeTrigger, Collider
+
+	@param {entity<Entity>} target
+		The opposing entity when the trigger event occurs
+*/
+event OnTriggerEnter(target entity<Entity>)
+
+//@deprecated Use `OnTriggerEnter` instead
+[deprecated]
+event OnEntityEnterTrigger(target entity<Entity>)
+
+//@deprecated Use `OnTriggerEnter` instead
+[deprecated]
+event OnEntityEnter(target entity<Entity>)
+
+/**
+	On Trigger End: Triggered when the entity leaves the trigger. When the event is triggered, 
+	both parties receive the event. One party must be a rigid body and the other party 
+	must be a trigger. In particular, when the trigger is a custom trigger object, only 
+	the trigger will receive the event..
+	Owner Type: CustomizeTrigger, Collider
+
+	@param {entity<Entity>} target
+		The opposing entity when the trigger event occurs
+*/
+event OnTriggerLeave(target entity<Entity>)
+
+//@deprecated Use `OnTriggerLeave` instead
+[deprecated]
+event OnEntityLeaveTrigger(target entity<Entity>)
+
+//@deprecated Use `OnTriggerLeave` instead
+[deprecated]
+event OnEntityExit(target entity<Entity>)
+
+/**
+	On Wake Up: Triggered when the rigidbody is awakened.
+	Owner Type: Rigidbody
+*/
+[platform_server]
+event OnWakeUp()
+
+//@deprecated Use `OnWakeUp` instead
+[deprecated]
+event OnWakeup()
+
+/**
+	On Sleep: Triggered when the rigidbody goes to sleep.
+	Owner Type: Rigidbody
+*/
+[platform_server]
+event OnSleep()

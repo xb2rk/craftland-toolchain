@@ -1,0 +1,65 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+
+/**
+	New: Create a dictionary
+
+	@return {Map<object, object>}
+		The created dictionary
+*/
+func New() Map<object, object>
+
+//@deprecated Use `New` instead
+[deprecated]
+func Create() Map<object, object>
+
+/**
+	Remove: Remove the specified key-value pair from the dictionary
+
+	@param {Map<object, object>} target
+		Target dictionary
+	@param {object} key
+		Key
+*/
+func Remove(target Map<object, object>, key object)
+
+/**
+	Clear: Clear all key-value pairs in the dictionary
+
+	@param {Map<object, object>} target
+		Target dictionary
+*/
+func Clear(target Map<object, object>)
+
+/**
+	Length: Get the number of key-value pairs in a dictionary
+
+	@param {Map<object, object>} target
+		Target dictionary
+	@return {int}
+		Dictionary length
+*/
+func Length(target Map<object, object>) int
+
+/**
+	Contain Key: Check if a key exists in the dictionary
+
+	@param {Map<object, object>} target
+		Target dictionary
+	@param {object} key
+		Key
+	@return {bool}
+		Exist or not
+*/
+func ContainKey(target Map<object, object>, key object) bool
+
+/**
+	Get All Keys: Get all the keys of the dictionary and return them as a list
+
+	@param {Map<object, object>} target
+		Target dictionary
+	@return {List<object>}
+		List of all key values
+*/
+func GetAllKeys(target Map<object, object>) List<object>

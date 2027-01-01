@@ -1,0 +1,151 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+partial component Global {
+	//Enable out-of-zone damage: Whether or not to enable out-of-zone mechanic
+	[preview]
+	[readonly]
+	SafeZoneEnabled bool
+
+	//Zone size: Safe Zone Size
+	[preview]
+	[readonly]
+	SafeZoneSize float
+
+	//Zone shrink start time: Shrinking Start Time
+	[preview]
+	[readonly]
+	SafeZoneStartTime float
+
+	//Zone shrink duration: Shrinking Duration
+	[preview]
+	[readonly]
+	SafeZoneShrinkTime float
+
+	//Out-of-zone damage: Out-of-Zone Damage
+	[preview]
+	[readonly]
+	SafeZoneDamage float
+}
+//Safe Zone: Placeable out-of-zone objects
+[combine LevelObject, Resettable]
+component SafeZone {
+	//Start Time (ms): Default is 0, unit is ms.
+	StartTime int
+
+	//Shrink Duration (ms): The time it takes to shrink the circle, in ms
+	ShrinkDuration int
+
+	//@deprecated Use `ShrinkDuration` instead
+	[deprecated]
+	ShrinkTime int
+
+	//Damage Interval (ms): (Deprecated, please do not use)
+	[deprecated]
+	DamageInterval float
+
+	//@deprecated Use `DamageInterval` instead
+	[deprecated]
+	[deprecated]
+	DamageTimeSpan float
+
+	//Damage Value: The amount of damage done to players in the out-of-zone in a single turn.
+	DamageValue int
+
+	//Players: List of players in the safe zone
+	Players List<entity<Player>>
+
+	//End Time (ms): Safe zone disappearance time, no safe zone will be generated when the safe zone disappearance time is less than the effective time.
+	EndTime int
+
+	//@deprecated Use `EndTime` instead
+	[deprecated]
+	CloseTime int
+
+	//Group ID: Group ID
+	[readonly]
+	GroupID int
+
+	//Start Radius: Radius of the out-of-zone starting circle
+	StartRadius float
+
+	//Is End: End state
+	[readonly]
+	IsEnd bool
+
+	//Mini Sentry Status: Status
+	[readonly]
+	Status int
+
+	//@deprecated Use `Status` instead
+	[deprecated]
+	[readonly]
+	State int
+
+	//Shrink End Time (ms): The end time of the reduced circle, in ms
+	[readonly]
+	ShrinkEndTime int
+
+	//Effect Color: (Deprecated, please do not use)
+	[deprecated]
+	EffectColor Color
+
+	//End Radius: Radius of out-of-zone end circle.
+	EndRadius float
+
+	//Start Shrink Time (ms): Shrinking Start Time
+	ShrinkStartTime int
+
+	//@deprecated Use `ShrinkStartTime` instead
+	[deprecated]
+	StartShrinkTime int
+
+	//Damage Interval (ms): Damage Interval (ms)
+	DamageTimeInterval int
+}
+
+/**
+	Enable Safe Zone: When turned on, the safety zone will shrink to the center coordinate 
+	point
+
+	@param {Vector3} center
+		The center of the safety zone
+	@param {float} radius
+		Radius of the safe zone
+	@param {float} waitTime
+		Waiting time, in seconds. After the end, the safe zone will begin to shrink towards 
+		the center point
+	@param {float} duration
+		The time required for the safety zone to shrink to the center point, in seconds
+	@param {float} damage
+		The amount of damage per second taken outside the safe zone
+*/
+[platform_server]
+func EnableSafeZone(center Vector3, radius float, waitTime float, duration float, damage float)
+
+/**
+	Disable Safe Zone: Turn off the safe zone mechanism. When the safe zone is minimized, 
+	players outside the safe zone will continue to take damage. After turning off the 
+	safe zone mechanism, players will be safe again.
+*/
+[platform_server]
+func DisableSafeZone()
+
+/**
+	Enable Moving Safe Zone: The safe zone that smoothly moves to the end point when opened
+
+	@param {Vector3} startPosition
+		Safe zone starting position
+	@param {Vector3} targetPosition
+		Safe zone end position
+	@param {float} initRadius
+		Initial radius of safe zone
+	@param {float} finalRadius
+		Final radius of safe zone
+	@param {float} duration
+		The time required for the safe zone to reach the final state, in seconds
+	@param {float} damage
+		The amount of damage per second taken outside the safe zone
+*/
+[platform_server]
+func EnableMovingSafeZone(startPosition Vector3, targetPosition Vector3, initRadius float, finalRadius float, duration float, damage float)

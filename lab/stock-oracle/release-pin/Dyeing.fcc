@@ -1,0 +1,234 @@
+import "StdLibrary.fcc" as stdlibrary
+import "Items.fcc" as items
+import "Hud.fcc" as hud
+import "LevelObject.fcc" as levelobject
+
+
+//Spray Gun: Rainbow Paint Gun
+[combine Weapon]
+component SprayGun {
+	//Spray Color: Spray Color
+	SprayColor SprayColor
+}
+//Spray Rifle: Spray Rifle
+[combine SprayGun]
+component SprayRifle {
+	//Initial Velocity: Initial speed
+	InitialSpeed float
+
+	//Acceleration: Acceleration speed (e.g. gravity)
+	Acceleration Vector3
+}
+//Spray Color: Spray Color
+enum SprayColor {
+	//Orange: Orange
+	Orange = 1
+
+	//Purple: Purple
+	Purple = 2
+
+	//Red: Red
+	Red = 3
+
+	//Green: Green
+	Green = 4
+
+	//Blue: Blue
+	Blue = 5
+}
+//Spray Result UI: Spray Result UI
+[combine BuiltInUI]
+component SprayResultUI {
+	//LeftColor: LeftColor
+	LeftColor Color
+
+	//Left Icon: Left Icon
+	LeftIcon SpriteID
+
+	//Left Text: Left Text
+	LeftText string
+
+	//Left Score: Left Score
+	LeftScoreText string
+
+	//RightColor: Right Color
+	RightColor Color
+
+	//Right Icon: Right Icon
+	RightIcon SpriteID
+
+	//Right Text: Right Text
+	RightText string
+
+	//Right Score: Right Score
+	RightScoreText string
+
+	//Progress [0,1]: Progress [0,1]
+	Progress float
+
+	//Enable Localization: Enable or disable localization
+	EnableLocalization bool
+}
+//@deprecated Use `SprayResultUI` instead
+[combine BuiltInUI]
+[deprecated]
+component SprayResultHud {
+	//LeftColor: LeftColor
+	LeftColor Color
+
+	//Left Icon: Left Icon
+	LeftIcon SpriteID
+
+	//Left Text: Left Text
+	LeftText string
+
+	//Left Score: Left Score
+	LeftScoreText string
+
+	//RightColor: Right Color
+	RightColor Color
+
+	//Right Icon: Right Icon
+	RightIcon SpriteID
+
+	//Right Text: Right Text
+	RightText string
+
+	//Right Score: Right Score
+	RightScoreText string
+
+	//Progress [0,1]: Progress [0,1]
+	Progress float
+
+	//Enable Localization: Enable or disable localization
+	EnableLocalization bool
+}
+//Color Drum: Color Drum
+[combine Oildrum]
+component ColorDrum {
+}
+
+/**
+	Dye At Position: Dye
+
+	@param {Vector3} normal
+		Setting object normal vector
+	@param {Vector3} position
+		Set the dye point
+	@param {int} color
+		Color
+*/
+[platform_server]
+func DyeAtPosition(normal Vector3, position Vector3, color int)
+
+/**
+	Get Dyed Status: Dyeing status
+
+	@param {Vector3} startPosition
+		Set the dye point
+	@param {Vector3} direction
+		Setting Direction
+	@param {float} distance
+		Setting distance
+	@return {int}
+		ColorDesc
+*/
+[platform_server]
+func GetDyedStatus(startPosition Vector3, direction Vector3, distance float) int
+
+//@deprecated Use `GetDyedStatus` instead
+[deprecated]
+func GetDyeingState(startPosition Vector3, direction Vector3, distance float) int
+
+/**
+	Get Dyed Count: Dyeing statistics
+
+	@param {int} color
+		Color
+	@return {int}
+		Number of dyeings
+*/
+[platform_server]
+func GetDyedCount(color int) int
+
+//@deprecated Use `GetDyedCount` instead
+[deprecated]
+func GetDyeingCount(color int) int
+
+/**
+	Dye At Plane: Plane range dyeing
+
+	@param {Vector3} normal
+		Setting object normal vector
+	@param {Vector3} position
+		Set the dyeing point
+	@param {float} range
+		Set the dyeing range
+	@param {int} color
+		Color
+	@out {int} count
+		Number of dyeings
+*/
+[platform_server]
+func DyeAtPlane(normal Vector3, position Vector3, range float, color int, out var count int)
+
+/**
+	Dye At Area: Area dyeing
+
+	@param {Vector3} normal
+		Setting object normal vector
+	@param {Vector3} position
+		Set the dyeing point
+	@param {float} range
+		Set the dyeing range
+	@param {int} color
+		Color
+	@param {float} fixedRange
+		Fix dyeing area
+	@param {float} randomRatio
+		Random coefficient
+	@param {float} randomDecay
+		Random decay coefficient
+	@out {int} count
+		Number of dyeings
+*/
+[platform_server]
+func DyeAtArea(normal Vector3, position Vector3, range float, color int, fixedRange float, randomRatio float, randomDecay float, out var count int)
+
+/**
+	Reset Dyeing: Clear dyeing status
+*/
+[platform_server]
+func ResetDyeing()
+
+/**
+	On Sprayed: Triggered when hit by the Paint Gun.
+	Owner Type: LevelObject
+
+	@param {entity<Weapon>} weapon
+		Paint Gun Entity
+	@param {Vector3} hitPosition
+		Hit Point
+	@param {Vector3} hitNormal
+		Hit Normal Line
+*/
+[platform_server]
+event OnSprayed(weapon entity<Weapon>, hitPosition Vector3, hitNormal Vector3)
+
+/**
+	On Spray: Triggered when hitting with the paint gun.
+	Owner Type: LevelObject
+
+	@param {entity<LevelObject>} hitObject
+		Object hit
+	@param {Vector3} hitPosition
+		Hit Point
+	@param {Vector3} hitNormal
+		Hit Normal Line
+*/
+[platform_server]
+event OnSpray(hitObject entity<LevelObject>, hitPosition Vector3, hitNormal Vector3)
+
+//@deprecated Use `OnSpray` instead
+[deprecated]
+event OnSprayEntity(hitObject entity<LevelObject>, hitPosition Vector3, hitNormal Vector3)

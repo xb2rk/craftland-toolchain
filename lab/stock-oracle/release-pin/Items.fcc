@@ -1,0 +1,2571 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Player Backpack: Player Backpack
+component PlayerBackpack {
+	//Owner: The owner of the backpack.
+	[readonly]
+	Owner entity<Player>
+
+	//Max. Capacity: The space of the backpack.
+	[readonly]
+	MaxCapacity int
+
+	//Used Capacity: Used Capacity
+	[readonly]
+	UsedCapacity int
+
+	//@deprecated Use `UsedCapacity` instead
+	[deprecated]
+	[readonly]
+	CurrentCapacity int
+
+	//All Items: All Supplies
+	[readonly]
+	AllItems List<ItemIDType>
+
+	//@deprecated Use `AllItems` instead
+	[deprecated]
+	[readonly]
+	AllItemGoodsType List<ItemIDType>
+}
+//@deprecated Use `PlayerBackpack` instead
+[deprecated]
+component PlayerBag {
+	//Owner: The owner of the backpack.
+	[readonly]
+	Owner entity<Player>
+
+	//Max. Capacity: The space of the backpack.
+	[readonly]
+	MaxCapacity int
+
+	//Used Capacity: Used Capacity
+	[readonly]
+	UsedCapacity int
+
+	//@deprecated Use `UsedCapacity` instead
+	[deprecated]
+	[readonly]
+	CurrentCapacity int
+
+	//All Items: All Supplies
+	[readonly]
+	AllItems List<ItemIDType>
+
+	//@deprecated Use `AllItems` instead
+	[deprecated]
+	[readonly]
+	AllItemGoodsType List<ItemIDType>
+}
+partial component Global {
+	//Equipment reset each round: Whether or not to reset equipment every round
+	[preview]
+	[readonly]
+	ResetEquipment bool
+}
+partial component Player {
+	//Main Weapon: Primary weapon currently in hand.
+	[readonly]
+	MainWeapon entity<Weapon>
+
+	//Is Drop on Eliminated: Is Drop on Eliminated
+	IsDropOnEliminated bool
+
+	//@deprecated Use `IsDropOnEliminated` instead
+	[deprecated]
+	RemoveAllEquipmentOnDeath bool
+
+	//Disable Item Pickup: Switch pickup: trueCan't pickup, falseCan pickup
+	DisableItemPickup bool
+
+	//@deprecated Use `DisableItemPickup` instead
+	[deprecated]
+	PickupItemDisabled bool
+
+	//Disable Item Drop: Toggle Discard Item: trueCan't discard, falseCan discard
+	DisableItemDrop bool
+
+	//@deprecated Use `DisableItemDrop` instead
+	[deprecated]
+	DropItemDisabled bool
+
+	//Helmet: Helmet
+	[readonly]
+	Helmet entity<Helmet>
+
+	//Vest: Vest
+	[readonly]
+	Vest entity<Vest>
+
+	//Backpack: Backpack
+	[readonly]
+	Backpack entity<PlayerBackpack>
+
+	//@deprecated Use `Backpack` instead
+	[deprecated]
+	[readonly]
+	PlayerBag entity<PlayerBackpack>
+}
+//Special Item ID Type: Special Item ID Type
+[element ItemID]
+enum SpecialItemIDType {
+	//Gloo Maker: Gel Maker
+	IceWallMaker 
+}
+//Inventory Type: Item ID
+enum InventoryType {
+	//Weapons: Weapon
+	Weapon = 0
+
+	//Helmet: Helmet
+	Helmet = 2
+
+	//Vest: Vest
+	Vest = 4
+
+	//Grenade: Grenade
+	Grenade = 8
+}
+//Fire Type: Fire Type
+enum FireType {
+	//None: Cannot fire.
+	None = -1
+
+	//Auto: Can fire continuously
+	Auto = 0
+
+	//Single: Fires once per attack command
+	Single = 1
+
+	//3-Round Bursts: Three times per attack command.
+	Triple = 2
+
+	//Double: Fires twice per attack command
+	Double = 3
+
+	//Dump: Parry
+	Dump = 4
+}
+//Weapon: Weapon
+[combine Formulable, Buffable]
+component Weapon {
+	//Damage: Weapon Attack Power
+	Damage int
+
+	//Attack Range: Attack Range
+	AttackRange float
+
+	//@deprecated Use `AttackRange` instead
+	[deprecated]
+	Range float
+
+	//Rate of Fire: The length of time to wait between bullets, in seconds.
+	AttackInterval float
+
+	//@deprecated Use `AttackInterval` instead
+	[deprecated]
+	FireInterval float
+
+	//Ammo Mag Size: Ammo Mag Size
+	AmmoMagSize int
+
+	//@deprecated Use `AmmoMagSize` instead
+	[deprecated]
+	AmmoClipSize int
+
+	//Initial Mag Count: Initial Mag Count
+	InitialMagCount int
+
+	//@deprecated Use `InitialMagCount` instead
+	[deprecated]
+	InitialClipCount int
+
+	//Armor Penetration: Armor Penetration
+	ArmorPenetration float
+
+	//Full Damage Distance: Full Damage Distance
+	FullDamageDistance float
+
+	//Min. Damage Distance: Min. Damage Distance
+	MinDamageDistance float
+
+	//Min. Damage: Min. Damage
+	MinDamage int
+
+	//Scatter Threshold: The number of bullets that can be fired before the scattering begins
+	ScatterThreshold float
+
+	//@deprecated Use `ScatterThreshold` instead
+	[deprecated]
+	SpreadStartTime float
+
+	//Max Scatter Ratio: Bullet Spread Start Count
+	MaxScatterRatio float
+
+	//@deprecated Use `MaxScatterRatio` instead
+	[deprecated]
+	SpreadMax float
+
+	//Weapon ID: Weapon ID
+	[readonly]
+	ItemID ItemIDType
+
+	//Burst: Minimum wait time in seconds between shots, multiple bullets may be fired per shot depending on shot type
+	FiringInterval float
+
+	//@deprecated Use `FiringInterval` instead
+	[deprecated]
+	RepeatFireInterval float
+
+	//Owner: The player who owns the weapon
+	[readonly]
+	Owner entity<Player>
+
+	//Is Consume Ammo: Is Consume Ammo
+	IsConsumeAmmo bool
+
+	//@deprecated Use `IsConsumeAmmo` instead
+	[deprecated]
+	CostAmmo bool
+
+	//Akimbo Type: Dual wielding type (0 not dual wielding 1 and self 2 and any weapon)
+	DoubleGunType DualWieldWeaponType
+
+	//@deprecated Use `DoubleGunType` instead
+	[deprecated]
+	CombineType DualWieldWeaponType
+
+	//Armor Penetration Factor: Armor damage factor
+	ArmorPenetrationFactor float
+
+	//@deprecated Use `ArmorPenetrationFactor` instead
+	[deprecated]
+	ArmorDestroyFactor float
+
+	//Player Speed Factor: Player movement speed effects
+	PlayerSpeedFactor float
+
+	//Body Damage Factor: Damage percentage for hitting the torso
+	BodyDamageFactor float
+
+	//@deprecated Use `BodyDamageFactor` instead
+	[deprecated]
+	DamageRatioBody float
+
+	//Head Damage Factor: Percentage of damage that hits the head
+	HeadDamageFactor float
+
+	//@deprecated Use `HeadDamageFactor` instead
+	[deprecated]
+	DamageRatioHead float
+
+	//Limb Damage Factor: Damage percentage for hitting limbs
+	LimbDamageFactor float
+
+	//@deprecated Use `LimbDamageFactor` instead
+	[deprecated]
+	DamageRatioLimb float
+
+	//Other Damage Factor: Extra Damage Ratio (Vehicle, Oil Drum, Ice Wall)
+	OtherDamageFactor float
+
+	//@deprecated Use `OtherDamageFactor` instead
+	[deprecated]
+	ExtraDamageRatio float
+
+	//Visible On Back: Visible On Back
+	VisibleOnBack bool
+
+	//Knockdown Damage Bonus: Extra damage for hitting the ground
+	KnockdownDamageBonus int
+
+	//@deprecated Use `KnockdownDamageBonus` instead
+	[deprecated]
+	KnockDownDamage int
+
+	//Ammo per Shot: Ammo per Shot
+	AmmoPerShot int
+
+	//@deprecated Use `AmmoPerShot` instead
+	[deprecated]
+	OnceAmmo int
+
+	//Reload Speed Factor: Bullet change speed (base speed * factor)
+	ReloadSpeedFactor float
+
+	//@deprecated Use `ReloadSpeedFactor` instead
+	[deprecated]
+	ReloadSpeed float
+
+	//Current Ammo: Current Ammo Count
+	CurrentAmmo int
+
+	//@deprecated Use `CurrentAmmo` instead
+	[deprecated]
+	AmmoInClip int
+
+	//Enable Skin Attributes: When writing in the gun skin's properties for a weapon, the weapon's base value is affected by the gun skin
+	EnableSkinAttributes bool
+
+	//@deprecated Use `EnableSkinAttributes` instead
+	[deprecated]
+	EnableWeaponSkinProp bool
+
+	//Scatter Increase Speed: Diffusion Increase Speed (0.1 = 10% expansion for each additional burst of collision)
+	ScatterIncreaseSpeed float
+
+	//@deprecated Use `ScatterIncreaseSpeed` instead
+	[deprecated]
+	SpreadSpeed float
+
+	//Scatter Recover Speed: Diffusion recovery speed
+	ScatterRecoverSpeed float
+
+	//@deprecated Use `ScatterRecoverSpeed` instead
+	[deprecated]
+	SpreadRecoverSpeed float
+
+	//Player Speed Factor While Firing: Player speed effect when firing
+	PlayerSpeedFactorWhileFiring float
+
+	//@deprecated Use `PlayerSpeedFactorWhileFiring` instead
+	[deprecated]
+	PlayerFiringSpeedFactor float
+
+	//Scatter Multiplier While Moving: Diffusion size in case of movement (1.5 = 1.5 * basic collimator size)
+	ScatterMultiplierWhileMoving float
+
+	//@deprecated Use `ScatterMultiplierWhileMoving` instead
+	[deprecated]
+	SpreadMove float
+
+	//Weapon Type: Weapon Type
+	[readonly]
+	WeaponType WeaponType
+
+	//@deprecated Use `WeaponType` instead
+	[deprecated]
+	[readonly]
+	OriginWeaponType WeaponType
+
+	//Ammo Type: Ammo Type
+	[readonly]
+	AmmoType AmmoType
+
+	//Fire Type: Fire Type
+	FireType FireType
+
+	//Is Single Shot: Is Single Shot
+	IsSingleShot bool
+
+	//Is Silenced: Is Silenced
+	IsSilence bool
+
+	//ADS Sensitivity Multiplier: ADS Sensitivity Multiplier
+	SpeedWhileAiming float
+
+	//Switch Weapon Fixed Time: Fixed total time required to switch to this weapon (in seconds). If set to 0, the switch duration = PreSwitchWeaponTime + PostSwitchWeaponTime.
+	SwitchWeaponTime float
+
+	//Pre-Switch Weapon Time (s): Time for the preparation phase before switching weapons (in seconds), typically used to holster the current weapon. If SwitchWeaponTime = 0, the total switch duration = PreSwitchWeaponTime + PostSwitchWeaponTime.
+	PreSwitchWeaponTime float
+
+	//Post-Switch Weapon Time (s): Time for the completion phase after switching weapons (in seconds), typically used to draw the new weapon and enter the ready state. If SwitchWeaponTime = 0, the total switch duration = PreSwitchWeaponTime + PostSwitchWeaponTime.
+	PostSwitchWeaponTime float
+
+	//Scope In/Out Transition Time (s): Scope in/out transition time (s), must be greater than 0.
+	ScopeTransitionTime float
+
+	//Enable Appearance Override: Enable custom weapon appearance override. When disabled, the base weapon or the default appearance will be used.
+	[preview]
+	EnableAppearanceOverride bool
+
+	//Display Name: Display name of store, backpack, and elimination.
+	[preview]
+	DisplayName StringOrLocString
+
+	//First Person Model: First-person model asset. If empty or invalid, fall back to the base weapon first-person model.
+	[preview]
+	FirstPersonModel PrefabID
+
+	//Third Person Model: Third-person handheld model resource. Falls back to the base weapon's third-person handheld model when empty or invalid.
+	[preview]
+	ThirdPersonModel PrefabID
+
+	//Back Model: Back model asset. If empty or invalid, fall back to the base weapon back model.
+	[preview]
+	BackModel PrefabID
+
+	//Pickup Model: Ground pickup model asset. Falls back to the base weapon ground pickup model when empty or invalid.
+	[preview]
+	PickupModel PrefabID
+
+	//Backpack Icon: Weapon icon assets for the backpack interface. If empty, fall back to the basic weapon backpack icon.
+	[preview]
+	BackpackIcon SpriteID
+
+	//Slot Icon: HUD weapon slot and weapon-switching interface icon assets. If empty, fall back to the basic weapon slot icon.
+	[preview]
+	SlotIcon SpriteID
+
+	//Elimination Icon: The weapon icon asset for elimination announcement. If empty, revert to basic elimination weapon icon.
+	[preview]
+	KillIcon SpriteID
+
+	//Firing Audio ID: Firing sound effect asset. If empty, revert to the basic firing sound effect.
+	[preview]
+	FireAudioID AudioID
+
+	//Clip In Audio ID: Magazine-insertion SFX asset. When empty, falls back to the base weapon magazine-insertion SFX.
+	[preview]
+	ClipInAudioID AudioID
+
+	//Clip Out Audio ID: Magazine removal sound effect asset. When empty, falls back to the base weapon's magazine removal sound effect.
+	[preview]
+	ClipOutAudioID AudioID
+
+	//Change Weapon Audio ID: Gun switch sound effect asset. If empty, revert to the basic weapon switch sound effect.
+	[preview]
+	ChangeWeaponAudioID AudioID
+
+	//Bullet Trail Material: Bullet trail asset. Replaces the default bullet trail visual effects when the configuration is valid.
+	[preview]
+	BulletTrailMaterial MaterialID
+
+	//Firing Effect: Firing effect assets. When the configuration is enabled, replace the native firing visual effects of standard weapons. Muzzle flash effects originate from the muzzle position. Add an empty node named Muzzle Flash Socket to your custom weapon model to define this position.
+	[preview]
+	FireEffect PrefabID
+
+	//Hit Effect: Hit VFX asset. Replaces the hit particle visual effects when the configuration is valid.
+	[preview]
+	HitEffect PrefabID
+
+	//Pickup Icon: When custom appearance override is enabled, replaces the weapon icon shown for the draggable backpack item and in the pickup list. If the custom icon is empty or invalid, the original icon is used.
+	[preview]
+	PickupIcon SpriteID
+
+	//Is Fire Sound Loop: When custom appearance override is enabled and the firing sound asset is valid, determines whether to loop the custom firing sound. Disabled by default; the sound plays once per shot.
+	[preview]
+	IsFireSoundLoop bool
+}
+//Item Container: Container
+[combine Container, Transform, Spawnable]
+component ItemContainer {
+	//Weapon ID: Item ID
+	[readonly]
+	ItemID int
+}
+//Dual-Wield Weapon Type: Dual-Wield Weapon Type
+enum DualWieldWeaponType {
+	//No Akimbo: Cannot be dual-wielded
+	NoDualWielding = 0
+
+	//@deprecated Use `NoDualWielding` instead
+	[deprecated]
+	NoCombine = 0
+
+	//CombineSelf: Can only be dual-wielded in combination with the same gun
+	CombineSelf = 1
+
+	//CombineAll: Can be combo dual-wielded with another weapon as well as yourself
+	CombineAll = 2
+}
+//@deprecated Use `DualWieldWeaponType` instead
+[deprecated]
+enum WeaponCombineType {
+	//No Akimbo: Cannot be dual-wielded
+	NoDualWielding = 0
+
+	//@deprecated Use `NoDualWielding` instead
+	[deprecated]
+	NoCombine = 0
+
+	//CombineSelf: Can only be dual-wielded in combination with the same gun
+	CombineSelf = 1
+
+	//CombineAll: Can be combo dual-wielded with another weapon as well as yourself
+	CombineAll = 2
+}
+//Equipment Type: Enumeration of item slots
+enum EquipmentType {
+	//Primary Weapon A: Primary Weapon A
+	PrimaryWeaponA = 0
+
+	//@deprecated Use `PrimaryWeaponA` instead
+	[deprecated]
+	PrimaryWeapon1 = 0
+
+	//Primary WeaponB: Primary WeaponB
+	PrimaryWeaponB = 1
+
+	//@deprecated Use `PrimaryWeaponB` instead
+	[deprecated]
+	PrimaryWeapon2 = 1
+
+	//Secondary Weapon: Secondary Weapon
+	SecondaryWeapon = 2
+
+	//Grenade: Blast Weapon
+	Grenade = 3
+
+	//@deprecated Use `Grenade` instead
+	[deprecated]
+	ExplosiveWeapon = 3
+
+	//Melee: Melee
+	Melee = 4
+
+	//@deprecated Use `Melee` instead
+	[deprecated]
+	MeleeWeapon = 4
+
+	//HeavyWeapon: HeavyWeapon
+	HeavyWeapon = 5
+
+	//Helmet: Helmet
+	Helmet = 6
+
+	//Vest: Vest
+	Vest = 8
+
+	//Flashbang: Flashbang
+	Flash = 16
+
+	//@deprecated Use `Flash` instead
+	[deprecated]
+	FlashBomb = 16
+
+	//Smoke Grenade: Smoke Grenade
+	SmokeGrenade = 23
+
+	//Flash Freeze: Freeze Bomb
+	FlashFreeze = 30
+
+	//@deprecated Use `FlashFreeze` instead
+	[deprecated]
+	FrozenGrenade = 30
+
+	//Gloo Wall: Ice Wall
+	GlooWall = 13
+
+	//@deprecated Use `GlooWall` instead
+	[deprecated]
+	BuildingIceWall = 13
+
+	//Landmine: Landmine
+	Landmine = 14
+
+	//Mini Sentry: Auto Turret
+	MiniSentry = 17
+
+	//Dummy: DummyGrenade
+	Dummy = 21
+
+	//Personal UAV: Personal UAV
+	PersonalUAV = 28
+
+	//Functional Items: Skateboard, Camo ....
+	FunctionalItems = 12
+
+	//Snowball: Snowball
+	SnowBall = 31
+}
+//@deprecated Use `EquipmentType` instead
+[deprecated]
+enum EquipSlotType {
+	//Primary Weapon A: Primary Weapon A
+	PrimaryWeaponA = 0
+
+	//@deprecated Use `PrimaryWeaponA` instead
+	[deprecated]
+	PrimaryWeapon1 = 0
+
+	//Primary WeaponB: Primary WeaponB
+	PrimaryWeaponB = 1
+
+	//@deprecated Use `PrimaryWeaponB` instead
+	[deprecated]
+	PrimaryWeapon2 = 1
+
+	//Secondary Weapon: Secondary Weapon
+	SecondaryWeapon = 2
+
+	//Grenade: Blast Weapon
+	Grenade = 3
+
+	//@deprecated Use `Grenade` instead
+	[deprecated]
+	ExplosiveWeapon = 3
+
+	//Melee: Melee
+	Melee = 4
+
+	//@deprecated Use `Melee` instead
+	[deprecated]
+	MeleeWeapon = 4
+
+	//HeavyWeapon: HeavyWeapon
+	HeavyWeapon = 5
+
+	//Helmet: Helmet
+	Helmet = 6
+
+	//Vest: Vest
+	Vest = 8
+
+	//Flashbang: Flashbang
+	Flash = 16
+
+	//@deprecated Use `Flash` instead
+	[deprecated]
+	FlashBomb = 16
+
+	//Smoke Grenade: Smoke Grenade
+	SmokeGrenade = 23
+
+	//Flash Freeze: Freeze Bomb
+	FlashFreeze = 30
+
+	//@deprecated Use `FlashFreeze` instead
+	[deprecated]
+	FrozenGrenade = 30
+
+	//Gloo Wall: Ice Wall
+	GlooWall = 13
+
+	//@deprecated Use `GlooWall` instead
+	[deprecated]
+	BuildingIceWall = 13
+
+	//Landmine: Landmine
+	Landmine = 14
+
+	//Mini Sentry: Auto Turret
+	MiniSentry = 17
+
+	//Dummy: DummyGrenade
+	Dummy = 21
+
+	//Personal UAV: Personal UAV
+	PersonalUAV = 28
+
+	//Functional Items: Skateboard, Camo ....
+	FunctionalItems = 12
+
+	//Snowball: Snowball
+	SnowBall = 31
+}
+//Equipment Slot Type: Enumeration of equipment slots.
+enum EquipmentSlotType {
+	//Primary Weapon A: Primary Weapon A
+	PrimaryWeaponA = 0
+
+	//@deprecated Use `PrimaryWeaponA` instead
+	[deprecated]
+	PrimaryWeapon1 = 0
+
+	//Primary WeaponB: Primary WeaponB
+	PrimaryWeaponB = 1
+
+	//@deprecated Use `PrimaryWeaponB` instead
+	[deprecated]
+	PrimaryWeapon2 = 1
+
+	//Secondary Weapon: Secondary Weapon
+	SecondaryWeapon = 2
+
+	//Melee: Melee
+	Melee = 4
+
+	//@deprecated Use `Melee` instead
+	[deprecated]
+	MeleeWeapon = 4
+
+	//Helmet: Helmet
+	Helmet = 6
+
+	//Backpack: Backpack
+	Bag = 7
+
+	//Vest: Vest
+	Vest = 8
+
+	//Functional Items: Skateboard, Camo ....
+	FunctionalItems = 12
+}
+//@deprecated Use `EquipmentSlotType` instead
+[deprecated]
+enum EquipmentSlot {
+	//Primary Weapon A: Primary Weapon A
+	PrimaryWeaponA = 0
+
+	//@deprecated Use `PrimaryWeaponA` instead
+	[deprecated]
+	PrimaryWeapon1 = 0
+
+	//Primary WeaponB: Primary WeaponB
+	PrimaryWeaponB = 1
+
+	//@deprecated Use `PrimaryWeaponB` instead
+	[deprecated]
+	PrimaryWeapon2 = 1
+
+	//Secondary Weapon: Secondary Weapon
+	SecondaryWeapon = 2
+
+	//Melee: Melee
+	Melee = 4
+
+	//@deprecated Use `Melee` instead
+	[deprecated]
+	MeleeWeapon = 4
+
+	//Helmet: Helmet
+	Helmet = 6
+
+	//Backpack: Backpack
+	Bag = 7
+
+	//Vest: Vest
+	Vest = 8
+
+	//Functional Items: Skateboard, Camo ....
+	FunctionalItems = 12
+}
+//Helmet: Helmet entity
+[combine ItemBase, Formulable]
+component Helmet {
+	//Level: Level
+	[readonly]
+	Level int
+
+	//Max. Durability: Max. Durability
+	MaxDurability int
+
+	//@deprecated Use `MaxDurability` instead
+	[deprecated]
+	DurabilityMax int
+
+	//Current Durability: Current Durability
+	CurrentDurability int
+
+	//Damage Reduction Factor: Damage Reduction Factor
+	DamageReductionFactor int
+
+	//Explode Damage Reduction Factor: Explode Damage Reduction Factor
+	ExplodeDamageReductionFactor int
+
+	//Can Cost Durability: Can Cost Durability
+	CanDamaged bool
+
+	//@deprecated Use `CanDamaged` instead
+	[deprecated]
+	CanBreak bool
+
+	//Can Destroy: Can Destroy
+	CanDestroyed bool
+
+	//@deprecated Use `CanDestroyed` instead
+	[deprecated]
+	CanDestroy bool
+
+	//Owner: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	Owner_Deprecated entity<Player>
+}
+//Vest: Body armor
+[combine ItemBase, Formulable]
+component Vest {
+	//Level: Level
+	[readonly]
+	Level int
+
+	//Max. Durability: Max. Durability
+	MaxDurability int
+
+	//@deprecated Use `MaxDurability` instead
+	[deprecated]
+	DurabilityMax int
+
+	//Current Durability: Current Durability
+	CurrentDurability int
+
+	//Damage Reduction Factor: Damage Reduction Factor
+	DamageReductionFactor int
+
+	//Explode Damage Reduction Factor: Explode Damage Reduction Factor
+	ExplodeDamageReductionFactor int
+
+	//Can Damaged: Can Cost Durability
+	CanDamaged bool
+
+	//@deprecated Use `CanDamaged` instead
+	[deprecated]
+	CanBreak bool
+
+	//Can Destroyed: Can Destroy
+	CanDestroyed bool
+
+	//@deprecated Use `CanDestroyed` instead
+	[deprecated]
+	CanDestroy bool
+
+	//Owner: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	Owner_Deprecated entity<Player>
+}
+//Mushroom: Mushroom
+[combine ItemBase]
+component Mushroom {
+	//Energy: Energy
+	Energy int
+}
+//Ammo: Ammo
+[combine ItemBase]
+component Ammo {
+	//Count: The number of bullets per group, the max. number is determined by the bullet type.
+	Count int
+
+	//Ammo Type: Ammo Type
+	[readonly]
+	AmmoType AmmoType
+}
+//Backpack: Backpack
+[combine ItemBase]
+component Backpack {
+	//Extra Backpack Space: Extra backpack capacity, max. 9999.
+	ExtraBagCapacity int
+
+	//Prioritize Player Configuration: Priority of Skin configuration outside of the player's station.
+	OverloadByPlayerConfiguration bool
+
+	//@deprecated Use `OverloadByPlayerConfiguration` instead
+	[deprecated]
+	PrioritizePlayerSkinConfig bool
+}
+//@deprecated Use `Backpack` instead
+[combine ItemBase]
+[deprecated]
+component Bag {
+	//Extra Backpack Space: Extra backpack capacity, max. 9999.
+	ExtraBagCapacity int
+
+	//Prioritize Player Configuration: Priority of Skin configuration outside of the player's station.
+	OverloadByPlayerConfiguration bool
+
+	//@deprecated Use `OverloadByPlayerConfiguration` instead
+	[deprecated]
+	PrioritizePlayerSkinConfig bool
+}
+//Grenade: Grenade component
+[combine ItemBase, Formulable]
+component Grenade {
+	//Owner: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	Owner_Deprecated entity<Player>
+
+	//Min. Damage: Min. Damage
+	MinDamage int
+
+	//Max. Damage: Max. Damage
+	MaxDamage int
+
+	//Explosion Range: Explosion Range
+	ExplosionRange float
+
+	//@deprecated Use `ExplosionRange` instead
+	[deprecated]
+	Range float
+
+	//Throw Speed: Throw Speed
+	ThrowingSpeed float
+
+	//@deprecated Use `ThrowingSpeed` instead
+	[deprecated]
+	ThrowSpeed float
+
+	//Explosion Delay: Explosion delay, in seconds
+	ExplosionTime float
+
+	//Self-Damage Factor: Self-Damage Factor
+	SelfDamageFactor float
+
+	//@deprecated Use `SelfDamageFactor` instead
+	[deprecated]
+	RatioSelfFactor float
+
+	//Ally DMG Multiplier: Friendly Fire DMG Coeff.
+	TeammateDamageFactor float
+
+	//@deprecated Use `TeammateDamageFactor` instead
+	[deprecated]
+	RatioTeammateFactor float
+
+	//Vehicle Damage Factor: Ratio Vehicle Factor
+	VehicleDamageFactor float
+
+	//@deprecated Use `VehicleDamageFactor` instead
+	[deprecated]
+	RatioVehicleFactor float
+}
+//Freezing Grenade: Freezing Grenade
+[combine ItemBase, Grenade]
+component GrenadeFrozen {
+	//Radius: Freeze Zone Radius
+	Radius float
+
+	//@deprecated Use `Radius` instead
+	[deprecated]
+	ZoneRadius float
+
+	//Duration: Frozen area duration in seconds
+	FrozenAreaDuration float
+
+	//@deprecated Use `FrozenAreaDuration` instead
+	[deprecated]
+	ZoneDuration float
+}
+//Flashbang: Tactical thrown weapon that blinds enemies within a certain range for a short period of time.
+[combine ItemBase, Formulable]
+component GrenadeFlashbang {
+	//Center Range: Center Range
+	CenterRange float
+
+	//@deprecated Use `CenterRange` instead
+	[deprecated]
+	CentralRange float
+
+	//Explosion Range: Explosion Range
+	ExplosionRange float
+
+	//@deprecated Use `ExplosionRange` instead
+	[deprecated]
+	Range float
+
+	//Throw Speed: Throw Speed
+	ThrowingSpeed float
+
+	//@deprecated Use `ThrowingSpeed` instead
+	[deprecated]
+	ThrowSpeed float
+
+	//Explosion Delay: Explosion delay, in seconds
+	ExplosionDelay float
+
+	//@deprecated Use `ExplosionDelay` instead
+	[deprecated]
+	ExplosionTime float
+
+	//Central Flash Time: Center flash duration in milliseconds
+	CentralFlashTime float
+
+	//@deprecated Use `CentralFlashTime` instead
+	[deprecated]
+	CenterFlashTime float
+
+	//Edge Flash Time: Edge flash duration in milliseconds
+	EdgeFlashTime float
+
+	//Flashbang Hit Effect Switch: Flashbang Hit Effect Switch
+	FlashbangHitEffectSwitch bool
+
+	//@deprecated Use `FlashbangHitEffectSwitch` instead
+	[deprecated]
+	HitEffectSwitch bool
+}
+//@deprecated Use `GrenadeFlashbang` instead
+[combine ItemBase, Formulable]
+[deprecated]
+component GrenadeFlash {
+	//Center Range: Center Range
+	CenterRange float
+
+	//@deprecated Use `CenterRange` instead
+	[deprecated]
+	CentralRange float
+
+	//Explosion Range: Explosion Range
+	ExplosionRange float
+
+	//@deprecated Use `ExplosionRange` instead
+	[deprecated]
+	Range float
+
+	//Throw Speed: Throw Speed
+	ThrowingSpeed float
+
+	//@deprecated Use `ThrowingSpeed` instead
+	[deprecated]
+	ThrowSpeed float
+
+	//Explosion Delay: Explosion delay, in seconds
+	ExplosionDelay float
+
+	//@deprecated Use `ExplosionDelay` instead
+	[deprecated]
+	ExplosionTime float
+
+	//Central Flash Time: Center flash duration in milliseconds
+	CentralFlashTime float
+
+	//@deprecated Use `CentralFlashTime` instead
+	[deprecated]
+	CenterFlashTime float
+
+	//Edge Flash Time: Edge flash duration in milliseconds
+	EdgeFlashTime float
+
+	//Flashbang Hit Effect Switch: Flashbang Hit Effect Switch
+	FlashbangHitEffectSwitch bool
+
+	//@deprecated Use `FlashbangHitEffectSwitch` instead
+	[deprecated]
+	HitEffectSwitch bool
+}
+//Smoke Grenade: When used, it creates smoke that obscures events, which is a useful tool for interrupting enemy attacks.
+[combine ItemBase, Formulable]
+component GrenadeSmoke {
+	//Explosion Range: Explosion Range
+	ExplosionRange float
+
+	//@deprecated Use `ExplosionRange` instead
+	[deprecated]
+	Range float
+
+	//Throw Speed: Throw Speed
+	ThrowingSpeed float
+
+	//@deprecated Use `ThrowingSpeed` instead
+	[deprecated]
+	ThrowSpeed float
+
+	//Explosion Delay: Explosion delay, in seconds
+	ExplosionDelay float
+
+	//@deprecated Use `ExplosionDelay` instead
+	[deprecated]
+	ExplosionTime float
+
+	//Effect Duration: Duration of effect, in seconds
+	EffectDuration float
+
+	//@deprecated Use `EffectDuration` instead
+	[deprecated]
+	EffectTime float
+}
+//Landmine: Sensor mines that can be placed on the ground and will explode when an enemy approaches, be careful not to step on them yourself
+[combine ItemBase, Formulable]
+component Landmine {
+	//Start Time (ms): Time for the mine to take effect, in seconds
+	StartTime float
+
+	//Trigger Range: Trigger radius
+	TriggerRadius float
+
+	//Trigger Time: Length of time it takes to trigger a mine within the mine's range, in seconds
+	TriggerTime float
+
+	//Can Triggered by Self: Can Self Trigger
+	CanTriggeredbySelf bool
+
+	//@deprecated Use `CanTriggeredbySelf` instead
+	[deprecated]
+	CanSelfTrigger bool
+
+	//Can Triggered by Team: Can Teammates Trigger
+	CanTriggeredbyTeam bool
+
+	//@deprecated Use `CanTriggeredbyTeam` instead
+	[deprecated]
+	CanTeamTrigger bool
+
+	//Can Triggered by Vehicle: Can Triggered by Vehicle
+	CanTriggeredbyVehicle bool
+
+	//@deprecated Use `CanTriggeredbyVehicle` instead
+	[deprecated]
+	CanVehicleTrigger bool
+
+	//Life Time (s): Duration of the mine's existence, which automatically explodes when it ends, from the time it is dropped, in units of seconds
+	LifeTime float
+
+	//Is Attackable: Is Attackable
+	IsAttackable bool
+
+	//@deprecated Use `IsAttackable` instead
+	[deprecated]
+	CanBeAttacked bool
+
+	//Max. HP: Life value
+	MaxHP int
+
+	//Self-Damage Factor: Self-Damage Factor
+	SelfDamageFactor float
+
+	//@deprecated Use `SelfDamageFactor` instead
+	[deprecated]
+	RatioSelfFactor float
+
+	//Ally DMG Multiplier: Friendly Fire DMG Coeff.
+	TeammateDamageFactor float
+
+	//@deprecated Use `TeammateDamageFactor` instead
+	[deprecated]
+	RatioTeammateFactor float
+
+	//Vehicle Damage Factor: Ratio Vehicle Factor
+	VehicleDamageFactor float
+
+	//@deprecated Use `VehicleDamageFactor` instead
+	[deprecated]
+	RatioVehicleFactor float
+}
+//Jet Shoes: Auxiliary equipment for aerial combat, but you need to keep an eye on the energy consumption at all times
+[combine ItemBase, Formulable]
+component JetShoes {
+	//Max EP: Max EP
+	MaxEP int
+
+	//@deprecated Use `MaxEP` instead
+	[deprecated]
+	MaxEnergy int
+
+	//Energy Cost: Energy Cost
+	EnergyCost float
+
+	//UpEnergy Cost: UpEnergy Cost
+	UpEnergyCost float
+
+	//Sprint Energy Cost: Sprint Energy Cost
+	SprintEnergyCost float
+
+	//Rush Energy Cost: Rush Energy Cost
+	RushEnergyCost float
+
+	//Base Horizontal Speed: Base Horizontal Speed
+	BaseHorizontalSpeed float
+
+	//@deprecated Use `BaseHorizontalSpeed` instead
+	[deprecated]
+	HSpeed float
+
+	//Sprint Horizontal Speed: Sprint Horizontal Speed
+	SprintHorizontalSpeed float
+
+	//@deprecated Use `SprintHorizontalSpeed` instead
+	[deprecated]
+	HSpeed_Sprint float
+
+	//Base Vertical Speed: Base Vertical Speed
+	BaseVerticalSpeed float
+
+	//@deprecated Use `BaseVerticalSpeed` instead
+	[deprecated]
+	VSpeed float
+
+	//Rush Vertical Speed: Sprint Vertical Speed
+	RushVerticalSpeed float
+
+	//@deprecated Use `RushVerticalSpeed` instead
+	[deprecated]
+	VSpeed_Rush float
+
+	//Sprint Distance: Sprint Distance
+	RushDistance float
+
+	//Fall Damage Ratio: Fall Damage Ratio
+	FallingDamageRatio float
+
+	//Current Energy: Current Energy
+	CurrentEnergy float
+}
+//@deprecated Use `JetShoes` instead
+[combine ItemBase, Formulable]
+[deprecated]
+component JetPack {
+	//Max EP: Max EP
+	MaxEP int
+
+	//@deprecated Use `MaxEP` instead
+	[deprecated]
+	MaxEnergy int
+
+	//Energy Cost: Energy Cost
+	EnergyCost float
+
+	//UpEnergy Cost: UpEnergy Cost
+	UpEnergyCost float
+
+	//Sprint Energy Cost: Sprint Energy Cost
+	SprintEnergyCost float
+
+	//Rush Energy Cost: Rush Energy Cost
+	RushEnergyCost float
+
+	//Base Horizontal Speed: Base Horizontal Speed
+	BaseHorizontalSpeed float
+
+	//@deprecated Use `BaseHorizontalSpeed` instead
+	[deprecated]
+	HSpeed float
+
+	//Sprint Horizontal Speed: Sprint Horizontal Speed
+	SprintHorizontalSpeed float
+
+	//@deprecated Use `SprintHorizontalSpeed` instead
+	[deprecated]
+	HSpeed_Sprint float
+
+	//Base Vertical Speed: Base Vertical Speed
+	BaseVerticalSpeed float
+
+	//@deprecated Use `BaseVerticalSpeed` instead
+	[deprecated]
+	VSpeed float
+
+	//Rush Vertical Speed: Sprint Vertical Speed
+	RushVerticalSpeed float
+
+	//@deprecated Use `RushVerticalSpeed` instead
+	[deprecated]
+	VSpeed_Rush float
+
+	//Sprint Distance: Sprint Distance
+	RushDistance float
+
+	//Fall Damage Ratio: Fall Damage Ratio
+	FallingDamageRatio float
+
+	//Current Energy: Current Energy
+	CurrentEnergy float
+}
+//Double Jump Shoes: Shoes fitted with technological power-ups that allow you to jump in the air in two stages
+[combine ItemBase, Formulable]
+component DoubleJumpShoes {
+	//Max. Double Jump Height: Max. Double Jump Height
+	MaxJumpHeight float
+
+	//Fall Damage Ratio: Fall Damage Percentage
+	FallingDamageRatio float
+
+	//Energy Recovery: Energy Recovery
+	EnergyRecovery int
+
+	//Energy Cost: Energy consumption
+	EnergyCost int
+
+	//Max. Energy: Max. Energy
+	MaxEnergy int
+}
+//Fold Wing: A glider that can fly in the sky, use it to land from a high place to move farther away
+[combine ItemBase, Formulable]
+component FoldWing {
+	//Min. Fly Height: Min. Fly Height
+	MinFlyHeight float
+
+	//Min. End Height: Min. End Height
+	MinEndHeight float
+
+	//Horizontal Glide Speed: Horizontal Glide Speed
+	FlySpeedHorizontal float
+
+	//Vertical Glide Speed: Vertical Glide Speed
+	FlySpeedVertical float
+
+	//Fall Speed: Fall Speed
+	FallSpeed float
+
+	//Turning Speed: Turning Speed
+	TurnSpeed float
+
+	//Fly Max. Height: Fly Max. Height
+	FlyMaxHeight float
+
+	//Overheight Fall Speed: Overheight Fall Speed
+	OverheightFallSpeed float
+
+	//Acceleration: Speed change acceleration
+	Acceleration float
+}
+//Skateboard: Skateboard
+[combine ItemBase, Formulable]
+component Skateboard {
+	//Speed: Velocity
+	Speed float
+
+	//Accelerate: Acceleration
+	Accelerate float
+
+	//Sprint Speed: Sprint Speed
+	BoostSpeed float
+
+	//Sprint Duration: Duration of sprint, in seconds
+	BoostDuration float
+
+	//Boost CD: Sprint cooldown, in seconds
+	BoostCD float
+
+	//Jump Height: Jump Height
+	JumpHeight float
+
+	//Jump CD: Jump CD, in seconds
+	JumpCD float
+
+	//Get On Boost CD: Sprint CD after boarding, in seconds
+	GetOnBoostCD float
+
+	//Get On Boost CD Switch: Get On Boost CD Switch
+	GetOnBoostCDSwitch bool
+
+	//Get On Skateboard CD: Get on board CD, in seconds
+	GetOnSkateboardCD float
+
+	//HighSpeedSteerAngle: Maximum steering angle at high speed
+	HighSpeedSteerAngle float
+
+	//HighSpeedSteerAngleAtspeed: Tween base rate of high speed steering angle
+	HighSpeedSteerAngleAtSpeed float
+
+	//Visible: Visible or not, client stops rendering the target when it is not visible.
+	IsVisible bool
+}
+//Repair Kit: Repair Kit
+[combine ItemBase, Formulable]
+component RepairKit {
+	//Durability Recovery: Durability Recovery
+	DurabilityRecovery int
+
+	//Effective Time Interval: Effective time interval, in seconds
+	EffectiveTimeInterval float
+
+	//@deprecated Use `EffectiveTimeInterval` instead
+	[deprecated]
+	CostTime float
+}
+//Landmine Created: Landmine Created
+[combine ItemBase, Formulable]
+component LandmineCreated {
+	//Trigger Time: Trigger time, in seconds
+	TriggerTime float
+
+	//Can Self Trigger: Can Self Trigger
+	CanSelfTrigger bool
+
+	//Can Teammates Trigger: Can Teammates Trigger
+	CanTeamTrigger bool
+
+	//Can Vehicle Trigger: Can Triggered by Vehicle
+	CanVehicleTrigger bool
+
+	//Duration: Duration in seconds
+	Duration float
+
+	//@deprecated Use `Duration` instead
+	[deprecated]
+	LifeTime float
+
+	//Is Attackable: Is Attackable
+	IsAttackable bool
+
+	//@deprecated Use `IsAttackable` instead
+	[deprecated]
+	CanBeAttacked bool
+
+	//Max. HP: Life value
+	MaxHP int
+
+	//Self-Damage Factor: Self-Damage Factor
+	SelfDamageFactor float
+
+	//@deprecated Use `SelfDamageFactor` instead
+	[deprecated]
+	RatioSelfFactor float
+
+	//Ally DMG Multiplier: Friendly Fire DMG Coeff.
+	TeammateDamageFactor float
+
+	//@deprecated Use `TeammateDamageFactor` instead
+	[deprecated]
+	RatioTeammateFactor float
+
+	//Vehicle Damage Factor: Ratio Vehicle Factor
+	VehicleDamageFactor float
+
+	//@deprecated Use `VehicleDamageFactor` instead
+	[deprecated]
+	RatioVehicleFactor float
+
+	//HP: Current life value
+	HP int
+}
+//Gloo Wall: Gloo Wall
+[combine ItemBase, Formulable]
+component IceWall {
+	//Max. HP: Maximum life value
+	MaxHP int
+
+	//Duration: Duration in seconds
+	Duration float
+
+	//@deprecated Use `Duration` instead
+	[deprecated]
+	LifeTime float
+
+	//Max. Count: Max. Count
+	MaxCount int
+}
+//Ice Wall Created: Ice Wall Created
+[combine ItemBase, Formulable]
+component IceWallCreated {
+	//Duration: Duration in seconds
+	Duration float
+
+	//@deprecated Use `Duration` instead
+	[deprecated]
+	LifeTime float
+}
+//Hook Gun: Hook Gun
+[combine Weapon]
+component HookGun {
+	//Throw Speed: Throw Speed
+	ThrowSpeed float
+
+	//Player Traction Speed: Player Traction Speed
+	PlayerTractionSpeed float
+
+	//@deprecated Use `PlayerTractionSpeed` instead
+	[deprecated]
+	TowSpeed float
+}
+//Swing Gun: Power Hook Gun
+[combine Weapon]
+component SwingGun {
+	//Tow Speed: Traction speed
+	TowSpeed float
+
+	//Swing Speed: Swing speed
+	SwingingSpeed float
+
+	//@deprecated Use `SwingingSpeed` instead
+	[deprecated]
+	SwingSpeed float
+
+	//Enable Towing: Turn on traction button
+	EnableTraction bool
+
+	//@deprecated Use `EnableTraction` instead
+	[deprecated]
+	OpenTow bool
+
+	//Enable Swinging: Turn on swing button
+	EnableSwinging bool
+
+	//@deprecated Use `EnableSwinging` instead
+	[deprecated]
+	OpenSwing bool
+
+	//Anchor Object: Motion anchor point
+	AnchorObject entity<LevelObject>
+
+	//@deprecated Use `AnchorObject` instead
+	[deprecated]
+	TargetObject entity<LevelObject>
+
+	//Swing Exit Acceleration: Swing Exit Acceleration
+	SwingExitAcceleration float
+
+	//@deprecated Use `SwingExitAcceleration` instead
+	[deprecated]
+	LeaveAcceleration float
+}
+//Switch Equip Slot: Switch Equip Slot
+enum SwitchEquipSlot {
+	//Primary Weapon A: Primary Weapon A
+	PrimaryWeaponA = 0
+
+	//@deprecated Use `PrimaryWeaponA` instead
+	[deprecated]
+	PrimaryWeapon1 = 0
+
+	//Primary WeaponB: Primary WeaponB
+	PrimaryWeaponB = 1
+
+	//@deprecated Use `PrimaryWeaponB` instead
+	[deprecated]
+	PrimaryWeapon2 = 1
+
+	//Secondary Weapon: Secondary Weapon
+	SecondaryWeapon = 2
+
+	//Grenade: Demolition weapons
+	Grenade = 3
+
+	//@deprecated Use `Grenade` instead
+	[deprecated]
+	ExplosiveWeapon = 3
+
+	//Melee: Melee
+	Melee = 4
+
+	//@deprecated Use `Melee` instead
+	[deprecated]
+	MeleeWeapon = 4
+
+	//HeavyWeapon: HeavyWeapon
+	HeavyWeapon = 5
+
+	//Flashbang: Flashbang
+	Flashbang = 16
+
+	//@deprecated Use `Flashbang` instead
+	[deprecated]
+	FlashBomb = 16
+
+	//Smoke Grenade: Smoke Grenade
+	SmokeGrenade = 23
+
+	//Flash Freeze: Freeze Bomb
+	FlashFreeze = 30
+
+	//@deprecated Use `FlashFreeze` instead
+	[deprecated]
+	FrozenGrenade = 30
+
+	//DummyGrenade: DummyGrenade
+	DummyGrenade = 21
+
+	//Personal UAV: Personal UAV
+	PersonalUAV = 28
+}
+//Gloo Maker: Gloo Maker
+component IceWallMaker {
+	//Exp Per Damage: Exp Per Damage
+	ExpPerDamage float
+
+	//@deprecated Use `ExpPerDamage` instead
+	[deprecated]
+	PerDamageExp float
+
+	//Exp Per Move Mile: Exp Per Move Mile
+	ExpPerMoveMile float
+
+	//@deprecated Use `ExpPerMoveMile` instead
+	[deprecated]
+	PerMoveMileExp float
+
+	//EXP per Second: EXP per Second
+	ExpPerSecond float
+
+	//@deprecated Use `ExpPerSecond` instead
+	[deprecated]
+	PerSecondExp float
+
+	//Chip Exp: Chip Exp
+	ChipExp float
+
+	//Charge Max: Charge Max
+	ChargeMax float
+}
+//Grenade Base: Grenade Base
+[combine Weapon]
+component GrenadeWeapon {
+	//Min. Damage: Min. Damage
+	MinDamage int
+
+	//Max. Damage: Max. Damage
+	MaxDamage int
+
+	//Explosion Range: Explosion Range
+	Range float
+
+	//Throw Speed: The speed of the projectile after it is released, in m/s.
+	ThrowSpeed float
+
+	//Explosion Delay: The time interval between when the projectile is released and when it takes effect, in seconds.
+	ExplosionTime float
+
+	//Self-Damage Factor: Self-Damage Factor
+	RatioSelfFactor float
+
+	//Friendly Fire DMG Coeff.: Friendly Fire DMG Coeff.
+	RatioTeammateFactor float
+
+	//Ratio Vehicle Factor: Ratio Vehicle Factor
+	RatioVehicleFactor float
+}
+//Grenade Launcher: Thrown Object Props
+[combine GrenadeWeapon]
+component GrenadeLauncher {
+}
+//Grenade CrossBow: Crossbow
+[combine GrenadeWeapon]
+component CrossBow {
+}
+//Grenade HandCannon: Throwable props
+[combine GrenadeWeapon]
+component HandCannon {
+}
+//Grenade DeIce Wall: Grenade DeIce Wall
+[combine ItemBase, Grenade]
+component GrenadeDeIceWall {
+	//Radius: Zone Radius
+	Radius float
+
+	//@deprecated Use `Radius` instead
+	[deprecated]
+	ZoneRadius float
+
+	//Duration: Duration of countermeasure area, in seconds
+	Duration float
+
+	//@deprecated Use `Duration` instead
+	[deprecated]
+	ZoneDuration float
+
+	//Damage: Gloo Melter damage per second
+	ZoneDamage int
+}
+//Attachment: Attachment
+[combine ItemBase, Formulable]
+component Attachment {
+	//Attack Range: Range
+	AttackRange float
+
+	//@deprecated Use `AttackRange` instead
+	[deprecated]
+	Range float
+
+	//Full Damage Distance: Full Damage Distance
+	FullDamageDistance float
+
+	//Min. Damage Distance: Min. Damage Distance
+	MinDamageDistance float
+
+	//Ammo Clip Size: Ammo Clip Size
+	AmmoClipSize int
+
+	//Rate of Fire: Attack Interval
+	AttackInterval float
+
+	//@deprecated Use `AttackInterval` instead
+	[deprecated]
+	FireInterval float
+
+	//Reload Speed: Reload Speed
+	ReloadSpeed float
+
+	//Auto Reload Speed: Auto Reload Speed
+	FastAutoReloadSpeed float
+
+	//Scatter Speed: Scatter Speed
+	ScatterSpeed float
+
+	//@deprecated Use `ScatterSpeed` instead
+	[deprecated]
+	SpreadSpeed float
+
+	//Spread Reduction While C: Scattering rate when crouching and lying down, per 0.1 means 10% range increase per bullet aiming
+	ScatterSpeedCrouchProne float
+
+	//@deprecated Use `ScatterSpeedCrouchProne` instead
+	[deprecated]
+	SpreadSpeedCrouchProne float
+
+	//Max. Spread: Max. Spread
+	ScatterMax float
+
+	//@deprecated Use `ScatterMax` instead
+	[deprecated]
+	SpreadMax float
+
+	//Player Aiming Speed Factor: Player Aiming Speed Factor
+	PlayerAimingSpeedFactor float
+
+	//Scope Zoom-In Factor: Scope Zoom-In Factor
+	SightAmplifyRatio int
+
+	//FOV Magnification: FOV Magnification
+	SightFOVAmplifyRatio float
+
+	//ADS Magnification: ADS Magnification
+	SightUIActionRatio float
+
+	//ADS Magnification Time (s): ADS Magnification Time (s)
+	SightUIActionExpand float
+
+	//ADS Recovery Time (s): ADS Recovery Time (s)
+	SightUIActionRecovery float
+
+	//ADS Min. Damage Distance Correction Coefficient X: Scope Min Damage Distance correction factor.
+	SightShootMinDamage int
+
+	//Allow ADS Aim Assist: Allow ADS Aim Assist
+	SightAimAssist bool
+
+	//Aim Assist Crosshairs Screen Range Attraction Ratio (0-1): Aim Assist Crosshairs Screen Range Attraction Ratio (0-1)
+	SightAimAssistSnapRange float
+
+	//Aim Assist Distance Attenuation Coefficient (0-1): Aim Assist Distance Attenuation Coefficient (0-1)
+	SightAimAssistDistFalloff float
+
+	//Allow Aim Assist Distance First: Allow Aim Assist Distance First
+	SightAimAssistDistpriority bool
+
+	//Aim Assist Distance Priority Min. Distance: Aim Assist Distance Priority Min. Distance
+	SightAimAssistDistprioMin float
+
+	//Aim Assist Distance Priority Max. Distance: Aim Assist Distance Priority Max. Distance
+	SightAimAssistDistprioMax float
+
+	//Aim Assist Distance Priority Impact Coefficient (>=1): Aim Assist Distance Priority Impact Coefficient (>=1)
+	SightAimAssistDistprioCoef float
+
+	//ADS Rotation Sensitivity: ADS Rotation Sensitivity
+	SightRotSensitiveness float
+
+	//Shrink Speed: Shrink Speed
+	ShrinkSpeed float
+}
+//Dagger (ground loot): Flying Daggers (pickable)
+[combine Weapon]
+component ThrowingKnife {
+}
+//Dagger: Throwing Knife
+[combine ThrowingKnife]
+component ThrowingKnifeBR {
+}
+//MedKit: MedKit
+[combine ItemBase, Formulable]
+component MedKit {
+	//HP Recovery Amount: HP Recovery Amount
+	HPRecoveryAmount int
+
+	//@deprecated Use `HPRecoveryAmount` instead
+	[deprecated]
+	Health int
+
+	//HP Recovery Speed (ms): HP Recovery Speed (ms)
+	HPRecoverySpeed int
+
+	//@deprecated Use `HPRecoverySpeed` instead
+	[deprecated]
+	Duration int
+
+	//Time Required (ms): Time Required (ms)
+	TimeRequired int
+
+	//@deprecated Use `TimeRequired` instead
+	[deprecated]
+	Pretime int
+}
+//Inhaler: Inhaler
+[combine MedKit]
+component Inhaler {
+	//EP Recovery Amount: EP Recovery Amount
+	EPRecoveryAmount int
+
+	//@deprecated Use `EPRecoveryAmount` instead
+	[deprecated]
+	Energy int
+}
+//Horizaline: Horizaline
+[combine ItemBase, Formulable]
+component Horizaline {
+	//HP Recovery Amount: HP Recovery Amount
+	HPRecoveryAmount int
+
+	//@deprecated Use `HPRecoveryAmount` instead
+	[deprecated]
+	Health int
+
+	//EP Recovery Amount: EP Recovery Amount
+	EPRecoveryAmount int
+
+	//@deprecated Use `EPRecoveryAmount` instead
+	[deprecated]
+	Energy int
+
+	//Time Required (ms): Time Required (ms)
+	TimeRequired int
+
+	//@deprecated Use `TimeRequired` instead
+	[deprecated]
+	Pretime int
+}
+//Launch Pad: Launch Pad
+[combine ItemBase, Formulable]
+component LaunchPad {
+	//Left Firing Arc Angle: Left Firing Arc Angle
+	LeftFiringArcAngle float
+
+	//@deprecated Use `LeftFiringArcAngle` instead
+	[deprecated]
+	HorizontalMinAngle float
+
+	//Right Firing Arc Angle: Right Firing Arc Angle
+	RightFiringArcAngle float
+
+	//@deprecated Use `RightFiringArcAngle` instead
+	[deprecated]
+	HorizontalMaxAngle float
+
+	//Min. Elevation Angle: Min. Elevation Angle
+	MinElevationAngle float
+
+	//@deprecated Use `MinElevationAngle` instead
+	[deprecated]
+	VerticalMinAngle float
+
+	//Max. Depression Angle: Max. Depression Angle
+	MaxDepressionAngle float
+
+	//@deprecated Use `MaxDepressionAngle` instead
+	[deprecated]
+	VerticalMaxAngle float
+
+	//Muzzle Velocity: Muzzle Velocity
+	MuzzleVelocity float
+
+	//@deprecated Use `MuzzleVelocity` instead
+	[deprecated]
+	Speed float
+}
+//Launch Pad Level Object: Folded cannon, when unfolded it can be used to launch people out, be careful not to launch yourself out of the safe zone!
+[combine LaunchPad]
+component LaunchPadLevelObject {
+}
+//@deprecated Use `LaunchPadLevelObject` instead
+[combine LaunchPad]
+[deprecated]
+component HandCatapultLevelObj {
+}
+//Social Island Snowball: Snowball fight! Punch it!
+[combine Grenade]
+component SocialIslandSnowball {
+	//Freeze Duration (s): Freeze time caused by hitting the player, in seconds
+	FreezeDuration float
+
+	//@deprecated Use `FreezeDuration` instead
+	[deprecated]
+	FreezingTime float
+}
+//@deprecated Use `SocialIslandSnowball` instead
+[combine Grenade]
+[deprecated]
+component GrenadeSnowball {
+	//Freeze Duration (s): Freeze time caused by hitting the player, in seconds
+	FreezeDuration float
+
+	//@deprecated Use `FreezeDuration` instead
+	[deprecated]
+	FreezingTime float
+}
+//Use End Reason: Enumeration of reasons for the ending of an item's use. Used as parameters for the On Use End event.
+enum UseEndReason {
+	//Completed: The item's use is completed.
+	Completed = 0
+
+	//Canceled: User has canceled the use.
+	Canceled = 1
+
+	//Interrupted: Interrupted by external factors.
+	Interrupted = 2
+
+	//Out Of Resource: Use ended because of insufficient resources.
+	OutOfResource = 3
+
+	//Invalid State: The state is not valid to continue using.
+	InvalidState = 4
+}
+//Unequip Reason: Enumeration of the reasons for equipment being unequipped, used as parameters for the On Unequipped event.
+enum UnEquipReason {
+	//Dropped: Item is dropped or replaced.
+	Dropped = 0
+
+	//Consumed: The consumable item is used up.
+	Consumed = 1
+
+	//Destroyed: Item is destroyed.
+	Destroyed = 2
+
+	//Eliminated: The equipment is unequipped because the player is eliminated.
+	Death = 3
+}
+//Residual Items Type: Types of remain objects that can be removed
+enum ResidualItemsType {
+	//All: All items that will remain after round resets
+	All = 0
+
+	//Landmine: Landmine will remain after round resets
+	Landmine = 1
+
+	//Mini Turret: Mini Turret will remain after round resets
+	MiniSentry = 2
+
+	//Gloo Wall: Gloo Wall will remain after round resets
+	IceWall = 3
+
+	//Dagger: Loot Box will remain after round resets
+	TrowingKnife = 4
+
+	//Loot Box: Loot Box will remain after round resets
+	Deadbox = 5
+
+	//Loot: Loot will remain after round resets
+	Loot = 6
+
+	//Portal: Portal will remain after round resets
+	Portal = 7
+}
+
+/**
+	Clear Residual Level Objects: Clean up the map object residues, including death boxes, 
+	created objects, placed objects, thrown objects residues, etc.
+*/
+[deprecated]
+[platform_server]
+func ClearResidualLevelObjects()
+
+//@deprecated Use `ClearResidualLevelObjects` instead
+[deprecated]
+func DeleteResidualLevelObjects()
+
+/**
+	Set Special Item Status: Set the special item status for the player. Special items 
+	can only have one
+
+	@param {entity<Player>} target
+		Player
+	@param {SpecialItemIDType} item
+		Item ID
+	@param {bool} status
+		Whether to enable this item
+	@out {entity<IceWallMaker>} createdEntity
+		Special item entities
+*/
+[platform_server]
+func SetSpecialItemStatus(target entity<Player>, item SpecialItemIDType, status bool, out var createdEntity entity<IceWallMaker>)
+
+//@deprecated Use `SetSpecialItemStatus` instead
+[deprecated]
+func SetSpecialItemState(target entity<Player>, item SpecialItemIDType, status bool, out var createdEntity entity<IceWallMaker>)
+
+/**
+	Remove Residual Items: Remove remains of a specified type
+
+	@param {ResidualItemsType} type
+		The type of remains to be removed
+*/
+[platform_server]
+func RemoveResidualItems(type ResidualItemsType)
+
+/**
+	Create Gloo Wall: Create a Gloo Wall at the specified world-space position and orientation 
+	for a player or Bot. Treat it as deployed by the target without consuming a Gloo 
+	Wall item.
+
+	@param {Vector3} position
+		The world position that the Gloo Wall is created on.
+	@param {Vector3} direction
+		World-space direction, a finite, non-zero vector.
+	@param {entity<Player>} owner
+		The player or bot that deploys the Gloo Wall. This parameter is required.
+	@out {entity<IceWallCreated>} createdEntity
+		{Desc missing configuration}
+*/
+[platform_server]
+func CreateIceWall(position Vector3, direction Vector3, owner entity<Player>, out var createdEntity entity<IceWallCreated>)
+
+/**
+	Drop Item: Make the target player drop an item
+
+	@param {entity<Player>} target
+		Target Players
+	@param {entity<ItemBase>} item
+		Item Entity
+*/
+[platform_server]
+func DropItem(target entity<Player>, item entity<ItemBase>)
+
+//@deprecated Use `DropItem` instead
+[deprecated]
+func DropItemEntity(target entity<Player>, item entity<ItemBase>)
+
+/**
+	Add Item: Add items to the player and return the list of items issued
+
+	@param {entity<Player>} target
+		Player
+	@param {ItemIDType} item
+		Item ID
+	@param {int} count
+		Item amount
+	@out {List<entity<Entity>>} createdEntity
+		A list of items added for the player. Even if only one item is added, it is returned 
+		as a list.
+*/
+[platform_server]
+func AddItem(target entity<Player>, item ItemIDType, count int, out var createdEntity List<entity<Entity>>)
+
+//@deprecated Use `AddItem` instead
+[deprecated]
+func AddItemToPlayer(target entity<Player>, item ItemIDType, count int, out var createdEntity List<entity<Entity>>)
+
+/**
+	Destroy Item: Delete a certain number of items from the player
+
+	@param {entity<Player>} target
+		Target Player
+	@param {ItemIDType} item
+		The type of item to delete
+	@param {int} count
+		The number to be deleted. If it exceeds the number of items held by the player, 
+		only the owned items will be deleted.
+*/
+[platform_server]
+func DestroyItem(target entity<Player>, item ItemIDType, count int)
+
+//@deprecated Use `DestroyItem` instead
+[deprecated]
+func RemoveItem(target entity<Player>, item ItemIDType, count int)
+
+/**
+	Get Item Count: Get the number of specified items held by the player
+
+	@param {entity<Player>} target
+		Target Player
+	@param {ItemIDType} item
+		Item Type
+	@return {int}
+		Player holding amount
+*/
+[platform_server]
+func GetItemCount(target entity<Player>, item ItemIDType) int
+
+/**
+	Destroy player item: Destroys player items (deprecated, use DeleteEquipment)
+
+	@param {entity<Player>} player
+		Player whose item was destroyed
+	@param {InventoryType} itemType
+		Type of item destroyed
+	@param {EquipmentType} slotType
+		Weapon slot, only effective for weapons
+*/
+[deprecated]
+[platform_server]
+func DestroyEquipment_Deprecated(player entity<Player>, itemType InventoryType, slotType EquipmentType)
+
+/**
+	Set Pickup Status: Sets whether the target player can pick up items
+
+	@param {entity<Player>} target
+		Target Player
+	@param {bool} disable
+		Whether to prohibit picking up items, true: prohibit picking up false: allow to 
+		pick up
+*/
+[platform_server]
+func SetPickupStatus(target entity<Player>, disable bool)
+
+//@deprecated Use `SetPickupStatus` instead
+[deprecated]
+func SetCanPickup(target entity<Player>, disable bool)
+
+/**
+	Set Drop Status: Set whether the target player can drop items
+
+	@param {entity<Player>} target
+		Target Player
+	@param {bool} disable
+		Is it forbidden to drop items? True: forbidden to pick up False: allowed to pick 
+		up
+*/
+[platform_server]
+func SetDropStatus(target entity<Player>, disable bool)
+
+//@deprecated Use `SetDropStatus` instead
+[deprecated]
+func SetCanDrop(target entity<Player>, disable bool)
+
+/**
+	Destroy Equipment: Destroys the weapon in the player's specified slot
+
+	@param {entity<Player>} target
+		Target Player
+	@param {EquipmentType} slot
+		Weapon slot to destroy
+	@param {int} count
+		The number to destroy
+	@out {bool} isSuccess
+		Whether the destruction is successful. If there is no weapon equipped in the weapon 
+		slot, the destruction will fail.
+*/
+[platform_server]
+func DestroyEquipment(target entity<Player>, slot EquipmentType, count int, out var isSuccess bool)
+
+//@deprecated Use `DestroyEquipment` instead
+[deprecated]
+func DeleteEquipment(target entity<Player>, slot EquipmentType, count int, out var isSuccess bool)
+
+/**
+	Clear Backpack: Clear all items in the target player's backpack, including equipped 
+	items
+
+	@param {entity<Player>} target
+		Target Player
+*/
+[platform_server]
+func ClearBackpack(target entity<Player>)
+
+//@deprecated Use `ClearBackpack` instead
+[deprecated]
+func ClearInventory(target entity<Player>)
+
+/**
+	Switch Weapon: Switch the player's weapon to the weapon in the specified slot
+
+	@param {entity<Player>} target
+		Target Player
+	@param {SwitchEquipSlot} slot
+		The weapon slot to switch to
+	@out {bool} isSuccess
+		Whether the switch is successful. If there is no weapon equipped in the weapon 
+		slot, the switch will fail.
+*/
+[platform_server]
+func SwitchWeapon(target entity<Player>, slot SwitchEquipSlot, out var isSuccess bool)
+
+/**
+	Get Consumables: Get the consumables in the target player's backpack consumable column
+
+	@param {entity<Player>} target
+		Target Player
+	@out {List<ItemIDType>} items
+		Consumable List
+*/
+[platform_server]
+func GetConsumables(target entity<Player>, out var items List<ItemIDType>)
+
+//@deprecated Use `GetConsumables` instead
+[deprecated]
+func GetItems(target entity<Player>, out var items List<ItemIDType>)
+
+/**
+	Add Attachments: Add an accessory to the weapon in the specified slot. Accessory that 
+	does not match the slot will fail to be added; matching but duplicate accessory will 
+	replace the original accessory, and the original accessory will be sent to the player's 
+	backpack. If 
+
+	@param {entity<Player>} target
+		Target Player
+	@param {SwitchEquipSlot} slot
+		Equipment slot
+	@param {ItemIDType} item
+		Accessory
+	@out {bool} isSuccess
+		Whether the accessory has been added successfully
+		True: The accessory has been equipped to the weapon in the corresponding slot
+		False: The accessory has failed to be added and will not appear in the player's 
+		backpack
+	@out {entity<Entity>} attachment
+		Added accessories, null if failed
+*/
+[platform_server]
+func AddAttachments(target entity<Player>, slot SwitchEquipSlot, item ItemIDType, out var isSuccess bool, out var attachment entity<Entity>)
+
+/**
+	Get Equipments: Get the equipment in the backpack equipment column
+
+	@param {entity<Player>} target
+		Target Player
+	@param {EquipmentSlotType} slot
+		Equipment slot
+	@out {entity<Entity>} equipments
+		The equipment in the specified slot. If there is no equipment, it will be null.
+	@out {List<entity<Attachment>>} attachments
+		All accessories for this equipment
+*/
+[platform_server]
+func GetEquipments(target entity<Player>, slot EquipmentSlotType, out var equipments entity<Entity>, out var attachments List<entity<Attachment>>)
+
+/**
+	Add Weapon From Weapon Asset: Add weapons from weapon assets. One at a time, using 
+	the existing automatic slot assignment or scene placement rules.
+
+	@param {entity<Player>} player
+		The target player.
+	@param {WeaponAssetID} weaponAssetID
+		Weapon Asset ID
+	@out {entity<Weapon>} weapon
+		Successfully added weapon. Returns empty is failed.
+*/
+[platform_server]
+func AddWeaponFromWeaponAsset(player entity<Player>, weaponAssetID WeaponAssetID, out var weapon entity<Weapon>)
+
+/**
+	Create Weapon From Weapon Asset: Create a pickup from a weapon asset, one weapon per 
+	call. Apply the existing rules for automatically placing it in a slot or spawning 
+	it in the scene.
+
+	@param {Vector3} position
+		The position in which the pickup item is created.
+	@param {WeaponAssetID} weaponAssetID
+		The asset ID of the custom weapon.
+	@out {entity<Entity>} createdEntity
+		The weapon pickup entity created by the operation, or null on failure.
+*/
+[platform_server]
+func CreateWeaponFromWeaponAsset(position Vector3, weaponAssetID WeaponAssetID, out var createdEntity entity<Entity>)
+
+/**
+	Create Item In Scene: Creates an item or list of items at a specified location.
+
+	@param {Vector3} position
+		Item creation location
+	@param {IntOrIntList} items
+		Created items or item lists
+	@param {IntOrIntList} counts
+		The number of items to be created. When creating an item list, you need to fill 
+		in a list of the number of items corresponding to the order of the item list.
+*/
+[platform_server]
+func AddItemInScene(position Vector3, items IntOrIntList, counts IntOrIntList)
+
+/**
+	On Equip Armor: Triggered when equipping a helmet, body armor or backpack.
+	Owner Type: Player
+
+	@param {int} equipmentID
+		Equipment ID
+*/
+[platform_server]
+event OnEquipArmor(equipmentID int)
+
+/**
+	On Equip Weapon: Triggers when equipping a primary, secondary, or melee weapon, including 
+	when switching to fists.
+	Owner Type: Player
+
+	@param {entity<Weapon>} weapon
+		The weapon entity that was equipped when triggered
+*/
+event OnEquipWeapon(weapon entity<Weapon>)
+
+/**
+	On Use Consumable: Triggered after item is used. Items that have use duration will 
+	trigger this event after they are used..
+	Owner Type: Player
+
+	@param {ItemIDType} consumableID
+		Item ID
+	@param {entity<Entity>} item
+		The prop entity, can be null
+	@param {entity<Entity>} spawnedItem
+		A new item entity after using an item, can be null
+*/
+[platform_server]
+event OnUseConsumable(consumableID ItemIDType, item entity<Entity>, spawnedItem entity<Entity>)
+
+//@deprecated Use `OnUseConsumable` instead
+[deprecated]
+event OnUseItem(consumableID ItemIDType, item entity<Entity>, spawnedItem entity<Entity>)
+
+//@deprecated Use `OnUseConsumable` instead
+[deprecated]
+event OnUseSupply(consumableID ItemIDType, item entity<Entity>, spawnedItem entity<Entity>)
+
+/**
+	On Access Item: Triggered when an item is obtained.
+	Owner Type: Player
+
+	@param {ItemIDType} itemID
+		Item Type
+	@param {entity<Entity>} item
+		Item entity, can be null
+*/
+[platform_server]
+event OnAccessItem(itemID ItemIDType, item entity<Entity>)
+
+//@deprecated Use `OnAccessItem` instead
+[deprecated]
+event OnObtainItem(itemID ItemIDType, item entity<Entity>)
+
+/**
+	On Access Weapon: Triggered when a weapon entity is obtained.
+	Owner Type: Player
+
+	@param {entity<Weapon>} weapon
+		Weapon Entity
+*/
+[platform_server]
+event OnAccessWeapon(weapon entity<Weapon>)
+
+//@deprecated Use `OnAccessWeapon` instead
+[deprecated]
+event OnObtainWeapon(weapon entity<Weapon>)
+
+/**
+	On Aiming: Triggered when targeting a Aimable entity..
+	Owner Type: Player
+
+	@param {entity<Aimable>} target
+		Targeted Entity
+*/
+event OnAiming(target entity<Aimable>)
+
+/**
+	On Aimed: Triggered when being aimed by a player.
+	Owner Type: Aimable
+
+	@param {entity<Player>} player
+		The player taking aim
+*/
+event OnAimed(player entity<Player>)
+
+/**
+	On Bullet Hit: Triggered when the bullet hits the target.
+	Owner Type: Weapon
+
+	@param {entity<Aimable>} target
+		The target hit
+	@param {Vector3} hitPosition
+		The world coordinates of the bullet hitting location
+*/
+event OnBulletHit(target entity<Aimable>, hitPosition Vector3)
+
+//@deprecated Use `OnBulletHit` instead
+[deprecated]
+event OnHit(target entity<Aimable>, hitPosition Vector3)
+
+/**
+	On Hit By Bullet: Triggered when hit by a weapon.
+	Owner Type: Aimable
+
+	@param {entity<Weapon>} weapon
+		Weapon Entity
+	@param {Vector3} hitPosition
+		World coordinates of the hit location
+*/
+event OnHitByBullet(weapon entity<Weapon>, hitPosition Vector3)
+
+//@deprecated Use `OnHitByBullet` instead
+[deprecated]
+event OnHitted(weapon entity<Weapon>, hitPosition Vector3)
+
+/**
+	On Drop Weapon: Triggered when the player drops a weapon.
+	Owner Type: Player
+
+	@param {entity<Weapon>} weapon
+		Discarded weapon entity
+*/
+event OnDropWeapon(weapon entity<Weapon>)
+
+/**
+	On Drop Consumable: Triggered when the player drops an item other than a weapon.
+	Owner Type: Player
+
+	@param {ItemIDType} consumableID
+		Item Type
+	@param {entity<Entity>} item
+		Item entity, can be null
+*/
+[platform_server]
+event OnDropConsumable(consumableID ItemIDType, item entity<Entity>)
+
+//@deprecated Use `OnDropConsumable` instead
+[deprecated]
+event OnDropItem(consumableID ItemIDType, item entity<Entity>)
+
+/**
+	On Weapon Be Equiped: Triggered when a weapon is equipped by the player.
+	Owner Type: Weapon
+
+	@param {entity<Player>} player
+		Players with weapons
+*/
+[platform_server]
+event OnWeaponBeEquiped(player entity<Player>)
+
+//@deprecated Use `OnWeaponBeEquiped` instead
+[deprecated]
+event OnBeEquiped(player entity<Player>)
+
+/**
+	On Reload: Triggered when the weapon changes bullets.
+	Owner Type: Weapon
+*/
+event OnReload()
+
+/**
+	On Picked Up: Triggered when an item is picked up.
+	Owner Type: ItemBase
+
+	@param {entity<Player>} player
+		The player who picked up the item
+*/
+event OnPickedUp(player entity<Player>)
+
+//@deprecated Use `OnPickedUp` instead
+[deprecated]
+event OnPickup(player entity<Player>)
+
+/**
+	On Dropped: Triggered when an item is dropped.
+	Owner Type: ItemBase
+
+	@param {entity<Player>} player
+		The player who dropped the item
+*/
+event OnDropped(player entity<Player>)
+
+//@deprecated Use `OnDropped` instead
+[deprecated]
+event OnDrop(player entity<Player>)
+
+/**
+	On Equiped: Triggered when this equipment is equipped.
+	Owner Type: Helmet, Backpack, Vest, JetShoes, DoubleJumpShoes, FoldWing, Skateboard
+*/
+event OnEquiped()
+
+//@deprecated Use `OnEquiped` instead
+[deprecated]
+event OnEquip()
+
+/**
+	On Landmine Active: Triggered when the object is started after the mine is created.
+	Owner Type: LandmineCreated
+*/
+[platform_server]
+event OnLandmineActive()
+
+/**
+	On Landmine Trigger: Triggered when the object fires after the mine is created.
+	Owner Type: LandmineCreated
+
+	@param {entity<Entity>} target
+		The target that triggers the created object of mine
+*/
+[platform_server]
+event OnLandmineTrigger(target entity<Entity>)
+
+/**
+	On Used: Triggered when this device is used.
+	Owner Type: MiniSentry, Mushroom, RepairKit, JetShoes, DoubleJumpShoes, FoldWing, 
+	Skateboard
+*/
+[platform_server]
+event OnUsed()
+
+/**
+	On Hook Gun Fire: Triggered when the hook gun is fired.
+	Owner Type: HookGun
+*/
+[platform_server]
+event OnHookGunFire()
+
+//@deprecated Use `OnHookGunFire` instead
+[deprecated]
+event OnFires()
+
+/**
+	On Throwable Explode: Triggered when a projectile explodes after being thrown..
+	Owner Type: Player
+
+	@param {Vector3} hitPosition
+		Explosion Point
+*/
+[platform_server]
+event OnThrowableExplode(hitPosition Vector3)
+
+/**
+	On Weapon Stop Firing: Triggered when the weapon stops firing.
+	Owner Type: Weapon
+
+	@param {int} currentAmmoCount
+		The current amount of bullets remaining in the magazine when firing stops
+*/
+event OnWeaponStopFiring(currentAmmoCount int)
+
+//@deprecated Use `OnWeaponStopFiring` instead
+[deprecated]
+event OnStopFire(currentAmmoCount int)
+
+/**
+	On Access Equipment: Triggered when an item corresponding to a slot under the SwitchEquipSlot 
+	enumeration is obtained.
+	Owner Type: Player
+
+	@param {entity<Entity>} item
+		Obtained item entity
+*/
+[platform_server]
+event OnAccessEquipment(item entity<Entity>)
+
+//@deprecated Use `OnAccessEquipment` instead
+[deprecated]
+event OnPlayerEquip(item entity<Entity>)
+
+/**
+	On Switch Handheld: Triggered when switching between held items, including switching 
+	to fists.
+	Owner Type: Player
+
+	@param {entity<Entity>} item
+		The entity of the item being held after the toggle
+*/
+[platform_server]
+event OnSwitchHandHeld(item entity<Entity>)
+
+//@deprecated Use `OnSwitchHandHeld` instead
+[deprecated]
+event OnPlayerHandHeld(item entity<Entity>)
+
+/**
+	On Fire: Triggered when the weapon is fired.
+	Owner Type: Weapon
+*/
+[platform_client]
+event OnFire()
+
+/**
+	On Custom Fighting Entity Hit: Only triggers when the custom fighting entity is hit 
+	by a weapon or a throwable. The fighting entity of player or AI will not trigger..
+	Owner Type: Combatable
+
+	@param {entity<Player>} player
+		Player
+	@param {ItemIDType} itemID
+		The ID of the triggered item.
+	@param {int} damage
+		Damage with distance falloff calculated.
+*/
+event OnCustomFightingEntityHitted(player entity<Player>, itemID ItemIDType, damage int)
+
+/**
+	On Use End: Triggered when this item's use is ended or interrupted. Paired with the 
+	On Used event..
+	Owner Type: MiniSentry, Mushroom, RepairKit, JetShoes, DoubleJumpShoes, FoldWing, 
+	Skateboard
+
+	@param {UseEndReason} endReason
+		The reason this item's use is ended.
+*/
+[platform_server]
+event OnUseEnd(endReason UseEndReason)
+
+/**
+	On Unequipped: Triggered when the equipment is unequipped. Paired with the On Equip 
+	event..
+	Owner Type: Helmet, Backpack, Vest, JetShoes, DoubleJumpShoes, FoldWing, Skateboard
+
+	@param {UnEquipReason} reason
+		The reason this equipment is unequipped.
+*/
+event OnUnEquipped(reason UnEquipReason)

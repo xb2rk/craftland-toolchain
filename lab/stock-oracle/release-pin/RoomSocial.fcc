@@ -1,0 +1,91 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//System Message Type: The display type of the Craftland in-match system messages.
+enum SystemMessageType {
+	//Chat Normal: Show system message in chat message list.
+	ChatNormal = 0
+
+	//Chat Pinned: Show items in order in the chat window's pinned area without adding them to the message list.
+	ChatPinned = 1
+}
+//Chat Hud: A client-local in-session chat logic entity. Reused throughout the current session and retained after the chat window is closed.
+component ChatHud {
+	//Custom Sticker Tab List: Initialize as a deep copy of the social module's default Chat Sticker Tab List. Each tab is a dictionary containing ID, Tab Name, Tab Icon, Tab Name Is Localization Key, and Chat Sticker Item List. Each sticker item contains Sticker ID and Resource Name. Supports JSON Encode and JSON Decode. On reassignment, validate the new value and immediately switch to the custom content if valid. An empty list clears the content; invalid data leaves the previous value unchanged.
+	[platform_client]
+	CustomStickerTabList List<object>
+
+	//Custom Quick Message List: Initialize as a deep copy of the social module's default Chat Quick Msg Item List. Use dictionary as elements: ID, Content, and Is Localization Key. Support JSON Encode and JSON Decode. On reassignment, it validates the new value and immediately switch to the custom content if valid. An empty list clears the content; invalid data leaves the previous value unchanged.
+	[platform_client]
+	CustomFastMessageList List<object>
+}
+
+/**
+	Show Chat Hud: Show the Chat HUD
+*/
+[platform_client]
+func ShowChatHud()
+
+/**
+	Hide Chat Hud: Hide Chat HUD
+*/
+[platform_client]
+func HideChatHud()
+
+/**
+	Send System Message: Send a regular or pinned chat system message to the specified 
+	players. The recipient list must not be empty; duplicate players receive the message 
+	only once. If any recipient is invalid or offline during pre-send validation, the 
+	entire operation fails. The message body must be non-blank plain text of no more 
+	than 100 Unicode characters.
+
+	@param {List<entity<Player>>} targets
+		A non-empty list of valid, online players. Duplicate players are deduplicated.
+	@param {string} content
+		Non-blank plain text of no more than 100 Unicode characters. Rich text and localization 
+		keys are not parsed.
+	@param {SystemMessageType} messageType
+		Regular messages are added to the chat list. Pinned messages are added to a separate 
+		display queue.
+	@param {float} displayDuration
+		Required only for pinned messages. Must be a finite number greater than 0. The 
+		timer starts when the message is actually displayed. This parameter is ignored 
+		for regular messages.
+	@out {bool} isSuccess
+		Whether the block is called successfully
+*/
+[platform_server]
+func SendSystemMessage(targets List<entity<Player>>, content string, messageType SystemMessageType, displayDuration float, out var isSuccess bool)
+
+/**
+	Create Chat Hud_V2: Open the Craftland in-match chat window and return the current 
+	client's chat logic entity. Repeated calls during the same match reuse the entity. 
+	Closing the window preserves its properties; the entity is destroyed when the match 
+	ends. Return null if chat is globally disabled or entity creation fails.
+
+	@out {entity<ChatHud>} createdEntity
+		The client-side chat entity reused throughout the current match. Empty on failure.
+*/
+[platform_client]
+func CreateChatHud_V2(out var createdEntity entity<ChatHud>)
+
+/**
+	On Received Chat Message: Receiving chat message event..
+	Owner Type: Player
+*/
+[platform_client]
+event OnReceivedChatMessage()
+
+/**
+	On Chat Hud Open: Chat HUD open event..
+	Owner Type: Player
+*/
+[platform_client]
+event OnChatHudOpen()
+
+/**
+	On Chat Hud Close: The chat HUD close event..
+	Owner Type: Player
+*/
+[platform_client]
+event OnChatHudClose()

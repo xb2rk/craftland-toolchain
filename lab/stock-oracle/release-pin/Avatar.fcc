@@ -1,0 +1,165 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Skeleton Part Controller: Skeleton Part Controller
+component SkeletonPartController {
+}
+//Skeleton Part Look-at Controller: This entity is used to control the skeleton part to look at a target
+[combine SkeletonPartController]
+component SkeletonPartLookAtController {
+	//Controlled Target: The controlled skeleton part
+	ControlledTarget entity<SkeletonPart>
+
+	//Look-at Target: The target that the skeleton part is looking at
+	[platform_client]
+	LookAtTarget entity<Transform>
+}
+
+/**
+	Create Skeleton Part Look-at Controller: After creating a skeleton part look-at controller 
+	entity, you can use this entity to control the specified skeleton part and make it 
+	always face a specific target.
+
+	@out {entity<SkeletonPartLookAtController>} createdEntity
+		The skeleton part look-at controller entity. If the entity is destroyed, the look-at 
+		functionality will cease.
+	@param {entity<SkeletonPart>} controlledTarget
+		The skeleton part that is being controlled
+	@param {entity<Transform>} lookAtTarget
+		The target that is being looked at
+*/
+[platform_client]
+func CreateSkeletonPartLookAtController(out var createdEntity entity<SkeletonPartLookAtController>, controlledTarget entity<SkeletonPart>, lookAtTarget entity<Transform>)
+
+/**
+	Set Appearance Material: Set the material override of a specific material slot for 
+	a specific part within a specific appearance group of the target Appearance entity 
+	for runtime dynamic skin swapping. This takes effect on the client only and is not 
+	synchronized across devices.
+
+	@param {entity<Appearance>} target
+		Target Appearance Entity
+	@param {string} appearanceGroup
+		The group name of appearance
+	@param {string} appearancePart
+		The name of the part in appearance group
+	@param {int} materialSlot
+		The material slot index (starting from 1)
+	@param {MaterialID} material
+		The target material to be used as a replacement
+	@out {bool} success
+		Action successful or not
+*/
+[platform_client]
+func SetAppearanceMaterialOverride(target entity<Appearance>, appearanceGroup string, appearancePart string, materialSlot int, material MaterialID, out var success bool)
+
+/**
+	Reset Appearance Material: Clear the material override of a specific material slot 
+	for a specific part within a specific appearance group of the target Appearance entity 
+	and restore the default material (takes effect on the client only).
+
+	@param {entity<Appearance>} target
+		Target Appearance Entity
+	@param {string} appearanceGroup
+		The group name of appearance
+	@param {string} appearancePart
+		The name of the part in appearance group
+	@param {int} materialSlot
+		The material slot index (starting from 1)
+	@out {bool} success
+		Action successful or not
+*/
+[platform_client]
+func ResetAppearanceMaterial(target entity<Appearance>, appearanceGroup string, appearancePart string, materialSlot int, out var success bool)
+
+/**
+	Reset Appearance Material Group: Clear all material overrides under a specific appearance 
+	group of the target Appearance entity and restore the default materials (takes effect 
+	on the client only).
+
+	@param {entity<Appearance>} target
+		Target Appearance Entity
+	@param {string} appearanceGroup
+		The group name of appearance
+	@out {bool} success
+		Action successful or not
+*/
+[platform_client]
+func ResetAppearanceMaterialGroup(target entity<Appearance>, appearanceGroup string, out var success bool)
+
+/**
+	Get Appearance Material: Check the current override material of a specific material 
+	slot for a specific part within a specific appearance group of the target Appearance 
+	entity (only takes effect on the client only; if there is no override at that location, 
+	return success = false)
+
+	@param {entity<Appearance>} target
+		Target Appearance Entity
+	@param {string} appearanceGroup
+		The group name of appearance
+	@param {string} appearancePart
+		The name of the part in appearance group
+	@param {int} materialSlot
+		The material slot index (starting from 1)
+	@out {MaterialID} material
+		Check the current override material
+	@out {bool} success
+		Check whether successful
+*/
+[platform_client]
+func GetAppearanceMaterialOverride(target entity<Appearance>, appearanceGroup string, appearancePart string, materialSlot int, out var material MaterialID, out var success bool)
+
+/**
+	Get Skeleton Part By Name: Get the bone attachment point by name
+
+	@param {entity<Entity>} target
+		Target Entity
+	@param {string} name
+		Bone attachment point name
+	@return {entity<SkeletonPart>}
+		Bone attachment point
+*/
+[platform_client]
+func GetSkeletonPartByName(target entity<Entity>, name string) entity<SkeletonPart>
+
+/**
+	Switch Appearance Group: Switch character appearance group
+
+	@param {entity<Appearance>} target
+		Target
+	@param {string} appearanceGroup
+		Appearance Group
+*/
+func SwitchAppearanceGroup(target entity<Appearance>, appearanceGroup string)
+
+//@deprecated Use `SwitchAppearanceGroup` instead
+[deprecated]
+func ChangeAvatarPart(target entity<Appearance>, appearanceGroup string)
+
+/**
+	Show Appearance Group: Show Character Appearance Group
+
+	@param {entity<Appearance>} target
+		Target
+	@param {string} appearanceGroup
+		Appearance Group
+*/
+func ShowAppearanceGroup(target entity<Appearance>, appearanceGroup string)
+
+//@deprecated Use `ShowAppearanceGroup` instead
+[deprecated]
+func EnableAvatarPart(target entity<Appearance>, appearanceGroup string)
+
+/**
+	Hide Appearance Group: Hide character appearance group
+
+	@param {entity<Appearance>} target
+		Target
+	@param {string} appearanceGroup
+		Appearance Group
+*/
+func HideAppearanceGroup(target entity<Appearance>, appearanceGroup string)
+
+//@deprecated Use `HideAppearanceGroup` instead
+[deprecated]
+func DisableAvatarPart(target entity<Appearance>, appearanceGroup string)

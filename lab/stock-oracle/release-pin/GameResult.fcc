@@ -1,0 +1,403 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+partial component Global {
+	//Target score: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	TargetScore int
+
+	//Elimination score: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	KillingScore int
+
+	//Round score ranking criteria (player): (Deprecated, please do not use)
+	[deprecated]
+	PlayerRoundScoreType List<int>
+
+	//Criteria importance (player): (Deprecated, please do not use)
+	[deprecated]
+	PlayerRoundSortType List<int>
+
+	//Round score ranking criteria (team): (Deprecated, please do not use)
+	[deprecated]
+	TeamRoundScoreType List<int>
+
+	//Criteria importance (team): (Deprecated, please do not use)
+	[deprecated]
+	TeamRoundSortType List<int>
+
+	//Score ranking criteria (MVP): (Deprecated, please do not use)
+	[deprecated]
+	MVPScoreType List<int>
+
+	//Criteria importance (MVP): (Deprecated, please do not use)
+	[deprecated]
+	MVPScoreWeight List<int>
+
+	//Round ranking score: (Deprecated, please do not use)
+	[deprecated]
+	RoundScore List<int>
+
+	//Show criteria on results page: (Deprecated, please do not use)
+	[deprecated]
+	ShowScoreTypeResult List<int>
+
+	//Total Score: (Deprecated, please do not use)
+	[deprecated]
+	TeamScoreType int
+
+	//Team Rank: (Deprecated, please do not use)
+	[deprecated]
+	TeamScoreOrder int
+
+	//Individual Score: (Deprecated, please do not use)
+	[deprecated]
+	PlayerScoreType int
+
+	//Player Rank: (Deprecated, please do not use)
+	[deprecated]
+	PlayerScoreOrder int
+}
+//Score type: (Deprecated, please do not use)
+[deprecated]
+enum ScoreType {
+	//Eliminations: (Deprecated, please do not use)
+	KillCount = 1
+
+	//Damage: (Deprecated, please do not use)
+	DamageSum = 2
+
+	//Assists: (Deprecated, please do not use)
+	AssistCount = 3
+
+	//Order of goals achieved: (Deprecated, please do not use)
+	FinishOrder = 4
+
+	//Time of goals achieved: (Deprecated, please do not use)
+	FinishTimestamp = 5
+
+	//Amount of goals achieved: (Deprecated, please do not use)
+	FinishCount = 6
+
+	//Checkpoint progress: (Deprecated, please do not use)
+	CheckPointProgress = 7
+
+	//Rank score: (Deprecated, please do not use)
+	RankScore = 8
+
+	//Survival time: (Deprecated, please do not use)
+	SurvivalDuration = 9
+
+	//Target score: (Deprecated, please do not use)
+	MainScore = 10
+
+	//No. of zombies eliminated: (Deprecated, please do not use)
+	MonsterKillCount = 11
+
+	//@deprecated Use `MonsterKillCount` instead
+	[deprecated]
+	ZombieKillCount = 11
+
+	//Zombie elimination assist.: (Deprecated, please do not use)
+	MonsterAssistCount = 12
+
+	//@deprecated Use `MonsterAssistCount` instead
+	[deprecated]
+	ZombieAssistCount = 12
+
+	//DMG to zombies: (Deprecated, please do not use)
+	MonsterDamageSum = 13
+
+	//@deprecated Use `MonsterDamageSum` instead
+	[deprecated]
+	ZombieDamageSum = 13
+
+	//Unknown: (Deprecated, please do not use)
+	Unknown = 0
+}
+
+/**
+	Get player score: Get the total score of the player's specified score type
+
+	@param {entity<Player>} target
+		Player
+	@param {ScoreType} scoreType
+		Points Type
+	@return {int}
+		Points
+*/
+[deprecated]
+[platform_server]
+func GetPlayerScore_Deprecated(target entity<Player>, scoreType ScoreType) int
+
+//@deprecated Use `GetPlayerScore_Deprecated` instead
+[deprecated]
+func GetPlayerScore(target entity<Player>, scoreType ScoreType) int
+
+/**
+	Set player's round score: Set the round score of the player's specified scoring type
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {ScoreType} scoreType
+		Points Type
+	@param {int} value
+		Points
+*/
+[deprecated]
+[platform_server]
+func SetPlayerScore_Deprecated(target entity<Player>, scoreType ScoreType, value int)
+
+//@deprecated Use `SetPlayerScore_Deprecated` instead
+[deprecated]
+func SetPlayerScore(target entity<Player>, scoreType ScoreType, value int)
+
+/**
+	Get team total score: Get the total score of the team's specified points type
+
+	@param {entity<Team>} target
+		Team Entity
+	@param {ScoreType} scoreType
+		Points Type
+	@return {int}
+		Points
+*/
+[deprecated]
+[platform_server]
+func GetTeamScore_Deprecated(target entity<Team>, scoreType ScoreType) int
+
+//@deprecated Use `GetTeamScore_Deprecated` instead
+[deprecated]
+func GetTeamScore(target entity<Team>, scoreType ScoreType) int
+
+/**
+	Set team current round score: Set the round score of the team's specified scoring 
+	type
+
+	@param {entity<Team>} target
+		Team Entity
+	@param {ScoreType} scoreType
+		Points Type
+	@param {int} value
+		Points
+*/
+[deprecated]
+[platform_server]
+func SetTeamScore_Deprecated(target entity<Team>, scoreType ScoreType, value int)
+
+//@deprecated Use `SetTeamScore_Deprecated` instead
+[deprecated]
+func SetTeamScore(target entity<Team>, scoreType ScoreType, value int)
+
+/**
+	Obtain player round score: Get the player's score for a specified round and point 
+	type
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {int} roundIndex
+		Round Index
+	@param {ScoreType} scoreType
+		Points Type
+	@return {int}
+		Points
+*/
+[deprecated]
+[platform_server]
+func GetPlayerRoundScore_Deprecated(target entity<Player>, roundIndex int, scoreType ScoreType) int
+
+//@deprecated Use `GetPlayerRoundScore_Deprecated` instead
+[deprecated]
+func GetPlayerRoundScore(target entity<Player>, roundIndex int, scoreType ScoreType) int
+
+/**
+	Get team round score: Get the score of the team's specified round and points type
+
+	@param {entity<Team>} target
+		Team Entity
+	@param {int} roundIndex
+		Round Index
+	@param {ScoreType} scoreType
+		Points Type
+	@return {int}
+		Points
+*/
+[deprecated]
+[platform_server]
+func GetTeamRoundScore_Deprecated(target entity<Team>, roundIndex int, scoreType ScoreType) int
+
+//@deprecated Use `GetTeamRoundScore_Deprecated` instead
+[deprecated]
+func GetTeamRoundScore(target entity<Team>, roundIndex int, scoreType ScoreType) int
+
+/**
+	Get Player Rank: Get the player's overall game ranking
+
+	@param {entity<Player>} target
+		Player Entity
+	@return {int}
+		Ranking
+*/
+[deprecated]
+[platform_server]
+func GetPlayerRank_Deprecated(target entity<Player>) int
+
+//@deprecated Use `GetPlayerRank_Deprecated` instead
+[deprecated]
+func GetPlayerRank(target entity<Player>) int
+
+/**
+	Get Team Rank: Get the overall ranking of the team game
+
+	@param {entity<Team>} target
+		Deprecated
+	@return {int}
+		Ranking
+*/
+[deprecated]
+[platform_server]
+func GetTeamRank_Deprecated(target entity<Team>) int
+
+//@deprecated Use `GetTeamRank_Deprecated` instead
+[deprecated]
+func GetTeamRank(target entity<Team>) int
+
+/**
+	Get Player Round Rank: Get the player's ranking in a specified round
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {int} roundIndex
+		Round Index
+	@return {int}
+		Ranking
+*/
+[deprecated]
+[platform_server]
+func GetPlayerRoundRank_Deprecated(target entity<Player>, roundIndex int) int
+
+//@deprecated Use `GetPlayerRoundRank_Deprecated` instead
+[deprecated]
+func GetPlayerRoundRank(target entity<Player>, roundIndex int) int
+
+/**
+	Get Team Round Rank: Get the team's ranking in a specified round
+
+	@param {entity<Team>} target
+		Deprecated
+	@param {int} roundIndex
+		Round Index
+	@return {int}
+		Ranking
+*/
+[deprecated]
+[platform_server]
+func GetTeamRoundRank_Deprecated(target entity<Team>, roundIndex int) int
+
+//@deprecated Use `GetTeamRoundRank_Deprecated` instead
+[deprecated]
+func GetTeamRoundRank(target entity<Team>, roundIndex int) int
+
+/**
+	Upload battle result: abandoned
+
+	@param {entity<Player>} player
+		player entity
+	@param {GameResultType} result
+		results of a competition
+	@param {int} rank
+		abandoned
+	@param {List<string>} scoreName
+		abandoned
+	@param {List<string>} value
+		abandoned
+*/
+[deprecated]
+[platform_server]
+func SetMatchResult_Deprecate(player entity<Player>, result GameResultType, rank int, scoreName List<string>, value List<string>)
+
+//@deprecated Use `SetMatchResult_Deprecate` instead
+[deprecated]
+func SetMatchResult(player entity<Player>, result GameResultType, rank int, scoreName List<string>, value List<string>)
+
+/**
+	On Player Score Change: Triggered when the player's score changes.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		Players with changing points
+	@param {ScoreType} scoreType
+		Types of change integrals
+	@param {int} score
+		The integral value after the integral changes
+*/
+[deprecated]
+[platform_server]
+event OnPlayerScoreChange(player entity<Player>, scoreType ScoreType, score int)
+
+/**
+	On Team Score Change: Triggered when the team score changes.
+	Owner Type: Global
+
+	@param {entity<Team>} team
+		Teams with changing points
+	@param {ScoreType} scoreType
+		Types of change integrals
+	@param {int} score
+		The integral value after the integral changes
+*/
+[deprecated]
+[platform_server]
+event OnTeamScoreChange(team entity<Team>, scoreType ScoreType, score int)
+
+/**
+	On Player Rank Change: Fired when a player's rank changes.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		Players with changing rankings
+	@param {int} rank
+		Ranking after change
+*/
+[deprecated]
+[platform_server]
+event OnPlayerRankChange(player entity<Player>, rank int)
+
+/**
+	On Team Round Rank Change: Deprecated.
+	Owner Type: Global
+
+	@param {entity<Team>} team
+		Deprecated
+	@param {int} rank
+		Ranking after change
+*/
+[deprecated]
+[platform_server]
+event OnTeamRoundRankChange(team entity<Team>, rank int)
+
+/**
+	On Entity Score Change: Triggered when the entity's points change.
+	Owner Type: Scoreable
+
+	@param {ScoreType} scoreType
+		Types of change integrals
+	@param {int} score
+		The integral value after the integral changes
+*/
+[deprecated]
+[platform_server]
+event OnScoreChange(scoreType ScoreType, score int)
+
+/**
+	On Entity Rank Change: Triggered when the entity's rank changes.
+	Owner Type: Rankable
+
+	@param {int} rank
+		Ranking after change
+*/
+[deprecated]
+[platform_server]
+event OnRankChanged(rank int)

@@ -1,0 +1,320 @@
+import "StdLibrary.fcc" as stdlibrary
+import "Hud.fcc" as hud
+
+
+//UI Social Button Type: Social Button Types
+enum UISocialButtonType {
+	//Add Friend: Add Friend
+	AddFriend = 0
+
+	//Report: Report
+	Report = 1
+}
+//@deprecated Use `UISocialButtonType` instead
+[deprecated]
+enum SocialButtonType {
+	//Add Friend: Add Friend
+	AddFriend = 0
+
+	//Report: Report
+	Report = 1
+}
+//UI Social Button Style Type: Social Button Styles
+enum UISocialButtonStyleType {
+	//Light: Light
+	Bright = 0
+
+	//Dark: Dark
+	Dark = 1
+}
+//@deprecated Use `UISocialButtonStyleType` instead
+[deprecated]
+enum SocialButtonStyleType {
+	//Light: Light
+	Bright = 0
+
+	//Dark: Dark
+	Dark = 1
+}
+//UI Social Button Widget: Social Button Widget
+[combine UIWidget]
+component UISocialButtonWidget {
+	//Target: Targets to friend
+	Target entity<Player>
+
+	//@deprecated Use `Target` instead
+	[deprecated]
+	Player entity<Player>
+
+	//Function Type: Function Type
+	FunctionType UISocialButtonType
+
+	//Button Style: Style
+	ButtonStyle UISocialButtonStyleType
+
+	//Alpha: Alpha
+	Alpha float
+}
+//@deprecated Use `UISocialButtonWidget` instead
+[combine UIWidget]
+[deprecated]
+component HUDSocialButtonWidget {
+	//Target: Targets to friend
+	Target entity<Player>
+
+	//@deprecated Use `Target` instead
+	[deprecated]
+	Player entity<Player>
+
+	//Function Type: Function Type
+	FunctionType UISocialButtonType
+
+	//Button Style: Style
+	ButtonStyle UISocialButtonStyleType
+
+	//Alpha: Alpha
+	Alpha float
+}
+
+/**
+	Get Token Count Today: Get today's token data of the player
+
+	@param {entity<Player>} target
+		Target Player
+	@param {int} tokenID
+		tokenID
+	@out {int} count
+		Token amount
+	@out {bool} isSuccess
+		Whether the block is called successfully
+*/
+[platform_server]
+func GetTokenCountToday(target entity<Player>, tokenID int, out var count int, out var isSuccess bool)
+
+//@deprecated Use `GetTokenCountToday` instead
+[deprecated]
+func GetPlayerTokenCountToday(target entity<Player>, tokenID int, out var count int, out var isSuccess bool)
+
+/**
+	Complete Custom Mission: Set custom task completion progress
+
+	@param {entity<Player>} target
+		Target Player
+	@param {int} missionID
+		Task ID
+	@param {int} missionProgress
+		Completion progress, negative numbers are not allowed
+*/
+[platform_server]
+func CompleteCustomMission(target entity<Player>, missionID int, missionProgress int)
+
+//@deprecated Use `CompleteCustomMission` instead
+[deprecated]
+func CustomMissionComplete(target entity<Player>, missionID int, missionProgress int)
+
+/**
+	Get Friends: Get the list of the player's friend IDs
+
+	@return {List<UUID>}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetFriends() List<UUID>
+
+/**
+	Open Map Interaction UI: Opens the interaction UI for the current map and records 
+	whether the entry button should be hidden when the UI closes. If the platform module 
+	is disabled or the current environment does not support the UI, log an error and 
+	return without opening it.
+
+	@param {bool} hideOpenButtonWhenClosed
+		Whether closing the interaction UI also hides its entry button. If true, the UI 
+		transitions to state 0; if false, it transitions to state 1.
+*/
+[platform_client]
+func OpenMapInteractionUI(hideOpenButtonWhenClosed bool)
+
+/**
+	Close Map Interaction UI: Update the close behavior and close the current map's in-match 
+	interaction UI. If the UI has not been created, record the close behavior without 
+	creating it.
+
+	@param {bool} hideOpenButtonWhenClosed
+		Whether closing the interaction UI also hides its entry button. If true, transition 
+		to state 0; if false, transition to state 1.
+*/
+[platform_client]
+func CloseMapInteractionUI(hideOpenButtonWhenClosed bool)
+
+/**
+	Get Map Interaction UI Like State: Get the local player's like
+
+	@return {bool}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetMapInteractionUILikeState() bool
+
+/**
+	Get Map Interaction UI Subscribe State: Get the local player's subscription status 
+	for this map.
+
+	@return {bool}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetMapInteractionUISubscribeState() bool
+
+/**
+	Get Map Interaction UI Comment State: Obtain the local player's comment status for 
+	the current map.
+
+	@return {bool}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetMapInteractionUICommentState() bool
+
+/**
+	Get Custom Mission Progress: Query the progress of custom tasks
+
+	@param {entity<Player>} target
+		Target Player
+	@param {int} missionID
+		Custom task ID
+	@return {int}
+		Task Progress
+*/
+[platform_server]
+func GetCustomMissionProgress(target entity<Player>, missionID int) int
+
+/**
+	Is Friend: Determine the friend relationship between the target player and the current 
+	client player. The current client itself is not a friend of the current client.
+
+	@param {entity<Player>} target
+		Target Player
+	@return {bool}
+		Whether the current client is a friend
+*/
+[platform_client]
+func IsFriend(target entity<Player>) bool
+
+/**
+	Get Token Count: Get player's token data
+
+	@param {entity<Player>} target
+		Target Player
+	@param {int} tokenID
+		TokenID
+	@out {int} count
+		Token quantity
+	@out {bool} isSuccess
+		Success or not
+*/
+[platform_server]
+func GetTokenCount(target entity<Player>, tokenID int, out var count int, out var isSuccess bool)
+
+//@deprecated Use `GetTokenCount` instead
+[deprecated]
+func GetPlayerTokenCount(target entity<Player>, tokenID int, out var count int, out var isSuccess bool)
+
+/**
+	Add Token: Add token data to the player
+
+	@param {entity<Player>} target
+		Target Player
+	@param {int} tokenID
+		TokenID
+	@param {int} count
+		Token quantity
+	@out {bool} isSuccess
+		Whether the primitive is successfully called
+*/
+[platform_server]
+func AddToken(target entity<Player>, tokenID int, count int, out var isSuccess bool)
+
+//@deprecated Use `AddToken` instead
+[deprecated]
+func AddTokenToPlayer(target entity<Player>, tokenID int, count int, out var isSuccess bool)
+
+/**
+	Cost Token: Consume target player token
+
+	@param {entity<Player>} target
+		Target Player
+	@param {int} tokenID
+		TokenID
+	@param {int} tokenCount
+		Token quantity
+	@out {bool} isSuccess
+		Whether the block is successfully invoked
+*/
+[platform_server]
+func CostToken(target entity<Player>, tokenID int, tokenCount int, out var isSuccess bool)
+
+//@deprecated Use `CostToken` instead
+[deprecated]
+func CostTokenFromPlayer(target entity<Player>, tokenID int, tokenCount int, out var isSuccess bool)
+
+/**
+	Create Token In Scene: Add a token at the specified location
+
+	@param {Vector3} position
+		Location
+	@param {int} tokenID
+		TokenID
+	@param {int} count
+		Token quantity
+	@out {bool} isSuccess
+		Whether the block is successfully invoked
+*/
+[platform_server]
+func CreateTokenInScene(position Vector3, tokenID int, count int, out var isSuccess bool)
+
+//@deprecated Use `CreateTokenInScene` instead
+[deprecated]
+func CreateToken(position Vector3, tokenID int, count int, out var isSuccess bool)
+
+/**
+	Map Interaction UI Like State Changed: Triggered when the local player's action changes 
+	the map's like status in the current match. Not triggered when a GS reconnection 
+	recovery notification is received..
+	Owner Type: Player
+
+	@param {bool} liked
+		Whether the local player has liked the map in the current match.
+*/
+[platform_client]
+event OnMapInteractionUILikeStateChanged(liked bool)
+
+/**
+	Map Interaction UI Subscribe State Changed: Triggered when the current map is favorited 
+	and successfully changes the local player's favorite status. Changes to the author's 
+	follow status do not trigger this event..
+	Owner Type: Player
+
+	@param {bool} subscribed
+		Whether the local player has subscribed to this map.
+*/
+[platform_client]
+event OnMapInteractionUISubscribeStateChanged(subscribed bool)
+
+/**
+	On Map Interaction UI Comment: Triggers when local player successfully submits a comment 
+	for a map..
+	Owner Type: Player
+*/
+[platform_client]
+event OnMapInteractionUIComment()
+
+/**
+	On Friendship Status Update: Triggered when a player adds or deletes a friend.
+	Owner Type: Player
+*/
+[platform_client]
+event OnFriendsUpdate()
+
+//@deprecated Use `OnFriendsUpdate` instead
+[deprecated]
+event OnFriendRelationChange()

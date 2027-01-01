@@ -1,0 +1,51 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+
+/**
+	Get Local Timestamp: Get local timestamp
+
+	@return {int}
+		Timestamp
+*/
+[platform_client]
+func GetLocalTimestamp() int
+
+/**
+	Pause Fixed Update: Pause the fixed frame update of the current platform. After pausing, 
+	the fixed frame update event of the platform will no longer be triggered
+*/
+func PauseFixedUpdate()
+
+//@deprecated Use `PauseFixedUpdate` instead
+[deprecated]
+func PauseGame()
+
+/**
+	Resume Fixed Update: Restore the fixed frame update of the current platform. After 
+	restoration, the fixed frame update event of the platform will be triggered again.
+*/
+func ResumeFixedUpdate()
+
+//@deprecated Use `ResumeFixedUpdate` instead
+[deprecated]
+func ResumeGame()
+
+/**
+	On Fixed Update: Triggered when a fixed frame is updated, the frequency is fixed at 
+	30 times per second.
+	Owner Type: Entity
+*/
+event OnFixedUpdate()
+
+/**
+	On Game Pause: Fired after calling the pause game API.
+	Owner Type: Global
+*/
+event OnGamePause()
+
+/**
+	On Game Resume: Triggered after calling the resume game API.
+	Owner Type: Global
+*/
+event OnGameResume()

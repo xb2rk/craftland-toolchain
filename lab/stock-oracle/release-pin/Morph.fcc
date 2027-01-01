@@ -1,0 +1,138 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Morph Object: Morph Object
+[combine LevelObject, BasicAppearance]
+component MorphObject {
+	//Player: Player
+	[preview]
+	Player entity<Player>
+
+	//TargetItemID: TargetItemID
+	[preview]
+	[readonly]
+	TargetItemID LevelObjectID
+
+	//TargetRotation: TargetRotation
+	[preview]
+	[readonly]
+	TargetRotation Vector3
+
+	//TargetScale: TargetScale
+	[preview]
+	[readonly]
+	TargetScale Vector3
+}
+//Morphable Object: Morphable Object
+enum MorphableObject {
+	//Bushes: Bushes
+	Bushes = 210
+
+	//@deprecated Use `Bushes` instead
+	[deprecated]
+	BushCoverForPeekaboo = 210
+
+	//Pumpkin: Pumpkin
+	Pumpkin = 158
+
+	//Scarecrow: Scarecrow
+	Scarecrow = 159
+
+	//@deprecated Use `Scarecrow` instead
+	[deprecated]
+	JackStraw = 159
+
+	//Cabinet: Cabinet
+	Cabinet = 160
+}
+
+/**
+	Morph To: Replace the target player's appearance with the appearance of the specified 
+	scene object
+
+	@param {entity<Player>} player
+		Target Players
+	@param {entity<LevelObject>} target
+		Replaced target scene object
+	@out {entity<MorphObject>} createdEntity
+		The player transformation disguise component created after replacement
+*/
+[platform_server]
+func MorphTo(player entity<Player>, target entity<LevelObject>, out var createdEntity entity<MorphObject>)
+
+/**
+	End Morph: Cancel the player's disguise status
+
+	@param {entity<Player>} player
+		Target Player
+*/
+[platform_server]
+func EndMorph(player entity<Player>)
+
+/**
+	Copy To Morph: Create a clone with the appearance of scene entity at the position 
+	of the target player
+
+	@param {entity<Player>} player
+		Target Player
+	@param {entity<LevelObject>} target
+		Scene entity used for the clone appearance
+	@out {entity<MorphObject>} createdEntity
+		Created clone entity
+*/
+[platform_server]
+func CopyToMorph(player entity<Player>, target entity<LevelObject>, out var createdEntity entity<MorphObject>)
+
+/**
+	Get Morph: Get the player's disguise entity
+
+	@param {entity<Player>} player
+		Player
+	@return {entity<MorphObject>}
+		Player disguise entity
+*/
+[platform_server]
+func GetMorph(player entity<Player>) entity<MorphObject>
+
+//@deprecated Use `GetMorph` instead
+[deprecated]
+func GetMorphObject(player entity<Player>) entity<MorphObject>
+
+/**
+	Morph To By Item ID: The player transforms into a designated scene object
+
+	@param {entity<Player>} player
+		Target Player
+	@param {MorphableObject} target
+		The object to be transformed into
+	@out {entity<MorphObject>} createdEntity
+		Entity created after transformation
+*/
+[platform_server]
+func MorphToByItemID(player entity<Player>, target MorphableObject, out var createdEntity entity<MorphObject>)
+
+/**
+	Create Morph: The player creates a clone that looks like themselves
+
+	@param {entity<Player>} player
+		Target Player
+	@out {entity<MorphObject>} createdEntity
+		Created clone entity
+*/
+[platform_server]
+func CreateMorph(player entity<Player>, out var createdEntity entity<MorphObject>)
+
+/**
+	On Level Object Be Morphed: Triggered when the player chooses to transform into this 
+	level object.
+	Owner Type: LevelObject
+
+	@param {entity<MorphObject>} morphObject
+		The player transform entity(not the scene object itself)
+*/
+[platform_server]
+event OnLevelObjectBeMorphed(morphObject entity<MorphObject>)
+
+//@deprecated Use `OnLevelObjectBeMorphed` instead
+[deprecated]
+event OnLevelObjectToBeMorphed(morphObject entity<MorphObject>)

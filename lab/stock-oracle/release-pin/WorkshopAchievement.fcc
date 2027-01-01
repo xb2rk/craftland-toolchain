@@ -1,0 +1,60 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+
+/**
+	Get Achievement Progress: Queries the current player's progress for the specified 
+	achievement. Supports queries across map codes belonging to the same author and returns 
+	the query results.
+
+	@param {UUID} accountId
+		The account ID of the target player.
+	@param {string} mapCode
+		The map code that the target achievement belongs to.
+	@param {string} achievementLabelKey
+		Achievement label key. Each key under a map has to be unique.
+	@out {int} currentProgress
+		The progress of the current achievement.
+	@out {StatusCode} statusCode
+		Status code.
+*/
+[platform_server]
+async func GetAchievementProgress(accountId UUID, mapCode string, achievementLabelKey string, out var currentProgress int, out var statusCode StatusCode)
+
+/**
+	Set Achievement Progress: Sets the current player's progress for the specified achievement. 
+	Supports queries across battlefield codes belonging to the same author and returns 
+	the query results.
+
+	@param {UUID} accountId
+		The account ID of the target player.
+	@param {string} mapCode
+		The map code that the target achievement belongs to.
+	@param {string} achievementLabelKey
+		Achievement label key. Each key under a map has to be unique.
+	@param {int} targetProgress
+		The progress of the target achievement.
+	@out {StatusCode} statusCode
+		Status code.
+*/
+[platform_server]
+async func SetAchievementProgress(accountId UUID, mapCode string, achievementLabelKey string, targetProgress int, out var statusCode StatusCode)
+
+/**
+	Get Map Achievements: Retrieves the current player's progress for all available achievements 
+	on the specified map. Supports queries across battlefield codes belonging to the 
+	same author and returns the query results.
+
+	@param {UUID} accountId
+		The account ID of the target player.
+	@param {string} mapCode
+		The map code that the target achievement belongs to.
+	@out {List<string>} achievementLabelKeyList
+		Achievement label key. Each key under the map has to be unique.
+	@out {List<int>} currentProgressList
+		The current achievement progress list.
+	@out {StatusCode} statusCode
+		Status code.
+*/
+[platform_server]
+async func GetMapAchievements(accountId UUID, mapCode string, out var achievementLabelKeyList List<string>, out var currentProgressList List<int>, out var statusCode StatusCode)

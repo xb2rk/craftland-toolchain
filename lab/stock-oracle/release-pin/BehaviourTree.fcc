@@ -1,0 +1,222 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Behavior Tree ID: Behavior Tree ID
+define BevTreeID : AssetID
+//@deprecated Use `BevTreeID` instead
+[deprecated]
+define BTreeID : AssetID
+//Behavior Tree Attachable: Behavior Tree Attachable
+abstract component BevTreeAttachable {
+	//Behavior Tree ID: Behavior Tree ID
+	BevTreeID BevTreeID
+
+	//@deprecated Use `BevTreeID` instead
+	[deprecated]
+	BTreeID BevTreeID
+
+	//Attach Target: Attach Target
+	[readonly]
+	AttachTarget entity<BevTree>
+
+	//@deprecated Use `AttachTarget` instead
+	[deprecated]
+	[readonly]
+	TargetBTree entity<BevTree>
+}
+//@deprecated Use `BevTreeAttachable` instead
+[deprecated]
+abstract component BTreeAttachable {
+	//Behavior Tree ID: Behavior Tree ID
+	BevTreeID BevTreeID
+
+	//@deprecated Use `BevTreeID` instead
+	[deprecated]
+	BTreeID BevTreeID
+
+	//Attach Target: Attach Target
+	[readonly]
+	AttachTarget entity<BevTree>
+
+	//@deprecated Use `AttachTarget` instead
+	[deprecated]
+	[readonly]
+	TargetBTree entity<BevTree>
+}
+//Behavior Tree Attachable for Client: A behavior-tree attachable entity for the client. When created, all its behavior-tree evaluation runs on the client side.
+abstract component BevTreeAttachableForClient {
+	//Behavior Tree ID: Behavior Tree ID
+	BevTreeID BevTreeID
+
+	//Attach Target: Attach Target
+	[readonly]
+	AttachTarget entity<BevTree>
+}
+//Behavior Tree: Behavior Tree
+component BevTree {
+	//Tick Interval: Refresh interval, the larger the number, the slower the refresh, in milliseconds.
+	TickInterval int
+
+	//BTree Enable Debug: Whether to enable debugging
+	[preview]
+	IsDebug bool
+}
+//@deprecated Use `BevTree` instead
+[deprecated]
+component BTree {
+	//Tick Interval: Refresh interval, the larger the number, the slower the refresh, in milliseconds.
+	TickInterval int
+
+	//BTree Enable Debug: Whether to enable debugging
+	[preview]
+	IsDebug bool
+}
+//Behavior Tree Node Type: Behavior Tree Node Type
+enum BevTreeNodeType {
+	//Condition Node: Condition Node
+	ConditionNode = 1
+
+	//@deprecated Use `ConditionNode` instead
+	[deprecated]
+	Condition = 1
+
+	//Action Node: Action Node
+	ActionNode = 2
+
+	//@deprecated Use `ActionNode` instead
+	[deprecated]
+	Action = 2
+}
+//@deprecated Use `BevTreeNodeType` instead
+[deprecated]
+enum BTreeCustomNodeType {
+	//Condition Node: Condition Node
+	ConditionNode = 1
+
+	//@deprecated Use `ConditionNode` instead
+	[deprecated]
+	Condition = 1
+
+	//Action Node: Action Node
+	ActionNode = 2
+
+	//@deprecated Use `ActionNode` instead
+	[deprecated]
+	Action = 2
+}
+//Behavior Tree Custom Node: Behavior Tree Custom Node
+component BevTreeCustomNode {
+}
+//@deprecated Use `BevTreeCustomNode` instead
+[deprecated]
+component BTreeCustomNode {
+}
+//Behavior Tree Node Status: Behavior Tree Node Status
+enum BevTreeNodeStatus {
+	//Finish: Finish
+	Finish = 1
+
+	//Running: Running
+	Running = 2
+}
+//@deprecated Use `BevTreeNodeStatus` instead
+[deprecated]
+enum BTreeNodeState {
+	//Finish: Finish
+	Finish = 1
+
+	//Running: Running
+	Running = 2
+}
+
+/**
+	Set Blackboard Value: Set the behavior tree blackboard variable
+
+	@param {entity<BevTree>} bTree
+		Target Behavior Tree
+	@param {string} key
+		Variable name
+	@param {object} value
+		Variable value
+*/
+func SetBlackboardValue(bTree entity<BevTree>, key string, value object)
+
+//@deprecated Use `SetBlackboardValue` instead
+[deprecated]
+func SetGlobalVariable(bTree entity<BevTree>, key string, value object)
+
+/**
+	Get Blackboard Value: Get the behavior tree blackboard variable
+
+	@param {entity<BevTree>} bTree
+		Target Behavior Tree
+	@param {string} key
+		Variable name
+	@out {object} value
+		Variable value
+*/
+func GetBlackboardValue(bTree entity<BevTree>, key string, out var value object)
+
+//@deprecated Use `GetBlackboardValue` instead
+[deprecated]
+func GetGlobalVariable(bTree entity<BevTree>, key string, out var value object)
+
+/**
+	Get Node Variable: Get the behavior tree node parameter
+
+	@param {entity<BevTreeCustomNode>} node
+		Target Behavior Tree Node
+	@param {string} key
+		Parameter name
+	@out {object} value
+		Parameter value
+*/
+func GetNodeVariable(node entity<BevTreeCustomNode>, key string, out var value object)
+
+/**
+	On Node Enter: Triggered when the behavior tree logic enters this node.
+	Owner Type: BevTreeCustomNode
+
+	@param {string} nodeName
+		Node Name
+	@param {entity<BevTreeAttachable>} owner
+		Entity
+*/
+[platform_server]
+event OnNodeEnter(nodeName string, owner entity<BevTreeAttachable>)
+
+/**
+	On Node Exit: Triggered when the behavior tree logic exits this node.
+	Owner Type: BevTreeCustomNode
+
+	@param {string} nodeName
+		Node Name
+	@param {entity<BevTreeAttachable>} owner
+		Entity
+*/
+[platform_server]
+event OnNodeExit(nodeName string, owner entity<BevTreeAttachable>)
+
+/**
+	On Node Enter: Triggered when the behavior tree logic enters this node.
+	Owner Type: BevTreeCustomNode
+
+	@param {string} nodeName
+		Node Name
+	@param {entity<BevTreeAttachableForClient>} owner
+		Entity
+*/
+[platform_client]
+event OnNodeEnterForClient(nodeName string, owner entity<BevTreeAttachableForClient>)
+
+/**
+	On Node Exit: Triggered when the behavior tree logic exits this node.
+	Owner Type: BevTreeCustomNode
+
+	@param {string} nodeName
+		Node Name
+	@param {entity<BevTreeAttachableForClient>} owner
+		Entity
+*/
+[platform_client]
+event OnNodeExitForClient(nodeName string, owner entity<BevTreeAttachableForClient>)

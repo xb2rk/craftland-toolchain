@@ -1,0 +1,85 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Minimap: Minimap
+component MiniMap {
+	//Center: World coordinates of the center of the mini-map
+	Center Vector3
+
+	//Map Size: Size of the mini-map, same width and height
+	MapSize int
+
+	//Enable Depth Map: Enable or disable the depth map display mode of the mini-map
+	EnableDepthMap bool
+}
+//Minimap Icon: Icon displayed on the mini-map to follow the target
+component MiniMapIcon {
+	//Icon Resource: Effect Resource Path
+	IconResource SpriteID
+
+	//@deprecated Use `IconResource` instead
+	[deprecated]
+	IconResID SpriteID
+
+	//Scale: Zoom size
+	Scale float
+
+	//Offset: Display position, when there is a target to follow, it is the offset relative to the target origin, when there is no target to follow, it is the screen coordinates.
+	Offset Vector3
+
+	//Follow Target: Follow Target
+	FollowTarget entity<Entity>
+
+	//Depth: Icon display level
+	Depth int
+}
+//Minimap Pixel Renderer: Pixel blocks displayed on the mini-map, representing the collision size of the object at that location.
+component MinimapPixelRenderer {
+	//Target: Target entity for generating map pixels
+	Target entity<Entity>
+}
+//@deprecated Use `MinimapPixelRenderer` instead
+[deprecated]
+component MiniMapBit {
+	//Target: Target entity for generating map pixels
+	Target entity<Entity>
+}
+
+/**
+	Create Mini Map Icon: Creating a Minimap Icon
+
+	@out {entity<MiniMapIcon>} createdEntity
+		The minimap icon entity created
+	@param {entity<Player>} target
+		The Player, the static pixel created is only visible to this player
+	@param {IconType} resource
+		Small map icon resource path
+*/
+func CreateMiniMapIcon(out var createdEntity entity<MiniMapIcon>, target entity<Player>, resource IconType)
+
+/**
+	Create Mini Map Pixel: Create a static pixel on the map for the target object. The 
+	static pixel will not move with the target object.
+
+	@out {entity<MinimapPixelRenderer>} createdEntity
+		Static pixel entity created
+	@param {entity<Player>} target
+		The Player, the static pixel created is only visible to this player
+	@param {entity<Entity>} boundTarget
+		Target object entity
+*/
+func CreateMiniMapPixel(out var createdEntity entity<MinimapPixelRenderer>, target entity<Player>, boundTarget entity<Entity>)
+
+//@deprecated Use `CreateMiniMapPixel` instead
+[deprecated]
+func CreateMiniMapBit(out var createdEntity entity<MinimapPixelRenderer>, target entity<Player>, boundTarget entity<Entity>)
+
+/**
+	Get Mini Map: Get the target player's minimap entity
+
+	@param {entity<Player>} target
+		Target Player
+	@return {entity<MiniMap>}
+		Current player’s mini-map
+*/
+func GetMiniMap(target entity<Player>) entity<MiniMap>

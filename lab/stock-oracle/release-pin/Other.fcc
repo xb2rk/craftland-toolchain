@@ -1,0 +1,250 @@
+import "StdLibrary.fcc" as stdlibrary
+import "LevelObject.fcc" as levelobject
+
+
+partial component Player {
+	//Faction (Droid Apocalyse): The player's camp
+	[preview]
+	Faction_ForInfection int
+
+	//Identity: Identity,0 Normal Player,1 Hunter,2 Matrix Zombie,3 Normal Zombie,4 Evolved Zombie Type 1, 5 Evolved Zombie Type 2,6 Evolved Zombie Type 3
+	[preview]
+	Identity_ForInfection int
+
+	//The current zombie level: Zombie level, 1~3
+	[preview]
+	MonsterLevel int
+
+	//@deprecated Use `MonsterLevel` instead
+	[deprecated]
+	[preview]
+	ZombieLevel int
+}
+//Metropolis area: Jailbreak area
+[preview]
+[combine CustomizeTrigger]
+component JailBreakArea {
+	//{NameDesc missing configuration}: Area ID
+	[preview]
+	[readonly]
+	Area int
+
+	//@deprecated Use `Area` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	JailBreakAreaID int
+
+	//Game ID: Game ID
+	[preview]
+	[readonly]
+	Game int
+
+	//@deprecated Use `Game` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	JailBreakGameID int
+}
+
+/**
+	Read CSV Cell By Name From Server: Read the content of the cell corresponding to the 
+	specified row and column name in the CSV file on the server.
+
+	@param {string} sheetName
+		The name of the server CSV file.
+	@param {int} row
+		The row index to be read.
+	@param {string} columnName
+		The column name to be read.
+	@return {object}
+		{Desc missing configuration}
+*/
+[platform_server]
+func ReadCSVCellByNameFromServer(sheetName string, row int, columnName string) object
+
+/**
+	Read CSV Row By Key From Server: In the CSV file on the server, find the first row 
+	where the value of column key column equals key, and return the entire row content.
+
+	@param {string} sheetName
+		The name of the server CSV file.
+	@param {int} keyColumn
+		The column index used to match the target value.
+	@param {object} key
+		The target value to be matched.
+	@return {List<object>}
+		{Desc missing configuration}
+*/
+[platform_server]
+func ReadCSVRowByKeyFromServer(sheetName string, keyColumn int, key object) List<object>
+
+/**
+	CSV Column Name To Int: Convert the column name of the server's CSV file to column 
+	index.
+
+	@param {string} sheetName
+		The name of the server CSV file.
+	@param {string} columnName
+		The name of the column to convert to a column index.
+	@return {int}
+		{Desc missing configuration}
+*/
+[platform_server]
+func CSVColumnNameToInt(sheetName string, columnName string) int
+
+/**
+	Obtain total memory: obtain client's currently allocated memory usage (unit: MB).
+
+	@return {int}
+		Current allocated memory overhead (unit: MB).
+*/
+[platform_client]
+func GetTotalMemory() int
+
+/**
+	Give Jail Break Reward: Grant jailbreak reward
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {int} count
+		Quantity
+	@param {bool} realCoin
+		Real Money
+*/
+[platform_server]
+func GiveJailBreakReward(target entity<Player>, count int, realCoin bool)
+
+/**
+	Update Jail Break Mission: Update jailbreak task
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {int} missionID
+		Task ID
+	@param {int} value
+		Value
+*/
+[platform_server]
+func UpdateJailBreakMission(target entity<Player>, missionID int, value int)
+
+/**
+	Quit Jail Break Mini Game: Exit the jailbreak game
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {int} gameID
+		Task ID
+*/
+[platform_server]
+func QuitJailBreakMiniGame(target entity<Player>, gameID int)
+
+/**
+	Give Jail Break Item: Based on jailbreak items
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {int} itemType
+		Item Type
+	@param {int} itemID
+		Item ID
+*/
+[platform_server]
+func GiveJailBreakItem(target entity<Player>, itemType int, itemID int)
+
+/**
+	Infection Zombie Grow Up: Infection Mode Zombie Evolution
+
+	@param {entity<Player>} target
+		Target Player
+*/
+[platform_server]
+func InfectionZombieGrowUp(target entity<Player>)
+
+/**
+	Read CSV From Server: Read the contents of the entire table and return a two-dimensional 
+	array
+
+	@param {string} sheetName
+		Table name
+	@return {List<List<object>>}
+		The contents of the table, a two-dimensional array
+*/
+[platform_server]
+func ReadCSVFromServer(sheetName string) List<List<object>>
+
+/**
+	Read CSV Row From Server: Read a row of the entire table and return an array
+
+	@param {string} sheetName
+		Table name
+	@param {int} row
+		The number of the line to read, starting from 1
+	@return {List<object>}
+		A table specifies the content of a row, in an array
+*/
+[platform_server]
+func ReadCSVRowFromServer(sheetName string, row int) List<object>
+
+/**
+	Read CSV Column From Server: Read the contents of a column in the entire table and 
+	return an array
+
+	@param {string} sheetName
+		Table name
+	@param {int} column
+		The number of the column to read, starting from 1
+	@return {List<object>}
+		table specifies the content of a column, in an array
+*/
+[platform_server]
+func ReadCSVColumnFromServer(sheetName string, column int) List<object>
+
+/**
+	Read CSV Cell From Server: Read the contents of a table cell
+
+	@param {string} sheetName
+		Table name
+	@param {int} row
+		The number of the line to read, starting from 1
+	@param {int} column
+		The number of the column to read, starting from 1
+	@return {object}
+		The contents of the specified cell of the table
+*/
+[platform_server]
+func ReadCSVCellFromServer(sheetName string, row int, column int) object
+
+/**
+	Jail Break Area Begin: Jailbreak area starts.
+	Owner Type: JailBreakArea
+*/
+[platform_server]
+event OnJailBreakAreaBegin()
+
+/**
+	Jail Break Area End: Jailbreak Zone Ended.
+	Owner Type: JailBreakArea
+*/
+[platform_server]
+event OnJailBreakAreaEnd()
+
+/**
+	Jail Break Player Join: Jailbreak player joins.
+	Owner Type: JailBreakArea
+
+	@param {entity<Player>} player
+		Trigger Player
+*/
+[platform_server]
+event OnJailBreakPlayerJoin(player entity<Player>)
+
+/**
+	Jail Break Player Quit: Jailbreak player exits.
+	Owner Type: JailBreakArea
+
+	@param {entity<Player>} player
+		Trigger Player
+*/
+[platform_server]
+event OnJailBreakPlayerQuit(player entity<Player>)

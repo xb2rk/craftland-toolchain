@@ -1,0 +1,571 @@
+import "StdLibrary.fcc" as stdlibrary
+import "Hud.fcc" as hud
+
+
+partial component Global {
+	//Get coins when match begins: Number of coins gained at the start of the round
+	[preview]
+	EcoCoinRoundBegin int
+
+	//Get coins for eliminating: Number of coins at kill
+	[preview]
+	EcoCoinKill int
+
+	//Get coins for victory: Number of coins when you win
+	[preview]
+	EcoCoinWin int
+
+	//Display coin amount or not: Whether to show wallet UI
+	[preview]
+	IsShowCoin bool
+
+	//@deprecated Use `IsShowCoin` instead
+	[deprecated]
+	[preview]
+	IsShowCoinHud bool
+}
+partial component Player {
+	//Ask Buy Target: The target to which the Request Purchase message was sent
+	AskBuyTarget UIRequestPurchaseType
+}
+//Shop Item: Only used for entities sold in the shop, the concept of shop items is different from that of items purchased.
+component ShopItem {
+	//ID: Shop item number
+	[preview]
+	ID int
+
+	//Price: Price
+	Price int
+
+	//Money Type: Money Type
+	MoneyType MoneyType
+
+	//Purchase Limit: Overall limit
+	PurchaseLimit int
+
+	//@deprecated Use `PurchaseLimit` instead
+	[deprecated]
+	TotalPurchaseLimit int
+
+	//Remain Quantity: Current overall limit
+	RemainQuantity int
+
+	//@deprecated Use `RemainQuantity` instead
+	[deprecated]
+	CurrentTotalPurchaseLimit int
+
+	//Name: Shop item name
+	Name string
+
+	//Description: Shop Item Description
+	[preview]
+	Desc string
+
+	//Item IDs: Shop Item List
+	[preview]
+	ItemIDs List<ItemIDType>
+
+	//@deprecated Use `ItemIDs` instead
+	[deprecated]
+	[preview]
+	ItemGoodsIDList List<ItemIDType>
+
+	//ItemCounts: ItemCounts
+	[preview]
+	ItemCounts List<int>
+
+	//@deprecated Use `ItemCounts` instead
+	[deprecated]
+	[preview]
+	ItemGoodsCountList List<int>
+
+	//Icon: Resource path, empty by default
+	Icon SpriteID
+
+	//@deprecated Use `Icon` instead
+	[deprecated]
+	IconResID SpriteID
+
+	//Is Purchasable: Is Purchasable
+	IsPurchasable bool
+
+	//@deprecated Use `IsPurchasable` instead
+	[deprecated]
+	CanPurchas bool
+}
+//Shop Shelf: Contains several shop items.
+component ShopShelf {
+	//{NameDesc missing configuration}: (Deprecated, please do not use)
+	[deprecated]
+	Name_Deprecated string
+
+	//Shop Items: Shop Items
+	ShopItems List<entity<ShopItem>>
+
+	//@deprecated Use `ShopItems` instead
+	[deprecated]
+	ShopItemList List<entity<ShopItem>>
+}
+//Shop: Contains several shelves.
+component Shop {
+	//{NameDesc missing configuration}: (Deprecated, please do not use)
+	[deprecated]
+	Name_Deprecated string
+
+	//Shelfs: Shelfs
+	Shelves List<entity<ShopShelf>>
+
+	//@deprecated Use `Shelves` instead
+	[deprecated]
+	ShopShelfList List<entity<ShopShelf>>
+
+	//@deprecated Use `Shelves` instead
+	[deprecated]
+	Shelfs List<entity<ShopShelf>>
+}
+//UI Request Purchase Type: Shop request purchase
+enum UIRequestPurchaseType {
+	//Disabled: Disable Hud Request Purchase
+	Disabled = 1
+
+	//@deprecated Use `Disabled` instead
+	[deprecated]
+	Forbidden = 1
+
+	//Team: Request help from team to buy
+	Team = 2
+
+	//Faction: Purchase by requesting help from a camp
+	[deprecated]
+	Faction = 3
+}
+//@deprecated Use `UIRequestPurchaseType` instead
+[deprecated]
+enum RequestPurchaseType {
+	//Disabled: Disable Hud Request Purchase
+	Disabled = 1
+
+	//@deprecated Use `Disabled` instead
+	[deprecated]
+	Forbidden = 1
+
+	//Team: Request help from team to buy
+	Team = 2
+
+	//Faction: Purchase by requesting help from a camp
+	[deprecated]
+	Faction = 3
+}
+//UI Store: UI of the shop
+[combine BuiltInUI]
+component UIStore {
+	//Is Visible: Displayed if on is true, off otherwise
+	IsVisible bool
+
+	//@deprecated Use `IsVisible` instead
+	[deprecated]
+	Visibility bool
+
+	//Disable Manual Closing: When true, manual disable is disabled.
+	[preview]
+	DisableManualClosing bool
+
+	//@deprecated Use `DisableManualClosing` instead
+	[deprecated]
+	[preview]
+	CloseForbiden bool
+
+	//Store: Bound shop entities
+	Store entity<Shop>
+
+	//@deprecated Use `Store` instead
+	[deprecated]
+	BindShop entity<Shop>
+
+	//Money: (Deprecated, please do not use)
+	[deprecated]
+	Money entity<Money>
+
+	//@deprecated Use `Money` instead
+	[deprecated]
+	[deprecated]
+	BindMoney entity<Money>
+
+	//Money List: Bound Money List
+	[preview]
+	MoneyList List<entity<Money>>
+
+	//@deprecated Use `MoneyList` instead
+	[deprecated]
+	[preview]
+	BindMoneyEntityList List<entity<Money>>
+
+	//Wallet ID: Bound Wallet ID
+	[preview]
+	[readonly]
+	WalletID string
+
+	//@deprecated Use `WalletID` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	BindWalletEntityID string
+
+	//Request Type: The type of the current UI player request target
+	[preview]
+	[readonly]
+	RequestType UIRequestPurchaseType
+
+	//Requested Item List: Requested Item List
+	[preview]
+	[readonly]
+	RequestedItemList List<object>
+
+	//@deprecated Use `RequestedItemList` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	AskedList List<object>
+}
+//@deprecated Use `UIStore` instead
+[combine BuiltInUI]
+[deprecated]
+component ShopHud {
+	//Is Visible: Displayed if on is true, off otherwise
+	IsVisible bool
+
+	//@deprecated Use `IsVisible` instead
+	[deprecated]
+	Visibility bool
+
+	//Disable Manual Closing: When true, manual disable is disabled.
+	[preview]
+	DisableManualClosing bool
+
+	//@deprecated Use `DisableManualClosing` instead
+	[deprecated]
+	[preview]
+	CloseForbiden bool
+
+	//Store: Bound shop entities
+	Store entity<Shop>
+
+	//@deprecated Use `Store` instead
+	[deprecated]
+	BindShop entity<Shop>
+
+	//Money: (Deprecated, please do not use)
+	[deprecated]
+	Money entity<Money>
+
+	//@deprecated Use `Money` instead
+	[deprecated]
+	[deprecated]
+	BindMoney entity<Money>
+
+	//Money List: Bound Money List
+	[preview]
+	MoneyList List<entity<Money>>
+
+	//@deprecated Use `MoneyList` instead
+	[deprecated]
+	[preview]
+	BindMoneyEntityList List<entity<Money>>
+
+	//Wallet ID: Bound Wallet ID
+	[preview]
+	[readonly]
+	WalletID string
+
+	//@deprecated Use `WalletID` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	BindWalletEntityID string
+
+	//Request Type: The type of the current UI player request target
+	[preview]
+	[readonly]
+	RequestType UIRequestPurchaseType
+
+	//Requested Item List: Requested Item List
+	[preview]
+	[readonly]
+	RequestedItemList List<object>
+
+	//@deprecated Use `RequestedItemList` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	AskedList List<object>
+}
+//Money Type: Currency type, currently only the base currency type
+enum MoneyType {
+	//Basic: Base type, the most basic in-game currency, the type of pricing for general shop items in the current version
+	Basic = 1
+}
+//Money: Currency entity, which describes the type and amount of currency.
+component Money {
+	//Type: Only base currency is available in the current version
+	Type MoneyType
+
+	//Count: Amount of currency
+	Count BigFloat
+
+	//Icon: Currency icon
+	Icon SpriteID
+
+	//@deprecated Use `Icon` instead
+	[deprecated]
+	MoneyIcon SpriteID
+
+	//Icon Color: Currency icon color
+	IconColor Color
+
+	//@deprecated Use `IconColor` instead
+	[deprecated]
+	MoneyIconColor Color
+}
+//Wallet: Wallet entities are containers for a bunch of currency entities
+component Wallet {
+	//Moneys: The contents of the wallet are a bunch of currencies
+	Moneys List<entity<Money>>
+
+	//@deprecated Use `Moneys` instead
+	[deprecated]
+	Content List<entity<Money>>
+}
+//Wallet UI: Wallet
+[combine BuiltInUI]
+component WalletHud {
+	//Bound Wallet: Get Wallet
+	BoundWallet entity<Money>
+
+	//@deprecated Use `BoundWallet` instead
+	[deprecated]
+	BindMoney entity<Money>
+
+	//Offset: Display position (anchor is top right corner)
+	Offset Vector3
+
+	//Scale: Scale
+	Scale Vector3
+}
+
+/**
+	Get Wallet: Get the wallet of the target entity
+
+	@param {entity} target
+		Target Entity
+	@out {bool} isExist
+		Whether a wallet exists
+	@out {entity<Wallet>} wallet
+		The wallet entity obtained
+*/
+[platform_server]
+func GetWallet(target entity, out var isExist bool, out var wallet entity<Wallet>)
+
+/**
+	Create Wallet: Create a wallet for the target player. Ineffective if the player already 
+	has a wallet.
+
+	@param {entity<Player>} owner
+		Target Player
+	@param {entity<Entity>} target
+		The entity to which the wallet is bound, the owner of the wallet
+	@out {entity<Wallet>} createdEntity
+		Wallet Entity
+*/
+[platform_server]
+func CreateWallet(owner entity<Player>, target entity<Entity>, out var createdEntity entity<Wallet>)
+
+/**
+	Add Money: Add currency to the specified wallet
+
+	@param {entity<Wallet>} target
+		Target wallet
+	@param {MoneyType} moneyType
+		Added currency type
+	@param {float} count
+		Added currency amount
+*/
+[platform_server]
+func AddMoney(target entity<Wallet>, moneyType MoneyType, count float)
+
+//@deprecated Use `AddMoney` instead
+[deprecated]
+func AddMoneyToWallet(target entity<Wallet>, moneyType MoneyType, count float)
+
+/**
+	Cost Money: Reduce currency from specified wallet
+
+	@param {entity<Wallet>} target
+		Target wallet
+	@param {MoneyType} moneyType
+		Reduced currency type
+	@param {float} count
+		Reduced currency amount
+*/
+[platform_server]
+func CostMoney(target entity<Wallet>, moneyType MoneyType, count float)
+
+//@deprecated Use `CostMoney` instead
+[deprecated]
+func CostMoneyFromWallet(target entity<Wallet>, moneyType MoneyType, count float)
+
+/**
+	Transfer Money: Transfer currency from one wallet to another
+
+	@param {entity<Wallet>} outWallet
+		The wallet from which the currency is transferred
+	@param {MoneyType} moneyType
+		Transferred currency type
+	@param {float} count
+		Transferred currency amount
+	@param {entity<Wallet>} inWallet
+		The wallet to which the currency is transferred
+*/
+[platform_server]
+func TransferMoney(outWallet entity<Wallet>, moneyType MoneyType, count float, inWallet entity<Wallet>)
+
+/**
+	Get Money Count: Get the amount of the specified type of currency in the specified 
+	wallet
+
+	@param {entity<Wallet>} target
+		Target wallet
+	@param {MoneyType} moneyType
+		Currency type of the query
+	@return {float}
+		Amount of currency
+*/
+[platform_server]
+func GetMoneyCount(target entity<Wallet>, moneyType MoneyType) float
+
+/**
+	Get Money: Get the entity of the specified type of currency in the specified wallet
+
+	@param {entity<Wallet>} target
+		Target wallet
+	@param {MoneyType} moneyType
+		The currency type of the query
+	@return {entity<Money>}
+		Currency Entity
+*/
+[platform_server]
+func GetMoney(target entity<Wallet>, moneyType MoneyType) entity<Money>
+
+/**
+	Get All Shops: Get all the stores in the game and return them as a list
+
+	@return {List<entity<Shop>>}
+		Store Entity List
+*/
+[platform_server]
+func GetAllShops() List<entity<Shop>>
+
+/**
+	Create Shop: Create a custom store, the next level of the store is the shelves
+
+	@out {entity<Shop>} createdEntity
+		Created store entity
+*/
+[platform_server]
+func CreateShop(out var createdEntity entity<Shop>)
+
+/**
+	Create Shop Shelf: Create a custom shelf, the upper level of the shelf is the store, 
+	and the lower level is the product
+
+	@out {entity<ShopShelf>} createdEntity
+		Created shelf entity
+*/
+[platform_server]
+func CreateShopShelf(out var createdEntity entity<ShopShelf>)
+
+/**
+	Create Shop Item: Create a custom product, you can add items to the product
+
+	@out {entity<ShopItem>} createdEntity
+		Created product entity
+*/
+[platform_server]
+func CreateShopItem(out var createdEntity entity<ShopItem>)
+
+/**
+	Add Item To Shop Item: Add item to a product. You can add multiple items to a product 
+	by using this block multiple times.
+
+	@param {entity<ShopItem>} shopItem
+		Product Entity
+	@param {ItemIDType} item
+		Items to add
+	@param {int} count
+		Item quantity
+*/
+[platform_server]
+func AddItemToShopItem(shopItem entity<ShopItem>, item ItemIDType, count int)
+
+/**
+	On Purchase: Triggered when a product is successfully purchased in the store.
+	Owner Type: Shop
+
+	@param {entity<Player>} player
+		Players who purchased the item
+	@param {entity<ShopItem>} shopItem
+		Goods
+*/
+[platform_server]
+event OnPurchase(player entity<Player>, shopItem entity<ShopItem>)
+
+/**
+	On Pre Purchase: Triggered before purchasing goods in the store.
+	Owner Type: Shop
+
+	@param {entity<Player>} player
+		Players who purchased goods
+	@param {entity<ShopItem>} shopItem
+		Goods
+*/
+[platform_server]
+event OnPrePurchase(player entity<Player>, shopItem entity<ShopItem>)
+
+//@deprecated Use `OnPrePurchase` instead
+[deprecated]
+event BeforePurchase(player entity<Player>, shopItem entity<ShopItem>)
+
+/**
+	On Player Request Purchase: Triggered in the store when a player asks others to buy 
+	goods.
+	Owner Type: Shop
+
+	@param {entity<Player>} player
+		Players who requested to purchase the goods
+	@param {entity<ShopItem>} shopItem
+		Goods
+*/
+[platform_server]
+event OnPlayerPurchaseRequest(player entity<Player>, shopItem entity<ShopItem>)
+
+//@deprecated Use `OnPlayerPurchaseRequest` instead
+[deprecated]
+event OnPurchaseRequest(player entity<Player>, shopItem entity<ShopItem>)
+
+/**
+	On Player Request For Purchase Fulfilled: Triggered when a player in the store requests 
+	others to buy goods and the request is accepted.
+	Owner Type: Shop
+
+	@param {entity<Player>} helpPlayer
+		Help players who purchased
+	@param {entity<Player>} helpedPlayer
+		Request help for players who purchased
+	@param {entity<ShopItem>} shopItem
+		Goods
+*/
+[platform_server]
+event OnPlayerRequestForPurchaseFulfilled(helpPlayer entity<Player>, helpedPlayer entity<Player>, shopItem entity<ShopItem>)
+
+//@deprecated Use `OnPlayerRequestForPurchaseFulfilled` instead
+[deprecated]
+event OnShopRequestFilled(helpPlayer entity<Player>, helpedPlayer entity<Player>, shopItem entity<ShopItem>)

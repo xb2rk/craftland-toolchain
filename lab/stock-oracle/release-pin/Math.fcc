@@ -1,0 +1,770 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Natural Constant Type: Mathematical constants
+enum NaturalConstantType {
+	//Π: Value is about 3.1416
+	Pi = 3.14159265
+
+	//Natural Constant: Value about 2.7183
+	E = 2.71828183
+}
+//@deprecated Use `NaturalConstantType` instead
+[deprecated]
+enum NaturalConst {
+	//Π: Value is about 3.1416
+	Pi = 3.14159265
+
+	//Natural Constant: Value about 2.7183
+	E = 2.71828183
+}
+//Random: Random Number Generator
+define Random : object
+
+/**
+	Quaternion To Euler Angle: Convert the given quaternion to Euler angles. The rotation 
+	order of Euler angles is YXZ. If the passed quaternion is illegal, return (0,0,0)
+
+	@param {Quaternion} value
+		Input quaternion
+	@return {Vector3}
+		The returned Euler angles
+*/
+func QuaternionToEulerAngle(value Quaternion) Vector3
+
+/**
+	Euler Angle To Quaternion: Converts the given Euler angle to a quaternion
+
+	@param {Vector3} value
+		Input Euler angles
+	@return {Quaternion}
+		The returned quaternion
+*/
+func EulerAngleToQuaternion(value Vector3) Quaternion
+
+/**
+	Axis Angle To Quaternion: Convert axis-angle rotation to quaternion
+
+	@param {Vector3} axis
+		Rotation axis
+	@param {float} angle
+		Angle of rotation clockwise around the axis of rotation
+	@return {Quaternion}
+		The returned quaternion
+*/
+func AxisAngleToQuaternion(axis Vector3, angle float) Quaternion
+
+/**
+	Quaternion To Axis Angle: Convert quaternion to axis-angle representation
+
+	@param {Quaternion} value
+		Input quaternion
+	@out {Vector3} axis
+		Rotation axis
+	@out {float} angle
+		Angle of rotation clockwise around the axis of rotation
+*/
+func QuaternionToAxisAngle(value Quaternion, out var axis Vector3, out var angle float)
+
+/**
+	Multiply Quaternion: Multiply two quaternions. A*B means rotating A first and then 
+	rotating B. Different rotation orders will result in different results.
+
+	@param {Quaternion} valueA
+		Lvalue quaternion
+	@param {Quaternion} valueB
+		Rvalue quaternion
+	@return {Quaternion}
+		The resulting quaternion
+*/
+func MultiplyQuaternion(valueA Quaternion, valueB Quaternion) Quaternion
+
+/**
+	Look Rotation: Creates a rotation quaternion facing the specified direction
+
+	@param {Vector3} forward
+		Specify direction
+	@param {Vector3} upward
+		Upward direction
+	@return {Quaternion}
+		The amount of rotation required to align in the specified direction
+*/
+func LookRotation(forward Vector3, upward Vector3) Quaternion
+
+/**
+	Slerp Quaternion: Quaternion spherical interpolation from A to B
+
+	@param {Quaternion} valueA
+		A Value
+	@param {Quaternion} valueB
+		B value
+	@param {float} valueT
+		Interpolation progress, the value range is [0,1]. When the value is 0, it returns 
+		the A value, and when the value is 1, it returns the B value.
+	@return {Quaternion}
+		The resulting quaternion
+*/
+func SlerpQuaternion(valueA Quaternion, valueB Quaternion, valueT float) Quaternion
+
+/**
+	Set x vector component: Set the first component of a vector
+
+	@param {Vector3} vector
+		Vector
+	@param {float} x
+		The first component value
+	@return {Vector3}
+		The vector after modifying the first component
+*/
+[platform_client]
+func SetXClient(vector Vector3, x float) Vector3
+
+/**
+	Set y vector component: Set the second component of a vector
+
+	@param {Vector3} vector
+		Vector
+	@param {float} y
+		The second component value
+	@return {Vector3}
+		The vector after modifying the second component
+*/
+[platform_client]
+func SetYClient(vector Vector3, y float) Vector3
+
+/**
+	Set z vector component: Set the third component of a vector
+
+	@param {Vector3} vector
+		Vector
+	@param {float} z
+		The third component value
+	@return {Vector3}
+		The vector after modifying the third component
+*/
+[platform_client]
+func SetZClient(vector Vector3, z float) Vector3
+
+/**
+	Vector2 Set X: Set the first component of a 2D vector
+
+	@param {Vector2} vector
+		2D vector
+	@param {float} x
+		The first component value
+	@return {Vector2}
+		Two-dimensional vector after modifying the first component
+*/
+[platform_client]
+func Vector2SetXClient(vector Vector2, x float) Vector2
+
+/**
+	Vector2 Set Y: Set the second component of a two-dimensional vector
+
+	@param {Vector2} vector
+		2D vector
+	@param {float} y
+		The second component value
+	@return {Vector2}
+		Two-dimensional vector after modifying the second component
+*/
+[platform_client]
+func Vector2SetYClient(vector Vector2, y float) Vector2
+
+/**
+	Projection: Calculate the projection of vector A onto vector B
+
+	@param {Vector3} valueA
+		Lvalue
+	@param {Vector3} valueB
+		Rvalue
+	@return {Vector3}
+		{Desc missing configuration}
+*/
+func Projection(valueA Vector3, valueB Vector3) Vector3
+
+/**
+	Lerp Vector3: Perform linear interpolation from the 3D vector A to vector B
+
+	@param {Vector3} valueA
+		A Value
+	@param {Vector3} valueB
+		B value
+	@param {float} valueT
+		Interpolation progress, the value range is [0,1]. When the value is 0, it returns 
+		the A value, and when the value is 1, it returns the B value.
+	@return {Vector3}
+		The resulting quaternion
+*/
+func LerpVector3(valueA Vector3, valueB Vector3, valueT float) Vector3
+
+/**
+	Slerp Vector3: Perform spherical interpolation from the 3D vector A to vector B for 
+	smooth rotation
+
+	@param {Vector3} valueA
+		A Value
+	@param {Vector3} valueB
+		B value
+	@param {float} valueT
+		Interpolation progress, the value range is [0,1]. When the value is 0, it returns 
+		the A value, and when the value is 1, it returns the B value.
+	@return {Vector3}
+		The resulting quaternion
+*/
+func SlerpVector3(valueA Vector3, valueB Vector3, valueT float) Vector3
+
+/**
+	Quaternion Angle: Calculate the angle between two quaternions
+
+	@param {Quaternion} leftValue
+		Quaternion 1
+	@param {Quaternion} rightValue
+		Quaternion 2
+	@return {float}
+		{Desc missing configuration}
+*/
+func QuaternionAngle(leftValue Quaternion, rightValue Quaternion) float
+
+/**
+	Quaternion Dot: Calculate the dot product of two quaternions
+
+	@param {Quaternion} leftValue
+		Quaternion 1
+	@param {Quaternion} rightValue
+		Quaternion 2
+	@return {float}
+		{Desc missing configuration}
+*/
+func QuaternionDot(leftValue Quaternion, rightValue Quaternion) float
+
+/**
+	Quaternion Inverse: Calculate the inverse of a quaternion
+
+	@param {Quaternion} value
+		Quaternion
+	@return {Quaternion}
+		{Desc missing configuration}
+*/
+func QuaternionInverse(value Quaternion) Quaternion
+
+/**
+	Quaternion From To Rotation: Calculate rotation quaternion from "from" to "to"
+
+	@param {Vector3} from
+		The start point
+	@param {Vector3} to
+		The end point
+	@return {Quaternion}
+		{Desc missing configuration}
+*/
+func QuaternionFromToRotation(from Vector3, to Vector3) Quaternion
+
+/**
+	Quaternion Rotate Towards: Calculate the rotation quaternion from "from" to "to". 
+	Max Degrees Delta is the max. rotation angle.
+
+	@param {Quaternion} from
+		Initial quaternion
+	@param {Quaternion} to
+		The target quaternion
+	@param {float} maxDegreesDelta
+		The max. rotation angle
+	@return {Quaternion}
+		{Desc missing configuration}
+*/
+func QuaternionRotateTowards(from Quaternion, to Quaternion, maxDegreesDelta float) Quaternion
+
+/**
+	ATan2: Perform an inverse tangent operation to obtain the angle
+
+	@param {float} y
+		Y-axis coordinate
+	@param {float} x
+		X-axis coordinate
+	@return {float}
+		Angle, range (-180, 180]
+*/
+func ATan2(y float, x float) float
+
+/**
+	Random Int: Generate a random integer between the minimum integer (included) and the 
+	maximum integer (not included)
+
+	@param {int} min
+		The left interval of the random range. May randomly get the filled value
+	@param {int} max
+		The right interval of the random range. Will not randomly get the filled value
+	@return {int}
+		Random result, integer
+*/
+func RandomInt(min int, max int) int
+
+/**
+	Random Float: Generate a random integer between the minimum integer (included) and 
+	the maximum integer (not included)
+
+	@param {float} min
+		The left interval of the random range. May randomly get the filled value
+	@param {float} max
+		The right interval of the random range. Will not randomly get the filled value
+	@return {float}
+		Random result, decimal, accurate to 7 decimal places
+*/
+func RandomFloat(min float, max float) float
+
+/**
+	Abs: Get the absolute value, support integers and decimals
+
+	@param {Number} value
+		The value whose absolute value is required
+	@return {Number}
+		The result of taking the absolute value
+*/
+func Abs(value Number) Number
+
+/**
+	Sqrt: Calculate square root
+
+	@param {float} value
+		The value for which the square root is required
+	@return {float}
+		The result of square root
+*/
+func Sqrt(value float) float
+
+/**
+	Negate: Calculate negative values
+
+	@param {Number} value
+		The value that needs to calculate negative value
+	@return {Number}
+		The result of calculating negative value
+*/
+func Negate(value Number) Number
+
+/**
+	Floor: Round the specified value down to the nearest integer.
+
+	@param {Number} value
+		The value to be rounded down
+	@return {int}
+		The result of rounding down
+*/
+func Floor(value Number) int
+
+/**
+	Ceil: Rounds the specified value up to the nearest integer.
+
+	@param {Number} value
+		The value to be rounded up
+	@return {int}
+		The result of rounding up
+*/
+func Ceil(value Number) int
+
+/**
+	Round: Round the specified value to the nearest integer.
+
+	@param {float} value
+		The value to be rounded
+	@return {int}
+		Rounding result
+*/
+func Round(value float) int
+
+/**
+	Create Random Seed: Create random seed
+
+	@param {int} seed
+		Seed
+	@return {Random}
+		Random Number Generator
+*/
+func CreateRandomSeed(seed int) Random
+
+/**
+	Next: Get the next random number from the specified random number generator, with 
+	a maximum value of 32767
+
+	@param {Random} value
+		Random Number Generator
+	@param {int} min
+		Minimum range
+	@param {int} max
+		Maximum range
+	@return {int}
+		Random Number
+*/
+func Next(value Random, min int, max int) int
+
+/**
+	Dot: The dot product of two three-dimensional vectors. The result is a scalar
+
+	@param {Vector3} valueA
+		Lvalue
+	@param {Vector3} valueB
+		Rvalue
+	@return {float}
+		Dot product result
+*/
+func Dot(valueA Vector3, valueB Vector3) float
+
+/**
+	Cross: The result of the cross product of two three-dimensional vectors. The result 
+	is a vector perpendicular to the plane where the two vectors are located.
+
+	@param {Vector3} valueA
+		Lvalue
+	@param {Vector3} valueB
+		Rvalue
+	@return {Vector3}
+		The result of the cross product, which is perpendicular to the plane where the 
+		two vectors involved in the operation are located.
+*/
+func Cross(valueA Vector3, valueB Vector3) Vector3
+
+/**
+	Normalize: Normalize a 3D vector
+
+	@param {Vector3} value
+		3D Vector
+	@return {Vector3}
+		Return a new normalized vector. The modulus is 1
+*/
+func Normalize(value Vector3) Vector3
+
+/**
+	Magnitude: Modulo a 3D vector
+
+	@param {Vector3} value
+		3D Vector
+	@return {float}
+		The modulus result, which is the length of the vector modulus
+*/
+func Magnitude(value Vector3) float
+
+/**
+	Distance: Calculate the Euclidean distance between two 3D vectors
+
+	@param {Vector3} valueA
+		Lvalue
+	@param {Vector3} valueB
+		Rvalue
+	@return {float}
+		After subtracting two vectors, the modulus of the resulting vector
+*/
+func Distance(valueA Vector3, valueB Vector3) float
+
+/**
+	Angle: Calculate the angle between two 3D vectors
+
+	@param {Vector3} valueA
+		Lvalue
+	@param {Vector3} valueB
+		Rvalue
+	@return {float}
+		Vector angle, angle range 0-180
+*/
+func Angle(valueA Vector3, valueB Vector3) float
+
+//@deprecated Use `Angle` instead
+[deprecated]
+func Angel(valueA Vector3, valueB Vector3) float
+
+/**
+	Create a direction point: Get a newly constructed direction point (deprecated, do 
+	not use)
+
+	@param {Vector3} position
+		Location
+	@param {Vector3} forward
+		Orientation
+	@return {DirectedPoint_Deprecated}
+		DirectPoint
+*/
+[deprecated]
+[platform_server]
+func NewDirectPoint_Deprecated(position Vector3, forward Vector3) DirectedPoint_Deprecated
+
+/**
+	Get coordinates: Get the direction point position (deprecated, do not use)
+
+	@param {DirectedPoint_Deprecated} directPoint
+		Direction Point
+	@return {Vector3}
+		Position
+*/
+[deprecated]
+[platform_server]
+func DirectPointGetPos_Deprecated(directPoint DirectedPoint_Deprecated) Vector3
+
+/**
+	Get direction coordinates: Get the direction point direction (deprecated, do not use)
+
+	@param {DirectedPoint_Deprecated} directPoint
+		Direction Point
+	@return {Vector3}
+		Forward
+*/
+[deprecated]
+[platform_server]
+func DirectPointGetForward_Deprecated(directPoint DirectedPoint_Deprecated) Vector3
+
+/**
+	Sin: Find the sine of an angle
+
+	@param {float} degree
+		Angle, 360 represents 360 degrees
+	@return {float}
+		Sine
+*/
+func Sin(degree float) float
+
+/**
+	Cos: Find the cosine of an angle
+
+	@param {float} degree
+		Angle, 360 represents 360 degrees
+	@return {float}
+		Cosine
+*/
+func Cos(degree float) float
+
+/**
+	Tan: Find the tangent of an angle
+
+	@param {float} degree
+		Angle, 360 represents 360 degrees
+	@return {float}
+		Tangent
+*/
+func Tan(degree float) float
+
+/**
+	ASin: Perform the inverse sine operation to obtain the angle
+
+	@param {float} value
+		The value to be inversely sine calculated, the value range is [-1,1]
+	@return {float}
+		Angle
+*/
+func ASin(value float) float
+
+/**
+	ACos: Perform inverse cosine operation to obtain the angle
+
+	@param {float} value
+		The value to be calculated for the inverse cosine operation, the value range is 
+		[-1,1]
+	@return {float}
+		Angle
+*/
+func ACos(value float) float
+
+/**
+	Value: Perform an inverse tangent operation to obtain the angle
+
+	@param {float} degree
+		The value to be inverse tangented
+	@return {float}
+		Angle
+*/
+func Value(degree float) float
+
+/**
+	Max: Compare the values of two numbers and return the larger one
+
+	@param {Number} valueA
+		Lvalue
+	@param {Number} valueB
+		Rvalue
+	@return {Number}
+		Larger Number
+*/
+func Max(valueA Number, valueB Number) Number
+
+/**
+	Min: Compares the values of two numbers and returns the smaller one
+
+	@param {Number} valueA
+		Lvalue
+	@param {Number} valueB
+		Rvalue
+	@return {Number}
+		Smaller Numbers
+*/
+func Min(valueA Number, valueB Number) Number
+
+/**
+	Lerp: Linear interpolation, returns the value corresponding to the interpolation progress 
+	between the start value and the target value, the interpolation coefficient is [0,1]
+
+	@param {float} valueA
+		The starting value of linear interpolation. This value is returned when the interpolation 
+		progress is 0
+	@param {float} valueB
+		The target value of linear interpolation. This value is returned when the interpolation 
+		progress is 1
+	@param {float} valueT
+		Interpolation progress, the value range is [0,1]. When the value is 0, it returns 
+		the start value, when the value is 1, it returns the target value, and when the 
+		value is 0.5, it returns the average of the start value and the target value.
+	@return {float}
+		Linear interpolation return value
+*/
+func Lerp(valueA float, valueB float, valueT float) float
+
+/**
+	Clamp: Limit the range of the target value and obtain the value in the middle of the 
+	three input parameters; its function is to limit the target value to the specified 
+	range. If the target value is smaller than the minimum value, it returns the minimum 
+	value; if
+
+	@param {Number} value
+		Target value
+	@param {Number} min
+		Minimum value of the limited range
+	@param {Number} max
+		Maximum value of the limited range
+	@return {Number}
+		Return value after restriction
+*/
+func Clamp(value Number, min Number, max Number) Number
+
+/**
+	Exponentiation: Exponentiation
+
+	@param {Number} base
+		Base
+	@param {Number} exponent
+		Index
+	@return {Number}
+		Calculation results
+*/
+func Exponentiation(base Number, exponent Number) Number
+
+/**
+	Logarithm: Logarithmic Operation
+
+	@param {Number} baseValue
+		Base
+	@param {Number} realNumber
+		True Number
+	@return {Number}
+		Calculation result
+*/
+func Logarithm(baseValue Number, realNumber Number) Number
+
+//@deprecated Use `Logarithm` instead
+[deprecated]
+func Log(baseValue Number, realNumber Number) Number
+
+/**
+	Direction To Euler Angle: Direction vector to Euler angle
+
+	@param {Vector3} direction
+		Direction Vector
+	@return {Vector3}
+		Euler Angle
+*/
+func DirectionToEulerAngle(direction Vector3) Vector3
+
+//@deprecated Use `DirectionToEulerAngle` instead
+[deprecated]
+func Vector3ToEulerAngles(direction Vector3) Vector3
+
+/**
+	Rotate Vector: Rotate the target vector according to the quaternion
+
+	@param {Vector3} value
+		Target vector
+	@param {Quaternion} delta
+		Rotation Quaternion
+	@return {Vector3}
+		Rotated vector
+*/
+func RotateVector(value Vector3, delta Quaternion) Vector3
+
+/**
+	Vector2Dot: The dot product of two two-dimensional vectors is a scalar, representing 
+	the angle between the two vectors.
+
+	@param {Vector2} valueA
+		Lvalue
+	@param {Vector2} valueB
+		Rvalue
+	@return {float}
+		Dot product result
+*/
+func Vector2Dot(valueA Vector2, valueB Vector2) float
+
+/**
+	Vector2Distance: Calculate the Euclidean distance between two 2D vectors
+
+	@param {Vector2} valueA
+		Lvalue
+	@param {Vector2} valueB
+		Rvalue
+	@return {float}
+		After subtracting two vectors, the modulus of the resulting vector
+*/
+func Vector2Distance(valueA Vector2, valueB Vector2) float
+
+/**
+	Vector2Angle: Calculate the angle between two 2D vectors
+
+	@param {Vector2} valueA
+		Lvalue
+	@param {Vector2} valueB
+		Rvalue
+	@return {float}
+		Vector angle, angle range 0-180
+*/
+func Vector2Angle(valueA Vector2, valueB Vector2) float
+
+/**
+	Vector2Normalize: Normalize a 2D vector
+
+	@param {Vector2} value
+		2D vector
+	@return {Vector2}
+		The normalized result is a vector with a length of 1 in the same direction.
+*/
+func Vector2Normalize(value Vector2) Vector2
+
+/**
+	Vector2Magnitude: Modulo a 2D vector
+
+	@param {Vector2} value
+		2D vector
+	@return {float}
+		The modulo result. It is the vector length
+*/
+func Vector2Magnitude(value Vector2) float
+
+/**
+	Vector2Reflect: Calculate the vector after the two-dimensional vector is reflected 
+	by the normal line
+
+	@param {Vector2} direction
+		Incident 2D vector
+	@param {Vector2} normal
+		Normal 2D vector
+	@return {Vector2}
+		Reflecting a 2D vector
+*/
+func Vector2Reflect(direction Vector2, normal Vector2) Vector2
+
+/**
+	Vector3Reflect: Calculate the vector after the three-dimensional vector is reflected 
+	by the plane perpendicular to the normal
+
+	@param {Vector3} direction
+		Incident 3D vector
+	@param {Vector3} normal
+		Normal 3D vector
+	@return {Vector3}
+		Reflect 3D vector
+*/
+func Vector3Reflect(direction Vector3, normal Vector3) Vector3

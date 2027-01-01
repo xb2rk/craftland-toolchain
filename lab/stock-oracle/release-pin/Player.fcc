@@ -1,0 +1,2196 @@
+import "StdLibrary.fcc" as stdlibrary
+import "LevelObject.fcc" as levelobject
+
+
+//Character skill: (Deprecated, please do not use)
+[deprecated]
+enum PlayerSkillType {
+	//Gluttony: (Deprecated, please do not use)
+	Gluttony = 706
+
+	//Dash: (Deprecated, please do not use)
+	Dash = 206
+
+	//Camouflage: (Deprecated, please do not use)
+	Camouflage = 1206
+
+	//Time Turner: (Deprecated, please do not use)
+	TimeTurner = 3806
+
+	//Split Blitz: (Deprecated, please do not use)
+	SplitBlitz = 6306
+
+	//Sprint: (Deprecated, please do not use)
+	Sprint = 60001
+}
+//Skill ID: Character Skill ID
+[notnull]
+define SkillID : AssetConfigID
+//@deprecated Use `SkillID` instead
+[deprecated]
+define CharacterSkillID : AssetConfigID
+partial component Global {
+	//Enable Player Revive: Disable player resurrection if off
+	[readonly]
+	EnablePlayerRevive bool
+
+	//@deprecated Use `EnablePlayerRevive` instead
+	[deprecated]
+	[readonly]
+	IsRevive bool
+
+	//Enable Bot Revive: Disable Bot resurrection if off
+	[readonly]
+	EnableBotRevive bool
+
+	//@deprecated Use `EnableBotRevive` instead
+	[deprecated]
+	[readonly]
+	IsBotRevive bool
+
+	//Revival CD: Resurrection time in seconds
+	[readonly]
+	ReviveCD int
+
+	//Revival type: Revival Type
+	[preview]
+	[readonly]
+	ReviveType int
+
+	//Enable Move: Enable Move
+	[readonly]
+	IsMoveable bool
+}
+//Player State Type: Player state type
+enum PlayerStateType {
+	//Alive: Player in normal active state
+	Alive = 1
+
+	//Knocked Down: Player is knocked down
+	KnockedDown = 2
+
+	//@deprecated Use `KnockedDown` instead
+	[deprecated]
+	KnockDown = 2
+
+	//Dead: Player is dead
+	Dead = 3
+}
+//Player Pose Type: Player Stance Types
+enum PlayerPoseType {
+	//Standing: Standing
+	Standing = 0
+
+	//Crouching: Show Crouch
+	Crouching = 1
+
+	//Dashing: Running
+	Sprint = 2
+
+	//Prone: Down and Crawl
+	Prone = 3
+
+	//{NameDesc missing configuration}: Swimming
+	[preview]
+	Swimdash = 4
+
+	//{NameDesc missing configuration}: Falling vertically
+	[preview]
+	Skydiving = 5
+
+	//{NameDesc missing configuration}: Over the wall
+	[preview]
+	Crossover = 6
+
+	//{NameDesc missing configuration}: Unused
+	[preview]
+	Climbover = 7
+
+	//{NameDesc missing configuration}: Knocked down but not dead
+	[preview]
+	Knockdown = 8
+
+	//{NameDesc missing configuration}: Water Skateboarding
+	[preview]
+	Swimsurfing = 9
+
+	//{NameDesc missing configuration}: High fall
+	[preview]
+	Highfalling = 10
+
+	//Lowfalling: Low fall, e.g. jumping
+	LowFalling = 11
+
+	//{NameDesc missing configuration}: Flying shoes
+	[preview]
+	Jetflyrush = 12
+
+	//{NameDesc missing configuration}: Two jump jumps
+	[preview]
+	Secondfalling = 13
+
+	//{NameDesc missing configuration}: Sitting on a chair
+	[preview]
+	Sitting = 14
+
+	//{NameDesc missing configuration}: Ejected by catapult
+	[preview]
+	Catapultfalling = 15
+
+	//{NameDesc missing configuration}: Catapult preparation phase
+	[preview]
+	Catapultstanding = 16
+
+	//{NameDesc missing configuration}: Gliding on the consumable
+	[preview]
+	Gliding = 17
+
+	//{NameDesc missing configuration}: Gliding prop drop
+	[preview]
+	Glidefalling = 18
+
+	//{NameDesc missing configuration}: Bounced by tires
+	[preview]
+	Fountainfalling = 19
+
+	//{NameDesc missing configuration}: Bounced by human tires
+	[preview]
+	Humantirefalling = 20
+
+	//{NameDesc missing configuration}: An Animation in the Party Zone
+	[preview]
+	Partydance = 21
+
+	//{NameDesc missing configuration}: Ride a Flying Machine
+	[preview]
+	Flightroamrush = 22
+
+	//{NameDesc missing configuration}: Entering a Cannon
+	[preview]
+	Cannonstanding = 23
+
+	//{NameDesc missing configuration}: This is the state when coming out of a Cannon, Carrier, etc. if the ride object is flying
+	[preview]
+	Platform_Falling = 24
+
+	//{NameDesc missing configuration}: After jumping from a springboard
+	[preview]
+	Jumppadfalling = 25
+
+	//{NameDesc missing configuration}: After getting off the zipline
+	[preview]
+	Stropfalling = 26
+
+	//{NameDesc missing configuration}: Not used
+	[preview]
+	Count = 27
+}
+//@deprecated Use `PlayerPoseType` instead
+[deprecated]
+enum PlayerPhysXPoseType {
+	//Standing: Standing
+	Standing = 0
+
+	//Crouching: Show Crouch
+	Crouching = 1
+
+	//Dashing: Running
+	Sprint = 2
+
+	//Prone: Down and Crawl
+	Prone = 3
+
+	//{NameDesc missing configuration}: Swimming
+	[preview]
+	Swimdash = 4
+
+	//{NameDesc missing configuration}: Falling vertically
+	[preview]
+	Skydiving = 5
+
+	//{NameDesc missing configuration}: Over the wall
+	[preview]
+	Crossover = 6
+
+	//{NameDesc missing configuration}: Unused
+	[preview]
+	Climbover = 7
+
+	//{NameDesc missing configuration}: Knocked down but not dead
+	[preview]
+	Knockdown = 8
+
+	//{NameDesc missing configuration}: Water Skateboarding
+	[preview]
+	Swimsurfing = 9
+
+	//{NameDesc missing configuration}: High fall
+	[preview]
+	Highfalling = 10
+
+	//Lowfalling: Low fall, e.g. jumping
+	LowFalling = 11
+
+	//{NameDesc missing configuration}: Flying shoes
+	[preview]
+	Jetflyrush = 12
+
+	//{NameDesc missing configuration}: Two jump jumps
+	[preview]
+	Secondfalling = 13
+
+	//{NameDesc missing configuration}: Sitting on a chair
+	[preview]
+	Sitting = 14
+
+	//{NameDesc missing configuration}: Ejected by catapult
+	[preview]
+	Catapultfalling = 15
+
+	//{NameDesc missing configuration}: Catapult preparation phase
+	[preview]
+	Catapultstanding = 16
+
+	//{NameDesc missing configuration}: Gliding on the consumable
+	[preview]
+	Gliding = 17
+
+	//{NameDesc missing configuration}: Gliding prop drop
+	[preview]
+	Glidefalling = 18
+
+	//{NameDesc missing configuration}: Bounced by tires
+	[preview]
+	Fountainfalling = 19
+
+	//{NameDesc missing configuration}: Bounced by human tires
+	[preview]
+	Humantirefalling = 20
+
+	//{NameDesc missing configuration}: An Animation in the Party Zone
+	[preview]
+	Partydance = 21
+
+	//{NameDesc missing configuration}: Ride a Flying Machine
+	[preview]
+	Flightroamrush = 22
+
+	//{NameDesc missing configuration}: Entering a Cannon
+	[preview]
+	Cannonstanding = 23
+
+	//{NameDesc missing configuration}: This is the state when coming out of a Cannon, Carrier, etc. if the ride object is flying
+	[preview]
+	Platform_Falling = 24
+
+	//{NameDesc missing configuration}: After jumping from a springboard
+	[preview]
+	Jumppadfalling = 25
+
+	//{NameDesc missing configuration}: After getting off the zipline
+	[preview]
+	Stropfalling = 26
+
+	//{NameDesc missing configuration}: Not used
+	[preview]
+	Count = 27
+}
+//Gender Type: Gender enumeration
+enum GenderType {
+	//Female: Female
+	FeMale = 1
+
+	//Male: Male
+	Male = 2
+}
+partial component Player {
+	//Player Status: Player Status
+	[readonly]
+	PlayerStatus PlayerStateType
+
+	//@deprecated Use `PlayerStatus` instead
+	[deprecated]
+	[readonly]
+	State PlayerStateType
+
+	//Movement status: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	MovementStatus_Deprecated PlayerBehaviorStatusType
+
+	//Sprint status: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	SprintStatus_Deprecated PlayerBehaviorStatusType
+
+	//Attack status: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	AttackStatus_Deprecated PlayerBehaviorStatusType
+
+	//Jump status: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	JumpStatus_Deprecated PlayerBehaviorStatusType
+
+	//Gender: Gender
+	[readonly]
+	Gender GenderType
+
+	//Skeleton: The node used to access the skinned rigs
+	[readonly]
+	Skeleton entity<Skeleton>
+
+	//@deprecated Use `Skeleton` instead
+	[deprecated]
+	[readonly]
+	Bones entity<Skeleton>
+
+	//Knockdown Status: Handling of knockdown status
+	KnockdownStatus KnockDownType
+
+	//@deprecated Use `KnockdownStatus` instead
+	[deprecated]
+	KnockDownState KnockDownType
+
+	//Show Damage Number: Whether to enable damage skipping, the default is True, which means it's enabled.
+	ShowDamageNumber bool
+
+	//@deprecated Use `ShowDamageNumber` instead
+	[deprecated]
+	ShowDamageNum bool
+}
+//Knock-down Type: How knockdown status is handled
+enum KnockDownType {
+	//Default: Default
+	Default = 0
+
+	//Skip Knockdown: Skip the knockdown state and just die
+	SkipKnockDown = 1
+
+	//No Skip Knockdown: No Skip Knockdown
+	NoSkipKnockdown = 2
+
+	//@deprecated Use `NoSkipKnockdown` instead
+	[deprecated]
+	MustKnockDown = 2
+}
+//Player Revival Source Type: Resurrection source type: death, fall down
+enum PlayerReviveSourceType {
+	//Dead: Resurrection source type, player resurrects from death
+	Death = 1
+
+	//Knocked Down: Resurrection source type, player resurrects from downed state
+	KnockDown = 2
+}
+//Player Behavior Type: Behavior types
+enum PlayerBehaviorType {
+	//Move: Move
+	Move = 1
+
+	//Dashing: Sprint
+	Sprint = 2
+
+	//Attack: Attack
+	Attack = 3
+
+	//Jump: Jump
+	Jump = 4
+
+	//Window Jump: Window Jump
+	VaultOver = 5
+
+	//@deprecated Use `VaultOver` instead
+	[deprecated]
+	Climb = 5
+
+	//Drive: Drive
+	Drive = 6
+
+	//Enter Vehicle: Enter Vehicle
+	EnterVehicle = 7
+
+	//Exit Vehicle: Exit Vehicle
+	ExitVehicle = 8
+
+	//@deprecated Use `ExitVehicle` instead
+	[deprecated]
+	LeaveVehicle = 8
+
+	//Dirve Vehicle: Dirve Vehicle
+	DriveVehicle = 9
+
+	//@deprecated Use `DriveVehicle` instead
+	[deprecated]
+	DirveVehicle = 9
+}
+//Player Behavior Status Type: Player Behavior Status Type
+enum PlayerBehaviorStatusType {
+	//Enable: Enable
+	Enable = 0
+
+	//Disable: Disable
+	Disable = 1
+
+	//Invisible: Invisible
+	Invisible = 2
+}
+//@deprecated Use `PlayerBehaviorStatusType` instead
+[deprecated]
+enum PlayerBehaviorStatus {
+	//Enable: Enable
+	Enable = 0
+
+	//Disable: Disable
+	Disable = 1
+
+	//Invisible: Invisible
+	Invisible = 2
+}
+//Skeleton: (Deprecated, please do not use)
+[deprecated]
+enum PlayerBonesType_Deprecated {
+	//Head: (Deprecated, please do not use)
+	Head = 1
+
+	//Body: (Deprecated, please do not use)
+	Body = 2
+
+	//Limbs: (Deprecated, please do not use)
+	Limb = 3
+}
+//Default UI type: Player UI type
+enum DefaultUIType {
+	//Moving Joystick: Move
+	MovingJoystick = 1
+
+	//@deprecated Use `MovingJoystick` instead
+	[deprecated]
+	MovementHUD = 1
+
+	//Dashing: Sprint
+	Sprint = 2
+
+	//@deprecated Use `Sprint` instead
+	[deprecated]
+	SprintHUD = 2
+
+	//Attack: Attack
+	Attack = 3
+
+	//@deprecated Use `Attack` instead
+	[deprecated]
+	AttackHUD = 3
+
+	//@deprecated Use `Attack` instead
+	[deprecated]
+	Fire = 3
+
+	//Jump: Jump
+	Jump = 4
+
+	//@deprecated Use `Jump` instead
+	[deprecated]
+	JumpHUD = 4
+
+	//Killing Tips: Killing Tips
+	KillingTips = 5
+
+	//@deprecated Use `KillingTips` instead
+	[deprecated]
+	KillingTipsHUD = 5
+
+	//Weapon Slot: Weapon Slot
+	WeaponSlot = 6
+
+	//@deprecated Use `WeaponSlot` instead
+	[deprecated]
+	WeaponHUD = 6
+
+	//Mini Map: Mini Map
+	MiniMap = 7
+
+	//@deprecated Use `MiniMap` instead
+	[deprecated]
+	MinMapHUD = 7
+
+	//Backpack: Backpack UI
+	Bag = 8
+
+	//@deprecated Use `Bag` instead
+	[deprecated]
+	BagHUD = 8
+
+	//Medical Items: Medical Items
+	MedicalProps = 9
+
+	//@deprecated Use `MedicalProps` instead
+	[deprecated]
+	MedicalPropsHUD = 9
+
+	//Crouch: Displayed when True, otherwise turned off
+	Crouch = 10
+
+	//@deprecated Use `Crouch` instead
+	[deprecated]
+	CrouchHUD = 10
+
+	//Prone: Displayed when True, otherwise turned off
+	Prone = 11
+
+	//@deprecated Use `Prone` instead
+	[deprecated]
+	ProneHUD = 11
+
+	//Teammates Info: Displayed when True, otherwise turned off
+	TeammatesInfo = 12
+
+	//@deprecated Use `TeammatesInfo` instead
+	[deprecated]
+	TeammatesInfoHUD = 12
+
+	//Attack Grenade: Displayed when True, otherwise turned off
+	AttackGrenade = 13
+
+	//@deprecated Use `AttackGrenade` instead
+	[deprecated]
+	AttackGrenadeHUD = 13
+
+	//Defence Grenade: Displayed when True, otherwise turned off
+	DefenceGrenade = 14
+
+	//@deprecated Use `DefenceGrenade` instead
+	[deprecated]
+	DefenceGrenadeHUD = 14
+
+	//Emote: Emote
+	Emote = 15
+
+	//@deprecated Use `Emote` instead
+	[deprecated]
+	EmotionHUD = 15
+
+	//Quick Chat: Quick Chat
+	QuickChat = 16
+
+	//@deprecated Use `QuickChat` instead
+	[deprecated]
+	QuickChatBtnHUD = 16
+
+	//Pickups: Pickups
+	Pickups = 17
+
+	//@deprecated Use `Pickups` instead
+	[deprecated]
+	PickupListHUD = 17
+
+	//Quick Chat Show: Quick Chat Show
+	QuickChatShow = 18
+
+	//@deprecated Use `QuickChatShow` instead
+	[deprecated]
+	QuickChatShowHUD = 18
+
+	//HP: HP
+	HP = 19
+
+	//@deprecated Use `HP` instead
+	[deprecated]
+	HPItemHUD = 19
+
+	//EP: EP
+	EP = 20
+
+	//@deprecated Use `EP` instead
+	[deprecated]
+	EPItemHUD = 20
+
+	//Armor: Armor
+	Armor = 21
+
+	//@deprecated Use `Armor` instead
+	[deprecated]
+	ArmorHUD = 21
+
+	//Reload: Reload
+	Reload = 22
+
+	//@deprecated Use `Reload` instead
+	[deprecated]
+	ReloadBtnHUD = 22
+
+	//Sweap Weapon Quick: Quick Change Button
+	SweapWeaponQuick = 23
+
+	//@deprecated Use `SweapWeaponQuick` instead
+	[deprecated]
+	SweapWeaponQuickBtnHUD = 23
+
+	//Speaker: Carrier Speaker Button
+	Speaker = 24
+
+	//@deprecated Use `Speaker` instead
+	[deprecated]
+	SpeakerBtnHUD = 24
+
+	//Microphone: Enable/disable voice (microphone) button
+	MicroPhone = 25
+
+	//@deprecated Use `MicroPhone` instead
+	[deprecated]
+	MicroPhoneBtnHUD = 25
+
+	//Mark: Enable/disable marker button
+	Mark = 26
+
+	//@deprecated Use `Mark` instead
+	[deprecated]
+	MarkBtnHUD = 26
+
+	//Settings: (Deprecated, please do not use)
+	[deprecated]
+	Settings = 27
+
+	//@deprecated Use `Settings` instead
+	[deprecated]
+	SettingsBtnHUD = 27
+
+	//Signal: Enable/disable network signal button
+	Signal = 28
+
+	//@deprecated Use `Signal` instead
+	[deprecated]
+	SignalIcoHUD = 28
+
+	//Active Skill: Active Skill
+	ActiveSkill = 29
+
+	//@deprecated Use `ActiveSkill` instead
+	[deprecated]
+	ActiveSkillButtonHUD = 29
+
+	//Crosshair: Crosshair
+	Crosshairs = 30
+
+	//@deprecated Use `Crosshairs` instead
+	[deprecated]
+	CrosshairsHUD = 30
+
+	//Passive Skill: Passive Skill
+	PassiveSkill = 31
+
+	//@deprecated Use `PassiveSkill` instead
+	[deprecated]
+	PassiveSkillHUD = 31
+
+	//FPP Inspection HUD: The HUD for weapon inspection in the first person perspective
+	FPPInspectionHUD = 32
+
+	//Help Up: Help Up
+	RequestHelp = 33
+
+	//@deprecated Use `RequestHelp` instead
+	[deprecated]
+	HelpUpHUD = 33
+
+	//Help Up: Help Up
+	HelpUpOthers = 34
+
+	//@deprecated Use `HelpUpOthers` instead
+	[deprecated]
+	RescureHUD = 34
+
+	//Attack 2: Attack 2
+	Attack2HUD = 35
+
+	//Combine Weapon: Combine Weapon
+	CombineWeaponHUD = 36
+
+	//Surfboard: Surfboard
+	SwimmingSurfHUD = 37
+
+	//Action HUD: The player interaction HUD
+	ActionHud = 38
+
+	//Take Photo HUD: The HUD for the in-match photo system
+	TakePhotoHud = 39
+
+	//Pull Pin UI: The HUD for pulling the pin of grenades
+	PullThePin = 40
+
+	//Scope In: Scope UI. Displayed by default only when a weapon that can use a scope is equipped.
+	ScopeIn = 41
+}
+//@deprecated Use `DefaultUIType` instead
+[deprecated]
+enum PlayerHudSwitchType {
+	//Moving Joystick: Move
+	MovingJoystick = 1
+
+	//@deprecated Use `MovingJoystick` instead
+	[deprecated]
+	MovementHUD = 1
+
+	//Dashing: Sprint
+	Sprint = 2
+
+	//@deprecated Use `Sprint` instead
+	[deprecated]
+	SprintHUD = 2
+
+	//Attack: Attack
+	Attack = 3
+
+	//@deprecated Use `Attack` instead
+	[deprecated]
+	AttackHUD = 3
+
+	//@deprecated Use `Attack` instead
+	[deprecated]
+	Fire = 3
+
+	//Jump: Jump
+	Jump = 4
+
+	//@deprecated Use `Jump` instead
+	[deprecated]
+	JumpHUD = 4
+
+	//Killing Tips: Killing Tips
+	KillingTips = 5
+
+	//@deprecated Use `KillingTips` instead
+	[deprecated]
+	KillingTipsHUD = 5
+
+	//Weapon Slot: Weapon Slot
+	WeaponSlot = 6
+
+	//@deprecated Use `WeaponSlot` instead
+	[deprecated]
+	WeaponHUD = 6
+
+	//Mini Map: Mini Map
+	MiniMap = 7
+
+	//@deprecated Use `MiniMap` instead
+	[deprecated]
+	MinMapHUD = 7
+
+	//Backpack: Backpack UI
+	Bag = 8
+
+	//@deprecated Use `Bag` instead
+	[deprecated]
+	BagHUD = 8
+
+	//Medical Items: Medical Items
+	MedicalProps = 9
+
+	//@deprecated Use `MedicalProps` instead
+	[deprecated]
+	MedicalPropsHUD = 9
+
+	//Crouch: Displayed when True, otherwise turned off
+	Crouch = 10
+
+	//@deprecated Use `Crouch` instead
+	[deprecated]
+	CrouchHUD = 10
+
+	//Prone: Displayed when True, otherwise turned off
+	Prone = 11
+
+	//@deprecated Use `Prone` instead
+	[deprecated]
+	ProneHUD = 11
+
+	//Teammates Info: Displayed when True, otherwise turned off
+	TeammatesInfo = 12
+
+	//@deprecated Use `TeammatesInfo` instead
+	[deprecated]
+	TeammatesInfoHUD = 12
+
+	//Attack Grenade: Displayed when True, otherwise turned off
+	AttackGrenade = 13
+
+	//@deprecated Use `AttackGrenade` instead
+	[deprecated]
+	AttackGrenadeHUD = 13
+
+	//Defence Grenade: Displayed when True, otherwise turned off
+	DefenceGrenade = 14
+
+	//@deprecated Use `DefenceGrenade` instead
+	[deprecated]
+	DefenceGrenadeHUD = 14
+
+	//Emote: Emote
+	Emote = 15
+
+	//@deprecated Use `Emote` instead
+	[deprecated]
+	EmotionHUD = 15
+
+	//Quick Chat: Quick Chat
+	QuickChat = 16
+
+	//@deprecated Use `QuickChat` instead
+	[deprecated]
+	QuickChatBtnHUD = 16
+
+	//Pickups: Pickups
+	Pickups = 17
+
+	//@deprecated Use `Pickups` instead
+	[deprecated]
+	PickupListHUD = 17
+
+	//Quick Chat Show: Quick Chat Show
+	QuickChatShow = 18
+
+	//@deprecated Use `QuickChatShow` instead
+	[deprecated]
+	QuickChatShowHUD = 18
+
+	//HP: HP
+	HP = 19
+
+	//@deprecated Use `HP` instead
+	[deprecated]
+	HPItemHUD = 19
+
+	//EP: EP
+	EP = 20
+
+	//@deprecated Use `EP` instead
+	[deprecated]
+	EPItemHUD = 20
+
+	//Armor: Armor
+	Armor = 21
+
+	//@deprecated Use `Armor` instead
+	[deprecated]
+	ArmorHUD = 21
+
+	//Reload: Reload
+	Reload = 22
+
+	//@deprecated Use `Reload` instead
+	[deprecated]
+	ReloadBtnHUD = 22
+
+	//Sweap Weapon Quick: Quick Change Button
+	SweapWeaponQuick = 23
+
+	//@deprecated Use `SweapWeaponQuick` instead
+	[deprecated]
+	SweapWeaponQuickBtnHUD = 23
+
+	//Speaker: Carrier Speaker Button
+	Speaker = 24
+
+	//@deprecated Use `Speaker` instead
+	[deprecated]
+	SpeakerBtnHUD = 24
+
+	//Microphone: Enable/disable voice (microphone) button
+	MicroPhone = 25
+
+	//@deprecated Use `MicroPhone` instead
+	[deprecated]
+	MicroPhoneBtnHUD = 25
+
+	//Mark: Enable/disable marker button
+	Mark = 26
+
+	//@deprecated Use `Mark` instead
+	[deprecated]
+	MarkBtnHUD = 26
+
+	//Settings: (Deprecated, please do not use)
+	[deprecated]
+	Settings = 27
+
+	//@deprecated Use `Settings` instead
+	[deprecated]
+	SettingsBtnHUD = 27
+
+	//Signal: Enable/disable network signal button
+	Signal = 28
+
+	//@deprecated Use `Signal` instead
+	[deprecated]
+	SignalIcoHUD = 28
+
+	//Active Skill: Active Skill
+	ActiveSkill = 29
+
+	//@deprecated Use `ActiveSkill` instead
+	[deprecated]
+	ActiveSkillButtonHUD = 29
+
+	//Crosshair: Crosshair
+	Crosshairs = 30
+
+	//@deprecated Use `Crosshairs` instead
+	[deprecated]
+	CrosshairsHUD = 30
+
+	//Passive Skill: Passive Skill
+	PassiveSkill = 31
+
+	//@deprecated Use `PassiveSkill` instead
+	[deprecated]
+	PassiveSkillHUD = 31
+
+	//FPP Inspection HUD: The HUD for weapon inspection in the first person perspective
+	FPPInspectionHUD = 32
+
+	//Help Up: Help Up
+	RequestHelp = 33
+
+	//@deprecated Use `RequestHelp` instead
+	[deprecated]
+	HelpUpHUD = 33
+
+	//Help Up: Help Up
+	HelpUpOthers = 34
+
+	//@deprecated Use `HelpUpOthers` instead
+	[deprecated]
+	RescureHUD = 34
+
+	//Attack 2: Attack 2
+	Attack2HUD = 35
+
+	//Combine Weapon: Combine Weapon
+	CombineWeaponHUD = 36
+
+	//Surfboard: Surfboard
+	SwimmingSurfHUD = 37
+
+	//Action HUD: The player interaction HUD
+	ActionHud = 38
+
+	//Take Photo HUD: The HUD for the in-match photo system
+	TakePhotoHud = 39
+
+	//Pull Pin UI: The HUD for pulling the pin of grenades
+	PullThePin = 40
+
+	//Scope In: Scope UI. Displayed by default only when a weapon that can use a scope is equipped.
+	ScopeIn = 41
+}
+//@deprecated Use `DefaultUIType` instead
+[deprecated]
+enum PlayerUISwitchType {
+	//Moving Joystick: Move
+	MovingJoystick = 1
+
+	//@deprecated Use `MovingJoystick` instead
+	[deprecated]
+	MovementHUD = 1
+
+	//Dashing: Sprint
+	Sprint = 2
+
+	//@deprecated Use `Sprint` instead
+	[deprecated]
+	SprintHUD = 2
+
+	//Attack: Attack
+	Attack = 3
+
+	//@deprecated Use `Attack` instead
+	[deprecated]
+	AttackHUD = 3
+
+	//@deprecated Use `Attack` instead
+	[deprecated]
+	Fire = 3
+
+	//Jump: Jump
+	Jump = 4
+
+	//@deprecated Use `Jump` instead
+	[deprecated]
+	JumpHUD = 4
+
+	//Killing Tips: Killing Tips
+	KillingTips = 5
+
+	//@deprecated Use `KillingTips` instead
+	[deprecated]
+	KillingTipsHUD = 5
+
+	//Weapon Slot: Weapon Slot
+	WeaponSlot = 6
+
+	//@deprecated Use `WeaponSlot` instead
+	[deprecated]
+	WeaponHUD = 6
+
+	//Mini Map: Mini Map
+	MiniMap = 7
+
+	//@deprecated Use `MiniMap` instead
+	[deprecated]
+	MinMapHUD = 7
+
+	//Backpack: Backpack UI
+	Bag = 8
+
+	//@deprecated Use `Bag` instead
+	[deprecated]
+	BagHUD = 8
+
+	//Medical Items: Medical Items
+	MedicalProps = 9
+
+	//@deprecated Use `MedicalProps` instead
+	[deprecated]
+	MedicalPropsHUD = 9
+
+	//Crouch: Displayed when True, otherwise turned off
+	Crouch = 10
+
+	//@deprecated Use `Crouch` instead
+	[deprecated]
+	CrouchHUD = 10
+
+	//Prone: Displayed when True, otherwise turned off
+	Prone = 11
+
+	//@deprecated Use `Prone` instead
+	[deprecated]
+	ProneHUD = 11
+
+	//Teammates Info: Displayed when True, otherwise turned off
+	TeammatesInfo = 12
+
+	//@deprecated Use `TeammatesInfo` instead
+	[deprecated]
+	TeammatesInfoHUD = 12
+
+	//Attack Grenade: Displayed when True, otherwise turned off
+	AttackGrenade = 13
+
+	//@deprecated Use `AttackGrenade` instead
+	[deprecated]
+	AttackGrenadeHUD = 13
+
+	//Defence Grenade: Displayed when True, otherwise turned off
+	DefenceGrenade = 14
+
+	//@deprecated Use `DefenceGrenade` instead
+	[deprecated]
+	DefenceGrenadeHUD = 14
+
+	//Emote: Emote
+	Emote = 15
+
+	//@deprecated Use `Emote` instead
+	[deprecated]
+	EmotionHUD = 15
+
+	//Quick Chat: Quick Chat
+	QuickChat = 16
+
+	//@deprecated Use `QuickChat` instead
+	[deprecated]
+	QuickChatBtnHUD = 16
+
+	//Pickups: Pickups
+	Pickups = 17
+
+	//@deprecated Use `Pickups` instead
+	[deprecated]
+	PickupListHUD = 17
+
+	//Quick Chat Show: Quick Chat Show
+	QuickChatShow = 18
+
+	//@deprecated Use `QuickChatShow` instead
+	[deprecated]
+	QuickChatShowHUD = 18
+
+	//HP: HP
+	HP = 19
+
+	//@deprecated Use `HP` instead
+	[deprecated]
+	HPItemHUD = 19
+
+	//EP: EP
+	EP = 20
+
+	//@deprecated Use `EP` instead
+	[deprecated]
+	EPItemHUD = 20
+
+	//Armor: Armor
+	Armor = 21
+
+	//@deprecated Use `Armor` instead
+	[deprecated]
+	ArmorHUD = 21
+
+	//Reload: Reload
+	Reload = 22
+
+	//@deprecated Use `Reload` instead
+	[deprecated]
+	ReloadBtnHUD = 22
+
+	//Sweap Weapon Quick: Quick Change Button
+	SweapWeaponQuick = 23
+
+	//@deprecated Use `SweapWeaponQuick` instead
+	[deprecated]
+	SweapWeaponQuickBtnHUD = 23
+
+	//Speaker: Carrier Speaker Button
+	Speaker = 24
+
+	//@deprecated Use `Speaker` instead
+	[deprecated]
+	SpeakerBtnHUD = 24
+
+	//Microphone: Enable/disable voice (microphone) button
+	MicroPhone = 25
+
+	//@deprecated Use `MicroPhone` instead
+	[deprecated]
+	MicroPhoneBtnHUD = 25
+
+	//Mark: Enable/disable marker button
+	Mark = 26
+
+	//@deprecated Use `Mark` instead
+	[deprecated]
+	MarkBtnHUD = 26
+
+	//Settings: (Deprecated, please do not use)
+	[deprecated]
+	Settings = 27
+
+	//@deprecated Use `Settings` instead
+	[deprecated]
+	SettingsBtnHUD = 27
+
+	//Signal: Enable/disable network signal button
+	Signal = 28
+
+	//@deprecated Use `Signal` instead
+	[deprecated]
+	SignalIcoHUD = 28
+
+	//Active Skill: Active Skill
+	ActiveSkill = 29
+
+	//@deprecated Use `ActiveSkill` instead
+	[deprecated]
+	ActiveSkillButtonHUD = 29
+
+	//Crosshair: Crosshair
+	Crosshairs = 30
+
+	//@deprecated Use `Crosshairs` instead
+	[deprecated]
+	CrosshairsHUD = 30
+
+	//Passive Skill: Passive Skill
+	PassiveSkill = 31
+
+	//@deprecated Use `PassiveSkill` instead
+	[deprecated]
+	PassiveSkillHUD = 31
+
+	//FPP Inspection HUD: The HUD for weapon inspection in the first person perspective
+	FPPInspectionHUD = 32
+
+	//Help Up: Help Up
+	RequestHelp = 33
+
+	//@deprecated Use `RequestHelp` instead
+	[deprecated]
+	HelpUpHUD = 33
+
+	//Help Up: Help Up
+	HelpUpOthers = 34
+
+	//@deprecated Use `HelpUpOthers` instead
+	[deprecated]
+	RescureHUD = 34
+
+	//Attack 2: Attack 2
+	Attack2HUD = 35
+
+	//Combine Weapon: Combine Weapon
+	CombineWeaponHUD = 36
+
+	//Surfboard: Surfboard
+	SwimmingSurfHUD = 37
+
+	//Action HUD: The player interaction HUD
+	ActionHud = 38
+
+	//Take Photo HUD: The HUD for the in-match photo system
+	TakePhotoHud = 39
+
+	//Pull Pin UI: The HUD for pulling the pin of grenades
+	PullThePin = 40
+
+	//Scope In: Scope UI. Displayed by default only when a weapon that can use a scope is equipped.
+	ScopeIn = 41
+}
+//Skeleton: Nodes used to access skinned rigs
+component Skeleton {
+	//Head: Head
+	[readonly]
+	Head entity<SkeletonPart>
+
+	//Left Arm: Left Arm
+	[readonly]
+	LeftArm entity<SkeletonPart>
+
+	//Left Hand: Left Hand
+	[readonly]
+	LeftHand entity<SkeletonPart>
+
+	//Right Arm: Right Arm
+	[readonly]
+	RightArm entity<SkeletonPart>
+
+	//Right Hand: Right Hand
+	[readonly]
+	RightHand entity<SkeletonPart>
+
+	//Torso: Torso
+	[readonly]
+	Body entity<SkeletonPart>
+
+	//Left Leg: Left Leg
+	[readonly]
+	LeftLeg entity<SkeletonPart>
+
+	//Left Foot: Left Foot
+	[readonly]
+	LeftFoot entity<SkeletonPart>
+
+	//Right Leg: Right Leg
+	[readonly]
+	RightLeg entity<SkeletonPart>
+
+	//Right Foot: Right Foot
+	[readonly]
+	RightFoot entity<SkeletonPart>
+}
+//Entity of player behavior property sync: Player behavior property synchronization entity
+[preview]
+component PlayerBehavior {
+	//Movement status: Movement status
+	[preview]
+	[readonly]
+	MovementStatus PlayerBehaviorStatusType
+
+	//Sprint status: Sprint
+	[preview]
+	[readonly]
+	SprintStatus PlayerBehaviorStatusType
+
+	//Attack status: Attack
+	[preview]
+	[readonly]
+	AttackStatus PlayerBehaviorStatusType
+
+	//Jump status: Jump
+	[preview]
+	[readonly]
+	JumpStatus PlayerBehaviorStatusType
+
+	//Climbing behavior: Overrun
+	[preview]
+	[readonly]
+	ClimbStatus PlayerBehaviorStatusType
+
+	//Enter vehicle (driver): Enter vehicle (driver)
+	[preview]
+	[readonly]
+	GetOnAsDriverStatus PlayerBehaviorStatusType
+
+	//Enter vehicle (passenger): Enter Carrier (Passenger)
+	[preview]
+	[readonly]
+	GetOnAsPassengerStatus PlayerBehaviorStatusType
+
+	//Exit vehicle: Exit Vehicle
+	[preview]
+	[readonly]
+	GetOffVehicleStatus PlayerBehaviorStatusType
+
+	//Drive: Drive
+	[preview]
+	[readonly]
+	DrivingStatus PlayerBehaviorStatusType
+}
+//Equipment Accessory: Equipment Accessory
+[combine ItemBase, Formulable]
+component EquipmentAttachment {
+	//Damage Ratio Limb: Damage Ratio Limb
+	DamageRatioLimb float
+
+	//Headshot DMG Coefficient: Headshot DMG Coefficient
+	DamageRatioHead float
+
+	//Max. Durability Multiplier: Max. Durability Multiplier
+	MaxDurabilityRatio float
+
+	//Extra HP Ratio: Extra HP Ratio
+	ExtraHPRatio float
+
+	//Explode Damage Reduction Factor: Additional Blast Damage Reduction Factor (%)
+	ExplodeDamageReductionFactor int
+
+	//Extra Backpack Capacity: Extra Backpack Capacity
+	ExtraBackpackCapacity int
+
+	//@deprecated Use `ExtraBackpackCapacity` instead
+	[deprecated]
+	ExtraBagCapacity int
+
+	//Replacement Priority: Replacement Priority
+	ReplacementPriority int
+}
+//Player or Vehicle: Alias to refer to player entity, vehicle entity type
+alias PlayerOrVehicle = entity<Player> | entity<Vehicle>
+//Pet Skill ID: Pet skill ID
+define PetSkillID : AssetConfigID
+//Bot Idle Posture: The idle pose of a default Craftland bot.
+enum BotIdlePosture {
+	//Standing: Standing.
+	Standing = 0
+
+	//Crouching: Crouching.
+	Crouching = 1
+
+	//Prone: Prone.
+	Prone = 2
+}
+//Bot Skill Action: The skill action of a default Craftland bot.
+enum BotSkillAction {
+	//Release: Release
+	Cast = 0
+
+	//Re-release: Re-release
+	Recast = 1
+}
+//Bot Control Status: The control status of the Craftland default bot
+enum BotControlStatus {
+	//Success: Success.
+	Success = 0
+
+	//Invalid Target: The target is invalid.
+	InvalidTarget = 1
+
+	//Unsupported Target: The target is not supported.
+	UnsupportedTarget = 2
+
+	//Target Unavailable: The target is unavailable.
+	TargetUnavailable = 3
+
+	//Invalid Argument: The argument is invalid.
+	InvalidArgument = 4
+
+	//Unsupported Skill Action: Skill action not supported
+	UnsupportedSkillAction = 5
+
+	//Skill Not Equipped: Skill is not equipped.
+	SkillNotEquipped = 6
+
+	//Skill Not Ready: Skill is not ready.
+	SkillNotReady = 7
+
+	//State Blocked: The state is blocked.
+	StateBlocked = 8
+
+	//Busy: Busy.
+	Busy = 9
+
+	//Path Unavailable: Path is unavailable.
+	PathUnavailable = 10
+
+	//No target to Re-release: No target to re-release the skill.
+	NoRecastTarget = 11
+
+	//Tree Unavailable: Behavior tree is unavailable.
+	TreeUnavailable = 12
+}
+
+/**
+	Revive At Next Frame: Revive at the next frame
+
+	@param {entity<Player>} target
+		Target Player
+*/
+[platform_server]
+func ReviveAtNextFrame(target entity<Player>)
+
+/**
+	Quit Game at Next Frame: Exit the game at the next frame
+
+	@param {entity<Player>} target
+		Target Player
+*/
+[platform_server]
+func QuitGameAtNextFrame(target entity<Player>)
+
+/**
+	Get Default UI Info: Get the default UI location of the player
+
+	@param {DefaultUIType} target
+		The default interface
+	@out {bool} enable
+		Status
+	@out {Vector2} position
+		UI Position
+	@out {Vector2} size
+		UI Size
+*/
+[platform_client]
+func GetDefaultUIInfo(target DefaultUIType, out var enable bool, out var position Vector2, out var size Vector2)
+
+/**
+	Quit Game Client: Quit a game
+
+	@param {bool} needConfirm
+		Whether to display a confirmation pop-up. True by default.
+*/
+[platform_client]
+func QuitGameClient(needConfirm bool)
+
+/**
+	Set Local Player Move Status: Set whether the local player can move. When disabled, 
+	the current movement will stop immediately.
+
+	@param {bool} status
+		Allow local player movement or not
+*/
+[platform_client]
+func SetLocalPlayerMoveStatus(status bool)
+
+/**
+	Get Pet Skill: Get the player's current pet skill type
+
+	@param {entity<Player>} target
+		The target player
+	@return {int}
+		{Desc missing configuration}
+*/
+[platform_server]
+func GetPetSkill(target entity<Player>) int
+
+/**
+	Reset Pet Skill: Restore the player's default pet skill when entering the room
+
+	@param {entity<Player>} target
+		The target player
+*/
+[platform_server]
+func ResetPetSkill(target entity<Player>)
+
+/**
+	Switch Pet Skill: Switch the player's current pet skill. If the value is empty, clear 
+	the pet skill.
+
+	@param {entity<Player>} target
+		The target player
+	@param {PetSkillID} petSkillID
+		Pet skill type to switch to. If the value is empty, no pet skill is equipped.
+*/
+[platform_server]
+func SwitchPetSkill(target entity<Player>, petSkillID PetSkillID)
+
+/**
+	{NameDesc missing configuration}: {Desc missing configuration}
+*/
+[preview]
+[platform_client]
+func LockPlayerUIDefault()
+
+/**
+	Exit Vehicle: Force the targeted player to leave the vehicle
+
+	@param {entity<Player>} target
+		Target Player
+*/
+[platform_server]
+func ExitVehicle(target entity<Player>)
+
+//@deprecated Use `ExitVehicle` instead
+[deprecated]
+func GetOutTheVehicle(target entity<Player>)
+
+/**
+	Get Local Aim Direction: Get the player's local aiming direction
+
+	@return {Vector3}
+		Aiming direction
+*/
+[platform_client]
+func GetLocalAimDirection() Vector3
+
+/**
+	Start Parachute: Start parachuting
+
+	@param {entity<Player>} target
+		Target Player
+	@param {float} forcedParachuteHeight
+		If the altitude is lower than this, the parachute will be forcefully opened.
+	@param {Vector2} surfingMaxSpeed
+		The speed when gliding, the X component represents the horizontal speed, and the 
+		Y component represents the vertical speed; when the Y component is negative, 
+		the player falls downward
+	@param {Vector2} divingMaxSpeed
+		The speed when diving. The X component represents the horizontal speed and the 
+		Y component represents the vertical speed. If the Y component is negative, the 
+		player falls downward.
+	@param {Vector2} parachutingMaxSpeed
+		The speed when the parachute is opened. The X component represents the horizontal 
+		speed, and the Y component represents the vertical speed. When the Y component 
+		is negative, the player falls downward.
+*/
+[platform_server]
+func StartParachute(target entity<Player>, forcedParachuteHeight float, surfingMaxSpeed Vector2, divingMaxSpeed Vector2, parachutingMaxSpeed Vector2)
+
+/**
+	Set Local Player Position: When the player is using classic game characters, this 
+	API can set the player's position.
+
+	@param {Vector3} position
+		The target position
+*/
+[platform_client]
+func SetLocalPlayerPosition(position Vector3)
+
+/**
+	Set Local Player Forward: When the player is using classic game characters, this API 
+	can set the direction the player is facing.
+
+	@param {Vector3} forward
+		The forward vector
+*/
+[platform_client]
+func SetLocalPlayerForward(forward Vector3)
+
+/**
+	Get random spawn coordinates: Get the available coordinates of the random spawn point 
+	that is currently available but not fully occupied (deprecated, please use GetRandomSpawnPosition)
+
+	@param {entity<Player>} player
+		Players who need to be assigned a spawn area
+	@return {DirectedPoint_Deprecated}
+		Coordinates of random points randomly assigned
+*/
+[deprecated]
+[platform_server]
+func GetRandomSpawnPos_Deprecated(player entity<Player>) DirectedPoint_Deprecated
+
+/**
+	Set Behavior Status: Set the player's behavior state
+
+	@param {entity<Player>} target
+		Target Player
+	@param {PlayerBehaviorType} type
+		Player behavior type
+	@param {PlayerBehaviorStatusType} status
+		Enable: HUD button exists and it can be used normally
+		Disable: The HUD button is disabled and cannot be actively or passively entered 
+		into this behavior state
+		Block: The HUD button is hidden and cannot be actively entered into this behavior 
+		state, but c
+*/
+func SetBehaviorStatus(target entity<Player>, type PlayerBehaviorType, status PlayerBehaviorStatusType)
+
+/**
+	Get Random Spawn Position: Get the coordinates of a random spawn point, which will 
+	only be randomly selected from available spawn points that are not fully occupied
+
+	@param {entity<Player>} target
+		Target Player
+	@return {Vector3}
+		Random birth point coordinates. If there is no birth point that meets the conditions, 
+		a position close to (0, 0, 0) will be returned.
+*/
+[platform_server]
+func GetRandomSpawnPosition(target entity<Player>) Vector3
+
+/**
+	Play Character Animation Clip: Play character animations, support custom animation 
+	resources
+
+	@param {entity<Player>} target
+		The target player
+	@param {AnimationClipID} resource
+		Custom animation resource ID
+	@param {bool} isLoop
+		Whether to loop playback
+*/
+func PlayCharacterAnimationClip(target entity<Player>, resource AnimationClipID, isLoop bool)
+
+/**
+	Set Character: Sets the character resource of the specified player
+
+	@param {entity<Player>} target
+		Target Player
+	@param {PlayerDataID} resource
+		Custom character resource ID
+*/
+func SetCharacter(target entity<Player>, resource PlayerDataID)
+
+//@deprecated Use `SetCharacter` instead
+[deprecated]
+func SwitchPresetCharacterType(target entity<Player>, resource PlayerDataID)
+
+/**
+	Add HP: Restore health to the designated player without exceeding the health limit
+
+	@param {entity<Player>} target
+		Target Player
+	@param {int} value
+		The value of restored health to the player, only positive numbers are accepted
+*/
+[platform_server]
+func AddHP(target entity<Player>, value int)
+
+/**
+	Set Skills: Set the target player's skill list
+
+	@param {entity<Player>} target
+		Target Player
+	@param {List<SkillID>} skills
+		Skill List
+*/
+[platform_server]
+func SetSkills(target entity<Player>, skills List<SkillID>)
+
+/**
+	Get Skills: Get the target player's skill list
+
+	@param {entity<Player>} target
+		Target Player
+	@return {List<SkillID>}
+		Skill List
+*/
+[platform_server]
+func GetSkills(target entity<Player>) List<SkillID>
+
+/**
+	Set Forward: Set the player's direction
+
+	@param {entity<Player>} target
+		Target Player
+	@param {Vector3} forward
+		Player orientation
+*/
+[platform_server]
+func SetForward(target entity<Player>, forward Vector3)
+
+//@deprecated Use `SetForward` instead
+[deprecated]
+func LookAt(target entity<Player>, forward Vector3)
+
+/**
+	Skeleton scale: (Obsolete, do not use, see the property <Player>:Skeleton for related 
+	information)
+
+	@param {entity<Player>} player
+		Player Entity
+	@param {PlayerBonesType_Deprecated} playerBonesType
+		Scaling part
+	@param {Vector3} scale
+		Scaling value
+*/
+[deprecated]
+[platform_server]
+func SetPlayerBonesScale_Deprecated(player entity<Player>, playerBonesType PlayerBonesType_Deprecated, scale Vector3)
+
+/**
+	Hit Fly: Give the player a knock-up effect. The target player will fall at a fixed 
+	acceleration, and will be forced to stop after a collision in the air.
+
+	@param {entity<Player>} target
+		Target Player
+	@param {Vector3} direction
+		Knockback direction
+	@param {float} duration
+		Knockback duration
+	@param {float} velocityY
+		Initial velocity on the Y axis when knocked back
+	@param {float} velocityXZ
+		Initial velocity in the XZ plane when knocked back
+	@param {bool} changeRotation
+		Whether to change the player's direction
+*/
+[platform_server]
+func HitFly(target entity<Player>, direction Vector3, duration float, velocityY float, velocityXZ float, changeRotation bool)
+
+/**
+	Play Character Animation Clip Override: Play a character animation clip with the option 
+	to override the game's default animation
+
+	@param {entity<Player>} target
+		The target player
+	@param {AnimationClipID} resource
+		Custom animation resource ID
+	@param {bool} isLoop
+		Whether to loop playback
+	@param {bool} overrideGamePlayControl
+		Whether to override the default animation of the game
+*/
+func PlayCharacterAnimationClipOverride(target entity<Player>, resource AnimationClipID, isLoop bool, overrideGamePlayControl bool)
+
+/**
+	Stop Character Animation Clip: Stop the character animation clip.
+
+	@param {entity<Player>} target
+		The target player
+*/
+func StopCharacterAnimationClip(target entity<Player>)
+
+/**
+	Pause Character Animation Clip: Pause the character animation clip.
+
+	@param {entity<Player>} target
+		The target player
+*/
+func PauseCharacterAnimationClip(target entity<Player>)
+
+/**
+	Resume Character Animation Clip: Resume character animation clip.
+
+	@param {entity<Player>} target
+		The target player
+*/
+func ResumeCharacterAnimationClip(target entity<Player>)
+
+/**
+	Reset Character Animation Clip: Reset the character animation clip.
+
+	@param {entity<Player>} target
+		The target player
+*/
+func ResetCharacterAnimationClip(target entity<Player>)
+
+/**
+	Set Default UI Status: Set the target player's default interface visibility
+
+	@param {entity<Player>} target
+		Target Player
+	@param {DefaultUIType} type
+		Player interface type. Player interface type is the UI element used to control 
+		players and player-related content.
+	@param {ThreeStatusSwitch} status
+		Switch value, determines the visibility of the player interface
+*/
+func SetDefaultUIStatus(target entity<Player>, type DefaultUIType, status ThreeStatusSwitch)
+
+//@deprecated Use `SetDefaultUIStatus` instead
+[deprecated]
+func SetDefaultHudSwitch(target entity<Player>, type DefaultUIType, status ThreeStatusSwitch)
+
+/**
+	Set Falling Damage: Set the player's fall damage, and set different damage according 
+	to the height segment
+
+	@param {entity<Player>} target
+		Target Player
+	@param {List<float>} heightSegments
+		Height Segment List
+	@param {List<int>} damageSegments
+		Damage Segment list
+*/
+[platform_server]
+func SetFallingDamage(target entity<Player>, heightSegments List<float>, damageSegments List<int>)
+
+//@deprecated Use `SetFallingDamage` instead
+[deprecated]
+func SetPlayerFallingDamage(target entity<Player>, heightSegments List<float>, damageSegments List<int>)
+
+/**
+	Set Invincibility: Make the player invincible
+
+	@param {entity<Player>} target
+		Target Player
+	@param {int} duration
+		Duration of invincibility effect, in seconds
+*/
+[platform_server]
+func SetInvincibility(target entity<Player>, duration int)
+
+//@deprecated Use `SetInvincibility` instead
+[deprecated]
+func SetGodMode(target entity<Player>, duration int)
+
+/**
+	Revive: Resurrecting a Designated Player
+
+	@param {entity<Player>} target
+		Resurrected players
+*/
+[deprecated]
+[platform_server]
+func Revive(target entity<Player>)
+
+/**
+	Teleport: Teleport the target to a specified location
+
+	@param {PlayerOrVehicle} target
+		The unit being teleported
+	@param {Vector3} position
+		Teleport point coordinates
+	@param {Vector3} forward
+		The unit's facing direction after teleporting
+*/
+[platform_server]
+func Teleport(target PlayerOrVehicle, position Vector3, forward Vector3)
+
+/**
+	Quit Game: Kick the target player out of the game
+
+	@param {entity<Player>} target
+		Target Player
+	@param {bool} showMatchResult
+		Whether to display settlement information
+*/
+[deprecated]
+[platform_server]
+func QuitGame(target entity<Player>, showMatchResult bool)
+
+//@deprecated Use `QuitGame` instead
+[deprecated]
+func KickOutPlayer(target entity<Player>, showMatchResult bool)
+
+/**
+	Request Match Making: The target player requests to match the specified map
+
+	@param {entity<Player>} target
+		Target Player
+	@param {string} mapCode
+		Battlefield Code
+	@param {bool} showMessageWhenCancel
+		Whether a pop-up window appears to prompt you to return to the original game when 
+		canceling a match.
+*/
+[deprecated]
+[platform_server]
+func RequestMatchMaking(target entity<Player>, mapCode string, showMessageWhenCancel bool)
+
+/**
+	Start multiplayer matchmaking: Supports multiple players matching on the same map 
+	simultaneously.
+
+	@param {List<entity<Player>>} memberList
+		The list of members in matchmaking
+	@param {string} mapCode
+		Battlefield Code
+	@out {StatusCode} statusCode
+		Error Code
+*/
+[platform_server]
+async func RequestGroupMatchMaking(memberList List<entity<Player>>, mapCode string, out var statusCode StatusCode)
+
+/**
+	Set Bot Idle: Take over the default bot and set its idle posture.
+
+	@param {entity<Player>} target
+		Target.
+	@param {BotIdlePosture} posture
+		Posture.
+	@out {BotControlStatus} status
+		Status.
+*/
+[platform_server]
+func SetBotIdle(target entity<Player>, posture BotIdlePosture, out var status BotControlStatus)
+
+/**
+	Move Bot To Position: Move the controlled default Bot to the target position while 
+	maintaining its current pose, then keep it idle in that pose upon arrival.
+
+	@param {entity<Player>} target
+		Target.
+	@param {Vector3} position
+		Position.
+	@out {BotControlStatus} status
+		Status.
+*/
+[platform_server]
+func MoveBotToPosition(target entity<Player>, position Vector3, out var status BotControlStatus)
+
+/**
+	Release Bot Skill: Release the equipped Nero or Ryden skill toward the specified world-space 
+	coordinates, or re-release the Ryden skill without interrupting the current movement.
+
+	@param {entity<Player>} target
+		Target.
+	@param {SkillID} skill
+		Skill
+	@param {BotSkillAction} action
+		Skill action.
+	@param {Vector3} position
+		Position.
+	@out {BotControlStatus} status
+		Status.
+*/
+[platform_server]
+func CastBotSkill(target entity<Player>, skill SkillID, action BotSkillAction, position Vector3, out var status BotControlStatus)
+
+/**
+	Reset Bot Tree: Reset to the default behavior tree of the current phase without restoring 
+	HP or changing appearance.
+
+	@param {entity<Player>} target
+		Target.
+	@out {BotControlStatus} status
+		Status.
+*/
+[platform_server]
+func ResetBotBTree(target entity<Player>, out var status BotControlStatus)
+
+/**
+	On Player Quit Midway: Triggered when a player quits midway.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		The player who quit midway
+*/
+event OnPlayerQuit(player entity<Player>)
+
+/**
+	On User Quit or User Match End: Trigger when the user quits the match or when the 
+	match ends.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		The player who quit midway
+*/
+event OnUserQuitOrUserMatchEnd(player entity<Player>)
+
+//@deprecated Use `OnUserQuitOrUserMatchEnd` instead
+[deprecated]
+event OnUserQuitOrUserMacthEnd(player entity<Player>)
+
+/**
+	On Player Speak Start: Trigger when the player starts speaking.
+	Owner Type: Player
+*/
+[platform_client]
+event OnPlayerSpeakStart()
+
+/**
+	On Player Speak End: Triggers when the player stops talking..
+	Owner Type: Player
+*/
+[platform_client]
+event OnPlayerSpeakEnd()
+
+/**
+	On Scope In: Triggers when the player aims down sights..
+	Owner Type: Player
+*/
+[platform_client]
+event OnScopeIn()
+
+/**
+	On Player Join: Triggered when a player joins the game.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		Player who joins the game
+*/
+event OnPlayerJoin(player entity<Player>)
+
+/**
+	On Player Revived: Triggered when a player is respwaned.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		Respwaned Player
+	@param {PlayerReviveSourceType} revivalSource
+		Respwan Source
+*/
+event OnPlayerRevived(player entity<Player>, revivalSource PlayerReviveSourceType)
+
+//@deprecated Use `OnPlayerRevived` instead
+[deprecated]
+event OnPlayerRevive(player entity<Player>, revivalSource PlayerReviveSourceType)
+
+/**
+	On Disconnect: Triggered when a player disconnects.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		Disconnected Player
+*/
+[platform_server]
+event OnDisconnect(player entity<Player>)
+
+//@deprecated Use `OnDisconnect` instead
+[deprecated]
+event OnDisconnected(player entity<Player>)
+
+/**
+	On Reconnect: Triggered when a player reconnects.
+	Owner Type: Global
+
+	@param {entity<Player>} player
+		Reconnecting Player
+*/
+[platform_server]
+event OnReconnect(player entity<Player>)
+
+//@deprecated Use `OnReconnect` instead
+[deprecated]
+event OnReconnected(player entity<Player>)
+
+/**
+	On Surfing: Triggered when the player uses a wakeboard.
+	Owner Type: Player
+*/
+event OnSurfing()
+
+/**
+	On Revived: Triggered when the player respwans.
+	Owner Type: Player
+
+	@param {PlayerReviveSourceType} revivalSource
+		Player respwan source type
+*/
+event OnRevived(revivalSource PlayerReviveSourceType)
+
+/**
+	On Attack: Triggered when the player presses the fire button.
+	Owner Type: Player
+*/
+event OnStartFire()
+
+/**
+	On Jump: Triggered when the player jumps.
+	Owner Type: Player
+*/
+event OnJump()
+
+/**
+	On Crouch: Triggered when the player crouches.
+	Owner Type: Player
+*/
+event OnCrouch()
+
+/**
+	On Prone: Triggered when the player goes prone.
+	Owner Type: Player
+*/
+event OnCreep()
+
+/**
+	On Sprint: Triggered when the player sprints.
+	Owner Type: Player
+*/
+event OnSprint()
+
+//@deprecated Use `OnSprint` instead
+[deprecated]
+event OnDash()
+
+/**
+	On Surfing Stop: Triggered when the player stops using the wakeboard.
+	Owner Type: Player
+*/
+event OnSurfingStop()
+
+/**
+	On Move: Triggered when the player moves.
+	Owner Type: Player
+
+	@param {PlayerPoseType} pose
+		Posture
+*/
+event OnMove(pose PlayerPoseType)
+
+/**
+	On Idle: Triggered when the player is idle.
+	Owner Type: Player
+
+	@param {PlayerPoseType} pose
+		Posture
+*/
+event OnIdle(pose PlayerPoseType)
+
+/**
+	On Use Avatar Skill: Triggered when the player uses a skill.
+	Owner Type: Player
+
+	@param {SkillID} skill
+		Skill Used
+*/
+event OnUseAvatarSkill(skill SkillID)
+
+/**
+	On Sprint Stop: Triggered when the player ends a sprint.
+	Owner Type: Player
+*/
+event OnSprintStop()
+
+/**
+	On Jump Stop: Triggered when the player finishes jumping..
+	Owner Type: Player
+*/
+event OnJumpStop()
+
+/**
+	On Fall: Triggered when the player falls.
+	Owner Type: Player
+*/
+event OnFall()
+
+/**
+	On Fall Stop: Triggered when the player finishes falling..
+	Owner Type: Player
+*/
+event OnFallStop()
+
+/**
+	On Use Pet Skill: Called when the player uses a pet skill.
+	Owner Type: Player
+
+	@param {int} petID
+		The pet skill ID used by the player
+*/
+event OnUsePetSkill(petID int)
+
+/**
+	On Stand Up: Triggered when the player stands up from any other posture.
+	Owner Type: Player
+
+	@param {PlayerPoseType} prePose
+		The player's posture before standing up
+*/
+event OnStandUP(prePose PlayerPoseType)
+
+/**
+	On Player Begin Take Photo: Triggers the event when the photo button is tapped but 
+	no photo has been taken yet.
+	Owner Type: Player
+*/
+[platform_client]
+event OnPlayerBeginTakePhoto()
+
+/**
+	On Player End Take Photo: Triggers the event when the player finishes taking a screenshot.
+	Owner Type: Player
+*/
+[platform_client]
+event OnPlayerEndTakePhoto()

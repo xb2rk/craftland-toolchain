@@ -1,0 +1,45 @@
+import "StdLibrary.fcc" as stdlibrary
+import "LevelObject.fcc" as levelobject
+
+
+partial component Player {
+	//Current Checkpoint ID: Current checkpoint ID
+	LastCheckPointID int
+
+	//Target Checkpoint ID: ID of the checkpoint the target is traveling to
+	TargetCheckpointID int
+
+	//@deprecated Use `TargetCheckpointID` instead
+	[deprecated]
+	NextCheckPointID int
+}
+//Check Point Trigger: Race mode checkpoints
+[combine CustomizeTrigger]
+component CheckPointTrigger {
+	//Checkpoint ID: Checkpoint ID
+	[readonly]
+	CheckpointID int
+
+	//@deprecated Use `CheckpointID` instead
+	[deprecated]
+	[readonly]
+	ID int
+
+	//{NameDesc missing configuration}: (Deprecated, please do not use)
+	[deprecated]
+	[readonly]
+	DirectPosition_Deprecated DirectedPoint_Deprecated
+
+	//Point Position: Location of checkpoints
+	[readonly]
+	PointPosition Vector3
+
+	//@deprecated Use `PointPosition` instead
+	[deprecated]
+	[readonly]
+	DirectPosition Vector3
+}
+//End Point Trigger: Typically used in Race Mode to recognize when a player has entered a specified finish line. This is a specific trigger, custom triggers will be opened later, this endpoint is just a wrapper for custom triggers.
+[combine CustomizeTrigger]
+component EndPointTrigger {
+}

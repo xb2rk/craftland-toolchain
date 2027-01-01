@@ -1,0 +1,159 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+
+/**
+	Get Gyroscope Orientation: Device orientation in 3D space, representing rotation angles 
+	around the three axes.
+
+	@return {Quaternion}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetGyroscopeOrientation() Quaternion
+
+/**
+	Get Gyroscope Gravity: The gravity component detected by the sensor on your device
+
+	@return {Vector3}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetGyroscopeGravity() Vector3
+
+/**
+	Get Gyroscope Rotation Rate: This refers to the rotation rate of a device. It is a 
+	term related to the gyroscope sensors that describes the device's rotational movement 
+	speed in a three-dimensional space.
+
+	@return {Vector3}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetGyroscopeRotationRate() Vector3
+
+/**
+	Get Gyroscope Rotation Unbiased: Describes the device's rotation rate and provides 
+	a more precise result by compensating for the noise or bias of the device's sensors.
+
+	@return {Vector3}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetGyroscopeRotationUnbiased() Vector3
+
+/**
+	Get Gyroscope User Acceleration: The part of the device's acceleration with the gravity 
+	component removed, which is the acceleration caused by user actions or external forces.
+
+	@return {Vector3}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetGyroscopeUserAcceleration() Vector3
+
+/**
+	Get Touch Info: Get the specified index screen touch information (including position, 
+	displacement, and change time).
+
+	@param {int} index
+		Distribute touch point IDs, starting from 0
+	@out {Vector2} position
+		Touch position
+	@out {Vector2} deltaPosition
+		The shift in position compared to the last frame
+	@out {float} deltaTime
+		Time elapsed since last frame
+*/
+[platform_client]
+func GetTouchInfo(index int, out var position Vector2, out var deltaPosition Vector2, out var deltaTime float)
+
+/**
+	Get Screen Touch Count: Get the current number of touch points on the screen
+
+	@return {int}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetScreenTouchCount() int
+
+/**
+	Vibrate Device: Make the device vibrate once
+*/
+[platform_client]
+func VibrateDevice()
+
+/**
+	Get Microphone Volume: Get the microphone volume. Return the status when the player's 
+	microphone is off or no access is granted.
+
+	@out {float} volume
+		The microphone volume
+	@out {bool} status
+		Microphone is turned on or off
+*/
+[platform_client]
+func GetMicrophoneVolume(out var volume float, out var status bool)
+
+/**
+	Get Render Quality: Get the current rendering quality (enum: Low/Medium/High/Ultra)
+
+	@return {RenderQualityType}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetRenderQuality() RenderQualityType
+
+/**
+	Get Render Resolution: Get the current render resolution
+
+	@return {Vector2}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetRenderResolution() Vector2
+
+/**
+	Set Distance Volumes: Set the distance ranges between players to dynamically set audio 
+	volume.
+
+	@param {List<float>} distanceList
+		A list of distance ranges, each corresponding to an element in the volume list.
+	@param {List<int>} volumeList
+		A list of volumes, each corresponding to an element in the distance list.
+*/
+func SetDistanceVolumes(distanceList List<float>, volumeList List<int>)
+
+/**
+	On Screen Touch Begin: Start the event when the screen is touched.
+	Owner Type: Global
+
+	@param {int} touchIndex
+		Touch point index
+	@param {Vector2} position
+		Touch position
+*/
+[platform_client]
+event OnScreenTouchBegin(touchIndex int, position Vector2)
+
+/**
+	On Screen Touch End: End the event when the screen is touched.
+	Owner Type: Global
+
+	@param {int} touchIndex
+		Touch point index
+	@param {Vector2} position
+		Touch positions on the screen
+*/
+[platform_client]
+event OnScreenTouchEnd(touchIndex int, position Vector2)
+
+/**
+	On Mouse Wheel Scroll: Event triggered by the mouse wheel..
+	Owner Type: Global
+
+	@param {float} scroll
+		The amount of mouse-wheel scroll offset.
+*/
+[platform_client]
+event OnMouseWheelScroll(scroll float)

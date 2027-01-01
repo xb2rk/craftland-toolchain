@@ -1,0 +1,176 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+
+/**
+	Format: Output a string with parameters
+
+	@param {string} content
+		Use the %v placeholder to represent a parameter. The number of %v and the number 
+		of parameters must be consistent.
+	@param {List<object>} params
+		The parameter list involved in the output, needs to be consistent with the number 
+		of %v in the format description
+	@return {string}
+		Output string
+*/
+[deprecated]
+func Format(content string, params List<object>) string
+
+/**
+	Format String: Format the strings
+
+	@param {string} content
+		Formatted strings that use Go formatting verb controls
+	@param {List<object>} paramsArray
+		Parameter List
+	@return {string}
+		{Desc missing configuration}
+*/
+func FormatStr(content string, paramsArray List<object>) string
+
+/**
+	Connect: Concatenate two strings together
+
+	@param {object} left
+		String lvalue
+	@param {object} right
+		String rvalue
+	@return {string}
+		String concatenation result
+*/
+func Connect(left object, right object) string
+
+/**
+	Length: Get the length of a string
+
+	@param {string} value
+		String
+	@return {int}
+		String length
+*/
+func Length(value string) int
+
+/**
+	Replace: After replacing all the specified strings in the target string, output the 
+	new string
+
+	@param {string} target
+		Target string
+	@param {string} oldValue
+		The old string to replace
+	@param {string} newValue
+		The new string to replace with
+	@return {string}
+		The string done replacing
+*/
+func Replace(target string, oldValue string, newValue string) string
+
+/**
+	Find: Re-search for the first occurrence of a specified string in the target string.
+
+	@param {string} target
+		Target string
+	@param {string} findValue
+		The specified string to search for
+	@param {int} startIndex
+		Search for a string from the start position, the string position starts at 0
+	@return {int}
+		The first occurrence of the specified string in the target string. The string 
+		position starts at 0.
+*/
+func Find(target string, findValue string, startIndex int) int
+
+/**
+	Sub: After intercepting a string of a specified length from a specified position, 
+	output a new string
+
+	@param {string} target
+		Target string
+	@param {int} startIndex
+		The position where the interception starts. The string position is calculated 
+		from 0
+	@param {int} length
+		The interception length, by default, is intercepted to the end of the string
+	@return {string}
+		The intercepted string
+*/
+func Sub(target string, startIndex int, length int) string
+
+/**
+	Split: Use the specified string as the delimiter to cut the target string into several 
+	slices and output the new string. N consecutive delimiters will be cut into N-1 half-width 
+	spaces as string list elements.
+
+	@param {string} target
+		Target string
+	@param {string} sepStr
+		Delimiter string
+	@return {List<string>}
+		The output string list, always ends with a half-width space element
+*/
+func Split(target string, sepStr string) List<string>
+
+/**
+	Find At: Extract characters according to the string position list and combine them 
+	into a new string output
+
+	@param {string} target
+		Target string
+	@param {List<int>} indexs
+		String position list, string position starts from 0
+	@return {string}
+		Output string
+*/
+func FindAt(target string, indexs List<int>) string
+
+/**
+	To Upper: Convert all characters in the target string to uppercase
+
+	@param {string} target
+		Target string
+	@return {string}
+		Output string
+*/
+func ToUpper(target string) string
+
+//@deprecated Use `ToUpper` instead
+[deprecated]
+func Upper(target string) string
+
+/**
+	To Lower: Convert all characters in the target string to lowercase
+
+	@param {string} target
+		Target string
+	@return {string}
+		Output string
+*/
+func ToLower(target string) string
+
+//@deprecated Use `ToLower` instead
+[deprecated]
+func Lower(target string) string
+
+/**
+	Strip: Remove all spaces before the first non-space character and after the last non-space 
+	character in the target string
+
+	@param {string} target
+		Target string
+	@return {string}
+		Output string
+*/
+func Strip(target string) string
+
+/**
+	Join: Output a new string after concatenating with the specified identifier
+
+	@param {List<string>} target
+		Target string list
+	@param {string} sep
+		The specified identifier used to concatenate strings
+	@return {string}
+		Output string
+*/
+func Join(target List<string>, sep string) string

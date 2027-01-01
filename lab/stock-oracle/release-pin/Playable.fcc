@@ -1,0 +1,919 @@
+import "StdLibrary.fcc" as stdlibrary
+import "Animation.fcc" as animation
+
+
+partial component Playable {
+	//Playing Status: Whether the wave is playing or not
+	[readonly]
+	IsPlaying bool
+
+	//@deprecated Use `IsPlaying` instead
+	[deprecated]
+	[readonly]
+	PlayingStatus bool
+
+	//{NameDesc missing configuration}: Flag bit
+	[preview]
+	[readonly]
+	Flag int
+
+	//Auto-Play Status: If checked, it will be played automatically upon creation.
+	IsAutoPlaying bool
+
+	//@deprecated Use `IsAutoPlaying` instead
+	[deprecated]
+	AutoPlay bool
+}
+partial component Loopable {
+	//Is Looping: Is Loop
+	IsLoop LoopType
+}
+//Tween Style Type: Tween Campaign Playing Style
+enum TweenStyle {
+	//Once: Once
+	Once = 1
+
+	//Loop: Loop
+	Loop = 2
+
+	//Ping Pong: Reciprocation
+	PingPong = 3
+}
+//Tween Curve: (Deprecated, please do not use)
+[deprecated]
+component TweenCurve_Deprecated {
+	//Control Points: (Deprecated, please do not use)
+	[readonly]
+	ControlPoints List<float>
+}
+//Tween: Tween Movement
+[combine Playable]
+component Tween {
+	//Target: target entity
+	Target entity<Entity>
+
+	//Prop ID: Prop ID
+	PropID Property
+
+	//Src Value: (Deprecated, please do not use)
+	[deprecated]
+	SrcVal List<float>
+
+	//Dest Val: (Deprecated, please do not use)
+	[deprecated]
+	DestVal List<float>
+
+	//Tween Style: Tween Style
+	TweenStyle TweenStyle
+
+	//@deprecated Use `TweenStyle` instead
+	[deprecated]
+	Style TweenStyle
+
+	//{NameDesc missing configuration}: (Deprecated, please do not use)
+	[deprecated]
+	Curve_Deprecated entity<TweenCurve_Deprecated>
+
+	//Duration: Duration (s)
+	Duration float
+
+	//Is Reverse: Is Reverse
+	IsReverse bool
+
+	//@deprecated Use `IsReverse` instead
+	[deprecated]
+	ElapsedTime bool
+
+	//Control Points: Control Points
+	ControlPoints BezierCurve
+
+	//{NameDesc missing configuration}: The moment when the game server starts ticking
+	[preview]
+	[readonly]
+	StartTickCount int
+
+	//Start Value: Start Value
+	StartValue object
+
+	//End Value: End Value
+	EndValue object
+
+	//Elapsed Percentage: Percentage passed
+	[readonly]
+	[platform_client]
+	ElapsedPercentage float
+}
+//PlayableOrPlayables: Playable or List of Playables
+alias PlayableOrPlayables = entity<Playable> | List<entity<Playable>>
+//@deprecated Use `PlayableOrPlayables` instead
+[deprecated]
+alias PlayableOrPlayableList = entity<Playable> | List<entity<Playable>>
+//Trajectory: Trajectory Animation is an animation that simulates Trajectory movement.
+[combine Playable, Loopable]
+component Trajectory {
+	//Target: target entity
+	Target entity<Entity>
+
+	//Initial Velocity: Initial Velocity
+	[readonly]
+	InitialSpeed Vector3
+
+	//Acceleration: Acceleration
+	[readonly]
+	Acceleration Vector3
+
+	//Max. Displacement: Max. Displacement
+	[readonly]
+	MaxDisplacement float
+
+	//InitialWorldPosition: InitialWorldPosition
+	[preview]
+	[readonly]
+	InitialWorldPosition Vector3
+
+	//{NameDesc missing configuration}: The moment when the game server starts ticking
+	[preview]
+	[readonly]
+	StartTickCount int
+}
+//Self-Relative: Self-relative movement
+[combine Playable]
+component SelfRelative {
+	//Target: target entity
+	Target entity<Entity>
+
+	//Prop ID: Prop ID
+	PropID Property
+
+	//Delta: (Deprecated, please do not use)
+	[deprecated]
+	Delta List<float>
+
+	//Tween Style: Tween Style
+	TweenStyle TweenStyle
+
+	//@deprecated Use `TweenStyle` instead
+	[deprecated]
+	Style TweenStyle
+
+	//Duration: Duration of invincibility effect (in s)
+	Duration float
+
+	//@deprecated Use `Duration` instead
+	[deprecated]
+	ElapsedTime float
+
+	//Control Points: Control Points
+	ControlPoints BezierCurve
+
+	//{NameDesc missing configuration}: The moment when the game server starts ticking
+	[preview]
+	[readonly]
+	StartTickCount int
+
+	//Delta Value: Delta Value
+	DeltaValue object
+
+	//Elapsed Percentage: Percentage passed
+	[readonly]
+	[platform_client]
+	ElapsedPercentage float
+}
+//Frame Self Relative: Frame Self Relative
+[combine Playable]
+component FrameSelfRelative {
+	//Target: target entity
+	TargetEntity entity<Entity>
+
+	//Prop ID: Prop ID
+	PropID Property
+
+	//{NameDesc missing configuration}: (Deprecated, please do not use)
+	[deprecated]
+	Delta List<float>
+
+	//Type: Can be combined with Relative Motion if true, must be combined with Absolute Motion if false, otherwise the property will not take effect correctly.
+	Type bool
+
+	//@deprecated Use `Type` instead
+	[deprecated]
+	Switch bool
+
+	//{NameDesc missing configuration}: The moment when the game server starts ticking
+	[preview]
+	[readonly]
+	StartTickCount int
+
+	//Delta Value: Delta Value
+	DeltaValue object
+}
+//@deprecated Use `FrameSelfRelative` instead
+[combine Playable]
+[deprecated]
+component RelativeFrame {
+	//Target: target entity
+	TargetEntity entity<Entity>
+
+	//Prop ID: Prop ID
+	PropID Property
+
+	//{NameDesc missing configuration}: (Deprecated, please do not use)
+	[deprecated]
+	Delta List<float>
+
+	//Type: Can be combined with Relative Motion if true, must be combined with Absolute Motion if false, otherwise the property will not take effect correctly.
+	Type bool
+
+	//@deprecated Use `Type` instead
+	[deprecated]
+	Switch bool
+
+	//{NameDesc missing configuration}: The moment when the game server starts ticking
+	[preview]
+	[readonly]
+	StartTickCount int
+
+	//Delta Value: Delta Value
+	DeltaValue object
+}
+//Follow: One object follows another object
+[combine Playable]
+component Follow {
+	//Self: Self
+	Self entity<Entity>
+
+	//Follow Target: Attack Target
+	FollowTarget entity<Entity>
+
+	//@deprecated Use `FollowTarget` instead
+	[deprecated]
+	Target entity<Entity>
+
+	//Offset: Offset coordinate
+	[readonly]
+	Offset Vector3
+
+	//Coordinate System: Coordinate System
+	[readonly]
+	CoordinateSystem CoordinateSystemType
+
+	//@deprecated Use `CoordinateSystem` instead
+	[deprecated]
+	[readonly]
+	CoordinateType CoordinateSystemType
+}
+//@deprecated Use `Follow` instead
+[combine Playable]
+[deprecated]
+component PositionFollow {
+	//Self: Self
+	Self entity<Entity>
+
+	//Follow Target: Attack Target
+	FollowTarget entity<Entity>
+
+	//@deprecated Use `FollowTarget` instead
+	[deprecated]
+	Target entity<Entity>
+
+	//Offset: Offset coordinate
+	[readonly]
+	Offset Vector3
+
+	//Coordinate System: Coordinate System
+	[readonly]
+	CoordinateSystem CoordinateSystemType
+
+	//@deprecated Use `CoordinateSystem` instead
+	[deprecated]
+	[readonly]
+	CoordinateType CoordinateSystemType
+}
+//LookAt: An object's front face is always facing the other object.
+[combine Playable]
+component LookAt {
+	//Self: Self
+	Self entity<Entity>
+
+	//Look At Target: Attack Target
+	LookAtTarget entity<Entity>
+
+	//@deprecated Use `LookAtTarget` instead
+	[deprecated]
+	Target entity<Entity>
+
+	//Offset: Offset coordinate
+	[readonly]
+	Offset Vector3
+
+	//Coordinate System: Coordinate System
+	[readonly]
+	CoordinateSystem CoordinateSystemType
+
+	//@deprecated Use `CoordinateSystem` instead
+	[deprecated]
+	[readonly]
+	CoordinateType CoordinateSystemType
+
+	//Force Sync to Client: Forced synchronization of the game server state
+	[preview]
+	[readonly]
+	ForceSyncToClient Vector3
+
+	//@deprecated Use `ForceSyncToClient` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	ForceSyncGSStateValue Vector3
+}
+//@deprecated Use `LookAt` instead
+[combine Playable]
+[deprecated]
+component PlayableLookAt {
+	//Self: Self
+	Self entity<Entity>
+
+	//Look At Target: Attack Target
+	LookAtTarget entity<Entity>
+
+	//@deprecated Use `LookAtTarget` instead
+	[deprecated]
+	Target entity<Entity>
+
+	//Offset: Offset coordinate
+	[readonly]
+	Offset Vector3
+
+	//Coordinate System: Coordinate System
+	[readonly]
+	CoordinateSystem CoordinateSystemType
+
+	//@deprecated Use `CoordinateSystem` instead
+	[deprecated]
+	[readonly]
+	CoordinateType CoordinateSystemType
+
+	//Force Sync to Client: Forced synchronization of the game server state
+	[preview]
+	[readonly]
+	ForceSyncToClient Vector3
+
+	//@deprecated Use `ForceSyncToClient` instead
+	[deprecated]
+	[preview]
+	[readonly]
+	ForceSyncGSStateValue Vector3
+}
+partial component Particles {
+	//Emission Count Scale: A non-negative multiplier applied to the particle configuration's maximum number of particles that can exist at once and affects only the current emitter instance. The default value is set to 1.
+	[platform_client]
+	EmissionCountScale float
+
+	//Emission Rate Scale: A non-negative multiplier applied to the particle configuration's automatic emissions per second. Default is to 1. Setting it to 0 stops automatic emission without affecting existing or manually emitted particles.
+	[platform_client]
+	EmissionRateScale float
+
+	//Particle Speed Scale: A non-negative multiplier applied to the particle configuration's initial velocity. Default is 1. Affects only particles created after the value is set, including manually emitted particles.
+	[platform_client]
+	ParticleSpeedScale float
+}
+//Along Path Motion: Motion objects moving along a customized path
+[combine Playable]
+component AlongPathMotion {
+	//Target: target entity
+	[readonly]
+	TargetEntity entity<Entity>
+
+	//Path: The trajectory of the target entity
+	Path entity<CustomCurvePath>
+
+	//Tween Style: Tween Style
+	TweenStyle TweenStyle
+
+	//@deprecated Use `TweenStyle` instead
+	[deprecated]
+	Style TweenStyle
+
+	//Speed: Movement speed, unit m/s
+	Speed float
+
+	//Tangent Facing: Whether the movement is toward the tangent line of the path or not \nDefault is False, the movement of the object will not change the direction \n If True, the movement of the object will face the path forward direction
+	TangentFacing bool
+
+	//Elapsed Percentage: Played Percentage
+	[readonly]
+	[platform_client]
+	ElapsedPercentage float
+}
+//Synced Along Path Motion: A synchronized along-path motion entity created via Create Synced Along Path Motion. The curve path is sampled based on synchronized ticks and a Bézier speed curve.
+[combine Playable]
+component SyncedAlongPathMotion {
+	//Target Entity: The target entity.
+	[readonly]
+	TargetEntity entity<Entity>
+
+	//Path: Curve path.
+	Path entity<CustomCurvePath>
+
+	//Style: The style of the tween.
+	TweenStyle TweenStyle
+
+	//Curve: Speed curve, specified only when the object is created.
+	[readonly]
+	Curve BezierCurve
+
+	//Duration: One-way playback duration (ms), specified only when the object is created.
+	[readonly]
+	Duration float
+
+	//Tangent Facing: Whether to keep the entity oriented along the path tangent at all times.
+	TangentFacing bool
+
+	//Elapsed Percentage: Elapsed percentage.
+	[readonly]
+	[platform_client]
+	ElapsedPercentage float
+
+	//Start Tick Count: Synchronized playback start tick.
+	[preview]
+	[readonly]
+	StartTickCount int
+}
+
+/**
+	Create Tween: Create interpolated motion, the specified attributes of the target entity 
+	will move smoothly according to the settings
+
+	@param {entity<Entity>} target
+		Target Entity
+	@param {Property} property
+		The attribute ID that needs movement change
+	@param {object} srcVal
+		Attribute starting value
+	@param {object} destVal
+		Attribute end value
+	@param {TweenStyle} style
+		You can choose single, loop and reciprocating. 
+		 Loop means that after each movement is completed, the entity will move again 
+		from the starting value. Reciprocating means that after the movement from the 
+		starting value to the target value is completed, the entity will move from the 
+		target value to the starting value again, and then repeat the process
+	@param {BezierCurve} curve
+		Bezier curve control points
+	@param {float} duration
+		The duration of a change, in milliseconds
+	@out {entity<Tween>} createdEntity
+		Created interpolated motion entity
+	@param {bool} autoPlay
+		Whether to automatically start playing after creation
+*/
+func CreateTween(target entity<Entity>, property Property, srcVal object, destVal object, style TweenStyle, curve BezierCurve, duration float, out var createdEntity entity<Tween>, autoPlay bool)
+
+/**
+	Create Self Relative: Create relative self-motion, the target entity changes each 
+	time relative to its current attribute value
+
+	@param {entity<Entity>} target
+		Target Entity
+	@param {Property} property
+		Attribute that needs movement change
+	@param {object} delta
+		The amount of change per movement
+	@param {BezierCurve} curve
+		Bezier curve control points
+	@param {TweenStyle} style
+		Single: Stop when the property changes by Delta
+		Loop: Repeat the movement, each time the property changes by Delta
+	@param {float} duration
+		The duration of a change, in milliseconds
+	@out {entity<SelfRelative>} createdEntity
+		Created entities with relative self-motion
+	@param {bool} autoPlay
+		Whether to automatically start playing after creation
+*/
+func CreateSelfRelative(target entity<Entity>, property Property, delta object, curve BezierCurve, style TweenStyle, duration float, out var createdEntity entity<SelfRelative>, autoPlay bool)
+
+/**
+	CreateCurve: Creates a Bezier curve that can be used to interpolate motion
+
+	@param {List<float>} curve
+		Curve Control Points
+	@return {BezierCurve}
+		Bezier curve
+*/
+func CreateCurve(curve List<float>) BezierCurve
+
+//@deprecated Use `CreateCurve` instead
+[deprecated]
+func CreateTweenCurve(curve List<float>) BezierCurve
+
+/**
+	Create Frame Self Relative: Creates relative motion per frame. The target entity changes 
+	its own attributes once per frame, each time relative to its current attribute value.
+
+	@param {entity<Entity>} target
+		Target Entity
+	@param {Property} property
+		Attributes that need to be moved
+	@param {object} delta
+		The amount of change per movement
+	@param {bool} type
+		Configuration when used in combination with other motion modes
+		True: Can be used in combination with relative motion
+		False: Can be used in combination with absolute motion
+	@out {entity<FrameSelfRelative>} createdEntity
+		Created entitiy with motion relative to their own per frame.
+	@param {bool} autoPlay
+		Whether to automatically start playing after creation
+*/
+func CreateFrameSelfRelative(target entity<Entity>, property Property, delta object, type bool, out var createdEntity entity<FrameSelfRelative>, autoPlay bool)
+
+//@deprecated Use `CreateFrameSelfRelative` instead
+[deprecated]
+func CreateSelfRelativeFrame(target entity<Entity>, property Property, delta object, type bool, out var createdEntity entity<FrameSelfRelative>, autoPlay bool)
+
+/**
+	Reset: Reset the playable entity to restore the playable entity to its initial state.This 
+	will not change the playback state
+
+	@param {PlayableOrPlayables} target
+		Target Playable Entity
+*/
+func Reset(target PlayableOrPlayables)
+
+/**
+	Sample On Curve: Get the value on the curve
+
+	@param {BezierCurve} curve
+		curve
+	@param {float} samplePoint
+		Sampling point, value range [0,1]
+	@return {float}
+		Result
+*/
+func SampleOnCurve(curve BezierCurve, samplePoint float) float
+
+/**
+	Get Result From Curve: Interpolate according to the curve
+
+	@param {Type} valueType
+		Value Type
+	@param {object} srcValue
+		Starting value
+	@param {object} destVal
+		Target value
+	@param {BezierCurve} curve
+		curve
+	@param {float} samplePoint
+		Sampling point, value range [0,1]
+	@return {object}
+		Result
+*/
+func GetResultFromCurve(valueType Type, srcValue object, destVal object, curve BezierCurve, samplePoint float) object
+
+/**
+	Create Sound: Play the specified sound effect. If there are more properties that need 
+	to be set, you can set its entity properties.
+
+	@out {entity<SoundEffect>} createdEntity
+		Created sound entity
+	@param {entity<Player>} target
+		Target player, only the target player can hear the sound effect
+	@param {SoundEffectType} resource
+		Sound Effect Type
+	@param {LoopType} loopType
+		Loop type
+	@param {bool} autoPlay
+		Play immediately or not
+*/
+[platform_server]
+func CreateSound(out var createdEntity entity<SoundEffect>, target entity<Player>, resource SoundEffectType, loopType LoopType, autoPlay bool)
+
+//@deprecated Use `CreateSound` instead
+[deprecated]
+func CreateSoundEntity(out var createdEntity entity<SoundEffect>, target entity<Player>, resource SoundEffectType, loopType LoopType, autoPlay bool)
+
+/**
+	Create Effect: Create a specified visual effect. If there are more properties that 
+	need to be set, you can set its entity properties.
+
+	@out {entity<Effect>} createdEntity
+		Created special effects entity
+	@param {entity<Player>} target
+		Target player, only visible to the target player
+	@param {VFXType} resource
+		Effect type
+	@param {LoopType} loopType
+		Loop type
+	@param {bool} autoPlay
+		Play immediately
+*/
+[platform_server]
+func CreateEffect(out var createdEntity entity<Effect>, target entity<Player>, resource VFXType, loopType LoopType, autoPlay bool)
+
+/**
+	Create Sound: Create a specified sound effect. If there are more properties that need 
+	to be set, you can set its entity properties.
+
+	@out {entity<SoundEffect>} createdEntity
+		Created sound entity
+	@param {SoundEffectType} resource
+		Sound Effect Type
+	@param {LoopType} loopType
+		Loop type
+	@param {bool} autoPlay
+		Play immediately
+*/
+[platform_client]
+func CreateSoundClient(out var createdEntity entity<SoundEffect>, resource SoundEffectType, loopType LoopType, autoPlay bool)
+
+//@deprecated Use `CreateSoundClient` instead
+[deprecated]
+func CreateSoundEntityClient(out var createdEntity entity<SoundEffect>, resource SoundEffectType, loopType LoopType, autoPlay bool)
+
+/**
+	CreateEffect: Create a specified visual effect. If there are more properties that 
+	need to be set, you can set its entity properties.
+
+	@out {entity<Effect>} createdEntity
+		Created special effect entity
+	@param {VFXType} resource
+		Effect Type
+	@param {LoopType} loopType
+		Loop type
+	@param {bool} autoPlay
+		Play immediately
+*/
+[platform_client]
+func CreateEffectClient(out var createdEntity entity<Effect>, resource VFXType, loopType LoopType, autoPlay bool)
+
+/**
+	Create Along Path Motion: Create an interpolated movement along a path to make the 
+	object move along the specified path
+
+	@param {entity<Entity>} targetEntity
+		The target entity
+	@param {entity<CustomCurvePath>} path
+		The path of motion
+	@param {TweenStyle} style
+		The play method of the interpolation. Options include play once, loop, and play 
+		again.
+	@param {float} speed
+		The magnitude of velocity
+	@param {bool} tangentFacing
+		Whether the object is facing the direction of movement. This property remains 
+		unchanged even if the object's orientation is forcibly modified by other means.
+	@out {entity<AlongPathMotion>} createdEntity
+		A name that is used for creating a HUD entity. The local variable it corresponds 
+		to is the entity of the HUD being created.
+	@param {bool} autoPlay
+		Automatically play upon creation
+*/
+func CreateAlongPathMotion(targetEntity entity<Entity>, path entity<CustomCurvePath>, style TweenStyle, speed float, tangentFacing bool, out var createdEntity entity<AlongPathMotion>, autoPlay bool)
+
+/**
+	Emit Particles: Emits the specified number of particles using the target particle 
+	emitter's current configuration, up to its remaining capacity. Unaffected by the 
+	automatic emission rate multiplier and does not change the playback state. If the 
+	resource is not ready, the request is not queued for later emission.
+
+	@param {entity<Particles>} particleEmitter
+		The target custom object with a Particles component.
+	@param {int} count
+		The absolute number to emit for this request. No emission occurs if the value 
+		is less than or equal to 0.
+*/
+[platform_client]
+func EmitParticles(particleEmitter entity<Particles>, count int)
+
+/**
+	Sample On Along Path: Samples the specified custom curve path at the normalized path 
+	distance ratio, outputting the sampled point's world-space position and world-space 
+	rotation.
+
+	@param {entity<CustomCurvePath>} alongPath
+		The custom curve path to sample.
+	@param {float} ratio
+		The distance traveled along the path divided by the total path length, ranging 
+		from 0 to 1, where 0 is the start and 1 is the end. This is not the curve parameter.
+	@out {Vector3} position
+		The name of the variable that receives the sampled point's world-space position.
+	@out {Quaternion} rotation
+		The name of the variable that receives the sampled point's world-space rotation.
+*/
+[platform_client]
+func SampleOnAlongPath(alongPath entity<CustomCurvePath>, ratio float, out var position Vector3, out var rotation Quaternion)
+
+/**
+	Create Synced Along Path Motion: Creates along-path motion synchronized between the 
+	server and client. The game server synchronizes the entity and playback time reference, 
+	while the client samples the path at each tick.
+
+	@param {entity<Entity>} targetEntity
+		Target entity.
+	@param {entity<CustomCurvePath>} path
+		Movement path.
+	@param {TweenStyle} style
+		Playback style: once, loop, Back and Forth.
+	@param {BezierCurve} curve
+		Speed curve: The horizontal axis represents normalized time (0–1), and the vertical 
+		axis represents normalized path progress (0–1).
+	@param {float} duration
+		Single playback duration, unit: ms, must be greater than 0.
+	@param {bool} tangentFacing
+		Always facing the tangent.
+	@param {bool} autoPlay
+		Play immediately after being created.
+	@out {entity<SyncedAlongPathMotion>} createdEntity
+		The created synchronized along-path motion entity.
+*/
+func CreateSyncedAlongPathMotion(targetEntity entity<Entity>, path entity<CustomCurvePath>, style TweenStyle, curve BezierCurve, duration float, tangentFacing bool, autoPlay bool, out var createdEntity entity<SyncedAlongPathMotion>)
+
+/**
+	Create Performance: Create a performance entity
+
+	@param {TimeLineID} resource
+		The performance asset
+	@param {bool} autoPlay
+		If true, the voice response will automatically play when received; else, an API 
+		is required to play it
+	@out {entity<Performance>} createdEntity
+		Created scene object entity
+*/
+[platform_client]
+func CreatePerformance(resource TimeLineID, autoPlay bool, out var createdEntity entity<Performance>)
+
+/**
+	Set Performance Actor Track Slot: Allow for modifying the entity bound to an actor's 
+	track slot before performance playback
+
+	@param {entity<Performance>} performance
+		The performance entity
+	@param {int} trackId
+		The track name
+	@param {entity<Entity>} slot
+		The entity to bind
+	@out {StatusCode} statusCode
+		{Desc missing configuration}
+*/
+[platform_client]
+func SetPerformanceActorTrackSlot(performance entity<Performance>, trackId int, slot entity<Entity>, out var statusCode StatusCode)
+
+/**
+	Create Interpolation Motion: Create Tween
+
+	@param {entity<Entity>} target
+		target entity
+	@param {Property} propertyID
+		Property ID
+	@param {object} startValue
+		SrcVal
+	@param {object} targetValue
+		DestVal
+	@param {TweenStyle} method
+		Style
+	@param {entity<TweenCurve_Deprecated>} curve
+		Curve
+	@param {float} duration
+		Duration
+	@out {entity<Tween>} createdEntity
+		tween entities
+*/
+[deprecated]
+[platform_server]
+func CreateTween_Deprecated(target entity<Entity>, propertyID Property, startValue object, targetValue object, method TweenStyle, curve entity<TweenCurve_Deprecated>, duration float, out var createdEntity entity<Tween>)
+
+/**
+	Custom Curve: NewCurve (deprecated, use CreateTweenCurve)
+
+	@param {List<float>} controlPoints
+		ControlPoints
+	@return {entity<TweenCurve_Deprecated>}
+		TwennCurveEntity
+*/
+[deprecated]
+[platform_server]
+func NewTweenCurve_Deprecated(controlPoints List<float>) entity<TweenCurve_Deprecated>
+
+/**
+	Play: Attempts to play the target entity, which must have a playable component
+
+	@param {PlayableOrPlayables} target
+		target playable entity
+	@param {bool} reset
+		Whether to replay 
+		true: replay 
+		false: continue playing
+*/
+func Play(target PlayableOrPlayables, reset bool)
+
+/**
+	Pause: Pause playable entities
+
+	@param {PlayableOrPlayables} target
+		target playable entity
+*/
+func Pause(target PlayableOrPlayables)
+
+/**
+	Create Trajectory: Creating a Trajectory motion will give the target entity an initial 
+	velocity and acceleration with direction
+
+	@param {entity<Entity>} target
+		target entity
+	@param {Vector3} initialVelocity
+		initial velocity
+	@param {Vector3} acceleration
+		acceleration of motion
+	@param {float} maxDisplacement
+		Maximum displacement distance
+	@out {entity<Trajectory>} createdEntity
+		Trajectory motion entities created
+	@param {bool} autoPlay
+		Whether the playback starts automatically after creation
+*/
+func CreateTrajectory(target entity<Entity>, initialVelocity Vector3, acceleration Vector3, maxDisplacement float, out var createdEntity entity<Trajectory>, autoPlay bool)
+
+/**
+	Create Follow: Creates a following motion where the target entity follows the specified 
+	object.
+
+	@param {entity<Entity>} target
+		target entity
+	@param {entity<Entity>} followTarget
+		Object entities that follow the movement
+	@param {Vector3} offset
+		Offset from the following target coordinates
+	@param {CoordinateSystemType} coordinateSystem
+		Coordinate system used
+	@out {entity<Follow>} createdEntity
+		Created following motion entity
+	@param {bool} autoPlay
+		Whether the playback starts automatically after creation
+*/
+func CreateFollow(target entity<Entity>, followTarget entity<Entity>, offset Vector3, coordinateSystem CoordinateSystemType, out var createdEntity entity<Follow>, autoPlay bool)
+
+/**
+	Create Look At: Creates a gaze following motion, where the target entity stays oriented 
+	towards the specified object
+
+	@param {entity<Entity>} target
+		target entity
+	@param {entity<Entity>} lookAtTarget
+		Gazing target entity
+	@param {Vector3} offset
+		Offset of the gaze point from the object entity
+	@param {CoordinateSystemType} coordinateSystem
+		Coordinate system used
+	@out {entity<LookAt>} createdEntity
+		Created gaze following motion entity
+	@param {bool} autoPlay
+		Whether the playback starts automatically after creation
+*/
+func CreateLookAt(target entity<Entity>, lookAtTarget entity<Entity>, offset Vector3, coordinateSystem CoordinateSystemType, out var createdEntity entity<LookAt>, autoPlay bool)
+
+/**
+	On Each Loop: Triggered each time the playable entity loops. This event only takes 
+	effect on the client side when the playable entity is a sound effect, special effect, 
+	etc..
+	Owner Type: Playable, Loopable
+*/
+event OnEachLoop()
+
+/**
+	On Start: Fired when a playable entity starts playing.
+	Owner Type: Playable
+
+	@param {entity<Playable>} playable
+		Playable Entity
+*/
+event OnStart(playable entity<Playable>)
+
+/**
+	On End: Triggered when the playable entity finishes playing. This event only takes 
+	effect on the client side when the playable entity is a sound effect, special effect, 
+	etc..
+	Owner Type: Playable
+
+	@param {entity<Playable>} playable
+		Playable Entity
+*/
+event OnEnd(playable entity<Playable>)
+
+/**
+	On Resume: Triggered when a playable entity resumes playing.
+	Owner Type: Playable
+
+	@param {entity<Playable>} playable
+		Playable Entity
+*/
+event OnResume(playable entity<Playable>)
+
+/**
+	On Pause: Triggered when a playable entity is paused.
+	Owner Type: Playable
+
+	@param {entity<Playable>} playable
+		Playable Entity
+*/
+event OnPause(playable entity<Playable>)

@@ -1,0 +1,93 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+
+/**
+	Read CSV: Read the contents of the entire table and return a two-dimensional array 
+	in row order
+
+	@param {CsvID} sheetName
+		Table name
+	@return {List<List<object>>}
+		Table of Contents
+*/
+func ReadCSV(sheetName CsvID) List<List<object>>
+
+/**
+	Read CSV Row: Read a row of the table and return an array
+
+	@param {CsvID} sheetName
+		Table name
+	@param {int} row
+		The number of the line to read, starting from 1
+	@return {List<object>}
+		Specifies the contents of a row in the table
+*/
+func ReadCSVRow(sheetName CsvID, row int) List<object>
+
+/**
+	Read CSV Column: Read the contents of a column in a table and return an array
+
+	@param {CsvID} sheetName
+		Table name
+	@param {int} column
+		The number of the column to read, starting from 1
+	@return {List<object>}
+		Specifies the contents of a column in the table
+*/
+func ReadCSVColumn(sheetName CsvID, column int) List<object>
+
+/**
+	Read CSV Cell: Read the content of a table cell
+
+	@param {CsvID} sheetName
+		Table name
+	@param {int} row
+		The number of the line to read, starting from 1
+	@param {int} column
+		The number of the column to read, starting from 1
+	@return {object}
+		The content of the specified cell of the table
+*/
+func ReadCSVCell(sheetName CsvID, row int, column int) object
+
+/**
+	Read CSV Cell By Name: Read the content of a cell in a table by row number and column 
+	name
+
+	@param {CsvID} sheetName
+		Table name
+	@param {int} row
+		The number of lines to read, starting from 1
+	@param {string} columnName
+		The name of the column to read
+	@return {object}
+		The contents of the specified cell of the table
+*/
+func ReadCSVCellByName(sheetName CsvID, row int, columnName string) object
+
+/**
+	Read CSV Row By Key: Find the specified row by column number and cell value
+
+	@param {CsvID} sheetName
+		Table name
+	@param {int} keyColumn
+		The number of columns to read
+	@param {object} key
+		The cell value to be searched
+	@return {List<object>}
+		The contents of the found row, in array
+*/
+func ReadCSVRowByKey(sheetName CsvID, keyColumn int, key object) List<object>
+
+/**
+	CSV Column Name To Int: Get column number by column name
+
+	@param {CsvID} sheetName
+		Table name
+	@param {string} columnName
+		The name of the column to be queried
+	@return {int}
+		The number of columns, starting from 1
+*/
+func CSVColumnNameToInt(sheetName CsvID, columnName string) int

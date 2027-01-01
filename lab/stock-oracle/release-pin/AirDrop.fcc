@@ -1,0 +1,40 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Airdrop: Airdrops, will start dropping from a high place after the preparation time is over
+[combine Transform, Resettable]
+component Airdrop {
+	//Drop Items: Drop Items
+	DropItems Map<int,int>
+
+	//Start Drop Time (ms): Drop box drop time ms
+	StartDropTime int
+
+	//Airdrop State: Airdrop State
+	[readonly]
+	AirDropState int
+}
+//@deprecated Use `Airdrop` instead
+[combine Transform, Resettable]
+[deprecated]
+component AirDrop {
+	//Drop Items: Drop Items
+	DropItems Map<int,int>
+
+	//Start Drop Time (ms): Drop box drop time ms
+	StartDropTime int
+
+	//Airdrop State: Airdrop State
+	[readonly]
+	AirDropState int
+}
+
+/**
+	Create Air Drop: Create an airdrop. There are three stages of airdrop: 1. Preparation, 
+	2. Dropping, 3. Landing. The airdrop properties can only be modified in state 1.
+
+	@out {entity<Airdrop>} createdEntity
+		Created airdrop box entity
+*/
+[platform_server]
+func CreateAirDrop(out var createdEntity entity<Airdrop>)

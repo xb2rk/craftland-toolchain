@@ -1,0 +1,388 @@
+import "StdLibrary.fcc" as stdlibrary
+import "Hud.fcc" as hud
+
+
+//Persona ID: Persona ID
+define PersonaID : AssetID
+//UI Persona Chat: Persona Chat Window UI
+[combine BuiltInUI]
+component UIPersonaChat {
+	//Is Visible: Displayed if on is true, off otherwise
+	Visible bool
+
+	//Target: The Persona to which it is bound.
+	Target PersonaID
+
+	//Offset: Offset
+	Offset Vector2
+
+	//Height Scale: Height
+	HeightScale float
+
+	//Show System Reply: Whether to reply to system messages
+	ShowSystemReply bool
+
+	//Persona Nickname: Persona nickname
+	PersonaNickName string
+
+	//Persona Avatar: PersonaAvatar
+	PersonaAvatar SpriteID
+
+	//User Nickname: Nickname of the user
+	UserNickName string
+
+	//User Avatar: User Avatar
+	UserAvatar SpriteID
+}
+//Persona: Persona
+component Persona {
+	//Persona ID: Persona ID
+	PersonaID PersonaID
+
+	//Nickname: Nickname
+	NickName string
+
+	//@deprecated Use `NickName` instead
+	[deprecated]
+	PersonaNickName string
+
+	//Avatar: Avatar
+	Avatar SpriteID
+
+	//@deprecated Use `Avatar` instead
+	[deprecated]
+	PersonaAvatar SpriteID
+}
+
+/**
+	Update Context to Persona: Update the model context of a specified persona in the 
+	current room and overwrite the original context after execution.The context will 
+	influence the persona's interpretation of the background, history, or certain parameters 
+	for the current dialogue.
+
+	@param {PersonaID} target
+		Target PersonaID
+	@param {string} context
+		Details of the context
+	@out {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[platform_client]
+func UpdateContextToPersona(target PersonaID, context string, out var requestID int64)
+
+/**
+	Feedback on Persona Response: Submit feedback on the response content of a persona, 
+	which will be used to optimize our model.
+
+	@param {string} responseID
+		Each complete response will have a unique ID
+	@param {bool} isLiked
+		Whether the response is liked or not. True = like.
+*/
+[platform_client]
+func FeedbackToPersonaContent(responseID string, isLiked bool)
+
+/**
+	Roll Back Persona Memory: Roll back the memory of a persona to before the specific 
+	response ID. All memory of the dialogues including and after the response will be 
+	cleared.
+
+	@param {string} responseID
+		Each complete response will have a unique ID
+*/
+[platform_client]
+func RollbackPersonaMemory(responseID string)
+
+/**
+	Send User Message To Persona: Send user message to Persona
+
+	@param {PersonaID} target
+		Target PersonaID
+	@param {string} content
+		Message content
+	@out {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[platform_client]
+func UserMessageToPersona(target PersonaID, content string, out var requestID int64)
+
+/**
+	Send System Message To Persona: Send system message to Persona
+
+	@param {PersonaID} target
+		Target PersonaID
+	@param {string} content
+		Message content
+	@param {bool} shouldReply
+		Whether to reply or not
+	@out {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[platform_client]
+func SystemMessageToPersona(target PersonaID, content string, shouldReply bool, out var requestID int64)
+
+/**
+	Clear Memory: Clear Persona Memory
+
+	@out {StatusCode} errorCode
+		Error Code
+*/
+[platform_client]
+func ClearMemory(out var errorCode StatusCode)
+
+/**
+	Set Persona Observer: Set up a Persona observer, and the subsequent conversations 
+	with the Persona will also be sent to the observer
+
+	@param {PersonaID} target
+		Target PersonaID
+	@param {List<PersonaID>} observers
+		Watcher List
+*/
+[platform_client]
+func SetPersonaObserver(target PersonaID, observers List<PersonaID>)
+
+/**
+	Stream User Messages to Persona: Send user message to Persona using streaming
+
+	@param {PersonaID} target
+		Target PersonaID
+	@param {string} content
+		Message content
+	@out {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[platform_client]
+func UserMessageToPersonaStream(target PersonaID, content string, out var requestID int64)
+
+/**
+	Stream System Messages to Persona: Send user message to Persona using streaming
+
+	@param {PersonaID} target
+		Target PersonaID
+	@param {string} content
+		Message content
+	@param {bool} shouldReply
+		Whether to reply or not
+	@out {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[platform_client]
+func SystemMessageToPersonaStream(target PersonaID, content string, shouldReply bool, out var requestID int64)
+
+/**
+	User Message To Persona Voice Response: Send persona user's message and get a voice 
+	response from persona
+
+	@param {PersonaID} target
+		Target PersonaID
+	@param {string} content
+		Message content
+	@param {bool} autoPlay
+		If true, the voice response will automatically play when received; else, an API 
+		is required to play it
+	@out {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[preview]
+[platform_client]
+func UserMessageToPersonaVoiceResponse(target PersonaID, content string, autoPlay bool, out var requestID int64)
+
+/**
+	System Message To Persona Voice Response: Send persona system message and get a voice 
+	response from persona
+
+	@param {PersonaID} target
+		Target PersonaID
+	@param {string} content
+		Message content
+	@param {bool} autoPlay
+		If true, the voice response will automatically play when received; else, an API 
+		is required to play it
+	@out {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[preview]
+[platform_client]
+func SystemMessageToPersonaVoiceResponse(target PersonaID, content string, autoPlay bool, out var requestID int64)
+
+/**
+	Play Stored Voice From Persona: Play stored voice reponses from persona. Can store 
+	up to 10 responses.
+
+	@param {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[preview]
+[platform_client]
+func PlayStoredVoiceFromPersona(requestID int64)
+
+/**
+	On Receive Content From Persona: Triggered when receiving Persona information.
+	Owner Type: Global
+
+	@param {PersonaID} sender
+		Sender
+	@param {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+	@param {string} responseID
+		Each complete response will have a unique ID
+	@param {string} content
+		Information Content
+*/
+[platform_client]
+event OnReceiveContentFromPersonaV2(sender PersonaID, requestID int64, responseID string, content string)
+
+/**
+	On Receive Persona Create Room Result: Receive the corresponding result when failed 
+	to create the persona chat room.
+	Owner Type: Global
+
+	@param {StatusCode} errorCode
+		Error Code
+	@param {string} roomID
+		The room ID
+*/
+[platform_client]
+event OnReceivePersonaCreateRoomResult(errorCode StatusCode, roomID string)
+
+/**
+	On Receive Voice Response From Persona: Trigger this event when persona's voice response 
+	is received.
+	Owner Type: Global
+
+	@param {PersonaID} sender
+		Sender Persona
+	@param {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+	@param {string} responseID
+		Each complete response will have a unique ID
+*/
+[preview]
+[platform_client]
+event OnReceiveVoiceResponseFromPersona(sender PersonaID, requestID int64, responseID string)
+
+/**
+	On Play Voice Finish From Persona: Trigger this event when persona's voice response 
+	has finished playing.
+	Owner Type: Global
+
+	@param {PersonaID} sender
+		Sender Persona
+	@param {StatusCode} errorCode
+		The result of the execution. Check the Status Code enum.
+	@param {int64} chatID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[preview]
+[platform_client]
+event OnPlayVoiceFinishFromPersona(sender PersonaID, errorCode StatusCode, chatID int64)
+
+/**
+	On Receive Content From Persona: Triggered when receiving Persona information.
+	Owner Type: Global
+
+	@param {string} content
+		Information Content
+	@param {PersonaID} sender
+		Sender Persona
+	@param {string} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[deprecated]
+[platform_client]
+event OnReceiveContentFromPersona(content string, sender PersonaID, requestID string)
+
+/**
+	On Receive Action From Persona: Triggered when receiving a Persona action.
+	Owner Type: Global
+
+	@param {string} action
+		Persona action
+	@param {PersonaID} sender
+		Sender Persona
+	@param {string} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[deprecated]
+[platform_client]
+event OnReceiveActionFromPersona_Deprecated(action string, sender PersonaID, requestID string)
+
+//@deprecated Use `OnReceiveActionFromPersona_Deprecated` instead
+[deprecated]
+event OnReceiveActionFromPersona(action string, sender PersonaID, requestID string)
+
+/**
+	On Receive Status From Persona: Triggered when a Persona status is received.
+	Owner Type: Global
+
+	@param {PersonaID} sender
+		Sender Persona
+	@param {StatusCode} errorCode
+		Error Code
+	@param {string} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[deprecated]
+[platform_client]
+event OnReceiveStatusFromPersona(sender PersonaID, errorCode StatusCode, requestID string)
+
+/**
+	On Player Send Message by UI Persona Chat: Triggered when sending a message to Persona 
+	through the UI.
+	Owner Type: Global
+
+	@param {string} content
+		Information Content
+	@param {PersonaID} sender
+		Sender Persona
+	@param {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[platform_client]
+event OnPlayerSendMessageByUIPersonaChat(content string, sender PersonaID, requestID int64)
+
+/**
+	On Receive Finish From Persona: Triggered when receiving the end from Persona.
+	Owner Type: Global
+
+	@param {PersonaID} sender
+		Sender Persona
+	@param {StatusCode} errorCode
+		Error Code
+	@param {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[platform_client]
+event OnReceiveFinishFromPersona(sender PersonaID, errorCode StatusCode, requestID int64)
+
+/**
+	On Receive Action From Persona: Triggered when receiving a Persona action.
+	Owner Type: Global
+
+	@param {string} action
+		Persona action
+	@param {PersonaID} sender
+		Sender Persona
+	@param {int64} requestID
+		Starting from 0, each outgoing request will consume a sequential numeric ID, such 
+		as for creating a room and clearing memory.
+*/
+[platform_client]
+event OnReceiveActionIDFromPersona(action string, sender PersonaID, requestID int64)

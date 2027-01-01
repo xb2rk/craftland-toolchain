@@ -1,0 +1,220 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Property Formula: Property formulas are used to calculate entity property values, only some player properties and weapon properties are supported for now.
+component PropertyFormula {
+	//TargetID: ID of the target entity that the formula works on, used by internal implementations, invisible to the player.
+	[preview]
+	[readonly]
+	TargetID string
+
+	//BindPropertyID: ID of the target entity property on which the formula works, used by internal implementations, not visible to the player
+	[preview]
+	[readonly]
+	BindPropertyID Property
+
+	//MinValue: Minimum value allowed
+	[preview]
+	MinValue float
+
+	//Max Value: Maximum value allowed
+	[preview]
+	MaxValue float
+
+	//BaseMultiplier: Base Coefficient
+	[preview]
+	BaseMultiplier float
+
+	//BeforeAccumulator: Pre-Accumulator
+	[preview]
+	BeforeAccumulator float
+
+	//Multiplier: Multiplier
+	[preview]
+	Multiplier float
+
+	//SumMultiplier: Multiply Accumulate
+	[preview]
+	SumMultiplier float
+
+	//AfterAccumulator: Post-Accumulator
+	[preview]
+	AfterAccumulator float
+}
+//Property Formula Factor type: Property formula factor type
+enum PropertyFormulaFactorType {
+	//Min Value: Min
+	MinValue = 1
+
+	//Max Value: Max
+	MaxValue = 2
+
+	//Base Coefficient: Base coefficient, multiplied by the original value before all calculations are performed.
+	BaseCoefficient = 3
+
+	//@deprecated Use `BaseCoefficient` instead
+	[deprecated]
+	BaseMultiplier = 3
+
+	//Pre-Accumulator: Pre-accumulator, accumulates before multiplication, participates in multiplication calculations
+	PreAccumulator = 4
+
+	//@deprecated Use `PreAccumulator` instead
+	[deprecated]
+	BeforeAccumulator = 4
+
+	//Multiplier: Consecutive multipliers, for example (reduced to 90%, strengthened to 110%) have the effect of Value*90%*110%.
+	Multiplier = 5
+
+	//Multiply Accumulate: The effect of a multiplication accumulator, e.g. (add 10%, add 5%) is Value*(1+10%+5%)
+	MultiplyAccumulate = 6
+
+	//@deprecated Use `MultiplyAccumulate` instead
+	[deprecated]
+	SumMultiplier = 6
+
+	//Post-Accumulator: Post accumulator, not involved in multiplication calculations, stacked at the end
+	PostAccumulator = 7
+
+	//@deprecated Use `PostAccumulator` instead
+	[deprecated]
+	AfterAccumulator = 7
+}
+//@deprecated Use `PropertyFormulaFactorType` instead
+[deprecated]
+enum FormulaFactorType {
+	//Min Value: Min
+	MinValue = 1
+
+	//Max Value: Max
+	MaxValue = 2
+
+	//Base Coefficient: Base coefficient, multiplied by the original value before all calculations are performed.
+	BaseCoefficient = 3
+
+	//@deprecated Use `BaseCoefficient` instead
+	[deprecated]
+	BaseMultiplier = 3
+
+	//Pre-Accumulator: Pre-accumulator, accumulates before multiplication, participates in multiplication calculations
+	PreAccumulator = 4
+
+	//@deprecated Use `PreAccumulator` instead
+	[deprecated]
+	BeforeAccumulator = 4
+
+	//Multiplier: Consecutive multipliers, for example (reduced to 90%, strengthened to 110%) have the effect of Value*90%*110%.
+	Multiplier = 5
+
+	//Multiply Accumulate: The effect of a multiplication accumulator, e.g. (add 10%, add 5%) is Value*(1+10%+5%)
+	MultiplyAccumulate = 6
+
+	//@deprecated Use `MultiplyAccumulate` instead
+	[deprecated]
+	SumMultiplier = 6
+
+	//Post-Accumulator: Post accumulator, not involved in multiplication calculations, stacked at the end
+	PostAccumulator = 7
+
+	//@deprecated Use `PostAccumulator` instead
+	[deprecated]
+	AfterAccumulator = 7
+}
+//Property Modify Type: Property modification
+enum PropertyModifyType {
+	//Add: Add
+	Add = 1
+
+	//Multiply: Multiply
+	Multiply = 2
+
+	//@deprecated Use `Multiply` instead
+	[deprecated]
+	Mul = 2
+}
+
+/**
+	Add Formula Property Factor: Increase the computable property calculation factor, 
+	the computable property will be calculated by the formula composed of the factor 
+	to calculate the final result
+
+	@param {entity<Formulable>} target
+		target entity
+	@param {Property} propertyID
+		Computable property type
+	@param {PropertyFormulaFactorType} factorType
+		Calculation factor type
+	@param {float} value
+		Calculating factor value
+*/
+[platform_server]
+func AddFormulaPropertyFactor(target entity<Formulable>, propertyID Property, factorType PropertyFormulaFactorType, value float)
+
+//@deprecated Use `AddFormulaPropertyFactor` instead
+[deprecated]
+func AddPropertyFactor(target entity<Formulable>, propertyID Property, factorType PropertyFormulaFactorType, value float)
+
+/**
+	Clear Formula Property Factor: Clear all computational factors for all computable 
+	properties of the target entity
+
+	@param {entity<Formulable>} target
+		target entity
+*/
+[platform_server]
+func ClearFormulaPropertyFactor(target entity<Formulable>)
+
+//@deprecated Use `ClearFormulaPropertyFactor` instead
+[deprecated]
+func ClearAllPropertyFactor(target entity<Formulable>)
+
+/**
+	Set Formula Property Relative: Modify properties
+
+	@param {entity<Formulable>} target
+		target entity
+	@param {Property} property
+		property type
+	@param {PropertyModifyType} modifyType
+		Modification method
+	@param {float} value
+		Value
+*/
+[platform_server]
+func SetFormulaPropertyRelative(target entity<Formulable>, property Property, modifyType PropertyModifyType, value float)
+
+//@deprecated Use `SetFormulaPropertyRelative` instead
+[deprecated]
+func SetPropertyRelative(target entity<Formulable>, property Property, modifyType PropertyModifyType, value float)
+
+/**
+	Set Formula Property Absolute: Setting the value of a computable property
+
+	@param {entity<Formulable>} target
+		target entity
+	@param {Property} property
+		property type
+	@param {float} value
+		Value
+*/
+[platform_server]
+func SetFormulaPropertyAbsolute(target entity<Formulable>, property Property, value float)
+
+//@deprecated Use `SetFormulaPropertyAbsolute` instead
+[deprecated]
+func SetPropertyAbsolute(target entity<Formulable>, property Property, value float)
+
+/**
+	Remove Formula Property Factor: Clearing individual computable property modifications
+
+	@param {entity<Formulable>} target
+		target entity
+	@param {Property} property
+		property type
+*/
+[platform_server]
+func RemoveFormulaPropertyFactor(target entity<Formulable>, property Property)
+
+//@deprecated Use `RemoveFormulaPropertyFactor` instead
+[deprecated]
+func ClearPropertyFactor(target entity<Formulable>, property Property)

@@ -1,0 +1,699 @@
+import "StdLibrary.fcc" as stdlibrary
+import "Hud.fcc" as hud
+
+
+partial component Player {
+	//Main Camera: Camera the player is using
+	MainCamera entity<Camera>
+
+	//@deprecated Use `MainCamera` instead
+	[deprecated]
+	CurrentCamera entity<Camera>
+
+	//Custom Camera: Get or set the camera entity that is currently rendering the scene on the player's client. Note: The camera entity essentially represents the configuration data for controlling the client-side camera.
+	CustomCamera entity<CustomCamera>
+}
+//CameraType: Multiple preset camera types available, as well as custom camera types
+[element AssetConfigID]
+enum CameraType {
+	//Third-Person Classic: FF Classic (Shooting)
+	ThirdPersonClassic 
+
+	//@deprecated Use `ThirdPersonClassic` instead
+	[deprecated]
+	Classic 
+
+	//Third-Person: Third Person
+	ThirdPerson 
+
+	//First-Person Classic: First Person (Shooting)
+	FirstPersonClassic 
+
+	//@deprecated Use `FirstPersonClassic` instead
+	[deprecated]
+	FirstPerson 
+
+	//Top-Down: Top-down perspective
+	TopDown 
+
+	//@deprecated Use `TopDown` instead
+	[deprecated]
+	TopView 
+
+	//Side-Scrolling: Horizontal Scroll
+	SideScrolling 
+
+	//Custom: Custom
+	Custom 
+
+	//@deprecated Use `Custom` instead
+	[deprecated]
+	Customized 
+
+	//Third-Person Lock: Backchase
+	ThirdPersonLock 
+
+	//Free: Player-controlled, free-moving camera
+	Free 
+
+	//First-Person: New version of the first person view camera
+	FirstPersonAdvanced 
+
+	//@deprecated Use `FirstPersonAdvanced` instead
+	[deprecated]
+	FirstPersonModel 
+}
+//Camera Block Mode: Motion mode of the camera when there is an obstruction between the camera and the object it is following
+enum CameraBlockMode {
+	//Stable: When there is an obstacle between the camera and the object to be followed, the camera will not change.
+	Stable = 0
+
+	//Zoom: When there is an obstacle between the camera and the object to follow, the camera will be pushed closer to the object to follow.
+	Zoom = 1
+
+	//Transparent: When there is an occlusion between the camera and the object, the occlusion will become translucent.
+	Transparent = 2
+}
+//Camera Projection Mode: Camera's imaging style when rendering a screen
+enum CameraProjectionMode {
+	//Perspective: When the camera looks at the object, the near object is big and the far object is small
+	Perspective = 0
+
+	//Orthogonal: Near and far objects are the same size when the camera is looking at them.
+	Orthogonal = 1
+}
+//Camera: Camera components
+component Camera {
+	//Camera Type: Provide many preset camera types and customized camera types.
+	CameraType CameraType
+
+	//Field of View: Field of view is the camera's viewing angle
+	FOV float
+
+	//Offset: Generally refers to the offset of the camera's position from the player's home position, with different meanings for different camera types.
+	Offset Vector3
+
+	//Observation point offset: FOV is the offset of the camera's focus point from the player's home position, which varies by camera type.
+	[preview]
+	FocusPoint Vector3
+
+	//Vertical Angle: Angle of rotation of the camera in the vertical direction
+	Pitch float
+
+	//Yaw: The angle of rotation of the camera in the horizontal direction.
+	Yaw float
+
+	//Distance from target: (Deprecated, please do not use)
+	[deprecated]
+	Distance_Deprecated float
+
+	//Target followed: The target that the camera is following
+	[preview]
+	FollowTarget entity<Entity>
+
+	//Target observed: The target that the camera is looking at
+	[preview]
+	FocusTarget entity<Entity>
+
+	//Owner: The player who is using the camera
+	[readonly]
+	Owner List<entity<Player>>
+
+	//@deprecated Use `Owner` instead
+	[deprecated]
+	[readonly]
+	UserPlayer List<entity<Player>>
+
+	//Camera transition type: Camera Switch Animation Type
+	[preview]
+	[readonly]
+	CameraTransitionType CameraTransitionType
+
+	//Camera transition time: Transition time to this camera in milliseconds, only if the switch type is smooth.
+	[preview]
+	CameraTransitionTime float
+
+	//Camera Block Mode: Motion mode of the camera when there is an occlusion between the camera and the target.
+	CameraBlockMode CameraBlockMode
+
+	//Camera Projection Mode: How the camera renders the screen
+	CameraProjectionMode CameraProjectionMode
+
+	//{NameDesc missing configuration}: Follow object offset reference coordinate system
+	[preview]
+	FollowCoordinateType CoordinateSystemType
+
+	//{NameDesc missing configuration}: Observing object offset reference coordinate system
+	[preview]
+	FocusCoordinateType CoordinateSystemType
+
+	//CullingMask: The camera's rendering layer mask, which allows filtering the camera's rendered objects by visibility level
+	[preview]
+	CullingMask int
+
+	//Viewing Angle Restriction: Viewing Angle Restriction
+	ViewingAngleRestriction CameraViewingAngleRestrictionType
+}
+//@deprecated Use `Camera` instead
+[deprecated]
+component CameraConfig {
+	//Camera Type: Provide many preset camera types and customized camera types.
+	CameraType CameraType
+
+	//Field of View: Field of view is the camera's viewing angle
+	FOV float
+
+	//Offset: Generally refers to the offset of the camera's position from the player's home position, with different meanings for different camera types.
+	Offset Vector3
+
+	//Observation point offset: FOV is the offset of the camera's focus point from the player's home position, which varies by camera type.
+	[preview]
+	FocusPoint Vector3
+
+	//Vertical Angle: Angle of rotation of the camera in the vertical direction
+	Pitch float
+
+	//Yaw: The angle of rotation of the camera in the horizontal direction.
+	Yaw float
+
+	//Distance from target: (Deprecated, please do not use)
+	[deprecated]
+	Distance_Deprecated float
+
+	//Target followed: The target that the camera is following
+	[preview]
+	FollowTarget entity<Entity>
+
+	//Target observed: The target that the camera is looking at
+	[preview]
+	FocusTarget entity<Entity>
+
+	//Owner: The player who is using the camera
+	[readonly]
+	Owner List<entity<Player>>
+
+	//@deprecated Use `Owner` instead
+	[deprecated]
+	[readonly]
+	UserPlayer List<entity<Player>>
+
+	//Camera transition type: Camera Switch Animation Type
+	[preview]
+	[readonly]
+	CameraTransitionType CameraTransitionType
+
+	//Camera transition time: Transition time to this camera in milliseconds, only if the switch type is smooth.
+	[preview]
+	CameraTransitionTime float
+
+	//Camera Block Mode: Motion mode of the camera when there is an occlusion between the camera and the target.
+	CameraBlockMode CameraBlockMode
+
+	//Camera Projection Mode: How the camera renders the screen
+	CameraProjectionMode CameraProjectionMode
+
+	//{NameDesc missing configuration}: Follow object offset reference coordinate system
+	[preview]
+	FollowCoordinateType CoordinateSystemType
+
+	//{NameDesc missing configuration}: Observing object offset reference coordinate system
+	[preview]
+	FocusCoordinateType CoordinateSystemType
+
+	//CullingMask: The camera's rendering layer mask, which allows filtering the camera's rendered objects by visibility level
+	[preview]
+	CullingMask int
+
+	//Viewing Angle Restriction: Viewing Angle Restriction
+	ViewingAngleRestriction CameraViewingAngleRestrictionType
+}
+//Camera Transition Type: Camera Transition Type
+enum CameraTransitionType {
+	//Default: No Animation
+	Default = 0
+
+	//Smooth: Smooth
+	Smooth = 1
+}
+//Camera RayCast UI: Client-side camera ray detection
+[combine BuiltInUI]
+component CameraRaycastUI {
+	//Is Visible: Displayed if on is true, off otherwise
+	IsVisible bool
+
+	//@deprecated Use `IsVisible` instead
+	[deprecated]
+	Visibility bool
+
+	//Distance: Distance for camera ray detection
+	Distance float
+
+	//Layer Type: Collision layer mask for camera ray detection
+	LayerType int
+
+	//Center Offset: Button position offset
+	CenterOffset Vector2
+
+	//Sprite Resource: Icon resource ID
+	SpriteResource SpriteID
+
+	//@deprecated Use `SpriteResource` instead
+	[deprecated]
+	IconSpriteName SpriteID
+
+	//Click Size: Click area size
+	ClickSize Vector2
+
+	//Show Hit Point Effect: Whether objects are displayed at the target point
+	ShowHitPointEffect bool
+
+	//Hit Point Effect: Objects displayed at the target point
+	HitPointEffect entity<Entity>
+}
+//@deprecated Use `CameraRaycastUI` instead
+[combine BuiltInUI]
+[deprecated]
+component CameraRayCastHud {
+	//Is Visible: Displayed if on is true, off otherwise
+	IsVisible bool
+
+	//@deprecated Use `IsVisible` instead
+	[deprecated]
+	Visibility bool
+
+	//Distance: Distance for camera ray detection
+	Distance float
+
+	//Layer Type: Collision layer mask for camera ray detection
+	LayerType int
+
+	//Center Offset: Button position offset
+	CenterOffset Vector2
+
+	//Sprite Resource: Icon resource ID
+	SpriteResource SpriteID
+
+	//@deprecated Use `SpriteResource` instead
+	[deprecated]
+	IconSpriteName SpriteID
+
+	//Click Size: Click area size
+	ClickSize Vector2
+
+	//Show Hit Point Effect: Whether objects are displayed at the target point
+	ShowHitPointEffect bool
+
+	//Hit Point Effect: Objects displayed at the target point
+	HitPointEffect entity<Entity>
+}
+//@deprecated Use `CameraRaycastUI` instead
+[combine BuiltInUI]
+[deprecated]
+component CameraRayCastUI {
+	//Is Visible: Displayed if on is true, off otherwise
+	IsVisible bool
+
+	//@deprecated Use `IsVisible` instead
+	[deprecated]
+	Visibility bool
+
+	//Distance: Distance for camera ray detection
+	Distance float
+
+	//Layer Type: Collision layer mask for camera ray detection
+	LayerType int
+
+	//Center Offset: Button position offset
+	CenterOffset Vector2
+
+	//Sprite Resource: Icon resource ID
+	SpriteResource SpriteID
+
+	//@deprecated Use `SpriteResource` instead
+	[deprecated]
+	IconSpriteName SpriteID
+
+	//Click Size: Click area size
+	ClickSize Vector2
+
+	//Show Hit Point Effect: Whether objects are displayed at the target point
+	ShowHitPointEffect bool
+
+	//Hit Point Effect: Objects displayed at the target point
+	HitPointEffect entity<Entity>
+}
+//Camera Viewing Angle Restriction Type: Limits the range of camera rotation angles
+enum CameraViewingAngleRestrictionType {
+	//Default: Default
+	Default = 0
+
+	//Wide Range: Wide Range
+	WideRange = 1
+}
+//Custom Camera: A custom camera is fully controlled by the developer and determines what the player sees during gameplay
+[combine Transform]
+abstract component CustomCamera {
+	//Camera Projection Mode: How the camera renders the screen
+	CameraProjectionMode CameraProjectionMode
+
+	//Field of View: Field of view is the camera's viewing angle
+	FOV float
+
+	//Orthographic Size: Control the size of the area visible to the camera
+	OrthographicSize float
+
+	//CullingMask: The camera's rendering layer mask, which allows filtering the camera's rendered objects by visibility level
+	[preview]
+	CullingMask int
+}
+partial component Spectator {
+	//Custom Camera: The custom camera for spectators that controls the spectating perspective.
+	CustomCamera entity<CustomCamera>
+}
+
+/**
+	Screen Touch Ray: Creates a ray from the current camera to the touch point on the 
+	screen
+
+	@param {Vector2} touchPoint
+		Screen contacts
+	@out {Vector3} startPosition
+		Starting point
+	@out {Vector3} direction
+		Ray direction
+*/
+[platform_client]
+func ScreenTouchRay(touchPoint Vector2, out var startPosition Vector3, out var direction Vector3)
+
+//@deprecated Use `ScreenTouchRay` instead
+[deprecated]
+func CameraTouchRay(touchPoint Vector2, out var startPosition Vector3, out var direction Vector3)
+
+/**
+	World To Screen: Convert world coordinate to screen coordinate
+
+	@param {Vector3} worldPosition
+		World Coordinates
+	@out {bool} isMappedInScreen
+		mapping on the screen or not
+	@out {Vector2} mappedPosition
+		Mapping location
+*/
+[platform_client]
+func WorldToScreenPoint(worldPosition Vector3, out var isMappedInScreen bool, out var mappedPosition Vector2)
+
+/**
+	Screen To World: Convert screen coordinate to world coordinate
+
+	@param {Vector2} screenPosition
+		Screen coordinate
+	@param {float} depth
+		Distance from screen
+	@out {Vector3} worldPosition
+		World Coordinate
+*/
+[platform_client]
+func ScreenToWorldPoint(screenPosition Vector2, depth float, out var worldPosition Vector3)
+
+/**
+	Screen Single Raycast: Perform ray detection through screen touch and return the first 
+	entity hit
+
+	@param {Vector2} startPosition
+		Start screen touch point
+	@param {float} distance
+		Detection distance
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {entity<Entity>} hitEntity
+		Entity hit
+	@out {Vector3} hitPosition
+		Hit point coordinate
+	@out {float} hitDistance
+		Distance from hit point to start point
+	@out {Vector3} hitNormal
+		Hit Surface Normal
+*/
+[platform_client]
+func ScreenSingleRaycast(startPosition Vector2, distance float, layerMask List<int>, includeTrigger bool, out var hitEntity entity<Entity>, out var hitPosition Vector3, out var hitDistance float, out var hitNormal Vector3)
+
+//@deprecated Use `ScreenSingleRaycast` instead
+[deprecated]
+func CameraSingleRaycast(startPosition Vector2, distance float, layerMask List<int>, includeTrigger bool, out var hitEntity entity<Entity>, out var hitPosition Vector3, out var hitDistance float, out var hitNormal Vector3)
+
+/**
+	Screen Multi-Raycast: Perform ray detection through screen touch and return all hit 
+	entities
+
+	@param {Vector2} startPosition
+		Start screen touch point
+	@param {float} distance
+		Detection distance
+	@param {List<int>} layerMask
+		Layer mask, only the filled layers will participate in the scan, leaving it blank 
+		means all layers will participate in the scan
+	@param {bool} includeTrigger
+		Whether the trigger can be detected
+	@out {List<entity<Entity>>} hitEntities
+		List of entities hit
+	@out {List<Vector3>} hitPoints
+		Hit point coordinate list
+	@out {List<float>} hitDistances
+		List of distances between the hit point and the start point
+	@out {List<Vector3>} hitNormals
+		List of hit surface normals
+*/
+[platform_client]
+func ScreenMultiRaycast(startPosition Vector2, distance float, layerMask List<int>, includeTrigger bool, out var hitEntities List<entity<Entity>>, out var hitPoints List<Vector3>, out var hitDistances List<float>, out var hitNormals List<Vector3>)
+
+//@deprecated Use `ScreenMultiRaycast` instead
+[deprecated]
+func CameraMultiRaycast(startPosition Vector2, distance float, layerMask List<int>, includeTrigger bool, out var hitEntities List<entity<Entity>>, out var hitPoints List<Vector3>, out var hitDistances List<float>, out var hitNormals List<Vector3>)
+
+/**
+	Play Custom Camera Shake: Set custom camera shake.
+
+	@param {Vector3} axisOffset
+		X/Y/Z axis offset.
+	@param {float} amplitude
+		Shake amplitude.
+	@param {float} frequency
+		Shake frequency.
+	@param {int} fadeInMs
+		Fade in time. Unit: ms.
+	@param {int} fadeOutMs
+		Fade out time. Unit: ms.
+	@param {int} durationMs
+		Shake duration. Unit: ms.
+*/
+[platform_client]
+func PlayCustomCameraShake(axisOffset Vector3, amplitude float, frequency float, fadeInMs int, fadeOutMs int, durationMs int)
+
+/**
+	Set Culling Mask: Set the target camera layer mask
+
+	@param {entity<Camera>} camera
+		Target Camera Entity
+	@param {List<int>} cullingMask
+		Layer mask, only filled layers will be displayed in the target camera, leaving 
+		it blank means all layers will be displayed
+*/
+[platform_server]
+func SetCullingMask(camera entity<Camera>, cullingMask List<int>)
+
+/**
+	Get Culling Mask: Get the target camera layer mask
+
+	@param {entity<Camera>} camera
+		Target Camera Entity
+	@return {List<int>}
+		Layer mask, only the layers within the layer mask will be displayed in the target 
+		camera
+*/
+[platform_server]
+func GetCullingMask(camera entity<Camera>) List<int>
+
+/**
+	Set Culling Mask Layer: Set whether the specified layer is visible to the target camera.
+
+	@param {entity<Camera>} camera
+		Target Camera Entity
+	@param {int} layer
+		Visibility Level
+	@param {bool} visible
+		Is Visible
+*/
+[platform_server]
+func SetCullingMaskLayer(camera entity<Camera>, layer int, visible bool)
+
+/**
+	Get Current Camera: Get the camera entity currently used by the target player
+
+	@param {entity<Player>} target
+		Target Player
+	@return {entity<Camera>}
+		The currently used camera entity
+*/
+func GetCurrentCamera(target entity<Player>) entity<Camera>
+
+/**
+	Switch Camera: Switching the target player's camera to the target camera
+
+	@param {entity<Player>} player
+		target player
+	@param {entity<Camera>} camera
+		target camera
+	@param {CameraTransitionType} transitionType
+		Switching method, you can choose to keep the original logic or progressive
+	@param {float} transitionTime
+		Switching time is the time to switch cameras in progressive mode
+*/
+[platform_server]
+func SwitchCamera(player entity<Player>, camera entity<Camera>, transitionType CameraTransitionType, transitionTime float)
+
+/**
+	Create Camera: Create a camera
+
+	@param {CameraType} type
+		Type of camera created
+	@out {entity<Camera>} createdEntity
+		Created Camera Entity
+*/
+[platform_server]
+func CreateCamera(type CameraType, out var createdEntity entity<Camera>)
+
+/**
+	Set Camera Follow: Set the position of the camera entity to always follow the target 
+	entity
+
+	@param {entity<Entity>} camera
+		target camera entity
+	@param {entity<Entity>} target
+		Target entity to follow
+	@param {Vector3} offset
+		Offset from target entity coordinates
+	@param {CoordinateSystemType} coordinateSystem
+		Coordinate system for offsets
+*/
+func SetCameraFollow(camera entity<Entity>, target entity<Entity>, offset Vector3, coordinateSystem CoordinateSystemType)
+
+//@deprecated Use `SetCameraFollow` instead
+[deprecated]
+func Follow(camera entity<Entity>, target entity<Entity>, offset Vector3, coordinateSystem CoordinateSystemType)
+
+/**
+	Set Camera Focus: Set the camera entity to always face the target entity
+
+	@param {entity<Entity>} camera
+		target camera entity
+	@param {entity<Entity>} target
+		target entity
+	@param {Vector3} offset
+		Offset of the gaze point from the target coordinates
+	@param {CoordinateSystemType} coordinateSystem
+		Coordinate system for offsets
+*/
+func SetCameraFocus(camera entity<Entity>, target entity<Entity>, offset Vector3, coordinateSystem CoordinateSystemType)
+
+//@deprecated Use `SetCameraFocus` instead
+[deprecated]
+func Focus(camera entity<Entity>, target entity<Entity>, offset Vector3, coordinateSystem CoordinateSystemType)
+
+/**
+	Switch Custom Camera: Switching the target player's camera to the target camera
+
+	@param {PlayerOrSpectator} target
+		Player entity or spectator entity
+	@param {entity<CustomCamera>} camera
+		target camera
+	@param {CameraTransitionType} transitionType
+		Switching method, you can choose to keep the original logic or progressive
+	@param {float} transitionTime
+		Switching time is the time to switch cameras in progressive mode
+*/
+[platform_server]
+func SwitchCustomCamera(target PlayerOrSpectator, camera entity<CustomCamera>, transitionType CameraTransitionType, transitionTime float)
+
+/**
+	Switch Custom Camera: Switching the target player's camera to the target camera
+
+	@param {entity<CustomCamera>} camera
+		target camera
+	@param {CameraTransitionType} transitionType
+		Switching method, you can choose to keep the original logic or progressive
+	@param {float} transitionTime
+		Switching time is the time to switch cameras in progressive mode
+*/
+[platform_client]
+func SwitchCustomCameraClient(camera entity<CustomCamera>, transitionType CameraTransitionType, transitionTime float)
+
+/**
+	Get Current Custom Camera: Get the camera entity currently used by the target player
+
+	@param {PlayerOrSpectator} target
+		Player entity or spectator entity
+	@return {entity<CustomCamera>}
+		{Desc missing configuration}
+*/
+[platform_server]
+func GetCurrentNewCamera(target PlayerOrSpectator) entity<CustomCamera>
+
+/**
+	Get Current Custom Camera: Get the camera entity currently used by the target player
+
+	@return {entity<CustomCamera>}
+		{Desc missing configuration}
+*/
+[platform_client]
+func GetCurrentCustomCameraClient() entity<CustomCamera>
+
+/**
+	Create Custom Camera: Create a camera
+
+	@out {entity<CustomCamera>} createdEntity
+		Created Camera Entity
+*/
+func CreateCustomCamera(out var createdEntity entity<CustomCamera>)
+
+//@deprecated Use `CreateCustomCamera` instead
+[deprecated]
+func CreateBasicCamera(out var createdEntity entity<CustomCamera>)
+
+/**
+	Set Custom Camera Culling Mask: Set the culling mask of the target camera to control 
+	visibility across all layers
+
+	@param {entity<CustomCamera>} target
+		Target Camera Entity
+	@param {List<int>} cullingMask
+		Layer mask, only filled layers will be displayed in the target camera, leaving 
+		it blank means all layers will be displayed
+*/
+func SetCustomCameraCullingMask(target entity<CustomCamera>, cullingMask List<int>)
+
+/**
+	Get Custom Camera Culling Mask: Get the culling mask of the target camera
+
+	@param {entity<CustomCamera>} target
+		Target Camera Entity
+	@return {List<int>}
+		Layer mask, only the layers within the layer mask will be displayed in the target 
+		camera
+*/
+func GetCustomCameraCullingMask(target entity<CustomCamera>) List<int>
+
+/**
+	Set Custom Camera Culling Mask Layer: Set the visibility of the target camera for 
+	a specific layer
+
+	@param {entity<CustomCamera>} target
+		Target Camera Entity
+	@param {int} layer
+		Visibility Level
+	@param {bool} visible
+		Is Visible
+*/
+func SetCustomCameraCullingMaskLayer(target entity<CustomCamera>, layer int, visible bool)

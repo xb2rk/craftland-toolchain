@@ -1,0 +1,103 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Membership Status: Member status enumeration
+enum PremiumState {
+	//Expire: Membership expiration
+	Expire = 0
+
+	//Activate: Become a member
+	Become = 1
+
+	//Renew: Renew membership
+	Renewal = 2
+}
+
+/**
+	Open Craftland Membership: Invoke Member Center
+
+	@out {StatusCode} status
+		Error Code
+*/
+[platform_client]
+func OpenPremiumCenter_Client(out var status StatusCode)
+
+/**
+	Get Membership Expire Date: Get the membership expiration timestamp
+
+	@param {entity<Player>} player
+		Target Player
+	@out {int64} result
+		Timestamp
+	@out {StatusCode} status
+		Error Code
+*/
+[platform_server]
+func GetPremiumExpireDate(player entity<Player>, out var result int64, out var status StatusCode)
+
+/**
+	Is Membership: Determine whether the player is a member
+
+	@out {StatusCode} status
+		Error Code
+	@out {bool} result
+		Is a member or not
+*/
+[platform_client]
+func IsPremium_Client(out var status StatusCode, out var result bool)
+
+/**
+	Get Membership Expire Date: Get the membership expiration timestamp
+
+	@out {int64} result
+		Timestamp
+	@out {StatusCode} status
+		Error Code
+*/
+[platform_client]
+func GetPremiumExpireDate_Client(out var result int64, out var status StatusCode)
+
+/**
+	Is Membership: Determine whether the player is a member
+
+	@param {entity<Player>} player
+		Target Player
+	@out {StatusCode} status
+		Error Code
+	@out {bool} result
+		Is a member or not
+*/
+[platform_server]
+func IsPremium(player entity<Player>, out var status StatusCode, out var result bool)
+
+/**
+	Open Craftland Membership: Invoke Member Center
+
+	@param {entity<Player>} player
+		Target Player
+	@out {StatusCode} status
+		Error Code
+*/
+[platform_server]
+func OpenPremiumCenter(player entity<Player>, out var status StatusCode)
+
+/**
+	On Membership Status Changed: Triggered when member information changes.
+	Owner Type: Player
+
+	@param {PremiumState} state
+		Member status after change
+*/
+event OnPremiumChange(state PremiumState)
+
+/**
+	On Enter Craftland Membership: Triggered when entering the member center.
+	Owner Type: Player
+*/
+event OnPlayerEnterPremiumCenter()
+
+/**
+	On Quit Craftland Membership: Triggered when leaving the member center.
+	Owner Type: Player
+*/
+event OnPlayerLeavePremiumCenter()

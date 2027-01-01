@@ -1,0 +1,194 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//Purchase Status: Enum of the in-app purchase's status.
+enum PurchaseStatus {
+	//Purchased: Payment completed.
+	Purchased = 0
+
+	//Not Purchased: The purchase is canceled, or the balance is insufficient.
+	NotPurchased = 1
+
+	//Under Review: This product is under review, cannot purchase.
+	UnderReview = 2
+
+	//Network Error: Payment failure (network error)
+	NetworkError = 3
+
+	//Area Closed: Disable this feature in this area
+	RegionClosed = 4
+}
+//Consume Status: Enum of the consumed product's status
+enum ConsumeStatus {
+	//Success: The product is consumed successfully.
+	Success = 0
+
+	//Insufficient Count: Not enough products.
+	InsufficientCount = 1
+
+	//Not Found: The product does not exist in the library, or the consumed product is not registered for his map.
+	NotFound = 2
+
+	//Invalid Count: Consumed quantity illegal (e.g., <=0).
+	InvalidCount = 3
+
+	//Network Error: Network or service exception
+	NetworkError = 4
+
+	//Area Closed: Disable this feature in this area
+	RegionClosed = 5
+
+	//Undefined Error: Undefined error.
+	UndefinedError = 999
+}
+//Product Status: Product status enum
+enum ProductStatus {
+	//Not Found: Product not found
+	NotFound = 0
+
+	//Offline: The product is offline
+	Offline = 1
+
+	//Pre Online: The product is online yet
+	PreOnline = 2
+
+	//Online: The product is online
+	Online = 3
+
+	//Network Error: Network or service exception
+	NetworkError = 4
+
+	//Area Closed: Disable this feature in this area
+	RegionClosed = 5
+
+	//Undefined Error: Undefined error.
+	UndefinedError = 999
+}
+
+/**
+	Get Product Count: Check the quantity of a product in the player's library.
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {string} productCode
+		Product Code in the library.
+	@out {int} count
+		The quantity of the product for this code in the library.
+*/
+[platform_server]
+func GetProductCount(target entity<Player>, productCode string, out var count int)
+
+/**
+	Consume Product: Consume the specified quantity of a certain product from the player's 
+	library.
+
+	@param {entity<Player>} target
+		Player Entity
+	@param {string} productCode
+		Product Code in the library.
+	@param {int} count
+		The quantity of the product for this code in the library.
+	@out {ConsumeStatus} consumeStatus
+		The status of the consumed product.
+*/
+[platform_server]
+async func ConsumeProduct(target entity<Player>, productCode string, count int, out var consumeStatus ConsumeStatus)
+
+/**
+	Open CraftGem Store: Open CraftGem Store
+
+	@param {entity<Player>} player
+		Target Player
+*/
+[platform_server]
+func OpenPremiumStore(player entity<Player>)
+
+/**
+	Open CraftGem Store: Open CraftGem Store
+*/
+[platform_client]
+func OpenPremiumStore_Client()
+
+/**
+	Buy Specified Product: Bring up the purchase interface for the specified product.
+
+	@param {entity<Player>} player
+		Target Player
+	@param {string} productCode
+		Product Code in the library.
+*/
+[deprecated]
+[platform_server]
+func BuyPremiumProduct_Deprecate(player entity<Player>, productCode string)
+
+/**
+	Open CraftGem Store: Open CraftGem Store
+
+	@param {string} productCode
+		Product Code in the library.
+*/
+[deprecated]
+[platform_client]
+func BuyPremiumProduct_Client_Deprecate(productCode string)
+
+/**
+	Check Product Status: Check the status of the product.
+
+	@param {string} productCode
+		Product Code in the library.
+	@out {ProductStatus} productStatus
+		The status of the product.
+*/
+[deprecated]
+[platform_server]
+async func CheckProductStatus(productCode string, out var productStatus ProductStatus)
+
+/**
+	Check Player Product Status: Check the status of the specified product in that region 
+	based on the target player's lock_region.
+
+	@param {entity<Player>} player
+		The target player of the lock-region query.
+	@param {string} productCode
+		The code of the product that needs a status check.
+	@out {ProductStatus} productStatus
+		The product status calculated for the region to which the target player belongs.
+*/
+[platform_server]
+async func CheckPlayerProductStatus(player entity<Player>, productCode string, out var productStatus ProductStatus)
+
+/**
+	Buy Specified Product: Bring up the purchase interface for the specified product.
+
+	@param {entity<Player>} player
+		Target Player
+	@param {string} productCode
+		Product Code in the library.
+	@param {int} count
+		Purchase quantity.
+*/
+[platform_server]
+func BuyPremiumProduct(player entity<Player>, productCode string, count int)
+
+/**
+	Buy Specified Product: Bring up the purchase interface for the specified product.
+
+	@param {string} productCode
+		Product Code in the library.
+	@param {int} count
+		Purchase quantity.
+*/
+[platform_client]
+func BuyPremiumProduct_Client(productCode string, count int)
+
+/**
+	On Player Purchase Product: When the player purchases the product.
+	Owner Type: Player
+
+	@param {string} productCode
+		Product Code in the library.
+	@param {PurchaseStatus} purchaseStatus
+		The purchase status
+*/
+[platform_server]
+event OnPlayerPurchaseProduct(productCode string, purchaseStatus PurchaseStatus)

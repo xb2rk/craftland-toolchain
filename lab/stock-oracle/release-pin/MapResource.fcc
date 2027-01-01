@@ -1,0 +1,60 @@
+import "StdLibrary.fcc" as stdlibrary
+
+
+//{NameDesc missing configuration}: {Desc missing configuration}
+enum MapResourceDownloadStatus {
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	NotDownloaded = 0
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	Downloading = 1
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	Success = 2
+
+	//{NameDesc missing configuration}: {Desc missing configuration}
+	Failed = 3
+}
+
+/**
+	Download Map Resource: Request the current client to download the specified Craftland 
+	map resources.
+
+	@param {string} mapCode
+		The map code of the Craftland map that resource download.
+	@out {StatusCode} statusCode
+		Request Initiation Phase Result Status Code
+*/
+[platform_client]
+func DownloadMapResource(mapCode string, out var statusCode StatusCode)
+
+/**
+	Check Map Resource Downloaded: Check the status of the local map resources on the 
+	current client and return the download status, progress, and check status code.
+
+	@param {string} mapCode
+		The map code of the map that requires a resource status check
+	@out {MapResourceDownloadStatus} downloadStatus
+		The local map resource download status of the current client.
+	@out {int} progress
+		The download progress of the current client, ranges from 0 - 100.
+	@out {StatusCode} statusCode
+		Check the status code returned by the API call.
+*/
+[platform_client]
+async func CheckMapResourceDownloaded(mapCode string, out var downloadStatus MapResourceDownloadStatus, out var progress int, out var statusCode StatusCode)
+
+/**
+	{NameDesc missing configuration}: {Desc missing configuration}.
+	Owner Type: Global
+
+	@param {string} mapCode
+		The map code of the map with changed download status.
+	@param {MapResourceDownloadStatus} downloadStatus
+		The download status of the current map.
+	@param {StatusCode} errorCode
+		The error code corresponding to status change. If the status is successful or 
+		downloading, it will show No Error.
+*/
+[platform_client]
+event OnMapResourceDownloadStateChanged(mapCode string, downloadStatus MapResourceDownloadStatus, errorCode StatusCode)
