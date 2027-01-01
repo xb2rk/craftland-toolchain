@@ -1,0 +1,113 @@
+// Command editorgen regenerates the editorGen snapshot
+// (EditorGenLib.fcc + EditorGenSymbol.json) headlessly
+// from a project's on-disk inputs — the slice-1 scope of
+// internal/editorgen (see its package doc and
+// docs/EDITOR-FLOW-MAP.md §7.1). Output is semantically
+// equivalent to the Studio-generated snapshot except the
+// per-session Res graph ID, which slice 3 owns.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"craftland/compiler/internal/contract"
+	"craftland/compiler/internal/editorgen"
+	"craftland/compiler/internal/source"
+)
+
+func main() {
+	project := flag.String("project", "", "project root (ProjectSettings/*.asset + main.gproj)")
+	release := flag.String("release", "", "stock release dir (its ECA/description.ecad is the default description)")
+	desc := flag.String("description", "", "path to description.ecad (overrides -release)")
+	out := flag.String("out", "", "output dir (default <project>/Temp/UGCLanguage/editorGen)")
+	flag.Parse()
+	if *project == "" {
+		fmt.Fprintln(os.Stderr, "editorgen: -project is required")
+		os.Exit(2)
+	}
+	descPath := *desc
+	if descPath == "" && *release != "" {
+		descPath = filepath.Join(*release, "ECA", "description.ecad")
+	}
+	if descPath == "" {
+		if v := os.Getenv("CRAFTLAND_ECA_DESCRIPTION"); v != "" {
+			descPath = v
+		}
+	}
+	if descPath == "" {
+		fmt.Fprintln(os.Stderr, "editorgen: pass -description or -release (dir containing ECA/description.ecad)")
+		os.Exit(2)
+	}
+	outDir := *out
+	if outDir == "" {
+		outDir = filepath.Join(*project, "Temp", "UGCLanguage", "editorGen")
+	}
+	files, err := collectFccFiles(filepath.Join(*project, "Assets"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "editorgen:", err)
+		os.Exit(1)
+	}
+	res, err := editorgen.Generate(editorgen.Options{
+		ProjectRoot: *project,
+		Description: descPath,
+		Files:       files,
+	})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "editorgen:", err)
+		os.Exit(1)
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, "editorgen:", err)
+		os.Exit(1)
+	}
+	if err := os.WriteFile(filepath.Join(outDir, "EditorGenLib.fcc"), []byte(res.HeaderFile), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, "editorgen:", err)
+		os.Exit(1)
+	}
+	if err := os.WriteFile(filepath.Join(outDir, "EditorGenSymbol.json"), []byte(res.SymbolJSON), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, "editorgen:", err)
+		os.Exit(1)
+	}
+	sections := make([]string, 0, len(res.Hits))
+	for s := range res.Hits {
+		sections = append(sections, s)
+	}
+	sort.Strings(sections)
+	fmt.Fprintf(os.Stderr, "editorgen: wrote EditorGenLib.fcc + EditorGenSymbol.json to %s\n", outDir)
+	for _, s := range sections {
+		h := res.Hits[s]
+		fmt.Fprintf(os.Stderr, "  %-16s generated=%d deferred=%d\n", s, h.Generated, h.Deferred)
+	}
+}
+
+func collectFccFiles(assetsDir string) ([]source.File, error) {
+	var files []source.File
+	err := filepath.WalkDir(assetsDir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if !strings.HasSuffix(path, ".fcc") {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(filepath.Dir(assetsDir), path)
+		if err != nil {
+			return err
+		}
+		files = append(files, source.File{Path: filepath.ToSlash(rel), Bytes: data})
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	_ = contract.Bag{}
+	return files, nil
+}

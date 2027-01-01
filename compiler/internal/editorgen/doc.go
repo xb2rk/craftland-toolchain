@@ -1,0 +1,23 @@
+// Package editorgen regenerates the editorGen snapshot
+// (EditorGenLib.fcc + EditorGenSymbol.json) headlessly
+// from on-disk project inputs, mirroring the stock editor's
+// editorLibGenerator (see docs/EDITOR-FLOW-MAP.md §7.1):
+// ProjectSettings ECA*.asset settings, the builtin ECA
+// description (description.ecad), label overrides, and
+// project .fcc custom-type registrations.
+//
+// Slice 1 scope: custom enums/components/events/tuples
+// and EDITOR_GEN_ aliases synthesized during type
+// translation, for the root package only. Deferred
+// (counted in Result.Hits, generated empty): ECAD logic
+// declare graphs, resource registration (Res/ERes* — its
+// graph ID is Math.random per editor process in stock, so
+// output is semantically equivalent, never byte-exact),
+// special enum sections, and per-package files.
+//
+// The package is a pure function of its inputs (no IO
+// beyond file reads in Generate via Options paths); the
+// compiler still treats a Studio-generated snapshot as
+// the default — generated output is for headless/CI use
+// on projects that were never opened in the editor.
+package editorgen
