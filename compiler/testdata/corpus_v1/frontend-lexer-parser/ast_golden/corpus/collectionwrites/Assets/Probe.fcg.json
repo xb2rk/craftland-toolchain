@@ -1922,6 +1922,14 @@
                     "StartCol": 21
                   }
                 },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/collectionwrites/Assets/Probe.fcg",
+                  "StartByte": 846,
+                  "EndByte": 848,
+                  "StartLine": 29,
+                  "StartCol": 18
+                },
                 "Span_": {
                   "File": 1,
                   "Path": "corpus/collectionwrites/Assets/Probe.fcg",
@@ -2088,6 +2096,14 @@
                     "StartLine": 32,
                     "StartCol": 21
                   }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/collectionwrites/Assets/Probe.fcg",
+                  "StartByte": 914,
+                  "EndByte": 916,
+                  "StartLine": 32,
+                  "StartCol": 18
                 },
                 "Span_": {
                   "File": 1,
@@ -2386,6 +2402,14 @@
                       "StartCol": 22
                     }
                   },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/collectionwrites/Assets/Probe.fcg",
+                    "StartByte": 992,
+                    "EndByte": 994,
+                    "StartLine": 35,
+                    "StartCol": 19
+                  },
                   "Span_": {
                     "File": 1,
                     "Path": "corpus/collectionwrites/Assets/Probe.fcg",
@@ -2488,6 +2512,14 @@
                       "StartCol": 22
                     }
                   },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/collectionwrites/Assets/Probe.fcg",
+                    "StartByte": 1017,
+                    "EndByte": 1019,
+                    "StartLine": 36,
+                    "StartCol": 19
+                  },
                   "Span_": {
                     "File": 1,
                     "Path": "corpus/collectionwrites/Assets/Probe.fcg",
@@ -2589,6 +2621,14 @@
                       "StartLine": 37,
                       "StartCol": 24
                     }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/collectionwrites/Assets/Probe.fcg",
+                    "StartByte": 1044,
+                    "EndByte": 1046,
+                    "StartLine": 37,
+                    "StartCol": 21
                   },
                   "Span_": {
                     "File": 1,
@@ -2697,6 +2737,14 @@
                       "StartLine": 38,
                       "StartCol": 23
                     }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/collectionwrites/Assets/Probe.fcg",
+                    "StartByte": 1072,
+                    "EndByte": 1074,
+                    "StartLine": 38,
+                    "StartCol": 20
                   },
                   "Span_": {
                     "File": 1,

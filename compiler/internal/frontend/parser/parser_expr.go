@@ -347,9 +347,10 @@ func (p *parser) parseExpressionInner(minPrec int) ast.Expr {
 	left := p.parsePrefix()
 	for {
 		if p.at(lexer.KwAs) && precCast >= minPrec {
+			opSpan := p.cur().Span
 			p.advance()
 			dt := p.domainType()
-			left = &ast.CastExpr{Value: left, Type: dt,
+			left = &ast.CastExpr{Value: left, Type: dt, OpSpan: opSpan,
 				Span_: spanBetween(left.Span(), dt.Span_)}
 			continue
 		}

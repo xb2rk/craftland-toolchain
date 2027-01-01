@@ -73,6 +73,7 @@ var stockCodeByRuleKind = map[stockRuleKindKey]string{
 	{sema.RuleSemaOperandInvalid, sema.DiagKindOperandBitwise}:      "Error_AssignmentTypeNotMatch",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindUncompilable}:        "Error_UncompilableValue",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindCastComponent}:       "Error_AsTypeToComponent",
+	{sema.RuleSemaOperandInvalid, sema.DiagKindAsTypeUnknownExp}:    "Error_AsTypeUnknownExp",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindCastEnumDiff}:        "Error_AsTypeToDiffEnum",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindCastNotSupport}:      "Error_NotSupportFeature",
 	{sema.RuleSemaOperandInvalid, sema.DiagKindCastTupleSource}:     "Error_TupleCastSourceInvalid",

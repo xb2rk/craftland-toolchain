@@ -273,7 +273,10 @@ func (*BinaryExpr) expr()                 {}
 type CastExpr struct {
 	Value Expr
 	Type  DomainType
-	Span_ contract.Span
+	// OpSpan is the `as` keyword token span (stock
+	// anchors composite-cast failures there).
+	OpSpan contract.Span
+	Span_  contract.Span
 }
 
 func (e *CastExpr) Span() contract.Span { return e.Span_ }

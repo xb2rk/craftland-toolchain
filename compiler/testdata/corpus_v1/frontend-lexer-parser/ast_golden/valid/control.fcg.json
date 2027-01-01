@@ -2376,6 +2376,14 @@
                         "StartCol": 33
                       }
                     },
+                    "OpSpan": {
+                      "File": 1,
+                      "Path": "valid/control.fcg",
+                      "StartByte": 870,
+                      "EndByte": 872,
+                      "StartLine": 45,
+                      "StartCol": 30
+                    },
                     "Span_": {
                       "File": 1,
                       "Path": "valid/control.fcg",

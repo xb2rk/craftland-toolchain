@@ -402,6 +402,14 @@
                       "StartCol": 38
                     }
                   },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 339,
+                    "EndByte": 341,
+                    "StartLine": 12,
+                    "StartCol": 35
+                  },
                   "Span_": {
                     "File": 1,
                     "Path": "corpus/editorresources/Assets/Probe.fcg",
@@ -585,6 +593,14 @@
                     "StartLine": 16,
                     "StartCol": 20
                   }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/editorresources/Assets/Probe.fcg",
+                  "StartByte": 424,
+                  "EndByte": 426,
+                  "StartLine": 16,
+                  "StartCol": 17
                 },
                 "Span_": {
                   "File": 1,
@@ -2014,6 +2030,14 @@
                       "StartCol": 31
                     }
                   },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1038,
+                    "EndByte": 1040,
+                    "StartLine": 37,
+                    "StartCol": 28
+                  },
                   "Span_": {
                     "File": 1,
                     "Path": "corpus/editorresources/Assets/Probe.fcg",
@@ -2151,6 +2175,14 @@
                       "StartLine": 38,
                       "StartCol": 31
                     }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1072,
+                    "EndByte": 1074,
+                    "StartLine": 38,
+                    "StartCol": 28
                   },
                   "Span_": {
                     "File": 1,
@@ -2312,6 +2344,14 @@
                       "StartLine": 42,
                       "StartCol": 17
                     }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/editorresources/Assets/Probe.fcg",
+                    "StartByte": 1132,
+                    "EndByte": 1134,
+                    "StartLine": 42,
+                    "StartCol": 14
                   },
                   "Span_": {
                     "File": 1,

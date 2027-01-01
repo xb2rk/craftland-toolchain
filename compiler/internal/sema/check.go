@@ -197,14 +197,18 @@ const (
 	// RuleSemaOperandInvalid families. The first five values
 	// are the operator-matrix category spellings, shared by
 	// expression and compound diagnostics.
-	DiagKindOperandArith          contract.DiagKind = "arithmetic"
-	DiagKindOperandVector         contract.DiagKind = "vector"
-	DiagKindOperandCompare        contract.DiagKind = "comparison"
-	DiagKindOperandLogic          contract.DiagKind = "logic"
-	DiagKindOperandBitwise        contract.DiagKind = "bitwise"
-	DiagKindOperandGeneric        contract.DiagKind = "generic"
-	DiagKindUncompilable          contract.DiagKind = "uncompilable"
-	DiagKindCastComponent         contract.DiagKind = "cast_component"
+	DiagKindOperandArith   contract.DiagKind = "arithmetic"
+	DiagKindOperandVector  contract.DiagKind = "vector"
+	DiagKindOperandCompare contract.DiagKind = "comparison"
+	DiagKindOperandLogic   contract.DiagKind = "logic"
+	DiagKindOperandBitwise contract.DiagKind = "bitwise"
+	DiagKindOperandGeneric contract.DiagKind = "generic"
+	DiagKindUncompilable   contract.DiagKind = "uncompilable"
+	DiagKindCastComponent  contract.DiagKind = "cast_component"
+	// DiagKindAsTypeUnknownExp: cast of a composite
+	// literal operand (stock Error_AsTypeUnknownExp at
+	// the `as` token; REA-trace ParseExpOPExpr dispatch).
+	DiagKindAsTypeUnknownExp      contract.DiagKind = "as_type_unknown_exp"
 	DiagKindCastEnumDiff          contract.DiagKind = "cast_enum_diff"
 	DiagKindCastNotSupport        contract.DiagKind = "cast_not_support"
 	DiagKindCastTupleSource       contract.DiagKind = "cast_tuple_source"

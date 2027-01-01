@@ -1266,6 +1266,14 @@
                     "StartCol": 46
                   }
                 },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/links/Assets/Probe.fcg",
+                  "StartByte": 632,
+                  "EndByte": 634,
+                  "StartLine": 25,
+                  "StartCol": 43
+                },
                 "Span_": {
                   "File": 1,
                   "Path": "corpus/links/Assets/Probe.fcg",
@@ -1411,6 +1419,14 @@
                     "StartLine": 28,
                     "StartCol": 40
                   }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/links/Assets/Probe.fcg",
+                  "StartByte": 708,
+                  "EndByte": 710,
+                  "StartLine": 28,
+                  "StartCol": 37
                 },
                 "Span_": {
                   "File": 1,

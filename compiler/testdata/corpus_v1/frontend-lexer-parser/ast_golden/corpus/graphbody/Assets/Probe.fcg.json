@@ -1458,6 +1458,14 @@
                       "StartCol": 42
                     }
                   },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/graphbody/Assets/Probe.fcg",
+                    "StartByte": 688,
+                    "EndByte": 690,
+                    "StartLine": 28,
+                    "StartCol": 39
+                  },
                   "Span_": {
                     "File": 1,
                     "Path": "corpus/graphbody/Assets/Probe.fcg",

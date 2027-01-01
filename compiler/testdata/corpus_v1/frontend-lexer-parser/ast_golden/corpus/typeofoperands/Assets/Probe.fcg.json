@@ -1198,6 +1198,14 @@
                         "StartCol": 125
                       }
                     },
+                    "OpSpan": {
+                      "File": 1,
+                      "Path": "corpus/typeofoperands/Assets/Probe.fcg",
+                      "StartByte": 493,
+                      "EndByte": 495,
+                      "StartLine": 15,
+                      "StartCol": 122
+                    },
                     "Span_": {
                       "File": 1,
                       "Path": "corpus/typeofoperands/Assets/Probe.fcg",

@@ -4506,6 +4506,20 @@
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nstatic graph P {\n  func Run() int {\n    var e entity<NopeComp>\n    return 0\n  }\n}\n",
       "errors": 3,
       "span": "Assets/Main.fcg:4:17"
+    },
+    {
+      "id": "listlit-cast-as-type-unknown",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph P {\n  func Run() object { return List<int>{1, 2} as object }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:48"
+    },
+    {
+      "id": "vectorlit-cast-as-type-unknown",
+      "expect": "reject",
+      "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"List.fcc\" as ListLib\nstatic graph P {\n  func Run() object { return Vector3{1, 2, 3} as object }\n}\n",
+      "errors": 1,
+      "span": "Assets/Main.fcg:4:49"
     }
   ]
 }

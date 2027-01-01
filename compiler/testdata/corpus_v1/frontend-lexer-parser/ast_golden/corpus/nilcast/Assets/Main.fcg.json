@@ -118,6 +118,14 @@
                         "StartCol": 32
                       }
                     },
+                    "OpSpan": {
+                      "File": 1,
+                      "Path": "corpus/nilcast/Assets/Main.fcg",
+                      "StartByte": 107,
+                      "EndByte": 109,
+                      "StartLine": 5,
+                      "StartCol": 29
+                    },
                     "Span_": {
                       "File": 1,
                       "Path": "corpus/nilcast/Assets/Main.fcg",
@@ -231,6 +239,14 @@
                         "StartLine": 6,
                         "StartCol": 30
                       }
+                    },
+                    "OpSpan": {
+                      "File": 1,
+                      "Path": "corpus/nilcast/Assets/Main.fcg",
+                      "StartByte": 148,
+                      "EndByte": 150,
+                      "StartLine": 6,
+                      "StartCol": 27
                     },
                     "Span_": {
                       "File": 1,

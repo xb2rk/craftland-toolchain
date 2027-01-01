@@ -271,6 +271,17 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 			ret.Type = TypeHandle{}
 			return valBinding(ret)
 		}
+		if val.Form.Composite {
+			// Composite literal casts are unsupported
+			// shape-wise in stock regardless of target
+			// (Error_AsTypeUnknownExp at the target type
+			// token; REA ParseExpOPExpr operand-kind
+			// dispatch, probes 2026-12-31 a1/a8/w5-w8).
+			span := v.Type.Span()
+			c.diagk(RuleSemaOperandInvalid, DiagKindAsTypeUnknownExp, span, "cast of a composite literal is not supported")
+			c.record(v, res)
+			return valBinding(RuntimeValue(target))
+		}
 		if ok {
 			cr := c.reg.cast(target, val)
 			if !cr.OK {
@@ -377,7 +388,7 @@ func (c *checker) checkExprBinding(e ast.Expr, expected *TypeHandle) binding {
 	case *ast.ListLitExpr:
 		return valBinding(compositeValue(c.checkListLit(v, expected)))
 	case *ast.MapLitExpr:
-		return valBinding(RuntimeValue(c.checkMapLit(v, expected)))
+		return valBinding(compositeValue(c.checkMapLit(v, expected)))
 	case *ast.TupleLitExpr:
 		return valBinding(compositeValue(c.checkTupleLit(v, expected)))
 	case *ast.LocStringLitExpr:

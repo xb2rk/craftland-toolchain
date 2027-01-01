@@ -1059,6 +1059,14 @@
                           "StartCol": 24
                         }
                       },
+                      "OpSpan": {
+                        "File": 1,
+                        "Path": "corpus/bindingeffects/Assets/Probe.fcg",
+                        "StartByte": 564,
+                        "EndByte": 566,
+                        "StartLine": 27,
+                        "StartCol": 21
+                      },
                       "Span_": {
                         "File": 1,
                         "Path": "corpus/bindingeffects/Assets/Probe.fcg",

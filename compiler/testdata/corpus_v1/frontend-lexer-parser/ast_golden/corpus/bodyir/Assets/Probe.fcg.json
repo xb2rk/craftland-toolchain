@@ -2010,6 +2010,14 @@
                     "StartCol": 21
                   }
                 },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/bodyir/Assets/Probe.fcg",
+                  "StartByte": 852,
+                  "EndByte": 854,
+                  "StartLine": 38,
+                  "StartCol": 18
+                },
                 "Span_": {
                   "File": 1,
                   "Path": "corpus/bodyir/Assets/Probe.fcg",
@@ -2335,6 +2343,14 @@
                     "StartCol": 21
                   }
                 },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/bodyir/Assets/Probe.fcg",
+                  "StartByte": 952,
+                  "EndByte": 954,
+                  "StartLine": 42,
+                  "StartCol": 18
+                },
                 "Span_": {
                   "File": 1,
                   "Path": "corpus/bodyir/Assets/Probe.fcg",
@@ -2502,6 +2518,14 @@
                     "StartCol": 21
                   }
                 },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/bodyir/Assets/Probe.fcg",
+                  "StartByte": 1055,
+                  "EndByte": 1057,
+                  "StartLine": 46,
+                  "StartCol": 18
+                },
                 "Span_": {
                   "File": 1,
                   "Path": "corpus/bodyir/Assets/Probe.fcg",
@@ -2668,6 +2692,14 @@
                     "StartLine": 50,
                     "StartCol": 21
                   }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/bodyir/Assets/Probe.fcg",
+                  "StartByte": 1161,
+                  "EndByte": 1163,
+                  "StartLine": 50,
+                  "StartCol": 18
                 },
                 "Span_": {
                   "File": 1,
@@ -2993,6 +3025,14 @@
                     "StartLine": 54,
                     "StartCol": 21
                   }
+                },
+                "OpSpan": {
+                  "File": 1,
+                  "Path": "corpus/bodyir/Assets/Probe.fcg",
+                  "StartByte": 1276,
+                  "EndByte": 1278,
+                  "StartLine": 54,
+                  "StartCol": 18
                 },
                 "Span_": {
                   "File": 1,
@@ -3340,6 +3380,14 @@
                       "StartCol": 25
                     }
                   },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/bodyir/Assets/Probe.fcg",
+                    "StartByte": 1407,
+                    "EndByte": 1409,
+                    "StartLine": 58,
+                    "StartCol": 22
+                  },
                   "Span_": {
                     "File": 1,
                     "Path": "corpus/bodyir/Assets/Probe.fcg",
@@ -3469,6 +3517,14 @@
                       "StartLine": 59,
                       "StartCol": 24
                     }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/bodyir/Assets/Probe.fcg",
+                    "StartByte": 1440,
+                    "EndByte": 1442,
+                    "StartLine": 59,
+                    "StartCol": 21
                   },
                   "Span_": {
                     "File": 1,
@@ -3678,6 +3734,14 @@
                           "StartLine": 62,
                           "StartCol": 18
                         }
+                      },
+                      "OpSpan": {
+                        "File": 1,
+                        "Path": "corpus/bodyir/Assets/Probe.fcg",
+                        "StartByte": 1534,
+                        "EndByte": 1536,
+                        "StartLine": 62,
+                        "StartCol": 15
                       },
                       "Span_": {
                         "File": 1,
@@ -5657,6 +5721,14 @@
                       "StartLine": 91,
                       "StartCol": 22
                     }
+                  },
+                  "OpSpan": {
+                    "File": 1,
+                    "Path": "corpus/bodyir/Assets/Probe.fcg",
+                    "StartByte": 2217,
+                    "EndByte": 2219,
+                    "StartLine": 91,
+                    "StartCol": 19
                   },
                   "Span_": {
                     "File": 1,

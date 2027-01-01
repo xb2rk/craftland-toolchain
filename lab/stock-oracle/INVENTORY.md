@@ -17,7 +17,7 @@ against the extension build.
   enum-name blobs, not codes).
 - `lab/oracle/catalog.json` lists 94 codes, all present in the
   binary (catalog is a subset).
-- Candidate `backend/stockdiag.go` maps **69** codes; no mapped
+- Candidate `backend/stockdiag.go` maps **70** codes; no mapped
   code is absent from the binary (no dead mappings). Tuple-field,
   quaternion-literal, unsupported-dynamic-ref, package
   (alias-duplicate/circular/ref-fcg), call-undef-api, not-a-graph,
@@ -25,9 +25,24 @@ against the extension build.
   call-undef-event, no-return-value-in-event, param-is-out/not-out,
   not-a-graph-or-component, for-loop-step-omitted, prop-init-not-const,
   partial-duplicate, client-and-server-script-ref,
-  call-func-by-invalid-func-exp, and domain-passed-as-value codes
-  were mapped across the Phase 13 follow-ups with stock-probed
-  triggers and spans.
+  call-func-by-invalid-func-exp, domain-passed-as-value, and
+  as-type-unknown-exp codes were mapped across the Phase 13
+  follow-ups with stock-probed triggers and spans.
+- REA spot-trace (2027-01-01, extension build dac143c3…):
+  UnknownCompileFailure emitters are internal-consistency
+  FatalLog fallbacks (ParseDotOPExpr2ValueData nil limit-OP,
+  IsLocalScriptPropOperand/IsLocalScriptFuncOperand file-map
+  miss, VariableRefDynamic.GetType,
+  ParseIdentLiteralValueExpr2ValueData) — ~15 probed source
+  shapes all collapse into mapped families
+  (UnsupportedDynamicRef/NotSupportFeature/UndefinedInDomain);
+  no source-level trigger found. SymbolIdentifierDuplicate
+  emits only from (*AssemblyData).LoadFCCSymbol.func1 (symbol
+  table collision during .fcc symbol loading; cross-file
+  duplicates and builtin shadowing both accept in stock
+  probes). AsTypeUnknownExp traced to ParseExpOPExpr operand
+  kind dispatch: composite literal casts (list/map/vector)
+  report it in stock and candidate now mirrors that.
 - Unmapped codes fall back to stock in the fcwrap slot by
   design (stockdiag fallback), and render generically in the
   dev CLI. Unmapped real codes by theme (probe-to-map queue):
