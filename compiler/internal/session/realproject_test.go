@@ -180,6 +180,22 @@ func TestStockRejectParity(t *testing.T) {
 	}
 }
 
+// realProjectRoot resolves a fixture project dir. StealAPet
+// has no clean source tree (work in progress; both compilers
+// reject it), so its parity fixture is the newest
+// StealAPet*-build snapshot directory (owner direction
+// 2027-01-01); other projects resolve directly.
+func realProjectRoot(root string, proj struct{ key, dir, stockEnv string }) string {
+	if proj.key == "stealapet" {
+		matches, _ := filepath.Glob(filepath.Join(root, "StealAPet*-build"))
+		if len(matches) > 0 {
+			sort.Strings(matches)
+			return matches[len(matches)-1]
+		}
+	}
+	return filepath.Join(root, proj.dir)
+}
+
 var realProjects = []struct{ key, dir, stockEnv string }{
 	{"pvz", "PlantsVsZombiesFCC", "CRAFTLAND_STOCK_OUT_PVZ"},
 	{"fishit", "fish-it", "CRAFTLAND_STOCK_OUT_FISHIT"},
@@ -197,7 +213,7 @@ func TestRealProjectCompile(t *testing.T) {
 	}
 	for _, proj := range realProjects {
 		t.Run(proj.key, func(t *testing.T) {
-			projectRoot := filepath.Join(root, proj.dir)
+			projectRoot := realProjectRoot(root, proj)
 			if _, err := os.Stat(filepath.Join(projectRoot, "Assets")); err != nil {
 				t.Skipf("project %s unavailable: %v", proj.dir, err)
 			}
@@ -312,7 +328,7 @@ func TestRealProjectStockCompare(t *testing.T) {
 			continue
 		}
 		t.Run(proj.key, func(t *testing.T) {
-			projectRoot := filepath.Join(root, proj.dir)
+			projectRoot := realProjectRoot(root, proj)
 			gen, ed := loadGeneration(t, projectRoot)
 			files := loadProjectFiles(t, projectRoot)
 			req := session.Request{Generation: gen, Files: files, Mode: session.ModeFull, Manifest: true}
