@@ -467,6 +467,20 @@ Chỉ đáng làm khi có nhu cầu build không cần mở Studio.
 compile / tự compile khi mở project" ở trên là nhãn `[code]`
 (suy từ `CompileInternal` xoá + sinh lại và listener
 `OnEvtProjectLoaded`), chưa quan sát runtime mở lại editor.
+**Spike lát 0 (2027-01-01, scratch prototype):** dựng lại mục
+enum tùy biến của DigAPet chỉ từ `ECAEnumSetting.asset`
+(sanitize theo `SanitizeString`, format giá trị theo
+`GetFcEnumValueFromCustomEnum`, không cần `description.ecad`
+vì mọi ID đều đã lưu trong setting): **75/75 khối enum khớp
+từng byte** với `EditorGenLib.fcc` thật, và `typeID` trong
+setting khớp `EditorGenSymbol.json` ở 75/75. Phần còn lại
+của lib (127 enum) toàn bộ là đường resource `ERes*` — tức
+phần khó còn là generator resource + ECAD declare graphs,
+không phải cơ chế enum tùy biến. Cổng spike: **GO cho lát
+1** (generator tối thiểu từ settings + description), với
+điều kiện giữ nguyên thứ tự đo: field-diff từng section
+trên cả 7 project trước khi tích hợp.
+
 Engram topic `editor-flow/recon` **đang blocked**: `mem_save`
 bị server từ chối `identity-mismatch` ở cả hai lần thử
 (commit `a285ecd` và lần retry sau đó), trong khi
