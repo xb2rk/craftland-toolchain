@@ -359,6 +359,110 @@ Trong `editorview` (UGCLanguage module):
 Ý nghĩa tối ưu: chi phí compile không chỉ là tiến trình `fccompile`;
 `GenerateEditorLib` + xoá/ghi lại thư mục + đọc lại toàn bộ output là phần không tránh được trong chính JS editor.
 
+### 7.1 Generator internals (recon 2027-01-01, plan B)
+
+Pin đã kiểm chứng lại ngày recon: `app.real.asar` đang cài khớp
+SHA-256 `217919f5…4e12` đã ghi ở đầu file; bản extract/beautify
+dùng ở đây sinh từ đúng file đó (manifest
+`editor-recon/stock/_recon-manifest.json`). `[file]`
+
+Generator là class `jG` trong chunk `editorview` (khai báo
+~121001), được `UGCLanguageModule` tạo một lần
+(`editorLibGenerator = new jG(projectModule, this)`) và dùng lại
+mọi compile. `[code]` Các đầu ra:
+
+- `GenerateHeaderFile()` → `EditorGenLib.fcc` (root): nối chuỗi
+  lần lượt import, custom alias, alias, tuple, component, enum,
+  event, graph, rồi các enum chuyên biệt (economy/tag/round/
+  AC/physical/visibility/data-table) do các method
+  `Generate*` điền. `[code]`
+- Với mỗi root package (trừ package có tên file `ff`):
+  `GenerateHeaderFile(fileId)` → `<fileId>.fcc`
+  (BA9iBjOL/sQGQ0ldo/wehss29x ở cả 7 project khảo sát). `[code][file]`
+- `GenerateSymbolFile()` → `EditorGenSymbol.json`: một
+  `FileSpaces` cho EditorGenLib + một entry mỗi root package,
+  mỗi entry gồm Components/Events/Graphs/Enums/Tuples lấy từ
+  cùng các `Generate*Symbol` nối tiếp (các symbol này cũng nạp
+  `TypeIdToEditorIdMap` dùng chung với fcLogicHelper). `[code]`
+
+**Đầu vào — toàn bộ là file trên đĩa, không cần state wasm:**
+`[file]` đối chiếu với 7 project thật (PVZ/DigAPet/fish-it/
+LethalRun/plantsvspet/StealAPet-build/Steal-An-Egg):
+
+1. `ProjectSettings/ECATypeSetting.asset` (custom components:
+   `TypeDefines` với `typeID`, `PropDefines`, `bases`, `label`),
+   `ECAEnumSetting.asset`, `ECAEventSetting.asset`,
+   `ECATupleSetting.asset`, `ECAAliasSetting.asset` — nguồn của
+   `CustomTypeManager.GetTypeSettings/GetEnumSettings/
+   GetEventSettings`. `[code][file]`
+2. `ProjectSettings/EditorGenSymbolSetting.asset` — nhãn ghi đè
+   do user đặt (`GenSymbol.{Components,Events,...}`); rỗng ở
+   PVZ, thưa ở các project khác (0–69 mục). Tên trong
+   EditorGenLib đi qua `GetScriptName`: nhãn ghi đè →
+   `SanitizeString(label)` → `ScriptName` của ECA → tên nội bộ.
+   Tên nội bộ của custom type là dạng tổng hợp sẵn trong
+   setting (vd `CustomComponent37655923`), không phải thứ
+   generator bịa lúc sinh. `[code][file]`
+3. Builtin ECA description của stock: `ECA/description.ecad` +
+   `ECA/UGCPropertyConfig.csv` ở public root, nạp vào
+   `CurrentDescriptionFile` lúc khởi tạo editor
+   (`initDescription`, chunk `common~ED`) — cung cấp
+   `GetVarType/GetItem` (IntValue, ScriptName, label) cho type
+   builtin lẫn custom đã đăng ký. `[code]`
+4. Logic/ECAD graphs: các GFile loại `Y.QL/Y.aV` qua
+   `FilterByGFileType` + dữ liệu biên dịch `Is.B()` — nguồn của
+   các mục `declare graph` (vd `__BA9iBjOLzooSpawn…__` trong
+   file package), **không** phải các file `Assets/*.fcg` (FC
+   graph compile trực tiếp bằng fccompile). `[code]`
+5. Resource registration: config loại resource dựng sẵn của
+   stock (`a.wc.getAllConfigs()`) + dữ liệu con đã đăng ký từ
+   `ProjectSettings/ResourceRegisteration.asset` (mỗi
+   `refer`/`scriptName`), qua helper `PP.N8` (`common~E`) sinh
+   declare graph `Res` + enum `ERes*`/`EResKey*`. `[code][file]`
+
+**Cấp ID:** mọi symbol ID trong JSON là `IntValue` của ECA
+(description file), tức các ID editor đã cấp và lưu bền trong
+`typeID` của setting/description — generator chỉ *đọc*, không
+cấp. `NameSpace.Name` là NamespaceId của project (token base64
+6 byte lưu trong project; ba project dùng chung một template
+(DigAPet/StealAPet-build/Steal-An-Egg) có chung token).
+`UIDSeed = GetMaxTypeIdAsSeed() + 1` = max ID ECA đã dùng + 1
+(sàn 100000; quan sát 100017–100741 trên 7 project). `[code][file]`
+
+**Phần volatile — rào cứng:** ID của graph `Res` là
+`"EDITOR_GEN_RESOURCE_REGISTERATION_ID" + Math.random()
+.toString(36).substr(2, 9)`, tính **một lần lúc module JS load**
+(`common~E` ~22193). Cả 7 project đều có hậu tố đúng 9 ký tự.
+Hệ quả: output của `GenerateHeaderFile`/`GenerateSymbolFile`
+thay đổi theo từng lần khởi động editor ở đúng điểm này —
+không tồn tại bản sao byte-exact của một phiên editor khác.
+Compiler của ta đã chuẩn hoá hậu tố này trong semantic digest
+nhưng vẫn phải bust L3 theo phiên (suffix nằm trong bundle và
+runtime resolve theo ID của phiên hiện tại; xem ghi chú
+"Editor-session bust" trong `session/cache.go`). `[code][file]`
+
+**Khi nào sinh:** `CompileInternal` xoá `compiled/` và
+`editorGen/` rồi sinh lại từ đầu mỗi compile (mục 7 ở trên)
+— editorGen là artifact phiên làm việc, không phải file
+nguồn; bản trên đĩa của 7 project chỉ là tàn dư lần compile
+cuối. Khi project load, module cũng tự compile nền một lần.
+`[code]`
+
+**Chưa xác định:** cơ chế biên dịch ECAD logic graph thành
+vars/funcs cho `declare graph` (`Is.B()`); thứ tự merge
+description builtin với custom setting khi trùng tên; cách
+sinh graph ID dạng `<NamespaceId>.<token>` cho ECAD graphs;
+nguồn gốc NamespaceId. `[todo]`
+
+**Phán quyết cho phương án C (clone generator):** khả thi về
+nguyên tắc cho mục đích headless — toàn bộ đầu vào đều là
+file trên đĩa, generator là JS dựng chuỗi thuần, không có
+wasm/state ẩn. Quy mô thật gồm port class `jG` (~1600 dòng
+beautified) + resource helper + loader cho
+`description.ecad` và trích xuất ECAD graph data. Clone sẽ
+tương đương ngữ nghĩa, không thể byte-exact ở ID của `Res`.
+Chỉ đáng làm khi có nhu cầu build không cần mở Studio.
+
 ## 8. Build service — exportFCG → resourceExport → finalExport → .pck/zip
 
 Build service (`reserved.mod.build`, concrete class `wt`) dùng chung cho Run preview,
