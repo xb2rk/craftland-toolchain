@@ -23,6 +23,13 @@ const ScriptManifestFileName = "ScriptManifest.json"
 // (assemblies), and ScriptManifestFileName.
 type Bundle struct {
 	Files map[string][]byte
+	// Msgs carries the exact messages Materialize encoded
+	// into Files this run (bundle file name -> message),
+	// graphs and assemblies. Nil for bundles loaded from
+	// cache or hand-built in tests. Correspondence is by
+	// construction (the same loop encodes and records);
+	// validate may skip re-decoding entries present here.
+	Msgs map[string]*wire.Msg
 }
 
 // Names returns the bundle file names sorted (deterministic write order).
@@ -81,6 +88,7 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 		payload  []byte // wrapped blob, ready to store
 		path     string
 		kind     string // "graph" | "assembly" (error wording)
+		msg      *wire.Msg
 		blobErr  error
 		identGot string // non-empty: graph identity mismatch detail
 		identID  string
@@ -119,6 +127,7 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 			name = id + ".fccb"
 		}
 		it.name = name
+		it.msg = msg
 		it.payload = wire.WrapBlob(wire.EncodeMsg(msg))
 		return
 	})
@@ -139,6 +148,12 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 		}
 		files[it.name] = it.payload
 	}
+	msgs := make(map[string]*wire.Msg, len(items))
+	for _, it := range items {
+		if it.msg != nil {
+			msgs[it.name] = it.msg
+		}
+	}
 	if in.Manifest != nil {
 		data, err := json.MarshalIndent(in.Manifest, "", "  ")
 		if err != nil {
@@ -152,7 +167,7 @@ func Materialize(in BundleInput, diags *contract.Bag) (Bundle, *contract.Bag) {
 		// Do not append one.
 		files[ScriptManifestFileName] = data
 	}
-	return Bundle{Files: files}, bag
+	return Bundle{Files: files, Msgs: msgs}, bag
 }
 
 // WriteBundle publishes b to outDir atomically: files are

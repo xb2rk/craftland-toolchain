@@ -272,6 +272,32 @@ func TestValidBundlePassesValidator(t *testing.T) {
 	}
 }
 
+// TestValidateMsgsBypassDecode pins the in-memory message
+// path: when Options.Msgs supplies the messages Materialize
+// just encoded, inventory/assembly loading uses them and
+// never decodes the corresponding file bytes (garbage bytes
+// pass); without Msgs the same garbage fails decoding.
+func TestValidateMsgsBypassDecode(t *testing.T) {
+	s := setupValid(t)
+	files := cloneFiles(s.files)
+	for name := range files {
+		if name != assembly.ScriptManifestFileName {
+			files[name] = []byte("garbage-not-a-blob")
+		}
+	}
+	msgs := map[string]*wire.Msg{
+		s.mainID:  buildMainGraph(t),
+		s.usesID:  buildUsesGraph(t),
+		s.compKey: buildAssembly(),
+	}
+	if bag := validate.Validate(validate.Options{Files: files, Msgs: msgs}); bag.HasErrors() {
+		t.Fatalf("validate with supplied Msgs rejected garbage-bytes bundle:\n%v", bag.Items())
+	}
+	if bag := validate.Validate(validate.Options{Files: files}); !bag.HasErrors() {
+		t.Fatal("garbage bundle without Msgs must fail decoding")
+	}
+}
+
 // TestDerivedIDOptionResolvesFuncClassReturnType pins the
 // session-injected derived table: a func-class derived ID in
 // ReturnType (stock probe P8 shape) resolves only when the

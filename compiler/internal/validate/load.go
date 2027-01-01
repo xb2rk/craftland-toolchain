@@ -17,7 +17,7 @@ import (
 // the declared symbol tables, rejecting unknown wire fields,
 // duplicate/zero aliases, conflicting declarations, and
 // properties with no (or two) owners.
-func (t *symbolTables) loadAssemblies(files map[string][]byte, workers int, bag *contract.Bag, fail failFunc) {
+func (t *symbolTables) loadAssemblies(files map[string][]byte, msgs map[string]*wire.Msg, workers int, bag *contract.Bag, fail failFunc) {
 	names := []string{}
 	for name := range files {
 		if strings.HasSuffix(name, ".fccb") {
@@ -37,7 +37,10 @@ func (t *symbolTables) loadAssemblies(files map[string][]byte, workers int, bag 
 	results := parallel.Map(context.Background(), parallel.Effective(workers), len(names), func(i int) decoded {
 		name := names[i]
 		b := &contract.Bag{}
-		m := wire.DecodeBlob(files[name], wire.MsgAssembly)
+		m := msgs[name]
+		if m == nil {
+			m = wire.DecodeBlob(files[name], wire.MsgAssembly)
+		}
 		if m == nil {
 			b.Errorf(RuleInvalid, contract.PhaseValidate, contract.Span{}, "validate: assembly %s: missing UGC blob envelope or empty payload", name)
 		} else if err := checkUnknown(m); err != nil {

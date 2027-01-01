@@ -34,7 +34,17 @@ const (
 // FuncCaller opcode code to the operand-role profile; nil
 // skips caller-role checks.
 type Options struct {
-	Files  map[string][]byte
+	Files map[string][]byte
+	// Msgs optionally supplies the in-memory messages for
+	// bundle files produced this run (bundle file name ->
+	// message). Inventory/assembly loading uses them instead
+	// of DecodeBlob for named entries; file presence,
+	// manifest binding, and unknown-field scans still run on
+	// every entry. Correspondence between Msgs and Files is
+	// the caller's construction guarantee (session passes
+	// Materialize's recorded messages); absent entries
+	// decode from Files as usual.
+	Msgs   map[string]*wire.Msg
 	Editor *toolchain.EditorSnapshot
 	// Mirror is the stock builtin mirror (BuiltinSymbol.json
 	// tables): builtin assemblies are not part of the bundle,
@@ -97,7 +107,7 @@ func Validate(opts Options) *contract.Bag {
 	}
 
 	t := newSymbolTables(opts.Editor)
-	t.loadAssemblies(files, opts.Workers, bag, fail)
+	t.loadAssemblies(files, opts.Msgs, opts.Workers, bag, fail)
 	t.mergeEditor(opts.Editor, fail)
 	t.mergeMirror(opts.Mirror, fail)
 	for id, name := range opts.AllocatedEnums {
@@ -111,7 +121,7 @@ func Validate(opts Options) *contract.Bag {
 
 	// Graph inventory: every declared graph must exist, decode,
 	// carry its own ID, and bind to its manifest path.
-	graphsByID := inventoryGraphs(files, manifest, opts.Workers, bag, fail)
+	graphsByID := inventoryGraphs(files, opts.Msgs, manifest, opts.Workers, bag, fail)
 
 	// ScriptDepend rows: IDs must resolve, partial props must
 	// belong to their declared owner.
@@ -128,7 +138,7 @@ func Validate(opts Options) *contract.Bag {
 // inventoryGraphs decodes every declared graph blob in parallel
 // (per-graph Bags merged in sorted-gid order), then flags
 // unreferenced files. Diagnostics land in bag in gid order.
-func inventoryGraphs(files map[string][]byte, manifest assembly.ScriptManifest, workers int, bag *contract.Bag, fail failFunc) map[string]*wire.Msg {
+func inventoryGraphs(files map[string][]byte, msgs map[string]*wire.Msg, manifest assembly.ScriptManifest, workers int, bag *contract.Bag, fail failFunc) map[string]*wire.Msg {
 	// Graph inventory: every declared graph must exist, decode,
 	// carry its own ID, and bind to its manifest path. Decoding
 	// is independent per graph (files/manifest read-only), so it
@@ -165,7 +175,10 @@ func inventoryGraphs(files map[string][]byte, manifest assembly.ScriptManifest, 
 			fail(RuleInventory, "validate: missing graph blob %q", gid)
 			return
 		}
-		g := wire.DecodeBlob(data, wire.MsgGraph)
+		g := msgs[gid]
+		if g == nil {
+			g = wire.DecodeBlob(data, wire.MsgGraph)
+		}
 		if g == nil {
 			fail(RuleInvalid, "validate: graph %s (%s): missing UGC blob envelope or empty payload", gid, rel)
 			return

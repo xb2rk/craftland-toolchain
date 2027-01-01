@@ -450,7 +450,7 @@ func (p *pipeline) validateMode() *Result {
 	}
 	derivedIDs := assembly.DerivedNames(p.al)
 	if vb := validate.Validate(validate.Options{
-		Files: p.bundle.Files, Editor: p.ed, Mirror: p.gen.Mirror,
+		Files: p.bundle.Files, Msgs: p.bundle.Msgs, Editor: p.ed, Mirror: p.gen.Mirror,
 		AllocatedEnums: allocatedEnums, DerivedIDs: derivedIDs, Roles: p.roles,
 		Workers: p.req.Workers,
 	}); vb.HasErrors() {
