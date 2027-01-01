@@ -51,6 +51,10 @@ VERSION text eol=lf
 *.gz binary
 *.7z binary
 
+# Vendored stock release pin: byte-exact copies (sha256sums.txt
+# is computed over the original CRLF bytes).
+lab/stock-oracle/release-pin/** -text
+
 # Raw fuzz corpus seeds keep their original bytes.
 # compiler/**/testdata/fuzz/** binary
 # wrapper/**/testdata/fuzz/** binary
