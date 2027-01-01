@@ -2,7 +2,6 @@ package editorgen
 
 import (
 	"encoding/base64"
-	"encoding/csv"
 	"encoding/json"
 	"math/rand"
 	"os"
@@ -471,37 +470,7 @@ func (rg *resourceGen) soundMapLoad() map[string]string {
 		return rg.soundMap
 	}
 	rg.soundLoaded = true
-	cfgDir := stockConfigDir(rg.opts)
-	if cfgDir == "" {
-		return nil
-	}
-	f, err := os.Open(filepath.Join(cfgDir, "csv", "sound", "WorkshopAudio.csv"))
-	if err != nil {
-		return nil
-	}
-	defer f.Close()
-	rows, err := csv.NewReader(f).ReadAll()
-	if err != nil || len(rows) == 0 {
-		return nil
-	}
-	ki, ri := -1, -1
-	for i, h := range rows[0] {
-		if h == "SoundKey" {
-			ki = i
-		}
-		if h == "ResourceId" {
-			ri = i
-		}
-	}
-	if ki < 0 || ri < 0 {
-		return nil
-	}
-	rg.soundMap = map[string]string{}
-	for _, r := range rows[1:] {
-		if ki < len(r) && ri < len(r) && r[ki] != "" {
-			rg.soundMap[r[ki]] = r[ri]
-		}
-	}
+	rg.soundMap = rg.resolveSoundMap()
 	return rg.soundMap
 }
 

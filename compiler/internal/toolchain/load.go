@@ -405,6 +405,37 @@ func LoadEditorSources(fsys fs.FS, dir string, expectedSHA256 map[string]string)
 	return loadDirSources(fsys, dir, expectedSHA256)
 }
 
+// EditorSourcesFromMemory builds editor lib sources from
+// in-memory contents (headless-generated snapshots), with
+// the same naming, ordering, IDs, digests, and pin checks
+// as LoadEditorSources over a directory.
+func EditorSourcesFromMemory(contents map[string]string, expectedSHA256 map[string]string) ([]source.File, error) {
+	var names []string
+	for name := range contents {
+		if strings.EqualFold(path.Ext(name), ".fcc") {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	var files []source.File
+	for i, name := range names {
+		data := []byte(contents[name])
+		digest := contract.SumSHA256(data)
+		if exp, ok := expectedSHA256[name]; ok {
+			if err := checkPin("lib", name, digest, exp); err != nil {
+				return nil, err
+			}
+		}
+		files = append(files, source.File{
+			ID:     contract.FileID(i + 1),
+			Path:   name,
+			Digest: digest,
+			Bytes:  append([]byte(nil), data...),
+		})
+	}
+	return files, nil
+}
+
 func loadDirSources(fsys fs.FS, dir string, expectedSHA256 map[string]string) ([]source.File, error) {
 	dir = source.NormalizePath(dir)
 	if dir == "" {

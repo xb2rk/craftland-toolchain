@@ -59,6 +59,10 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	editorDir := flags.String("editor", "", "editorGen dir (default <project>/Temp/UGCLanguage/editorGen when present)")
 	mirrorSHA := flags.String("mirror-sha", "", "expected SHA-256 of BuiltinSymbol.json (optional pin)")
 	editorSHA := flags.String("editor-sha", "", "expected SHA-256 of EditorGenSymbol.json (optional pin)")
+	noGenerateEditor := flags.Bool("no-generate-editor", false, "do not generate the editorGen tier headlessly when no on-disk snapshot exists")
+	editorDesc := flags.String("editor-desc", "", "description.ecad path for headless editorGen generation (default: embedded stock copy)")
+	editorConfig := flags.String("editor-config", "", "stock Config dir for headless editorGen generation (default: derived/embedded)")
+	editorLib := flags.String("editor-lib", "", "stock StreamingAssets webgl root for headless editorGen generation (default: derived)")
 	debugMode := flags.Bool("debug", false, "stock -d debug mode: keep StdLibrary log/assert calls instead of stripping them")
 	cacheEnabled := flags.Bool("cache", true, "enable the L3 exact-bundle cache")
 	cacheRoot := flags.String("cache-root", "", "cache root (default $CRAFTLAND_CACHE_DIR or <user cache>/craftland-toolchain/cache)")
@@ -77,7 +81,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	if own, oerr := os.Executable(); oerr == nil {
 		exeHint = filepath.Dir(own)
 	}
-	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, exeHint, stdout, stderr)
+	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, *noGenerateEditor, *editorDesc, *editorConfig, *editorLib, exeHint, stdout, stderr)
 	if err == nil {
 		return 0
 	}
@@ -98,6 +102,10 @@ var devOnlyFlags = map[string]bool{
 	"-editor": true, "--editor": true,
 	"-mirror-sha": true, "--mirror-sha": true,
 	"-editor-sha": true, "--editor-sha": true,
+	"-no-generate-editor": true, "--no-generate-editor": true,
+	"-editor-desc": true, "--editor-desc": true,
+	"-editor-config": true, "--editor-config": true,
+	"-editor-lib": true, "--editor-lib": true,
 	"-cache": true, "--cache": true,
 	"-cache-root": true, "--cache-root": true,
 	"-debug": true, "--debug": true,
@@ -188,13 +196,17 @@ func (execStockRunner) Run(exe string, args []string, dir string, stdout, stderr
 // publishes the verified bundle atomically. Diagnostics are
 // printed to stderr; errCompileFailed distinguishes a rejected
 // compile from I/O or wiring failures.
-func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, exeHint string, stdout, stderr io.Writer) error {
+func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, noGenerateEditor bool, editorDesc, editorConfig, editorLib string, exeHint string, stdout, stderr io.Writer) error {
 	loadOpts := backend.LoadOptions{
-		AssetsDir:  assetsDir,
-		ReleaseDir: releaseFlag,
-		EditorDir:  editorFlag,
-		MirrorSHA:  mirrorSHA,
-		EditorSHA:  editorSHA,
+		AssetsDir:       assetsDir,
+		ReleaseDir:      releaseFlag,
+		EditorDir:       editorFlag,
+		MirrorSHA:       mirrorSHA,
+		EditorSHA:       editorSHA,
+		NoEditorGen:     noGenerateEditor,
+		DescriptionECAD: editorDesc,
+		StockConfigDir:  editorConfig,
+		StockLibDir:     editorLib,
 	}
 	if exeHint != "" {
 		loadOpts.ReleaseHints = []string{exeHint}

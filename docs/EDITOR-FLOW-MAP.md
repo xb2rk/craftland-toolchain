@@ -517,6 +517,23 @@ lẫn symbol package. Còn deferred: section từ
 không có trong zip mẫu) và quyết định nối đường tự
 sinh vào toolchain `LoadInputs`.
 
+**Nối `LoadInputs` + vendor pin (2027-01-01, đã commit):**
+`description.ecad` + Config subsets (WorkshopAudio.csv,
+loc en FE/FF) được vendor byte-exact vào
+`compiler/internal/editorgen/assets/` (sha256 pin +
+`-text`, refresh cùng commit khi stock update như
+GRAMMAR) và embed bằng `go:embed` — explicit path thắng,
+embedded là fallback, nên sinh headless không cần extract
+asar. `backend.LoadInputs` (chủ sở hữu nạp duy nhất) sinh
+tier trong bộ nhớ khi thiếu snapshot trên đĩa nếu project
+có `ProjectSettings` thật; gắn `EditorSHA` thì từ chối
+sinh; `-no-generate-editor` để tắt. Chứng minh thật:
+fccompile DigAPet với `-editor` trỏ thư mục trống →
+exit 0, đủ 257 file, thư mục giữ nguyên trống (sinh trong
+RAM); payload khác byte ở các file mang ID `Res`/`ERes*`
+(random mỗi phiên như stock). Còn deferred duy nhất:
+section `GenerateFromECAD`.
+
 Engram topic `editor-flow/recon` **đang blocked**: `mem_save`
 bị server từ chối `identity-mismatch` ở cả hai lần thử
 (commit `a285ecd` và lần retry sau đó), trong khi

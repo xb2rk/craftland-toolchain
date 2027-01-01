@@ -196,6 +196,77 @@ func TestLoadInputsHermetic(t *testing.T) {
 	}
 }
 
+// writeEditorGenSettings writes the minimal real-project
+// settings shape (ECA assets + main.gproj) that marks a
+// project as generatable headlessly.
+func writeEditorGenSettings(t *testing.T, proj string) {
+	t.Helper()
+	ps := filepath.Join(proj, "ProjectSettings")
+	if err := os.MkdirAll(ps, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(ps, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("ECATypeSetting.asset", `{"TypeDefines": {"Custom1": {"label": "My Comp", "name": "Custom1", "bases": ["Component"], "typeID": 100050, "PropDefines": [{"propID": 100051, "name": "PROP_1", "label": "Hp", "type": "Int"}]}}}`)
+	write("ECAEnumSetting.asset", `{"enumDefines": {}}`)
+	write("ECAEventSetting.asset", `{"customEventDefines": {}}`)
+	write("ECATupleSetting.asset", `{"tupleDefines": {}}`)
+	write("ECAAliasSetting.asset", `{"aliasDefines": {}}`)
+	if err := os.WriteFile(filepath.Join(proj, "main.gproj"), []byte(`{"nsId":"AbCdEfGh"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestLoadInputsGeneratesEditorGenWhenMissing: a real-shaped
+// project without a Studio snapshot gets a generated editor
+// tier in memory (embedded stock description); the on-disk
+// snapshot, when present, still wins. NoEditorGen opts out.
+func TestLoadInputsGeneratesEditorGenWhenMissing(t *testing.T) {
+	root := t.TempDir()
+	release, proj := writeReleaseFixture(t, root)
+	writeEditorGenSettings(t, proj)
+	opts := backend.LoadOptions{AssetsDir: filepath.Join(proj, "Assets"), ReleaseDir: release}
+	in, err := backend.LoadInputs(opts)
+	if err != nil {
+		t.Fatalf("LoadInputs: %v", err)
+	}
+	if in.Generation == nil || in.Generation.Editor == nil {
+		t.Fatalf("generated editor tier missing: %+v", in.Generation)
+	}
+	foundLib := false
+	for _, f := range in.Generation.EditorLibs {
+		if strings.HasSuffix(f.Path, "EditorGenLib.fcc") {
+			foundLib = true
+		}
+	}
+	if !foundLib {
+		t.Fatalf("EditorGenLib.fcc not in editor libs: %v", in.Generation.EditorLibs)
+	}
+	// Semantic identity is stable across generations even
+	// though the Res graph ID is re-minted per call.
+	in2, err := backend.LoadInputs(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in2.Generation.SemanticDigest != in.Generation.SemanticDigest {
+		t.Fatal("regenerated editorGen not semantically deterministic")
+	}
+	// Opt-out keeps the nil tier.
+	off := opts
+	off.NoEditorGen = true
+	in3, err := backend.LoadInputs(off)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in3.Generation.Editor != nil {
+		t.Fatal("NoEditorGen still produced an editor tier")
+	}
+}
+
 // releaseFixtureEnv points every standard install root at empty
 // temp dirs so resolution can only succeed via an explicit hint
 // (a Program Files machine layout, where the per-user default

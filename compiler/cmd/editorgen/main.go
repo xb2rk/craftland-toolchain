@@ -40,14 +40,14 @@ func main() {
 			descPath = v
 		}
 	}
-	if descPath == "" {
-		fmt.Fprintln(os.Stderr, "editorgen: pass -description or -release (extracted app.asar root containing ECA/description.ecad; the stock install keeps it inside app.asar, extract first — see docs/EDITOR-FLOW-MAP.md §7)")
-		os.Exit(2)
-	}
-	if _, err := os.Stat(descPath); err != nil {
-		fmt.Fprintf(os.Stderr, "editorgen: description not found: %s (%v)\n", descPath, err)
-		fmt.Fprintln(os.Stderr, "editorgen: description.ecad ships inside app.asar (resources/ECA/); extract the asar or pass -description to an existing copy")
-		os.Exit(1)
+	// descPath may stay empty: editorgen then uses its
+	// vendored embedded description (assets/).
+	if descPath != "" {
+		if _, err := os.Stat(descPath); err != nil {
+			fmt.Fprintf(os.Stderr, "editorgen: description not found: %s (%v)\n", descPath, err)
+			fmt.Fprintln(os.Stderr, "editorgen: description.ecad ships inside app.asar (resources/ECA/); extract the asar or pass -description to an existing copy (or omit it to use the embedded stock copy)")
+			os.Exit(1)
+		}
 	}
 	outDir := *out
 	if outDir == "" {

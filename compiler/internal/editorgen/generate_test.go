@@ -2,6 +2,8 @@ package editorgen_test
 
 import (
 	"archive/zip"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -376,4 +378,73 @@ type AnimationCtrlID : Object = 295 {
 	}
 	// Sanity: source files param optional (nil) works.
 	_ = source.File{}
+}
+
+// TestEmbeddedStockAssetsPinned guards the vendored
+// embedded copies against accidental drift: every file in
+// assets/sha256sums.txt must hash to its pinned value.
+func TestEmbeddedStockAssetsPinned(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("assets", "sha256sums.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			t.Fatalf("bad sha256sums line %q", line)
+		}
+		seen[fields[1]] = true
+		content, err := os.ReadFile(filepath.Join("assets", fields[1]))
+		if err != nil {
+			t.Fatalf("pinned file %s: %v", fields[1], err)
+		}
+		sum := sha256.Sum256(content)
+		if got := hex.EncodeToString(sum[:]); got != fields[0] {
+			t.Errorf("%s hash drift: got %s want %s", fields[1], got, fields[0])
+		}
+	}
+	for _, name := range []string{"description.ecad", "WorkshopAudio.csv", "fe_loc-en.json", "ff-en.json"} {
+		if !seen[name] {
+			t.Errorf("embedded %s missing from sha256sums.txt", name)
+		}
+	}
+}
+
+// TestGenerateEmbeddedDescription: with no -description
+// path, Generate falls back to the vendored embedded
+// stock description (the headless default for projects
+// without a Studio install).
+func TestGenerateEmbeddedDescription(t *testing.T) {
+	root := t.TempDir()
+	ps := filepath.Join(root, "ProjectSettings")
+	if err := os.MkdirAll(ps, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(ps, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("ECATypeSetting.asset", `{"TypeDefines": {"Custom1": {"label": "My Comp", "name": "Custom1", "bases": ["Component"], "typeID": 100050, "PropDefines": [{"propID": 100051, "name": "PROP_1", "label": "Hp", "type": "Int"}]}}}`)
+	write("ECAEnumSetting.asset", `{"enumDefines": {"CustomEnum1": {"label": "Mood", "key": "CustomEnum1", "type": "Int", "typeID": 100060, "info": [{"label": "Calm", "key": "E1", "value": 3, "type": "Int"}]}}}`)
+	write("ECAEventSetting.asset", `{"customEventDefines": {}}`)
+	write("ECATupleSetting.asset", `{"tupleDefines": {}}`)
+	write("ECAAliasSetting.asset", `{"aliasDefines": {}}`)
+	if err := os.WriteFile(filepath.Join(root, "main.gproj"), []byte(`{"nsId":"AbCdEfGh"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// No description file anywhere; StockConfig/StockLib
+	// empty: embedded stock assets must carry generation.
+	res, err := editorgen.Generate(editorgen.Options{ProjectRoot: root})
+	if err != nil {
+		t.Fatalf("generate with embedded description: %v", err)
+	}
+	if !strings.Contains(res.HeaderFile, "enum Mood") {
+		t.Errorf("header missing enum Mood:\n%s", res.HeaderFile)
+	}
+	if !strings.Contains(res.SymbolJSON, `"Name": "Mood"`) {
+		t.Errorf("symbol missing Mood:\n%s", res.SymbolJSON)
+	}
 }

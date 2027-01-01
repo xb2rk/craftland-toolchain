@@ -276,7 +276,8 @@ var internalImportAllowlist = map[string][]string{
 	// editorgen: headless editorGen generator. Reads
 	// settings/description inputs and scans project .fcc
 	// custom types via the frontend parser; emits pure
-	// text/JSON. Nothing imports it yet except its cmd.
+	// text/JSON. Imported by its cmd and by backend
+	// (generate-if-missing editor tier in LoadInputs).
 	"editorgen": {"contract", "dialect", "frontend/ast", "frontend/parser", "source", "wire"},
 	// assembly: consumes emitted wire (emit/wire), IR facts
 	// sources (ir/sema), frozen IDs (alloc), the editor tier
@@ -318,9 +319,11 @@ var internalImportAllowlist = map[string][]string{
 	// identity/proof, and publish. It may import the stage
 	// packages it composes (session/toolchain/assembly/
 	// source/blobstore) plus sema only for the PlatformGate
-	// value type; nothing may import backend except cmd/tests
-	// (it is the outermost internal package).
-	"backend": {"assembly", "blobstore", "contract", "sema", "session", "source", "toolchain"},
+	// value type; editorgen solely for the generate-if-
+	// missing editor tier (backend is the one loader owner);
+	// nothing may import backend except cmd/tests (it is the
+	// outermost internal package).
+	"backend": {"assembly", "blobstore", "contract", "editorgen", "sema", "session", "source", "toolchain"},
 	// studiowrap: the Studio slot adapter, outermost like
 	// backend — composes backend (compile/publish), parity
 	// (shadow compare) and blobstore (cache). Toolchain only

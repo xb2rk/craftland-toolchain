@@ -593,9 +593,20 @@ func LoadEditorSnapshot(fsys fs.FS, p, expectedSHA256Hex string, ctr EditorContr
 	if err != nil {
 		return nil, "", "", contract.Digest{}, fmt.Errorf("toolchain: read editor symbol %s: %w", p, err)
 	}
+	snap, stable, generation, digest, err = LoadEditorSnapshotBytes(data, expectedSHA256Hex, ctr)
+	if err != nil {
+		return nil, "", "", contract.Digest{}, err
+	}
+	return snap, stable, generation, digest, nil
+}
+
+// LoadEditorSnapshotBytes is LoadEditorSnapshot over
+// in-memory bytes (headless-generated snapshots): same
+// pin check, parse, and fingerprint parts, one owner.
+func LoadEditorSnapshotBytes(data []byte, expectedSHA256Hex string, ctr EditorContract) (snap *EditorSnapshot, stable, generation string, digest contract.Digest, err error) {
 	digest = contract.SumSHA256(data)
 	if expectedSHA256Hex != "" && !strings.EqualFold(digest.String(), expectedSHA256Hex) {
-		return nil, "", "", contract.Digest{}, fmt.Errorf("toolchain: editor symbol %s sha256 drift", p)
+		return nil, "", "", contract.Digest{}, fmt.Errorf("toolchain: editor symbol sha256 drift")
 	}
 	snap, err = ParseEditorSnapshot(data, ctr)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"craftland/compiler/internal/editorgen"
 	"craftland/compiler/internal/source"
 	"craftland/compiler/internal/toolchain"
 )
@@ -31,6 +32,18 @@ type LoadOptions struct {
 	// root (per-user LocalAppData, Program Files, or custom).
 	ReleaseHints []string
 	EditorDir    string // editorGen dir holding EditorGenSymbol.json
+
+	// EditorGen generation (headless fallback): when no
+	// on-disk snapshot exists and the project carries
+	// ProjectSettings, LoadInputs generates the tier in
+	// memory via editorgen (embedded stock description by
+	// default). NoEditorGen opts out (nil tier, the
+	// historical behavior). A set EditorSHA pin refuses
+	// generation rather than silently ignoring the pin.
+	NoEditorGen     bool
+	DescriptionECAD string // explicit description.ecad path (default: embedded)
+	StockConfigDir  string // stock Config dir (default: derived/embedded)
+	StockLibDir     string // stock StreamingAssets webgl root (default: derived)
 
 	MirrorSHA string // optional expected SHA-256 pins
 	EditorSHA string
@@ -68,6 +81,22 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 		return PreparedInputs{}, err
 	}
 
+	// Project snapshot first: editorGen generation (when
+	// needed below) consumes the same single-read files.
+	paths, err := collectProjectPaths(absAssets, projectRoot)
+	if err != nil {
+		return PreparedInputs{}, err
+	}
+	// Single-read through source.Snapshot: each
+	// source file is read exactly once, paths normalized and
+	// sorted by the snapshot owner, per-file digests computed
+	// there. Files() hands session deep copies.
+	snap, err := source.ReadSnapshot(os.DirFS(projectRoot), paths)
+	if err != nil {
+		return PreparedInputs{}, err
+	}
+	files := snap.Files()
+
 	editorDir := opts.EditorDir
 	if editorDir == "" {
 		editorDir = filepath.Join(projectRoot, "Temp", "UGCLanguage", "editorGen")
@@ -86,6 +115,11 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 		if err != nil {
 			return PreparedInputs{}, err
 		}
+	} else if opts.shouldGenerateEditorGen(projectRoot) {
+		ed, editorLibs, stable, volatile, err = generateEditorTier(opts, projectRoot, files)
+		if err != nil {
+			return PreparedInputs{}, err
+		}
 	}
 
 	projectID := opts.ProjectID
@@ -95,19 +129,6 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 	gen := toolchain.NewGenerationFull(projectID, mirror, libs, editorLibs, stable, ed)
 	gen.EditorVolatile = volatile
 
-	paths, err := collectProjectPaths(absAssets, projectRoot)
-	if err != nil {
-		return PreparedInputs{}, err
-	}
-	// Single-read through source.Snapshot: each
-	// source file is read exactly once, paths normalized and
-	// sorted by the snapshot owner, per-file digests computed
-	// there. Files() hands session deep copies.
-	snap, err := source.ReadSnapshot(os.DirFS(projectRoot), paths)
-	if err != nil {
-		return PreparedInputs{}, err
-	}
-	files := snap.Files()
 	return PreparedInputs{
 		ProjectID:     projectID,
 		Kind:          opts.Kind,
@@ -119,6 +140,53 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 		SourcesDigest: source.DigestFiles(files),
 		SourceCount:   len(files),
 	}, nil
+}
+
+// shouldGenerateEditorGen reports whether a missing
+// on-disk snapshot should be generated headlessly: only
+// for real-shaped projects (ProjectSettings present),
+// never when opted out, and never under an EditorSHA pin
+// (a pin demands the exact on-disk bytes).
+func (opts LoadOptions) shouldGenerateEditorGen(projectRoot string) bool {
+	if opts.NoEditorGen || opts.EditorSHA != "" {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(projectRoot, "ProjectSettings", "ECATypeSetting.asset")); err != nil {
+		return false
+	}
+	return true
+}
+
+// generateEditorTier runs the headless generator over the
+// already-read snapshot files and adapts its in-memory
+// output through the toolchain parser owners (no disk
+// writes: the project tree stays untouched, and every
+// load without a snapshot regenerates, mirroring stock's
+// delete-and-regenerate compile cadence).
+func generateEditorTier(opts LoadOptions, projectRoot string, files []source.File) (*toolchain.EditorSnapshot, []source.File, string, string, error) {
+	res, err := editorgen.Generate(editorgen.Options{
+		ProjectRoot: projectRoot,
+		Description: opts.DescriptionECAD,
+		Files:       files,
+		StockConfig: opts.StockConfigDir,
+		StockLib:    opts.StockLibDir,
+	})
+	if err != nil {
+		return nil, nil, "", "", fmt.Errorf("backend: generate editorGen: %w", err)
+	}
+	ed, stable, volatile, _, err := toolchain.LoadEditorSnapshotBytes([]byte(res.SymbolJSON), "", toolchain.DefaultEditorContract())
+	if err != nil {
+		return nil, nil, "", "", fmt.Errorf("backend: parse generated editorGen: %w", err)
+	}
+	contents := map[string]string{"EditorGenLib.fcc": res.HeaderFile}
+	for name, content := range res.Files {
+		contents[name] = content
+	}
+	editorLibs, err := toolchain.EditorSourcesFromMemory(contents, nil)
+	if err != nil {
+		return nil, nil, "", "", err
+	}
+	return ed, editorLibs, stable, volatile, nil
 }
 
 // resolveRelease picks the stock release directory. Precedence:

@@ -18,8 +18,9 @@ import (
 
 // Options carries the generator inputs: project root (for
 // ProjectSettings assets and main.gproj), the builtin ECA
-// description (stock resources/ECA/description.ecad), and
-// the project source files (for the FCC custom-type scan).
+// description (stock resources/ECA/description.ecad; empty
+// uses the vendored embedded copy), and the project source
+// files (for the FCC custom-type scan).
 type Options struct {
 	ProjectRoot string
 	Description string
@@ -258,11 +259,19 @@ func (g *generator) stat(section string, generated bool) {
 // sections from Cache/<pkg>/description.ecad (stock
 // GenerateFromECAD; absent from the .library zips).
 func Generate(opts Options) (*Result, error) {
-	desc, err := parseDescriptionFile(opts.Description)
+	// Explicit description path wins; otherwise the
+	// vendored embedded stock description (assets/).
+	var desc *Description
+	var err error
+	if opts.Description != "" {
+		desc, err = parseDescriptionFile(opts.Description)
+	} else {
+		desc, err = embeddedDescription()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("editorgen: description: %w", err)
 	}
-	loc := loadLocMaps(stockConfigDir(opts))
+	loc := resolveLocMaps(opts)
 	nsName, nsInt := projectNamespace(opts.ProjectRoot)
 
 	type moduleInput struct {

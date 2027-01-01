@@ -55,6 +55,10 @@ VERSION text eol=lf
 # is computed over the original CRLF bytes).
 lab/stock-oracle/release-pin/** -text
 
+# Vendored embedded stock assets (editorgen): byte-exact
+# copies; sha256sums.txt pins the extracted bytes.
+compiler/internal/editorgen/assets/** -text
+
 # Raw fuzz corpus seeds keep their original bytes.
 # compiler/**/testdata/fuzz/** binary
 # wrapper/**/testdata/fuzz/** binary

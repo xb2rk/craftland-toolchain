@@ -30,9 +30,20 @@
 // package description.ecad sections (stock
 // GenerateFromECAD; no sampled library zip carries one).
 //
+// Stock inputs that are not project files (the builtin
+// description.ecad and the Config subsets) are vendored
+// under assets/ and embedded: explicit Options paths win,
+// derivation from an explicit description wins next, the
+// embedded copies are the fallback, so generation works
+// with no Studio install and no asar extract.
+//
 // The package is a pure function of its inputs (no IO
 // beyond file reads in Generate via Options paths); the
 // compiler still treats a Studio-generated snapshot as
 // the default — generated output is for headless/CI use
 // on projects that were never opened in the editor.
+// backend.LoadInputs consumes it generate-if-missing:
+// on-disk snapshot wins, otherwise (real-shaped project,
+// no EditorSHA pin, not opted out) the tier is generated
+// in memory from the same single-read snapshot files.
 package editorgen
