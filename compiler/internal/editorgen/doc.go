@@ -26,9 +26,12 @@
 // tables, AC states) and per-package library files
 // (Libraries/*.library in official-package order, ECAD
 // graphs read from the library zips), each file with its
-// own FileSpace in the symbol document. Deferred:
-// package description.ecad sections (stock
-// GenerateFromECAD; no sampled library zip carries one).
+// own FileSpace in the symbol document. Slice 5 adds
+// package additional descriptions (stock
+// GenerateFromECAD: Cache/<pkg>/description.ecad merged
+// over the builtin model — events, enums/tuples/
+// components, lonely partials); synthetic-pinned only,
+// no sampled library zip carries one yet.
 //
 // Stock inputs that are not project files (the builtin
 // description.ecad and the Config subsets) are vendored

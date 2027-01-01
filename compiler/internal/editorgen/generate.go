@@ -218,6 +218,10 @@ type generator struct {
 	loc      map[string]string
 	specials *specialsData
 	res      *resourceGen
+	// pkgDesc is the package additional description
+	// (Cache/<pkg>/description.ecad), nil for the root
+	// module or when the package ships none.
+	pkgDesc *Description
 	// namedCursor is the probing cursor for named-type
 	// IDs (specials/ACState) after resolveIDs.
 	namedCursor int64
@@ -354,6 +358,7 @@ func newGenerator(desc *Description, opts Options, loc map[string]string, module
 	g.resolveIDs(opts.ProjectRoot)
 	g.registerCustomTypes()
 	g.res = newResourceGen(g, opts, nsName)
+	g.loadPkgDesc(opts.ProjectRoot)
 	return g, nil
 }
 
@@ -396,6 +401,9 @@ func (g *generator) generateModule(ecads []ecadFile) moduleOutcome {
 	tagContent := g.tagSection()
 	phaseContent := g.phaseSection()
 	acContent := g.acStateSection()
+	ecadEvents, ecadComponents := g.generateFromECAD()
+	eventContent += ecadEvents
+	componentContent += ecadComponents
 	physContent := g.physicalSection()
 	visContent := g.visibilitySection()
 	dataContent := g.dataTableSection()
@@ -418,6 +426,10 @@ func (g *generator) generateModule(ecads []ecadFile) moduleOutcome {
 		enums = append(enums, resEnums...)
 	}
 	enums = append(enums, g.specialEnumSymbols()...)
+	comps := g.componentSymbols()
+	evs := g.eventSymbols()
+	tups := g.tupleSymbols()
+	g.appendECADSymbols(&evs, &enums, &tups, &comps)
 
 	path := "EditorGenLib.fcc"
 	if !isRoot {
@@ -426,14 +438,8 @@ func (g *generator) generateModule(ecads []ecadFile) moduleOutcome {
 	return moduleOutcome{
 		header: header,
 		space: fileSpace{
-			path: path,
-			symbol: symbolObject(
-				g.componentSymbols(),
-				g.eventSymbols(),
-				graphs,
-				enums,
-				g.tupleSymbols(),
-			),
+			path:   path,
+			symbol: symbolObject(comps, evs, graphs, enums, tups),
 		},
 	}
 }

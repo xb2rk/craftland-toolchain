@@ -10,11 +10,15 @@ import (
 // DescItem is one member of a description type/enum/event:
 // [get] Name [: Type] [= value], with \@attributes captured.
 type DescItem struct {
-	Name       string
-	Type       string // empty for enum items
-	Value      string // raw value token, empty when absent
-	HasValue   bool
-	IsGet      bool
+	Name     string
+	Type     string // empty for enum items
+	Value    string // raw value token, empty when absent
+	HasValue bool
+	IsGet    bool
+	IsOut    bool // `out` main token (event/func params)
+	// Label is the stock wz label (@Label attr, else the
+	// member name); used in generated comments.
+	Label      string
 	ScriptName string
 	Attrs      map[string]string
 }
@@ -23,12 +27,15 @@ type DescItem struct {
 // synthesized custom/generic entry): kind is
 // "type" | "enum" | "alias" | "event".
 type DescType struct {
-	Name       string
-	Kind       string
-	BasesRaw   string // raw base expression after ':'
-	IntValue   int64
-	HasInt     bool
-	ModuleLib  string
+	Name      string
+	Kind      string
+	BasesRaw  string // raw base expression after ':'
+	IntValue  int64
+	HasInt    bool
+	ModuleLib string
+	// Label is the stock wz label (@Label attr, else the
+	// type name); used in generated comments.
+	Label      string
 	ScriptName string
 	Items      []DescItem
 	Attrs      map[string]string
@@ -62,6 +69,14 @@ type Description struct {
 	Events map[string]*DescType
 	Setups map[string]string
 	Order  []string // declaration order (types+enums+aliases)
+	// EventsOrder is event declaration order (the Events
+	// map alone loses it; package generation iterates in
+	// file order like stock).
+	EventsOrder []string
+	// Partials are lonely partial declarations (a
+	// `partial` whose name is not already defined in
+	// this file), matching stock wz lonelyPartials.
+	Partials []*DescType
 }
 
 // attr is one @Name=value / @Name value / bare @Name line.
@@ -170,6 +185,10 @@ func parseDescription(text string) (*Description, error) {
 			}
 			decl.Attrs = attrsToMap(pending)
 			decl.ModuleLib = decl.Attrs["ModuleLib"]
+			decl.Label = decl.Attrs["Label"]
+			if decl.Label == "" {
+				decl.Label = decl.Name
+			}
 			decl.ScriptName = scriptNameOf(decl.Attrs)
 			if decl.ScriptName == "" {
 				decl.ScriptName = decl.Name
@@ -177,6 +196,16 @@ func parseDescription(text string) (*Description, error) {
 			pending = pending[:0]
 			if decl.Kind == "event" {
 				d.Events[decl.Name] = decl
+				d.EventsOrder = append(d.EventsOrder, decl.Name)
+			} else if decl.Kind == "partial" {
+				// Stock wz: partial items merge into an
+				// existing type; otherwise the partial is
+				// lonely (kept apart from varTypes).
+				if existing, ok := d.Types[decl.Name]; ok {
+					decl = existing
+				} else {
+					d.Partials = append(d.Partials, decl)
+				}
 			} else {
 				d.Types[decl.Name] = decl
 				d.Order = append(d.Order, decl.Name)
@@ -201,6 +230,10 @@ func parseDescription(text string) (*Description, error) {
 		}
 		item := parseDescItem(line)
 		item.Attrs = attrsToMap(pending)
+		item.Label = item.Attrs["Label"]
+		if item.Label == "" {
+			item.Label = item.Name
+		}
 		item.ScriptName = scriptNameOf(item.Attrs)
 		if item.ScriptName == "" {
 			item.ScriptName = item.Name
@@ -218,7 +251,7 @@ func parseDescription(text string) (*Description, error) {
 func parseDeclHeader(line string) (decl *DescType, opens bool, err error) {
 	kind := ""
 	rest := ""
-	for _, k := range []string{"type", "enum", "alias", "event"} {
+	for _, k := range []string{"type", "enum", "alias", "event", "partial"} {
 		if strings.HasPrefix(line, k+" ") || strings.HasPrefix(line, k+"\t") {
 			kind = k
 			rest = strings.TrimSpace(line[len(k):])
@@ -267,6 +300,9 @@ func parseDescItem(line string) DescItem {
 		it.IsGet = true
 		s = strings.TrimSpace(s[4:])
 	} else if strings.HasPrefix(s, "set ") {
+		s = strings.TrimSpace(s[4:])
+	} else if strings.HasPrefix(s, "out ") {
+		it.IsOut = true
 		s = strings.TrimSpace(s[4:])
 	}
 	// Value part after first '=' outside quotes/brackets.

@@ -531,8 +531,23 @@ sinh; `-no-generate-editor` để tắt. Chứng minh thật:
 fccompile DigAPet với `-editor` trỏ thư mục trống →
 exit 0, đủ 257 file, thư mục giữ nguyên trống (sinh trong
 RAM); payload khác byte ở các file mang ID `Res`/`ERes*`
-(random mỗi phiên như stock). Còn deferred duy nhất:
-section `GenerateFromECAD`.
+(random mỗi phiên như stock).
+
+**Lát 5 (2027-01-01, đã commit):** `GenerateFromECAD`
+được implement theo code stock đã giải mã: file
+`Cache/<pkg>/description.ecad` (zip `.library` gốc →
+editor unzip vào `Cache/<pkg>/` lúc `loadLibrary` →
+`LoadAdditional` merge vào description model) sinh
+events (cả hai platform, bug `void 0` của stock), varTypes
+lọc `ModuleLib == pkg` (enum/tuple/component) và lonely
+partials — kể cả hành vi stock chỉ append buffer khi có
+ít nhất một lonely partial. DSL parser học thêm keyword
+`partial`, `Label`, `out`, thứ tự events. Pin synthetic
+qua fixture `Cache/testpkg/description.ecad`; chưa
+byte-verify với stock vì chưa có zip mẫu thật (cách tạo
+mẫu thật: đóng `description.ecad` vào gốc zip `.library`,
+mở project trong Studio một lần). Row
+`editorgen-headless` vẫn in-progress chờ mẫu thật đó.
 
 Engram topic `editor-flow/recon` **đang blocked**: `mem_save`
 bị server từ chối `identity-mismatch` ở cả hai lần thử

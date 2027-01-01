@@ -126,6 +126,16 @@ type Component : Object = 164 {
 type Int : Object = 3 {
 }
 
+@ScriptName=Float
+@ModuleLib=StdLibrary
+type Float : Object = 4 {
+}
+
+@ScriptName=String
+@ModuleLib=StdLibrary
+type String : Object = 5 {
+}
+
 type PrefabID : Object = 289 {
 }
 
@@ -226,6 +236,42 @@ type AnimationCtrlID : Object = 295 {
 	writeFile("Assets/Animators/PlayerAC.ac", `{"_tag": {"type": "ACEntity"}, "_entityId": "acroot", "children": [{"_entityName": "Idle", "children": []}, {"_entityName": "Run", "children": []}]}`)
 	writeFile("Cache/Atlas/a-testatlas1/atlas.json", `{"spriteInfos": [{"autoname": "Sp1", "fileId": "texfile1"}]}`)
 	writeFile("stockcfg/csv/sound/WorkshopAudio.csv", "Id,SoundType,SoundTypeKey,SoundId,ResourceId,SoundKey,CraftlandShowControl,FEShowControl,IsObsolote,ResourceLevel\n1,3,x,1,SOUND_SFX_UI_EnterFail,T_39_HJ_WS_SOUND13,,,,\n")
+	// Package additional description (GenerateFromECAD):
+	// the editor unzips it from the .library root into
+	// Cache/<pkg>/description.ecad and loads it on top of
+	// the builtin description.
+	writeFile("Cache/testpkg/description.ecad", `
+@ScriptName=Mode
+@ModuleLib=testpkg
+enum PkgMode : Int = 700001 {
+    Calm = 1
+    Excited = 2
+}
+
+@ScriptName=Vec3
+@ModuleLib=testpkg
+type PkgVec : Tuple = 700002 {
+    X : Int
+    Y : Float
+}
+
+@ScriptName=PkgWidget
+@ModuleLib=testpkg
+type PkgWidgetComp : Component = 700003 {
+    Title : String
+    Count : Int
+}
+
+@ScriptName=PkgPing
+event PkgPingEvent {
+    amount : Int
+}
+
+@ScriptName=BaseComp
+partial BaseComp : Component {
+    Extra : Int
+}
+`)
 	writeFile("stockcfg/loc/FE/fe_loc-en.json", `{"FE_0_HW_GAME_EDITOR_FLOW_START": "Start", "FE_0_HW_GAME_EDITOR_FLOW_ROUND": "Rounds"}`)
 	writeFile("stockcfg/loc/FF/en.json", `{"T_DEF": "Default", "T_CARDS": "Cards"}`)
 	// Per-package library (slice 4): a zip with manifest +
@@ -333,6 +379,11 @@ type AnimationCtrlID : Object = 295 {
 		`"Name": "Idle"`, `"Value": "Idle"`,
 		// Per-package FileSpace + graph.
 		`"Path": "testpkg.fcc"`, `"ID": "testpkg.file99"`,
+		// GenerateFromECAD symbols.
+		`"Name": "Mode"`, `"ID": 700001`,
+		`"Name": "Vec3"`, `"ID": 700002`,
+		`"Name": "PkgWidget"`, `"ID": 700003`,
+		`"Name": "PkgPing"`, `"Name": "BaseComp"`, `"Name": "Extra"`,
 	} {
 		if !strings.Contains(res.SymbolJSON, want) {
 			t.Errorf("symbol json missing %q\n---\n%s", want, res.SymbolJSON)
@@ -365,6 +416,12 @@ type AnimationCtrlID : Object = 295 {
 		"    // Count\n    Count int",
 		"enum ETag {",
 		"import \"Economy.fcc\" as Economy",
+		// GenerateFromECAD sections (package description).
+		"// PkgMode, type: Int\nenum Mode {\n    // Calm\n    Calm = 1\n\n    // Excited\n    Excited = 2\n\n}",
+		"tuple Vec3 {\n    // X\n    X int\n\n    // Y\n    Y float\n\n}",
+		"component PkgWidget {\n    // Title\n    Title string\n\n    // Count\n    Count int\n\n}",
+		"partial component BaseComp {\n    // Extra\n    Extra int\n\n}",
+		"// PkgPing(amount Int)\n[platform_server]\n[platform_client]\nevent PkgPing( _amount int)",
 	} {
 		if !strings.Contains(pkgContent, want) {
 			t.Errorf("package file missing %q\n---\n%s", want, pkgContent)
