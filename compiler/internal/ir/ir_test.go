@@ -80,7 +80,7 @@ func TestTypeRefPayloadsByClass(t *testing.T) {
 	int64Ref := scalarRef(dialect.BuiltinInt64)
 
 	gen := ir.TypeRef{
-		
+
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{int64Ref}},
 	}
 	gp, ok := gen.Payload.(*ir.GenericPayload)
@@ -104,7 +104,7 @@ func TestTypeRefPayloadsByClass(t *testing.T) {
 	}
 
 	fn := ir.TypeRef{
-		
+
 		Payload: &ir.FuncPayload{Func: &ir.FuncTypeRef{Async: true, Sig: ir.FuncSig{Result: &int64Ref}}},
 	}
 	fp, ok := fn.Payload.(*ir.FuncPayload)

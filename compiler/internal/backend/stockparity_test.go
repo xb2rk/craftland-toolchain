@@ -331,6 +331,21 @@ func TestStockDiagnosticParity(t *testing.T) {
 		generations[editorDir] = gen
 		return gen
 	}
+	// Build every needed generation eagerly on the parent
+	// test: LoadInputs skips when the stock release is
+	// unavailable (CI runners have no Studio install), and
+	// Skipf/FailNow on the parent from inside a subtest is a
+	// runtime failure, not a skip.
+	for _, seed := range seeds {
+		if seed.Run != nil && !*seed.Run {
+			continue
+		}
+		row, ok := matrix[seed.Case]
+		if !ok || !row.SetupOk {
+			continue
+		}
+		generationFor(seed)
+	}
 
 	checked, acceptChecked, patternAccepted := 0, 0, 0
 	seenDivergence := map[string]bool{}

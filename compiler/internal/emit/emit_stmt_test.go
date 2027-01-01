@@ -147,7 +147,7 @@ func TestEmitForShapes(t *testing.T) {
 	intT := intType()
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
 	listOfInt := ir.TypeRef{
-		
+
 		IDs:     ir.TypeIDs{Storage: 4242, HasStorage: true, Return: 4242, HasReturn: true},
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
 	}
@@ -286,7 +286,7 @@ func TestEmitIndexCompound(t *testing.T) {
 	intT := intType()
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(stmtMirror()).APIID)}
 	listOfInt := ir.TypeRef{
-		
+
 		IDs:     ir.TypeIDs{Storage: 4242, HasStorage: true, Return: 4242, HasReturn: true},
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
 	}

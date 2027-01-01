@@ -349,7 +349,7 @@ func TestEmitTupleValueDeclOrder(t *testing.T) {
 	intT := intType()
 	pairSym := sema.SymbolID{Module: sema.Module{Origin: sema.OriginProject, Path: "Assets/Types.fcc"}, Kind: sema.KindTuple, Name: "Pair"}
 	pairType := ir.TypeRef{
-		
+
 		Payload: &ir.NamedTypePayload{Symbol: pairSym, Name: "Pair"},
 		IDs: ir.TypeIDs{
 			Storage: 4242, HasStorage: true,

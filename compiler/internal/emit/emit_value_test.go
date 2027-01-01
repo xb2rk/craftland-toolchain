@@ -66,7 +66,7 @@ func funcTypeOf(params []ir.TypeRef, result *ir.TypeRef) ir.TypeRef {
 	// Stamp as lower would: func storage is the FuncPoint
 	// mirror carrier (4243 in testMirror).
 	return ir.TypeRef{
-		
+
 		IDs: ir.TypeIDs{
 			Storage: 4243, HasStorage: true,
 		},
@@ -413,7 +413,7 @@ func TestEmitValueKinds(t *testing.T) {
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	// Index read: pos keys on bracket span.
 	base := identE("nums", 0, sema.NewLocalRef(contract.Span{}), ir.TypeRef{
-		
+
 		Payload: &ir.GenericPayload{Family: ir.FamilyList, Args: []ir.TypeRef{intT}},
 	}, sp(4, 3))
 	idx := &ir.Expr{
@@ -682,8 +682,8 @@ func TestEmitEntityAndFuncValues(t *testing.T) {
 // the derived entity type ID).
 func TestEmitEntityCallerReturnType(t *testing.T) {
 	entT := ir.TypeRef{
-		
-		IDs:   ir.TypeIDs{Storage: 424242, HasStorage: true, Return: 424242, HasReturn: true},
+
+		IDs: ir.TypeIDs{Storage: 424242, HasStorage: true, Return: 424242, HasReturn: true},
 	}
 	deps := emit.Deps{IntrinsicAPIs: emit.BuildIntrinsicAPIs(mirrorReg(testMirror()).APIID)}
 	for _, tc := range []struct {
