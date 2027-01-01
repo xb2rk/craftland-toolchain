@@ -24,6 +24,17 @@ type Options struct {
 	ProjectRoot string
 	Description string
 	Files       []source.File
+	// StockConfig is the stock resources Config directory
+	// (csv/sound/WorkshopAudio.csv resolves library sound
+	// ids). Empty derives it as the sibling Config dir of
+	// the description's ECA dir; unreadable leaves lib
+	// sound values deferred (counted in Result.Hits).
+	StockConfig string
+	// StockLib is the stock StreamingAssets webgl root
+	// (its textures/ metas key library textures by
+	// fileId). Empty derives it from StockConfig's parent
+	// or the default Studio install location.
+	StockLib string
 }
 
 // Result is the generated editorGen payload (root package
@@ -220,13 +231,13 @@ func (g *generator) stat(section string, generated bool) {
 	}
 }
 
-// Generate runs the slice-1 generator over a project:
-// custom enums/components/events/tuples from settings plus
-// EDITOR_GEN_ aliases synthesized during translation.
-// Deferred (counted, not generated): ECAD declare graphs,
-// resource registration (Res/ERes*), special enum sections
-// (economy/tags/workflow/physics/visibility/datatable), and
-// per-package files.
+// Generate runs the generator over a project: custom
+// enums/components/events/tuples from settings,
+// EDITOR_GEN_ aliases synthesized during translation,
+// ECAD declare graphs, and resource registration
+// (Res/ERes*). Deferred (counted, not generated): special
+// enum sections (economy/tags/workflow/physics/
+// visibility/datatable) and per-package files.
 func Generate(opts Options) (*Result, error) {
 	desc, err := parseDescriptionFile(opts.Description)
 	if err != nil {
@@ -252,18 +263,20 @@ func Generate(opts Options) (*Result, error) {
 
 	nsName, nsInt := projectNamespace(opts.ProjectRoot)
 	ecads := enumerateECAD(opts.ProjectRoot, nsName)
+	res := newResourceGen(g, opts, nsName)
 
 	// Mirror jG.Generate call order (side effects on
 	// usedModules/aliasMap matter): aliases, tuples,
-	// components, enums, graphs, events, alias section,
-	// imports.
+	// components, enums (+ resource enums appended, as in
+	// stock GenerateEnum), graphs (+ Res declaration),
+	// events, alias section, imports.
 	g.collectAliases()
 	g.collectTuples()
 	customAlias := g.generateCustomAlias()
 	tupleContent := g.generateTuples()
 	componentContent := g.generateComponents()
-	enumContent := g.generateEnums()
-	graphContent := g.generateGraphs(ecads)
+	enumContent := g.generateEnums() + res.libEnumCode()
+	graphContent := g.generateGraphs(ecads) + res.libGraphCode()
 	eventContent := g.generateEvents()
 	aliasContent := g.generateAliasSection()
 	importContent := g.generateImports()
@@ -273,7 +286,12 @@ func Generate(opts Options) (*Result, error) {
 		componentContent, enumContent, eventContent, graphContent,
 	}, "\n")
 
-	symbolJSON, err := g.generateSymbolFile(nsName, nsInt, g.graphSymbols(ecads))
+	graphs := g.graphSymbols(ecads)
+	resGraph, resEnums := res.symbolEntries()
+	if resGraph != nil {
+		graphs = append(graphs, resGraph)
+	}
+	symbolJSON, err := g.generateSymbolFile(nsName, nsInt, graphs, resEnums)
 	if err != nil {
 		return nil, err
 	}
@@ -1157,7 +1175,7 @@ type propSymbol struct {
 	Name string
 }
 
-func (g *generator) generateSymbolFile(nsName string, nsInt int64, graphs []map[string]any) (string, error) {
+func (g *generator) generateSymbolFile(nsName string, nsInt int64, graphs, resEnums []map[string]any) (string, error) {
 	comps := []map[string]any{}
 	for _, c := range g.compEntries {
 		if g.fccComponents[c.key] && !c.partial {
@@ -1205,6 +1223,11 @@ func (g *generator) generateSymbolFile(nsName string, nsInt int64, graphs []map[
 		events = append(events, map[string]any{"ID": id, "Name": name})
 		g.stat("symbol.event", true)
 	}
+	// Resource enum symbols follow the custom enums (stock
+	// GenerateSymbolFile order); special enums (economy,
+	// tags, ...) are appended after them in stock and stay
+	// deferred here.
+	enums = append(enums, resEnums...)
 	tuples := []map[string]any{}
 	for _, t := range g.tupleEntries {
 		if g.fccTuples[t.key] {
@@ -1329,6 +1352,8 @@ func writeJSONValue(b *strings.Builder, v any, depth int) error {
 			b.WriteString("\n")
 		}
 		b.WriteString(indent + "]")
+	case map[string]any:
+		return writeJSONMap(b, t, depth)
 	case string:
 		s, _ := marshalJSONString(t)
 		b.WriteString(s)

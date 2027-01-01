@@ -14,14 +14,17 @@ import (
 	"craftland/compiler/internal/source"
 )
 
-// Field-diff harness for the headless editorGen generator
-// (slice 1): generates each real project's root snapshot
-// and compares the implemented sections (custom enums,
-// components, events, tuples, aliases) byte-for-byte
-// against the Studio-generated snapshot, plus symbol
-// name->ID maps for those kinds. Deferred sections
-// (ECAD declare graphs, resource ERes*/Res, special enums,
-// per-package files) are counted and reported, not asserted.
+// Field-diff harness for the headless editorGen generator:
+// generates each real project's root snapshot and compares
+// the implemented sections (custom enums, components,
+// events, tuples, aliases, ECAD declare graphs, resource
+// ERes*/Res) byte-for-byte against the Studio-generated
+// snapshot, plus symbol name->ID maps for the deterministic
+// kinds. Resource enum IDs and the Res graph ID are
+// per-process random in stock, so ERes* entries compare by
+// name set + Items (with the normalizations noted below);
+// special enum sections and per-package files stay deferred,
+// counted and reported, not asserted.
 //
 // Env-gated like the real-project tests: needs
 // CRAFTLAND_PROJECTS_ROOT and a description.ecad
@@ -34,10 +37,7 @@ var specialEnumNames = map[string]bool{
 }
 
 func isDeferredLibDecl(kind, name string) bool {
-	if kind == "graph" && name == "Res" {
-		return true
-	}
-	if strings.HasPrefix(name, "ERes") || strings.HasPrefix(name, "EACState") {
+	if strings.HasPrefix(name, "EACState") {
 		return true
 	}
 	if specialEnumNames[name] {
@@ -185,6 +185,112 @@ func findGraphIn(entries []map[string]any, name string) (map[string]any, bool) {
 		}
 	}
 	return nil, false
+}
+
+func enumEntriesByName(doc map[string]any) map[string]map[string]any {
+	out := map[string]map[string]any{}
+	spaces, _ := doc["FileSpaces"].([]any)
+	for _, sp := range spaces {
+		space, _ := sp.(map[string]any)
+		if space["Path"] != "EditorGenLib.fcc" {
+			continue
+		}
+		sym, _ := space["Symbol"].(map[string]any)
+		items, _ := sym["Enums"].([]any)
+		for _, it := range items {
+			if entry, ok := it.(map[string]any); ok {
+				if name, _ := entry["Name"].(string); name != "" {
+					out[name] = entry
+				}
+			}
+		}
+	}
+	return out
+}
+
+var spriteAtlasValueRe = regexp.MustCompile(`^[^.]+\.[^/]+/(Sp\d+)$`)
+
+func normalizeResValue(enumName string, v any) string {
+	s := fmt.Sprint(v)
+	if enumName == "EResSprite" {
+		if m := spriteAtlasValueRe.FindStringSubmatch(s); m != nil {
+			return "*/" + m[1]
+		}
+	}
+	return s
+}
+
+// compareResItems compares ERes* Items by member name; the
+// returned count is the number of mismatching members (or
+// 1 for a name-set-only comparison failure).
+func compareResItems(enumName string, got, want map[string]any) (int, []string) {
+	gItems, _ := got["Items"].([]any)
+	wItems, _ := want["Items"].([]any)
+	namesOnly := enumName == "EResUI" || (strings.HasPrefix(enumName, "EResUI") && enumName != "EResUI")
+	if enumName == "EResUI" {
+		// Context-less snapshots carry "" (or 0 for a
+		// missing file) for every UI.
+		allEmpty := true
+		for _, wit := range wItems {
+			we, _ := wit.(map[string]any)
+			if s := fmt.Sprint(we["Value"]); s != "" && s != "0" && s != "<nil>" {
+				allEmpty = false
+				break
+			}
+		}
+		namesOnly = allEmpty
+	}
+	gotByName := map[string]any{}
+	for _, git := range gItems {
+		ge, _ := git.(map[string]any)
+		gotByName[fmt.Sprint(ge["Name"])] = ge["Value"]
+	}
+	diff := 0
+	var sample []string
+	seen := map[string]bool{}
+	for _, wit := range wItems {
+		we, _ := wit.(map[string]any)
+		name := fmt.Sprint(we["Name"])
+		seen[name] = true
+		gv, ok := gotByName[name]
+		if !ok {
+			diff++
+			if len(sample) < 3 {
+				sample = append(sample, fmt.Sprintf("%s missing item %s", enumName, name))
+			}
+			continue
+		}
+		if namesOnly {
+			continue
+		}
+		// Sprite atlas cache can lag the snapshot (packed
+		// in session, not yet in Cache/Atlas): when one
+		// side is the unpacked plain id, compare names
+		// only for that member.
+		if enumName == "EResSprite" {
+			gAtlas := spriteAtlasValueRe.MatchString(fmt.Sprint(gv))
+			wAtlas := spriteAtlasValueRe.MatchString(fmt.Sprint(we["Value"]))
+			if gAtlas != wAtlas {
+				continue
+			}
+		}
+		g, w := normalizeResValue(enumName, gv), normalizeResValue(enumName, we["Value"])
+		if g != w {
+			diff++
+			if len(sample) < 3 {
+				sample = append(sample, fmt.Sprintf("%s %s got=%q want=%q", enumName, name, g, w))
+			}
+		}
+	}
+	for name := range gotByName {
+		if !seen[name] {
+			diff++
+			if len(sample) < 3 {
+				sample = append(sample, fmt.Sprintf("%s extra item %s", enumName, name))
+			}
+		}
+	}
+	return diff, sample
 }
 
 func symbolMaps(doc map[string]any) (map[string]map[string]int64, map[string]any) {
@@ -342,9 +448,60 @@ func TestEditorgenFieldDiff(t *testing.T) {
 					t.Errorf("symbol %s diffs: %d %v", kind, diff, sample)
 				}
 			}
+			// Resource enums (slice 3): IDs are per-process
+			// random in stock (negative static / positive
+			// key), so compare the name SET plus Items.
+			// Normalizations, by evidence:
+			//   - EResSprite values: the atlas segment is
+			//     editor-cache state (repacks rename it);
+			//     compare the SpN suffix only.
+			//   - EResUI values: snapshots generated without
+			//     an export context hold "" for every UI;
+			//     then compare names only.
+			//   - EResUI<detail> widget values: assigned by
+			//     a session-scoped UniqueIDMapper during
+			//     compile; compare names only.
+			{
+				gotEnums := enumEntriesByName(gotDoc)
+				wantEnums := enumEntriesByName(wantDoc)
+				diff := 0
+				var sample []string
+				for name, we := range wantEnums {
+					if !strings.HasPrefix(name, "ERes") {
+						continue
+					}
+					ge, ok := gotEnums[name]
+					if !ok {
+						diff++
+						if len(sample) < 3 {
+							sample = append(sample, fmt.Sprintf("missing enum %s", name))
+						}
+						continue
+					}
+					if d, s := compareResItems(name, ge, we); d > 0 {
+						diff += d
+						if len(sample) < 3 {
+							sample = append(sample, s...)
+						}
+					}
+				}
+				for name := range gotEnums {
+					if strings.HasPrefix(name, "ERes") {
+						if _, ok := wantEnums[name]; !ok {
+							diff++
+							if len(sample) < 3 {
+								sample = append(sample, fmt.Sprintf("extra enum %s", name))
+							}
+						}
+					}
+				}
+				if diff > 0 {
+					t.Errorf("symbol ERes* diffs: %d %v", diff, sample)
+				}
+			}
 			// Tuples: IDs are assigned by the same probing
 			// simulation (settings order), asserted like the
-			// other kinds. Graphs remain deferred (slice 2/3).
+			// other kinds.
 			{
 				gm, wm := gotKinds["Tuples"], wantKinds["Tuples"]
 				diff := 0
@@ -375,8 +532,10 @@ func TestEditorgenFieldDiff(t *testing.T) {
 				t.Errorf("namespace mismatch: got=%v want=%v", gotNS, wantNS)
 			}
 			// Graphs: ECAD entries in the root FileSpace
-			// compare fully (ID, Props, Funcs); Res and
-			// per-package FileSpace graphs stay deferred.
+			// compare fully (ID, Props, Funcs). Res compares
+			// Props/Funcs exactly; its ID is per-session
+			// random in stock (prefix-checked only).
+			// Per-package FileSpace graphs stay deferred.
 			{
 				gi := 0
 				graphDiffs := 0
@@ -389,6 +548,25 @@ func TestEditorgenFieldDiff(t *testing.T) {
 					gi++
 					name := wb["Name"].(string)
 					if name == "Res" {
+						gb, ok := gotGraphs[name]
+						if !ok {
+							graphDiffs++
+							sample = append(sample, "missing Res graph")
+							continue
+						}
+						gid, _ := gb["ID"].(string)
+						wid, _ := wb["ID"].(string)
+						if !strings.HasPrefix(gid, "EDITOR_GEN_RESOURCE_REGISTERATION_ID") ||
+							!strings.HasPrefix(wid, "EDITOR_GEN_RESOURCE_REGISTERATION_ID") {
+							graphDiffs++
+							sample = append(sample, fmt.Sprintf("Res graph ID prefix got=%q want=%q", gid, wid))
+						}
+						if fmt.Sprint(gb["Props"]) != fmt.Sprint(wb["Props"]) || fmt.Sprint(gb["Funcs"]) != fmt.Sprint(wb["Funcs"]) {
+							graphDiffs++
+							if len(sample) < 3 {
+								sample = append(sample, fmt.Sprintf("Res props/funcs diff got=%v want=%v", gb, wb))
+							}
+						}
 						continue
 					}
 					gb, ok := gotGraphs[name]
@@ -410,7 +588,7 @@ func TestEditorgenFieldDiff(t *testing.T) {
 				if graphDiffs > 0 {
 					t.Errorf("symbol Graphs diffs: %d %v", graphDiffs, sample)
 				}
-				t.Logf("symbol tuples exact=%d graphs checked=%d (Res deferred)", len(gotKinds["Tuples"]), gi)
+				t.Logf("symbol tuples exact=%d graphs checked=%d (incl. Res)", len(gotKinds["Tuples"]), gi)
 			}
 		})
 	}

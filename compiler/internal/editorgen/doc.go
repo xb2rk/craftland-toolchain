@@ -11,13 +11,15 @@
 // translation, for the root package only. Slice 2 adds
 // ECAD declare graphs parsed directly from .eca sources
 // (variables/graphData/fna blocks — the same signature
-// stock derives during ECA->FC conversion). Deferred
-// (counted in Result.Hits, generated empty): resource
-// registration
-// (Res/ERes* — its graph ID is Math.random per editor
-// process in stock, so output is semantically equivalent,
-// never byte-exact), special enum sections, and
-// per-package files.
+// stock derives during ECA->FC conversion). Slice 3 adds
+// resource registration (Res graph + ERes*/EResKey* enums
+// from ResourceRegisteration.asset): enum IDs and the Res
+// graph ID are Math.random per editor process in stock,
+// so those fields are semantically equivalent, never
+// byte-exact; sprite atlas segments and UI widget ids
+// follow editor-session cache state (see diff_test.go).
+// Deferred (counted in Result.Hits, generated empty):
+// special enum sections and per-package files.
 //
 // The package is a pure function of its inputs (no IO
 // beyond file reads in Generate via Options paths); the

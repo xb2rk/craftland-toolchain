@@ -481,6 +481,25 @@ không phải cơ chế enum tùy biến. Cổng spike: **GO cho lát
 điều kiện giữ nguyên thứ tự đo: field-diff từng section
 trên cả 7 project trước khi tích hợp.
 
+**Trạng thái lát 1–3 (2027-01-01, đã commit):** generator
+trong `compiler/internal/editorgen` (+ CLI `cmd/editorgen`)
+sinh đủ root `EditorGenLib.fcc` + `EditorGenSymbol.json`:
+lát 1 enums/components/events/tuples/aliases, lát 2 ECAD
+declare graphs đọc thẳng `.eca` (biến chứng harvest từ
+`compiled/` là ngõ cụt — output compile không chứa blob
+ECAD), lát 3 resource `Res`/`ERes*` từ
+`ResourceRegisteration.asset` (resolve file theo `fileId`
+như registry của editor, gồm mesh con trong `.fbx` và
+`fab://`; lib sound qua `WorkshopAudio.csv`, lib texture
+qua meta thư viện stock theo hash). Field-diff 7/7 project
+khớp từng byte ở mọi section đã làm, kể cả text
+`ERes*`/`Res` trong lib. Không byte-exact theo thiết kế
+stock: enum ID + ID graph `Res` là `Math.random` mỗi phiên;
+sprite atlas segment và widget ID đi theo cache/phiên
+editor (harness chuẩn hoá riêng, SpN vẫn so cứng). Còn
+deferred: enum đặc biệt (economy/tags/workflow/physics/
+visibility/datatable) và file theo package.
+
 Engram topic `editor-flow/recon` **đang blocked**: `mem_save`
 bị server từ chối `identity-mismatch` ở cả hai lần thử
 (commit `a285ecd` và lần retry sau đó), trong khi

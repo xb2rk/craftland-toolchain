@@ -1,10 +1,10 @@
 // Command editorgen regenerates the editorGen snapshot
 // (EditorGenLib.fcc + EditorGenSymbol.json) headlessly
-// from a project's on-disk inputs — the slice-1 scope of
-// internal/editorgen (see its package doc and
-// docs/EDITOR-FLOW-MAP.md §7.1). Output is semantically
-// equivalent to the Studio-generated snapshot except the
-// per-session Res graph ID, which slice 3 owns.
+// from a project's on-disk inputs (see internal/editorgen
+// package doc and docs/EDITOR-FLOW-MAP.md §7.1). Output is
+// semantically equivalent to the Studio-generated
+// snapshot except the per-session random IDs (Res graph
+// ID, resource enum IDs in stock).
 package main
 
 import (
@@ -24,6 +24,8 @@ func main() {
 	project := flag.String("project", "", "project root (ProjectSettings/*.asset + main.gproj)")
 	release := flag.String("release", "", "stock release dir (its ECA/description.ecad is the default description)")
 	desc := flag.String("description", "", "path to description.ecad (overrides -release)")
+	config := flag.String("config", "", "stock Config dir (csv/sound/WorkshopAudio.csv; default derived from -description)")
+	lib := flag.String("lib", "", "stock StreamingAssets webgl root (textures/ library index; default derived)")
 	out := flag.String("out", "", "output dir (default <project>/Temp/UGCLanguage/editorGen)")
 	flag.Parse()
 	if *project == "" {
@@ -56,6 +58,8 @@ func main() {
 		ProjectRoot: *project,
 		Description: descPath,
 		Files:       files,
+		StockConfig: *config,
+		StockLib:    *lib,
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "editorgen:", err)
