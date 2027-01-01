@@ -51,6 +51,15 @@ against the extension build.
   ErrorCodeGraphKeyword* (editor-internal, ignore).
 - `NameSpaceInvoke` warning template exists only in the
   catalog, not in either binary (no emitter in current stock).
+- Accepted deltas (owner sign-off 2027-01-01): stock panics
+  (Go panic, exit 2, no diagnostics) on int/float as BigFloat
+  casts (I5P2/I5P4) and int32-overflowing enum members
+  (enum-assembly) — ledgered in FEATURE-MATRIX row
+  `stock-panic-clean-reject`, sweep divExit2 ratchet keeps
+  verifying stock still exits 2 while candidate rejects
+  cleanly. L1/L2 cache and daemon seams closed as
+  intentional-delta on measured grounds (parse 3.65% of
+  compile CPU; no long-lived client).
 - `SanitizeAgentMarker` (FCCompileEvent.go) only sanitizes a
   telemetry marker string (rune filter `[A-Za-z0-9_-]`, `.`→`-`,
   capped) — no compiler-semantics analog needed.

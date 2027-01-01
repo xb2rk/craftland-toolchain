@@ -50,9 +50,9 @@ cổng local và CI cùng xanh.
 
 | Hạng mục | Matrix row | Phạm vi còn lại |
 | --- | --- | --- |
-| L1 parse cache + L2 per-graph cache | `seam-cache-l1-l2` | Deferred seam sau core; L2 dạng đầu đã đo là net-negative và gỡ bỏ — chỉ làm lại khi profiling/batch-compile cho thấy đáng (re-measured 2026-12-31: `BenchmarkCompile` CPU profile — parse 3.65%, sema 2.74%, validate wire-decode ~12.8%, phần còn lại chủ yếu GC; trần lợi ích L1 ~4% nên tiếp tục hoãn) |
+| L1 parse cache + L2 per-graph cache | `seam-cache-l1-l2` | Intentional-delta (owner chốt 2027-01-01): re-measured 2026-12-31 `BenchmarkCompile` CPU profile — parse 3.65%, sema 2.74%, validate wire-decode ~12.8%, phần còn lại chủ yếu GC; trần lợi ích L1 ~4% và L2 dạng đầu từng net-negative. Mở lại chỉ khi có trigger đo được |
 | Phần còn lại của bề mặt cache cũ | `seam-cache-l3-fccache` | L3 exact-bundle đã landed; phần deferred chỉ còn bề mặt phụ trợ, không chặn core |
-| Daemon/hot-reload quanh session | `seam-daemon-hotreload` | Hoãn có chủ đích: không có long-lived client (Studio/wrapper invoke per build) |
+| Daemon/hot-reload quanh session | `seam-daemon-hotreload` | Intentional-delta (owner chốt 2027-01-01): không có long-lived client (Studio/wrapper invoke per build); mở lại chỉ khi xuất hiện daemon client |
 | OB56 deltas còn lại | `ob56-deltas` | Intentional-delta cho phần chưa pin được bằng stock probe |
 | Thứ tự Scripts trong manifest | `manifest-scripts-order` | Intentional-delta: union đã sort+compact thay cho spelling lặp x3 của stock |
 

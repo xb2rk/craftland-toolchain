@@ -53,8 +53,12 @@ import (
 // compiled the fixture under stock and are skipped as
 // evidence, not compared.
 const (
-	divAccepts       = "candidate accepts where stock rejects (checker gap)"
-	divExit2         = "stock exits 2 with no recorded codes or spans"
+	divAccepts = "candidate accepts where stock rejects (checker gap)"
+	// Accepted delta (owner sign-off 2027-01-01, matrix row
+	// stock-panic-clean-reject): stock panics with exit 2 and
+	// no diagnostics; candidate rejects cleanly. The ratchet
+	// keeps verifying stock still exits 2.
+	divExit2         = "accepted delta: stock panics (exit 2, no codes/spans); candidate rejects cleanly"
 	divSiblingDefine = "sibling define resolution cascade differs"
 	divCascadeCode   = "stock cascades assignment-mismatch beside a differently classified operator error; candidate reports its own operator error only"
 	divCodeOnly      = "same span as stock, but the stock code differs from the candidate presentation"
