@@ -50,6 +50,21 @@ func EmitAssemblies(files []*ir.File, deps Deps, workers int) ([]EmittedAssembly
 		if !isHeader && len(f.Headers) == 0 {
 			return emitted{}
 		}
+		if deps.MsgCache != nil && deps.AssemblyKey != nil {
+			if key := deps.AssemblyKey(f); key != "" {
+				if msg, diags, ok := deps.MsgCache.Lookup(key, wire.MsgAssembly); ok {
+					bag := &contract.Bag{}
+					for _, d := range diags {
+						bag.Add(d)
+					}
+					return emitted{msg: msg, bag: bag}
+				}
+				b := base.cloneForFile()
+				em := emitted{msg: b.emitAssemblyFile(f), bag: b.bag}
+				deps.MsgCache.Store(key, em.msg, em.bag.Items())
+				return em
+			}
+		}
 		b := base.cloneForFile()
 		return emitted{msg: b.emitAssemblyFile(f), bag: b.bag}
 	})

@@ -340,11 +340,12 @@ func (p *pipeline) emit() *Result {
 		Debug: p.req.Debug,
 	}
 	if p.req.Cache != nil {
-		// Per-graph emit cache (L2): unchanged graphs skip
-		// emit entirely; keys derive from source+interface+
-		// generation digests (graphEmitKeyFunc).
-		deps.GraphCache = graphEmitCache{store: p.req.Cache}
-		deps.GraphKey = p.graphEmitKeyFunc()
+		// Per-file emit cache (L2): unchanged graphs and
+		// assemblies skip emit entirely; keys derive from
+		// source+interface+generation digests
+		// (emitKeyFuncs).
+		deps.MsgCache = msgEmitCache{store: p.req.Cache}
+		deps.GraphKey, deps.AssemblyKey = p.emitKeyFuncs()
 	}
 	p.graphRes = emit.EmitGraphs(p.irFiles, deps, p.req.Workers)
 	p.bag.Merge(p.graphRes.Diags)

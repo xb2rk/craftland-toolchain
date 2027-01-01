@@ -53,23 +53,25 @@ type Deps struct {
 	// Debug is the stock -d compile mode: debug compiles keep
 	// StdLibrary log/assert calls; non-debug compiles strip them.
 	Debug bool
-	// GraphCache, when set, memoizes per-graph emit results
-	// across compiles. GraphKey derives the opaque cache key
-	// for an IR file (session-owned: source+interface+
-	// generation digests); a nil GraphKey or empty key
-	// disables caching for that file. Hits must return a
-	// message byte-identical to a fresh emit — key
-	// construction is the caller's correctness contract.
-	GraphCache GraphEmitCache
-	GraphKey   func(f *ir.File) string
+	// MsgCache, when set, memoizes per-file emit results
+	// (graphs and assemblies) across compiles. GraphKey /
+	// AssemblyKey derive opaque cache keys per IR file
+	// (session-owned: source+interface+generation
+	// digests); a nil key func or empty key disables
+	// caching for that file. Hits must return a message
+	// byte-identical to a fresh emit — key construction
+	// is the caller's correctness contract.
+	MsgCache    MsgEmitCache
+	GraphKey    func(f *ir.File) string
+	AssemblyKey func(f *ir.File) string
 }
 
-// GraphEmitCache is the session-provided per-graph emit
-// memo: Lookup returns a previously encoded graph message
-// with its diagnostics, Store publishes a fresh one.
-// Implementations treat keys as opaque.
-type GraphEmitCache interface {
-	Lookup(key string) (*wire.Msg, []contract.Diagnostic, bool)
+// MsgEmitCache is the session-provided per-file emit memo:
+// Lookup returns a previously encoded message (decoded
+// under kind) with its diagnostics, Store publishes a
+// fresh one. Implementations treat keys as opaque.
+type MsgEmitCache interface {
+	Lookup(key string, kind wire.MessageKind) (*wire.Msg, []contract.Diagnostic, bool)
 	Store(key string, msg *wire.Msg, diags []contract.Diagnostic)
 }
 
@@ -201,9 +203,9 @@ func EmitGraphs(files []*ir.File, deps Deps, workers int) Result {
 		if f == nil || f.Graph == nil {
 			return emitted{}
 		}
-		if deps.GraphCache != nil && deps.GraphKey != nil {
+		if deps.MsgCache != nil && deps.GraphKey != nil {
 			if key := deps.GraphKey(f); key != "" {
-				if msg, diags, ok := deps.GraphCache.Lookup(key); ok {
+				if msg, diags, ok := deps.MsgCache.Lookup(key, wire.MsgGraph); ok {
 					bag := &contract.Bag{}
 					for _, d := range diags {
 						bag.Add(d)
@@ -212,7 +214,7 @@ func EmitGraphs(files []*ir.File, deps Deps, workers int) Result {
 				}
 				b := base.cloneForFile()
 				em := emitted{msg: b.emitGraph(f), bag: b.bag}
-				deps.GraphCache.Store(key, em.msg, em.bag.Items())
+				deps.MsgCache.Store(key, em.msg, em.bag.Items())
 				return em
 			}
 		}

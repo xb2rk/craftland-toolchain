@@ -37,6 +37,9 @@ const cacheFormatVersion = "l3-bundle-v3"
 // l2FormatVersion versions per-graph emit cache entries.
 const l2FormatVersion = "l2-emit-v1"
 
+// l2AssemblyVersion versions per-assembly emit cache entries.
+const l2AssemblyVersion = "l2-assembly-v1"
+
 // maxDecompressedBytes bounds a gunzipped cache payload read.
 const maxDecompressedBytes = 512 << 20
 
@@ -256,14 +259,14 @@ func loadCacheEntry(store *blobstore.Store, key string) (assembly.Bundle, return
 	return assembly.Bundle{Files: files}, oracle, nil
 }
 
-// graphEmitCache adapts the blobstore to emit.GraphEmitCache:
-// one gzipped blob per graph holding [uvarint msgLen | wire
+// msgEmitCache adapts the blobstore to emit.MsgEmitCache:
+// one gzipped blob per file holding [uvarint msgLen | wire
 // bytes | gob diags]. Entries are only ever served into the
 // exact key the session derived, and a decode failure is a
 // miss (fresh emit overwrites).
-type graphEmitCache struct{ store *blobstore.Store }
+type msgEmitCache struct{ store *blobstore.Store }
 
-func (g graphEmitCache) Lookup(key string) (*wire.Msg, []contract.Diagnostic, bool) {
+func (g msgEmitCache) Lookup(key string, kind wire.MessageKind) (*wire.Msg, []contract.Diagnostic, bool) {
 	raw, ok := g.store.Get(key)
 	if !ok {
 		return nil, nil, false
@@ -281,7 +284,7 @@ func (g graphEmitCache) Lookup(key string) (*wire.Msg, []contract.Diagnostic, bo
 	if _, err := io.ReadFull(r, msgBytes); err != nil {
 		return nil, nil, false
 	}
-	msg := wire.DecodeMsg(msgBytes, wire.MsgGraph)
+	msg := wire.DecodeMsg(msgBytes, kind)
 	if msg == nil {
 		return nil, nil, false
 	}
@@ -292,7 +295,7 @@ func (g graphEmitCache) Lookup(key string) (*wire.Msg, []contract.Diagnostic, bo
 	return msg, diags, true
 }
 
-func (g graphEmitCache) Store(key string, msg *wire.Msg, diags []contract.Diagnostic) {
+func (g msgEmitCache) Store(key string, msg *wire.Msg, diags []contract.Diagnostic) {
 	if msg == nil {
 		return
 	}
@@ -441,7 +444,7 @@ func posDigestsByFile(files []*ast.File) map[string]string {
 	return out
 }
 
-// graphEmitKeyFunc builds the per-graph emit cache key
+// emitKeyFuncs builds the per-file emit cache key functions
 // function for one compile: keyed by generation digest
 // (mirror+libs+editor stable tier, via IdentityParts —
 // parts 0 and 6 are the semantic digest and effective
@@ -453,7 +456,7 @@ func posDigestsByFile(files []*ast.File) map[string]string {
 // interface, generation) — IDs are hash-derived from
 // identity strings, never allocation-ordered — so equal
 // keys imply byte-equal encoded graphs.
-func (p *pipeline) graphEmitKeyFunc() func(f *ir.File) string {
+func (p *pipeline) emitKeyFuncs() (graphKey, assemblyKey func(f *ir.File) string) {
 	srcByPath := make(map[string][]byte, len(p.req.Files))
 	srcHash := make(map[string]string, len(p.req.Files))
 	for _, sf := range p.req.Files {
@@ -514,32 +517,35 @@ func (p *pipeline) graphEmitKeyFunc() func(f *ir.File) string {
 	}
 	if p.reg != nil {
 		for _, f := range p.irFiles {
-			if f != nil && f.Graph != nil {
+			if f != nil {
 				closureFor(p.reg.SourceModule(f.Path))
 			}
 		}
 	}
 	debug := p.req.Debug
 	ns := p.req.CacheNamespace
-	return func(f *ir.File) string {
-		sh, ok := srcHash[f.Path]
-		if !ok {
-			return ""
-		}
-		parts := []string{l2FormatVersion, alloc.FormatVersion}
-		parts = append(parts, genParts...)
-		parts = append(parts, "iface:"+iface, f.Path, sh)
-		if p.reg != nil {
-			for _, dep := range closureFor(p.reg.SourceModule(f.Path)) {
-				parts = append(parts, "pos:"+dep+":"+posDigests[dep])
+	makeKey := func(version string) func(f *ir.File) string {
+		return func(f *ir.File) string {
+			sh, ok := srcHash[f.Path]
+			if !ok {
+				return ""
 			}
+			parts := []string{version, alloc.FormatVersion}
+			parts = append(parts, genParts...)
+			parts = append(parts, "iface:"+iface, f.Path, sh)
+			if p.reg != nil {
+				for _, dep := range closureFor(p.reg.SourceModule(f.Path)) {
+					parts = append(parts, "pos:"+dep+":"+posDigests[dep])
+				}
+			}
+			if debug {
+				parts = append(parts, "debug")
+			}
+			if ns != "" {
+				parts = append(parts, "ns:"+ns)
+			}
+			return blobstore.DiskCacheKey(parts...)
 		}
-		if debug {
-			parts = append(parts, "debug")
-		}
-		if ns != "" {
-			parts = append(parts, "ns:"+ns)
-		}
-		return blobstore.DiskCacheKey(parts...)
 	}
+	return makeKey(l2FormatVersion), makeKey(l2AssemblyVersion)
 }
