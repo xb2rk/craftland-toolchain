@@ -500,6 +500,23 @@ editor (harness chuẩn hoá riêng, SpN vẫn so cứng). Còn
 deferred: enum đặc biệt (economy/tags/workflow/physics/
 visibility/datatable) và file theo package.
 
+**Trạng thái lát 4 (2027-01-01, đã commit):** enum đặc
+biệt đầy đủ (economy money/shop, tag, phase từ cây
+workflow + loc en FE/FF, physical/visibility layer,
+datatable, ACState) ở cả root lẫn file package; file
+theo package từ `Libraries/*.library` (zip: manifest +
+`.eca`, thứ tự official_package.csv, trừ `ff`), mỗi
+package một FileSpace trong symbol. ID đặc biệt probe
+theo điều kiện nội dung (tag/layer/sheet rỗng thì không
+tiêu thụ slot) sau tuples; `ECustomShop` cố định
+`IDFloor` và được đánh dấu đã dùng trước khâu fix ID
+settings (propID 100000 ở plantsvspet bị reset về 100009
+— khớp snapshot). Field-diff 7/7 khớp cả lib package
+lẫn symbol package. Còn deferred: section từ
+`Cache/<pkg>/description.ecad` (stock GenerateFromECAD,
+không có trong zip mẫu) và quyết định nối đường tự
+sinh vào toolchain `LoadInputs`.
+
 Engram topic `editor-flow/recon` **đang blocked**: `mem_save`
 bị server từ chối `identity-mismatch` ở cả hai lần thử
 (commit `a285ecd` và lần retry sau đó), trong khi

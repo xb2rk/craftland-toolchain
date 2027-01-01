@@ -131,15 +131,25 @@ func loadAssetFile(path string) (*assetObj, error) {
 	if err != nil {
 		return nil, err
 	}
+	doc, err := loadAssetBytes(data)
+	if err != nil {
+		return nil, fmt.Errorf("editorgen: parse %s: %w", path, err)
+	}
+	return doc, nil
+}
+
+// loadAssetBytes decodes one ordered JSON document from
+// bytes (package .eca entries read from library zips).
+func loadAssetBytes(data []byte) (*assetObj, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	v, err := parseOrderedValue(dec)
 	if err != nil {
-		return nil, fmt.Errorf("editorgen: parse %s: %w", path, err)
+		return nil, err
 	}
 	o, ok := v.(*assetObj)
 	if !ok {
-		return nil, fmt.Errorf("editorgen: %s: top level is not an object", path)
+		return nil, fmt.Errorf("editorgen: top level is not an object")
 	}
 	return o, nil
 }

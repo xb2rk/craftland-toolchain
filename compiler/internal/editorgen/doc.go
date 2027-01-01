@@ -18,8 +18,14 @@
 // so those fields are semantically equivalent, never
 // byte-exact; sprite atlas segments and UI widget ids
 // follow editor-session cache state (see diff_test.go).
-// Deferred (counted in Result.Hits, generated empty):
-// special enum sections and per-package files.
+// Slice 4 adds special enum sections (economy shops/money,
+// tags, workflow phases, physical/visibility layers, data
+// tables, AC states) and per-package library files
+// (Libraries/*.library in official-package order, ECAD
+// graphs read from the library zips), each file with its
+// own FileSpace in the symbol document. Deferred:
+// package description.ecad sections (stock
+// GenerateFromECAD; no sampled library zip carries one).
 //
 // The package is a pure function of its inputs (no IO
 // beyond file reads in Generate via Options paths); the

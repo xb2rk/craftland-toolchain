@@ -77,6 +77,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, "editorgen:", err)
 		os.Exit(1)
 	}
+	pkgNames := make([]string, 0, len(res.Files))
+	for name := range res.Files {
+		pkgNames = append(pkgNames, name)
+	}
+	sort.Strings(pkgNames)
+	for _, name := range pkgNames {
+		if err := os.WriteFile(filepath.Join(outDir, name), []byte(res.Files[name]), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "editorgen:", err)
+			os.Exit(1)
+		}
+	}
 	sections := make([]string, 0, len(res.Hits))
 	for s := range res.Hits {
 		sections = append(sections, s)

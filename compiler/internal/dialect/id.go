@@ -41,6 +41,11 @@ func (id ID) IsAllocated() bool { return id > IDFloor && id <= MaxStableID }
 // identities; 0 is the object pin, not a stock ID.
 func (id ID) IsStock() bool { return id < 0 || (id > 0 && id <= IDFloor) }
 
+// IsFloor reports whether id is exactly IDFloor: the
+// pre-registered ECustomShop named id in the editorGen ID
+// simulation (and the boundary of the allocated range).
+func (id ID) IsFloor() bool { return id == IDFloor }
+
 // IsReturnSentinel reports whether id is RetVoid or RetSub.
 func (id ID) IsReturnSentinel() bool { return id == RetVoid || id == RetSub }
 

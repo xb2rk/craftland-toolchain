@@ -37,12 +37,15 @@ type Options struct {
 	StockLib string
 }
 
-// Result is the generated editorGen payload (root package
-// only in slice 1; per-package files follow the same code
-// path in later slices).
+// Result is the generated editorGen payload: the root
+// EditorGenLib.fcc (HeaderFile), the symbol document
+// (SymbolJSON, root + per-package FileSpaces), and any
+// per-package library files (Files: "<pkg>.fcc" ->
+// content, in package load order).
 type Result struct {
 	HeaderFile string
 	SymbolJSON string
+	Files      map[string]string
 	Hits       map[string]SectionStats
 }
 
@@ -65,13 +68,14 @@ type propEntry struct {
 }
 
 type compEntry struct {
-	key     string
-	label   string
-	bases   []string
-	typeID  int64
-	hasID   bool
-	partial bool
-	props   []propEntry
+	key       string
+	label     string
+	bases     []string
+	typeID    int64
+	hasID     bool
+	partial   bool
+	moduleLib string
+	props     []propEntry
 }
 
 type enumMemberEntry struct {
@@ -103,6 +107,7 @@ type eventEntry struct {
 	entityType string
 	typeID     int64
 	hasID      bool
+	moduleLib  string
 	props      []eventProp
 	apiTarget  string
 	hasTarget  bool
@@ -206,8 +211,20 @@ type generator struct {
 	tupleEntries []tupleEntry
 	aliasOrder   []string
 
+	// module is "" for the root file or the package name
+	// for per-package files (stock Generate(e)).
+	module   string
+	loc      map[string]string
+	specials *specialsData
+	res      *resourceGen
+	// namedCursor is the probing cursor for named-type
+	// IDs (specials/ACState) after resolveIDs.
+	namedCursor int64
+
 	stats map[string]*SectionStats
 }
+
+func (g *generator) inModule(mod string) bool { return mod == g.module }
 
 func (g *generator) useModule(lib string) {
 	if lib != "" {
@@ -231,20 +248,86 @@ func (g *generator) stat(section string, generated bool) {
 	}
 }
 
-// Generate runs the generator over a project: custom
-// enums/components/events/tuples from settings,
-// EDITOR_GEN_ aliases synthesized during translation,
-// ECAD declare graphs, and resource registration
-// (Res/ERes*). Deferred (counted, not generated): special
-// enum sections (economy/tags/workflow/physics/
-// visibility/datatable) and per-package files.
+// Generate runs the generator over a project: the root
+// file (custom enums/components/events/tuples from
+// settings, EDITOR_GEN_ aliases, ECAD declare graphs,
+// resource registration Res/ERes*, special enum sections)
+// plus one file per library package (module-filtered
+// custom sections, package ECAD graphs, same specials).
+// Deferred (counted, not generated): package description
+// sections from Cache/<pkg>/description.ecad (stock
+// GenerateFromECAD; absent from the .library zips).
 func Generate(opts Options) (*Result, error) {
 	desc, err := parseDescriptionFile(opts.Description)
 	if err != nil {
 		return nil, fmt.Errorf("editorgen: description: %w", err)
 	}
+	loc := loadLocMaps(stockConfigDir(opts))
+	nsName, nsInt := projectNamespace(opts.ProjectRoot)
+
+	type moduleInput struct {
+		name  string
+		ecads []ecadFile
+	}
+	modules := []moduleInput{{"", enumerateECAD(opts.ProjectRoot, nsName)}}
+	for _, p := range enumeratePackages(opts) {
+		modules = append(modules, moduleInput{p.name, p.ecads})
+	}
+
+	merged := map[string]*SectionStats{}
+	mergeStats := func(src map[string]*SectionStats) {
+		for k, v := range src {
+			dst := merged[k]
+			if dst == nil {
+				dst = &SectionStats{}
+				merged[k] = dst
+			}
+			dst.Generated += v.Generated
+			dst.Deferred += v.Deferred
+		}
+	}
+
+	var rootHeader string
+	var uidSeed int64
+	pkgFiles := map[string]string{}
+	var spaces []fileSpace
+	for _, m := range modules {
+		g, err := newGenerator(desc, opts, loc, m.name, nsName)
+		if err != nil {
+			return nil, err
+		}
+		out := g.generateModule(m.ecads)
+		mergeStats(g.stats)
+		if m.name == "" {
+			rootHeader = out.header
+			uidSeed = g.uidSeed()
+		} else {
+			pkgFiles[m.name+".fcc"] = out.header
+		}
+		spaces = append(spaces, out.space)
+	}
+
+	symbolJSON, err := buildSymbolDoc(nsName, nsInt, uidSeed, spaces)
+	if err != nil {
+		return nil, err
+	}
+	hits := make(map[string]SectionStats, len(merged))
+	for k, v := range merged {
+		hits[k] = *v
+	}
+	return &Result{
+		HeaderFile: rootHeader,
+		SymbolJSON: symbolJSON,
+		Files:      pkgFiles,
+		Hits:       hits,
+	}, nil
+}
+
+func newGenerator(desc *Description, opts Options, loc map[string]string, module, nsName string) (*generator, error) {
 	g := &generator{
 		desc:           desc,
+		module:         module,
+		loc:            loc,
 		customTypes:    map[string]*DescType{},
 		fccComponents:  map[string]bool{},
 		fccTuples:      map[string]bool{},
@@ -258,48 +341,92 @@ func Generate(opts Options) (*Result, error) {
 		return nil, err
 	}
 	g.scanFccCustom(opts.Files)
+	g.specials = loadSpecials(opts.ProjectRoot)
 	g.resolveIDs(opts.ProjectRoot)
 	g.registerCustomTypes()
+	g.res = newResourceGen(g, opts, nsName)
+	return g, nil
+}
 
-	nsName, nsInt := projectNamespace(opts.ProjectRoot)
-	ecads := enumerateECAD(opts.ProjectRoot, nsName)
-	res := newResourceGen(g, opts, nsName)
+type fileSpace struct {
+	path   string
+	symbol *assetObj
+}
 
-	// Mirror jG.Generate call order (side effects on
-	// usedModules/aliasMap matter): aliases, tuples,
-	// components, enums (+ resource enums appended, as in
-	// stock GenerateEnum), graphs (+ Res declaration),
-	// events, alias section, imports.
+type moduleOutcome struct {
+	header string
+	space  fileSpace
+}
+
+// generateModule mirrors one stock jG.Generate(e) pass:
+// section order and side effects (usedModules/aliasMap)
+// follow the stock call sequence. Root ("") additionally
+// appends resource enums/graph; packages get the TODO
+// enum placeholder instead.
+func (g *generator) generateModule(ecads []ecadFile) moduleOutcome {
+	isRoot := g.module == ""
 	g.collectAliases()
 	g.collectTuples()
 	customAlias := g.generateCustomAlias()
 	tupleContent := g.generateTuples()
 	componentContent := g.generateComponents()
-	enumContent := g.generateEnums() + res.libEnumCode()
-	graphContent := g.generateGraphs(ecads) + res.libGraphCode()
+	enumContent := g.generateEnums()
+	if isRoot {
+		enumContent += g.res.libEnumCode()
+	} else {
+		enumContent += "\n//TODO: export resources enum in package\n"
+	}
+	graphContent := g.generateGraphs(ecads)
+	if isRoot {
+		graphContent += g.res.libGraphCode()
+	}
 	eventContent := g.generateEvents()
 	aliasContent := g.generateAliasSection()
+	moneyContent := g.moneyTypeSection()
+	shopContent := g.customShopSection()
+	tagContent := g.tagSection()
+	phaseContent := g.phaseSection()
+	acContent := g.acStateSection()
+	physContent := g.physicalSection()
+	visContent := g.visibilitySection()
+	dataContent := g.dataTableSection()
 	importContent := g.generateImports()
 
 	header := strings.Join([]string{
 		importContent, customAlias, aliasContent, tupleContent,
 		componentContent, enumContent, eventContent, graphContent,
+		moneyContent, shopContent, tagContent, phaseContent,
+		acContent, physContent, visContent, dataContent,
 	}, "\n")
 
 	graphs := g.graphSymbols(ecads)
-	resGraph, resEnums := res.symbolEntries()
-	if resGraph != nil {
-		graphs = append(graphs, resGraph)
+	enums := g.enumSymbols()
+	if isRoot {
+		resGraph, resEnums := g.res.symbolEntries()
+		if resGraph != nil {
+			graphs = append(graphs, resGraph)
+		}
+		enums = append(enums, resEnums...)
 	}
-	symbolJSON, err := g.generateSymbolFile(nsName, nsInt, graphs, resEnums)
-	if err != nil {
-		return nil, err
+	enums = append(enums, g.specialEnumSymbols()...)
+
+	path := "EditorGenLib.fcc"
+	if !isRoot {
+		path = g.module + ".fcc"
 	}
-	hits := make(map[string]SectionStats, len(g.stats))
-	for k, v := range g.stats {
-		hits[k] = *v
+	return moduleOutcome{
+		header: header,
+		space: fileSpace{
+			path: path,
+			symbol: symbolObject(
+				g.componentSymbols(),
+				g.eventSymbols(),
+				graphs,
+				enums,
+				g.tupleSymbols(),
+			),
+		},
 	}
-	return &Result{HeaderFile: header, SymbolJSON: symbolJSON, Hits: hits}, nil
 }
 
 func projectNamespace(projectRoot string) (string, int64) {
@@ -329,7 +456,7 @@ func (g *generator) loadSettings(projectRoot string) error {
 		if ent == nil {
 			continue
 		}
-		c := compEntry{key: e[0].(string), label: ent.str("label"), partial: ent.str("IsPartial") == "true" || entBool(ent, "IsPartial")}
+		c := compEntry{key: e[0].(string), label: ent.str("label"), moduleLib: ent.str("ModuleLib"), partial: ent.str("IsPartial") == "true" || entBool(ent, "IsPartial")}
 		for _, b := range ent.arr("bases") {
 			if s, ok := b.(string); ok {
 				c.bases = append(c.bases, s)
@@ -390,7 +517,7 @@ func (g *generator) loadSettings(projectRoot string) error {
 		if ent == nil {
 			continue
 		}
-		ev := eventEntry{key: e[0].(string), name: ent.str("name"), entityType: ent.str("enitityType")}
+		ev := eventEntry{key: e[0].(string), name: ent.str("name"), entityType: ent.str("enitityType"), moduleLib: ent.str("ModuleLib")}
 		if n, ok := ent.num("typeID"); ok {
 			ev.typeID, ev.hasID = n, true
 		}
@@ -423,7 +550,7 @@ func (g *generator) loadSettings(projectRoot string) error {
 		if ent == nil {
 			continue
 		}
-		tu := tupleEntry{key: e[0].(string), label: ent.str("label")}
+		tu := tupleEntry{key: e[0].(string), label: ent.str("label"), moduleLib: ent.str("ModuleLib")}
 		for _, iv := range ent.arr("info") {
 			io, ok := iv.(*assetObj)
 			if !ok {
@@ -509,12 +636,18 @@ func (g *generator) scanFccCustom(files []source.File) {
 // then settings type/props ids in components → enums →
 // events order), resetting colliding/missing ones to zero;
 // second pass assigns fresh ids from a monotonic cursor
-// (starting at 100001, skipping used) in the same order,
-// then tuples (no persisted ids) and the five special
-// enums whose settings assets exist. Verified against
-// snapshot tuple/special ids on PVZ/DigAPet/Steal-An-Egg.
+// (starting at 100001, skipping used): settings entries
+// still missing ids (components → enums → events), then
+// tuples (no persisted ids), then the named special enums
+// under their presence conditions. Verified against
+// snapshot tuple/special/event ids on all 7 projects.
 func (g *generator) resolveIDs(projectRoot string) {
 	used := map[int64]bool{}
+	// ECustomShop's named id is pre-registered at the ID
+	// floor during description init, before settings
+	// fixes: persisted ids equal to it reset + reassign
+	// (plantsvspet prop at the floor -> 100009).
+	used[int64(dialect.IDFloor)] = true
 	for _, t := range g.desc.Types {
 		if t.HasInt && t.IntValue > 0 {
 			used[t.IntValue] = true
@@ -526,11 +659,12 @@ func (g *generator) resolveIDs(projectRoot string) {
 		}
 	}
 	// Stock FixScriptTypeIds only resets ids inside the
-	// allocatable range (>= dialect.IDFloor) that collide;
-	// builtin small ids (Component=164, Player=14, ...)
-	// always keep.
+	// allocatable range (floor itself included: it
+	// collides with ECustomShop's pre-registered named
+	// id) that collide; builtin small ids
+	// (Component=164, Player=14, ...) always keep.
 	mark := func(id int64) bool {
-		if !dialect.ID(id).IsAllocated() {
+		if !dialect.ID(id).IsFloor() && !dialect.ID(id).IsAllocated() {
 			return true
 		}
 		if used[id] {
@@ -615,28 +749,39 @@ func (g *generator) resolveIDs(projectRoot string) {
 			ev.typeID, ev.hasID = nextID(), true
 		}
 	}
+	// Tuples (no persisted ids), then the named special
+	// enums under their symbol-presence conditions
+	// (EPhase always; ETag/EPhysicalLayer/EVisibilityLayer/
+	// EDataTable only when their content is non-empty),
+	// matching stock's conditional GetNamedTypeID probing
+	// at symbol generation. Verified against snapshot
+	// tuple/special/event ids on all 7 sampled projects.
 	for i := range g.tupleEntries {
 		g.tupleEntries[i].assignedID = nextID()
 	}
 	g.hasSpecial = map[string]bool{}
-	specialAssets := []struct {
-		name string
-		file string
-	}{
-		{"EPhase", "WorkflowMod.asset"},
-		{"ETag", "EntityTagSetting.asset"},
-		{"EPhysicalLayer", "Physics.asset"},
-		{"EVisibilityLayer", "EntityLayerSetting.asset"},
-		{"EDataTable", "DataStorage.asset"},
-	}
 	g.specialIDs = map[string]int64{}
-	for _, sa := range specialAssets {
-		if _, err := os.Stat(filepath.Join(projectRoot, "ProjectSettings", sa.file)); err == nil {
-			g.hasSpecial[sa.name] = true
-			g.specialIDs[sa.name] = nextID()
+	probe := func(name string) {
+		g.hasSpecial[name] = true
+		g.specialIDs[name] = nextID()
+	}
+	probe("EPhase")
+	if sd := g.specials; sd != nil {
+		if len(sd.tags) > 0 {
+			probe("ETag")
+		}
+		if sd.physEnable && len(sd.filteredPhys()) > 0 {
+			probe("EPhysicalLayer")
+		}
+		if len(sd.filteredVis()) > 0 {
+			probe("EVisibilityLayer")
+		}
+		if len(sd.sheets) > 0 {
+			probe("EDataTable")
 		}
 	}
 	g.usedIDs = used
+	g.namedCursor = cursor
 }
 
 // registerCustomTypes synthesizes description entries for
@@ -650,7 +795,7 @@ func (g *generator) registerCustomTypes() {
 		}
 		g.customTypes[c.key] = &DescType{
 			Name: c.key, Kind: "type", BasesRaw: strings.Join(c.bases, "&"),
-			IntValue: c.typeID, HasInt: c.hasID,
+			IntValue: c.typeID, HasInt: c.hasID, ModuleLib: c.moduleLib,
 			ScriptName: sanitize(c.label), Items: items, Custom: true,
 		}
 	}
@@ -784,6 +929,9 @@ func fcEnumValue(member enumMemberEntry, enumType string) string {
 func (g *generator) generateEnums() string {
 	var b strings.Builder
 	for _, e := range g.enumEntries {
+		if !g.inModule(e.moduleLib) {
+			continue
+		}
 		reg := e.key
 		if e.moduleLib != "" {
 			reg = e.moduleLib + "00" + e.key
@@ -805,6 +953,9 @@ func (g *generator) generateEnums() string {
 func (g *generator) generateComponents() string {
 	var b strings.Builder
 	for _, c := range g.compEntries {
+		if !g.inModule(c.moduleLib) {
+			continue
+		}
 		// Stock writes the label comment unconditionally,
 		// including for entries skipped below (partial
 		// with no props, FCC-registered).
@@ -895,6 +1046,9 @@ func platformDecorator(target string) string {
 func (g *generator) generateEvents() string {
 	var b strings.Builder
 	for _, ev := range g.eventEntries {
+		if !g.inModule(ev.moduleLib) {
+			continue
+		}
 		// Params comment uses description ScriptNames.
 		commentParams := make([]string, 0, len(ev.props))
 		for _, p := range ev.props {
@@ -930,6 +1084,9 @@ func (g *generator) generateEvents() string {
 func (g *generator) generateTuples() string {
 	var b strings.Builder
 	for _, t := range g.tupleEntries {
+		if !g.inModule(t.moduleLib) {
+			continue
+		}
 		if g.fccTuples[t.key] {
 			continue
 		}
@@ -994,11 +1151,19 @@ func (g *generator) generateCustomAlias() string {
 	// DFS post-order over registration order (stock keeps
 	// an ordered map; settings files are empty in all
 	// sampled projects, so this path is shape-guarded).
+	// Only aliases registered for this module generate
+	// (stock GetModuleAliases(e)).
+	allowed := map[string]bool{}
+	for k, al := range g.editorAliases {
+		if g.inModule(al.moduleLib) {
+			allowed[k] = true
+		}
+	}
 	var out strings.Builder
 	done := map[string]bool{}
 	var visit func(key string)
 	visit = func(key string) {
-		if done[key] {
+		if done[key] || !allowed[key] {
 			return
 		}
 		done[key] = true
@@ -1007,7 +1172,7 @@ func (g *generator) generateCustomAlias() string {
 			return
 		}
 		for _, ref := range aliasRefs(al.define) {
-			if _, ok := g.editorAliases[ref]; ok {
+			if allowed[ref] {
 				visit(ref)
 			}
 		}
@@ -1175,9 +1340,12 @@ type propSymbol struct {
 	Name string
 }
 
-func (g *generator) generateSymbolFile(nsName string, nsInt int64, graphs, resEnums []map[string]any) (string, error) {
+func (g *generator) componentSymbols() []map[string]any {
 	comps := []map[string]any{}
 	for _, c := range g.compEntries {
+		if !g.inModule(c.moduleLib) {
+			continue
+		}
 		if g.fccComponents[c.key] && !c.partial {
 			continue
 		}
@@ -1203,18 +1371,15 @@ func (g *generator) generateSymbolFile(nsName string, nsInt int64, graphs, resEn
 		comps = append(comps, map[string]any{"Name": name, "ID": id, "Props": props})
 		g.stat("symbol.component", true)
 	}
-	enums := []map[string]any{}
-	for _, e := range g.enumEntries {
-		name := g.scriptName(e.key, "enum", "", e.label)
-		id := int64(0)
-		if e.hasID {
-			id = e.typeID
-		}
-		enums = append(enums, map[string]any{"Name": name, "ID": id, "Items": []any{}})
-		g.stat("symbol.enum", true)
-	}
+	return comps
+}
+
+func (g *generator) eventSymbols() []map[string]any {
 	events := []map[string]any{}
 	for _, ev := range g.eventEntries {
+		if !g.inModule(ev.moduleLib) {
+			continue
+		}
 		name := g.scriptName(ev.key, "event", "", ev.name)
 		id := int64(0)
 		if ev.hasID {
@@ -1223,13 +1388,36 @@ func (g *generator) generateSymbolFile(nsName string, nsInt int64, graphs, resEn
 		events = append(events, map[string]any{"ID": id, "Name": name})
 		g.stat("symbol.event", true)
 	}
-	// Resource enum symbols follow the custom enums (stock
-	// GenerateSymbolFile order); special enums (economy,
-	// tags, ...) are appended after them in stock and stay
-	// deferred here.
-	enums = append(enums, resEnums...)
+	return events
+}
+
+func (g *generator) enumSymbols() []map[string]any {
+	enums := []map[string]any{}
+	for _, e := range g.enumEntries {
+		if !g.inModule(e.moduleLib) {
+			continue
+		}
+		reg := e.key
+		if e.moduleLib != "" {
+			reg = e.moduleLib + "00" + e.key
+		}
+		name := g.scriptName(reg, "enum", "", e.label)
+		id := int64(0)
+		if e.hasID {
+			id = e.typeID
+		}
+		enums = append(enums, map[string]any{"Name": name, "ID": id, "Items": []any{}})
+		g.stat("symbol.enum", true)
+	}
+	return enums
+}
+
+func (g *generator) tupleSymbols() []map[string]any {
 	tuples := []map[string]any{}
 	for _, t := range g.tupleEntries {
+		if !g.inModule(t.moduleLib) {
+			continue
+		}
 		if g.fccTuples[t.key] {
 			continue
 		}
@@ -1237,16 +1425,10 @@ func (g *generator) generateSymbolFile(nsName string, nsInt int64, graphs, resEn
 		tuples = append(tuples, map[string]any{"Name": name, "ID": t.assignedID})
 		g.stat("symbol.tuple", true)
 	}
-	doc := orderedSymbolDoc(nsName, nsInt, g.uidSeed(), comps, events, graphs, enums, tuples)
-	var buf strings.Builder
-	if err := writeJSONIndent(&buf, doc); err != nil {
-		return "", err
-	}
-	buf.WriteString("\n")
-	return buf.String(), nil
+	return tuples
 }
 
-func orderedSymbolDoc(nsName string, nsInt, seed int64, comps, events, graphs, enums, tuples []map[string]any) *assetObj {
+func symbolObject(comps, events, graphs, enums, tuples []map[string]any) *assetObj {
 	mk := func(pairs ...[2]any) *assetObj {
 		o := &assetObj{vals: map[string]any{}}
 		for _, p := range pairs {
@@ -1256,17 +1438,39 @@ func orderedSymbolDoc(nsName string, nsInt, seed int64, comps, events, graphs, e
 		}
 		return o
 	}
-	symbol := mk(
+	return mk(
 		[2]any{"Components", comps},
 		[2]any{"Events", events},
 		[2]any{"Graphs", graphs},
 		[2]any{"Enums", enums},
 		[2]any{"Tuples", tuples},
 	)
-	return mk(
+}
+
+func buildSymbolDoc(nsName string, nsInt, seed int64, spaces []fileSpace) (string, error) {
+	mk := func(pairs ...[2]any) *assetObj {
+		o := &assetObj{vals: map[string]any{}}
+		for _, p := range pairs {
+			k := p[0].(string)
+			o.keys = append(o.keys, k)
+			o.vals[k] = p[1]
+		}
+		return o
+	}
+	fsList := []any{}
+	for _, sp := range spaces {
+		fsList = append(fsList, mk([2]any{"Path", sp.path}, [2]any{"Symbol", sp.symbol}))
+	}
+	doc := mk(
 		[2]any{"NameSpace", mk([2]any{"Name", nsName}, [2]any{"ID", nsInt}, [2]any{"UIDSeed", seed})},
-		[2]any{"FileSpaces", []any{mk([2]any{"Path", "EditorGenLib.fcc"}, [2]any{"Symbol", symbol})}},
+		[2]any{"FileSpaces", fsList},
 	)
+	var buf strings.Builder
+	if err := writeJSONIndent(&buf, doc); err != nil {
+		return "", err
+	}
+	buf.WriteString("\n")
+	return buf.String(), nil
 }
 
 func (g *generator) uidSeed() int64 {

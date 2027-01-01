@@ -15,32 +15,27 @@ import (
 )
 
 // Field-diff harness for the headless editorGen generator:
-// generates each real project's root snapshot and compares
-// the implemented sections (custom enums, components,
-// events, tuples, aliases, ECAD declare graphs, resource
-// ERes*/Res) byte-for-byte against the Studio-generated
-// snapshot, plus symbol name->ID maps for the deterministic
-// kinds. Resource enum IDs and the Res graph ID are
-// per-process random in stock, so ERes* entries compare by
-// name set + Items (with the normalizations noted below);
-// special enum sections and per-package files stay deferred,
-// counted and reported, not asserted.
+// generates each real project's root + per-package
+// snapshots and compares the implemented sections (custom
+// enums, components, events, tuples, aliases, ECAD declare
+// graphs, resource ERes*/Res, special enums) byte-for-byte
+// against the Studio-generated snapshots, plus symbol
+// name->ID maps for the deterministic kinds. Resource enum
+// IDs and the Res graph ID are per-process random in
+// stock, so ERes* entries compare by name set + Items
+// (with the normalizations noted below). Still deferred:
+// EACState (no sampled project registers animation
+// controllers) and package description.ecad sections.
 //
 // Env-gated like the real-project tests: needs
 // CRAFTLAND_PROJECTS_ROOT and a description.ecad
 // (CRAFTLAND_ECA_DESCRIPTION or the recon extract path).
 
-var specialEnumNames = map[string]bool{
-	"ECustomShop": true, "EPhase": true, "ETag": true,
-	"EPhysicalLayer": true, "EVisibilityLayer": true, "EDataTable": true,
-	"Economy.MoneyType": true,
-}
-
 func isDeferredLibDecl(kind, name string) bool {
+	// EACState sections depend on registered animation
+	// controllers; no sampled project registers any, so
+	// the path stays unverified by this harness.
 	if strings.HasPrefix(name, "EACState") {
-		return true
-	}
-	if specialEnumNames[name] {
 		return true
 	}
 	return false
@@ -426,7 +421,7 @@ func TestEditorgenFieldDiff(t *testing.T) {
 				diff := 0
 				var sample []string
 				for name, wid := range wm {
-					if strings.HasPrefix(name, "ERes") || strings.HasPrefix(name, "EACState") || specialEnumNames[name] {
+					if strings.HasPrefix(name, "ERes") || strings.HasPrefix(name, "EACState") {
 						continue
 					}
 					if gm[name] != wid {
@@ -590,6 +585,97 @@ func TestEditorgenFieldDiff(t *testing.T) {
 				}
 				t.Logf("symbol tuples exact=%d graphs checked=%d (incl. Res)", len(gotKinds["Tuples"]), gi)
 			}
+			// Per-package files (slice 4): lib text blocks
+			// and FileSpace symbols compare fully (package
+			// specials share the root named IDs).
+			{
+				for _, wsp := range fileSpaces(wantDoc) {
+					path, _ := wsp["Path"].(string)
+					if path == "EditorGenLib.fcc" {
+						continue
+					}
+					wantLib, err := os.ReadFile(filepath.Join(egDir, path))
+					if err != nil {
+						t.Errorf("package lib %s: %v", path, err)
+						continue
+					}
+					gotLib, ok := res.Files[path]
+					if !ok {
+						t.Errorf("missing package file %s", path)
+						continue
+					}
+					wb := blocksByKey(parseLibBlocks(string(wantLib)))
+					gb := blocksByKey(parseLibBlocks(gotLib))
+					pkgDiffs := 0
+					var psample []string
+					for key, wblk := range wb {
+						if isDeferredLibDecl(wblk.kind, wblk.name) {
+							continue
+						}
+						gblk, ok := gb[key]
+						if !ok || gblk.text != wblk.text {
+							pkgDiffs++
+							if len(psample) < 3 {
+								psample = append(psample, fmt.Sprintf("%s got=%q want=%q", key, gblk.text, wblk.text))
+							}
+						}
+					}
+					for key := range gb {
+						if _, ok := wb[key]; !ok {
+							pkgDiffs++
+							if len(psample) < 3 {
+								psample = append(psample, fmt.Sprintf("extra %s", key))
+							}
+						}
+					}
+					if pkgDiffs > 0 {
+						t.Errorf("package %s lib diffs: %d %v", path, pkgDiffs, psample)
+					}
+					// Symbol FileSpace compare (whole-entry).
+					gsp := findFileSpace(gotDoc, path)
+					if gsp == nil {
+						t.Errorf("missing FileSpace %s", path)
+						continue
+					}
+					wsym, _ := wsp["Symbol"].(map[string]any)
+					gsym, _ := gsp["Symbol"].(map[string]any)
+					for _, kind := range []string{"Components", "Events", "Graphs", "Enums", "Tuples"} {
+						if fmt.Sprint(gsym[kind]) != fmt.Sprint(wsym[kind]) {
+							t.Errorf("package %s symbol %s diff:\ngot=%v\nwant=%v", path, kind, gsym[kind], wsym[kind])
+						}
+					}
+				}
+				// No unexpected package files.
+				known := map[string]bool{}
+				for _, wsp := range fileSpaces(wantDoc) {
+					known[wsp["Path"].(string)] = true
+				}
+				for name := range res.Files {
+					if !known[name] {
+						t.Errorf("extra package file %s", name)
+					}
+				}
+			}
 		})
 	}
+}
+
+func fileSpaces(doc map[string]any) []map[string]any {
+	var out []map[string]any
+	spaces, _ := doc["FileSpaces"].([]any)
+	for _, sp := range spaces {
+		if space, ok := sp.(map[string]any); ok {
+			out = append(out, space)
+		}
+	}
+	return out
+}
+
+func findFileSpace(doc map[string]any, path string) map[string]any {
+	for _, sp := range fileSpaces(doc) {
+		if sp["Path"] == path {
+			return sp
+		}
+	}
+	return nil
 }

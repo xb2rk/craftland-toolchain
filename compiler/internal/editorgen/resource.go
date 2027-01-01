@@ -508,31 +508,11 @@ func (rg *resourceGen) soundMapLoad() map[string]string {
 	return rg.soundMap
 }
 
-func (rg *resourceGen) configDir() string {
-	if rg.opts.StockConfig != "" {
-		return rg.opts.StockConfig
-	}
-	if rg.opts.Description != "" {
-		return filepath.Join(filepath.Dir(filepath.Dir(rg.opts.Description)), "Config")
-	}
-	return ""
-}
-
 // stockLibDir locates the stock StreamingAssets webgl
 // root holding the library textures (fileId -> name
 // registry the editor loads lib GFiles from).
 func (rg *resourceGen) stockLibDir() string {
-	if rg.opts.StockLib != "" {
-		return rg.opts.StockLib
-	}
-	var candidates []string
-	if cfg := rg.configDir(); cfg != "" {
-		candidates = append(candidates, filepath.Join(filepath.Dir(cfg), "LocalData", "StreamingAssets", "webgl"))
-	}
-	if cache, err := os.UserCacheDir(); err == nil && cache != "" {
-		candidates = append(candidates, filepath.Join(cache, "Programs", "Craftland Studio", "resources", "LocalData", "StreamingAssets", "webgl"))
-	}
-	for _, c := range candidates {
+	for _, c := range stockLibCandidates(rg.opts) {
 		if st, err := os.Stat(filepath.Join(c, "textures")); err == nil && st.IsDir() {
 			return c
 		}

@@ -98,6 +98,12 @@ func parseECAFile(path string) (*ecadFile, bool) {
 	if err != nil {
 		return nil, false
 	}
+	return parseECAAsset(doc)
+}
+
+// parseECAAsset extracts the signature parts from an
+// already-decoded .eca document.
+func parseECAAsset(doc *assetObj) (*ecadFile, bool) {
 	ef := &ecadFile{Platform: "server"}
 	if gd := doc.obj("graphData"); gd != nil {
 		if b, ok := gd.get("isStatic"); ok {

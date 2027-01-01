@@ -1,14 +1,45 @@
 package editorgen_test
 
 import (
+	"archive/zip"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/editorgen"
 	"craftland/compiler/internal/source"
 )
+
+func writeLibraryZip(t *testing.T, root, pkg string, entries map[string]string) {
+	t.Helper()
+	dir := filepath.Join(root, "Libraries")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(filepath.Join(dir, pkg+".library"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zw := zip.NewWriter(f)
+	// Deterministic entry order: manifest last is fine;
+	// map iteration order does not matter for the reader.
+	for name, content := range entries {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // Synthetic end-to-end pin for the slice-1 generator:
 // a minimal project (one custom component, enum, event,
@@ -58,6 +89,22 @@ func TestGenerateSyntheticProject(t *testing.T) {
 `)
 	write("ECAAliasSetting.asset", `{"aliasDefines": {}}
 `)
+	// Special-enum settings (slice 4).
+	write("EconomyMod.asset", `{"customEconomyTypes": [{"name": "Coin Gem"}], "customEconomyShops": [{"name": "Main Shop", "id": 7}]}`)
+	write("WorkflowMod.asset", `{
+  "children": [
+    {"_tag": {"type": "ff.PhaseEntity1"}, "_entityName": "FE_0_HW_GAME_EDITOR_FLOW_START", "phaseIndex": 512, "children": []},
+    {"_tag": {"type": "ff.RoundEntity1"}, "_entityName": "FE_0_HW_GAME_EDITOR_FLOW_ROUND", "phaseIndex": 1575, "children": [
+      {"_tag": {"type": "ff.PhaseEntity1"}, "_entityName": "InProgress", "phaseIndex": 3964, "children": []},
+      {"_tag": {"type": "ff.RoundEntity1"}, "_entityName": "NestedRound", "phaseIndex": 9, "children": []}
+    ]}
+  ]
+}
+`)
+	write("EntityTagSetting.asset", `{"TagSetting": [{"label": "Boss Tag"}, {"label": "Boss Tag"}]}`)
+	write("Physics.asset", `{"modOpen": true, "_layers": [{"index": 0, "name": "Default"}, {"index": 1, "name": "Water Zone"}]}`)
+	write("EntityLayerSetting.asset", `{"Layer": {"0": {"id": 0, "value": "T_DEF"}, "1": {"id": 1, "value": "T_CARDS"}}}`)
+	write("DataStorage.asset", `{"rankSheets": [{"sheetName": " Rank A "}], "dataSheets": [{"sheetName": "DataB"}, {"sheetName": "Rank A"}]}`)
 	write("EditorGenSymbolSetting.asset", `{
   "GenSymbol": {
     "Components": {"Custom1": {"label": "Renamed", "props": {}}},
@@ -169,6 +216,18 @@ type CustomHudWidgetID : Object = 294 {
 	writeFile("Assets/Scene/Main.scene", `{"_tag": {"type": "Scene"}, "_entityId": "sceneRoot", "children": []}`)
 	writeFile("Cache/Atlas/a-testatlas1/atlas.json", `{"spriteInfos": [{"autoname": "Sp1", "fileId": "texfile1"}]}`)
 	writeFile("stockcfg/csv/sound/WorkshopAudio.csv", "Id,SoundType,SoundTypeKey,SoundId,ResourceId,SoundKey,CraftlandShowControl,FEShowControl,IsObsolote,ResourceLevel\n1,3,x,1,SOUND_SFX_UI_EnterFail,T_39_HJ_WS_SOUND13,,,,\n")
+	writeFile("stockcfg/loc/FE/fe_loc-en.json", `{"FE_0_HW_GAME_EDITOR_FLOW_START": "Start", "FE_0_HW_GAME_EDITOR_FLOW_ROUND": "Rounds"}`)
+	writeFile("stockcfg/loc/FF/en.json", `{"T_DEF": "Default", "T_CARDS": "Cards"}`)
+	// Per-package library (slice 4): a zip with manifest +
+	// one ECAD logic graph.
+	writeLibraryZip(t, root, "testpkg", map[string]string{
+		"manifest.json": `{"UUID": "testpkg", "Children": [{"Name": "Logic.eca", "UUID": "file99", "Type": "eca"}]}`,
+		"files/Assets/Logic.eca": `{
+  "variables": [{"id": "v9", "name": "Count", "type": "Int", "value": null}],
+  "graphData": {"ownerType": "Entity", "componentTypes": "Entity", "isStatic": false, "platform": 2},
+  "blocks": {"blocks": []}
+}`,
+	})
 	res, err := editorgen.Generate(editorgen.Options{
 		ProjectRoot: root,
 		Description: descPath,
@@ -206,6 +265,14 @@ type CustomHudWidgetID : Object = 294 {
 		// Res graph declaration (asset order groups, then
 		// scene/ui details with nested children).
 		"[platform_server]\n[platform_client]\ndeclare static graph Res {\n    Prefab Map<EResKeyPrefab, PrefabID>\n    Sprite Map<EResKeySprite, SpriteID>\n    Sound Map<EResKeySound, AudioID>\n    CSV Map<EResKeyCSV, CsvID>\n    Scene Map<EResKeyScene, string>\n    UI Map<EResKeyUI, CustomUIAssetID>\n    Main Map<EResKeyMain, entity>\n    Hud Map<EResKeyHud, CustomUIWidgetID>\n}",
+		// Special enum sections (slice 4).
+		"partial enum Economy.MoneyType {\n    // Coin Gem\n    __Coin6Gem__ = 2\n\n}",
+		"[element entity]\nenum ECustomShop {\n    // Main Shop\n    __Main6Shop__\n\n}",
+		"enum ETag {\n    // Boss Tag\n    __Boss6Tag__ = \"Boss Tag\"\n\n    // Boss Tag\n    __Boss6Tag___1 = \"Boss Tag\"\n\n}",
+		"enum EPhase {\n    // Start\n    Start = 512\n\n    // Rounds\n    Rounds = 1575\n\n    // Rounds / InProgress\n    InProgress = 3964\n\n}",
+		"enum EPhysicalLayer {\n    // 0:Default\n    Default = 0\n\n    // 1:Water Zone\n    __Water6Zone__ = 1\n\n}",
+		"enum EVisibilityLayer {\n    // 0:Default\n    Default = 0\n\n    // 1:Cards\n    Cards = 1\n\n}",
+		"enum EDataTable {\n    // Rank A\n    __Rank6A__ = \"Rank A\"\n\n    // DataB\n    DataB = \"DataB\"\n\n}",
 	} {
 		if !strings.Contains(res.HeaderFile, want) {
 			t.Errorf("header missing %q\n---\n%s", want, res.HeaderFile)
@@ -238,6 +305,17 @@ type CustomHudWidgetID : Object = 294 {
 		`"ID": "Editor_Gen_Resource_Scene_Main"`,
 		`"ID": "Editor_Gen_Resource_UI_Hud"`,
 		`"ID": "EDITOR_GEN_RESOURCE_REGISTERATION_ID`,
+		// Special enum symbols (IDs from the probing
+		// simulation: tuple took 100001, specials follow).
+		`"Name": "EPhase"`, `"ID": 100002`,
+		`"Name": "ECustomShop"`, fmt.Sprintf(`"ID": %d`, dialect.IDFloor),
+		`"Name": "__Main6Shop__"`, `"Value": 7`,
+		`"Name": "ETag"`, `"ID": 100003`,
+		`"Name": "EPhysicalLayer"`, `"ID": 100004`,
+		`"Name": "EVisibilityLayer"`, `"ID": 100005`,
+		`"Name": "EDataTable"`, `"ID": 100006`,
+		// Per-package FileSpace + graph.
+		`"Path": "testpkg.fcc"`, `"ID": "testpkg.file99"`,
 	} {
 		if !strings.Contains(res.SymbolJSON, want) {
 			t.Errorf("symbol json missing %q\n---\n%s", want, res.SymbolJSON)
@@ -256,6 +334,30 @@ type CustomHudWidgetID : Object = 294 {
 	}
 	if !(ecadIdx >= 0 && ecadIdx < resGraphIdx) {
 		t.Errorf("Res graph misplaced: ecad=%d res=%d\n%s", ecadIdx, resGraphIdx, res.HeaderFile)
+	}
+	// Per-package file: TODO enum placeholder, package
+	// ECAD graph, and the same special sections; the root
+	// file must not contain the package graph.
+	pkgContent, ok := res.Files["testpkg.fcc"]
+	if !ok {
+		t.Fatalf("missing package file testpkg.fcc (files=%v)", res.Files)
+	}
+	for _, want := range []string{
+		"//TODO: export resources enum in package",
+		"// testpkg://Logic.eca\n[platform_server]\ndeclare graph ",
+		"    // Count\n    Count int",
+		"enum ETag {",
+		"import \"Economy.fcc\" as Economy",
+	} {
+		if !strings.Contains(pkgContent, want) {
+			t.Errorf("package file missing %q\n---\n%s", want, pkgContent)
+		}
+	}
+	if strings.Contains(pkgContent, "enum EResPrefab") || strings.Contains(pkgContent, "declare static graph Res") {
+		t.Errorf("package file must not contain resource sections:\n%s", pkgContent)
+	}
+	if strings.Contains(res.HeaderFile, "testpkg://Logic.eca") {
+		t.Errorf("root file must not contain package graph:\n%s", res.HeaderFile)
 	}
 	// Sanity: source files param optional (nil) works.
 	_ = source.File{}
