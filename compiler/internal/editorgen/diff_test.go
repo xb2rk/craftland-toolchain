@@ -24,8 +24,9 @@ import (
 // IDs and the Res graph ID are per-process random in
 // stock, so ERes* entries compare by name set + Items
 // (with the normalizations noted below). Still deferred:
-// EACState (no sampled project registers animation
-// controllers) and package description.ecad sections.
+// EACState on real projects (synthetic-pinned only; no
+// sampled project registers animation controllers) and
+// package description.ecad sections.
 //
 // Env-gated like the real-project tests: needs
 // CRAFTLAND_PROJECTS_ROOT and a description.ecad
@@ -136,24 +137,8 @@ func collectProjectFcc(assetsDir string) ([]source.File, error) {
 	return files, err
 }
 
-func graphEntries(doc map[string]any) []map[string]any {
-	var out []map[string]any
-	spaces, _ := doc["FileSpaces"].([]any)
-	for _, sp := range spaces {
-		space, _ := sp.(map[string]any)
-		sym, _ := space["Symbol"].(map[string]any)
-		items, _ := sym["Graphs"].([]any)
-		for _, it := range items {
-			if entry, ok := it.(map[string]any); ok {
-				out = append(out, entry)
-			}
-		}
-	}
-	return out
-}
-
 // rootGraphEntries returns Graphs from the EditorGenLib.fcc
-// FileSpace only (per-package FileSpaces are deferred).
+// FileSpace only (package FileSpaces compare separately).
 func rootGraphEntries(doc map[string]any) []map[string]any {
 	var out []map[string]any
 	spaces, _ := doc["FileSpaces"].([]any)
@@ -530,7 +515,7 @@ func TestEditorgenFieldDiff(t *testing.T) {
 			// compare fully (ID, Props, Funcs). Res compares
 			// Props/Funcs exactly; its ID is per-session
 			// random in stock (prefix-checked only).
-			// Per-package FileSpace graphs stay deferred.
+			// Per-package FileSpace graphs compare below.
 			{
 				gi := 0
 				graphDiffs := 0

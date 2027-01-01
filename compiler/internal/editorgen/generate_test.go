@@ -41,7 +41,7 @@ func writeLibraryZip(t *testing.T, root, pkg string, entries map[string]string) 
 	}
 }
 
-// Synthetic end-to-end pin for the slice-1 generator:
+// Synthetic end-to-end pin for the generator:
 // a minimal project (one custom component, enum, event,
 // tuple + label override) generates the expected sections
 // and symbol entries. The 7-project field diff lives in
@@ -143,6 +143,10 @@ type CustomHudAssetID : Object = 293 {
 @ScriptName=CustomUIWidgetID
 type CustomHudWidgetID : Object = 294 {
 }
+
+@ScriptName=AnimationControllerID
+type AnimationCtrlID : Object = 295 {
+}
 `
 	if err := os.WriteFile(descPath, []byte(desc), 0o644); err != nil {
 		t.Fatal(err)
@@ -188,6 +192,9 @@ type CustomHudWidgetID : Object = 294 {
     "csv": {"id": "csv", "children": [
       {"refer": {"fileId": "csvfile1", "filePath": "Assets\\CSV\\Data.csv", "fileType": "csv"}, "scriptName": "Data", "children": []}
     ]},
+    "ac": {"id": "ac", "children": [
+      {"refer": {"fileId": "acfile1", "filePath": "Assets\\Animators\\PlayerAC.ac", "fileType": "ac"}, "scriptName": "PlayerAC", "children": []}
+    ]},
     "scene": {"id": "scene", "children": [
       {"refer": {"fileId": "scenefile1", "filePath": "Assets\\Scene\\Main.scene", "fileType": "scene"}, "scriptName": "Main", "children": [{"id": "ent1", "scriptName": "Root"}]}
     ]},
@@ -214,6 +221,7 @@ type CustomHudWidgetID : Object = 294 {
 	writeFile("Assets/UI/Hud.ui", `{"_tag": {"type": "UIRootEntity"}, "_entityId": "hudRoot", "children": []}`)
 	writeFile("Assets/CSV/Data.csv", "a,b\n1,2\n")
 	writeFile("Assets/Scene/Main.scene", `{"_tag": {"type": "Scene"}, "_entityId": "sceneRoot", "children": []}`)
+	writeFile("Assets/Animators/PlayerAC.ac", `{"_tag": {"type": "ACEntity"}, "_entityId": "acroot", "children": [{"_entityName": "Idle", "children": []}, {"_entityName": "Run", "children": []}]}`)
 	writeFile("Cache/Atlas/a-testatlas1/atlas.json", `{"spriteInfos": [{"autoname": "Sp1", "fileId": "texfile1"}]}`)
 	writeFile("stockcfg/csv/sound/WorkshopAudio.csv", "Id,SoundType,SoundTypeKey,SoundId,ResourceId,SoundKey,CraftlandShowControl,FEShowControl,IsObsolote,ResourceLevel\n1,3,x,1,SOUND_SFX_UI_EnterFail,T_39_HJ_WS_SOUND13,,,,\n")
 	writeFile("stockcfg/loc/FE/fe_loc-en.json", `{"FE_0_HW_GAME_EDITOR_FLOW_START": "Start", "FE_0_HW_GAME_EDITOR_FLOW_ROUND": "Rounds"}`)
@@ -264,7 +272,7 @@ type CustomHudWidgetID : Object = 294 {
 		"enum EResKeyMain {\n    Root = \"Root\"\n}",
 		// Res graph declaration (asset order groups, then
 		// scene/ui details with nested children).
-		"[platform_server]\n[platform_client]\ndeclare static graph Res {\n    Prefab Map<EResKeyPrefab, PrefabID>\n    Sprite Map<EResKeySprite, SpriteID>\n    Sound Map<EResKeySound, AudioID>\n    CSV Map<EResKeyCSV, CsvID>\n    Scene Map<EResKeyScene, string>\n    UI Map<EResKeyUI, CustomUIAssetID>\n    Main Map<EResKeyMain, entity>\n    Hud Map<EResKeyHud, CustomUIWidgetID>\n}",
+		"[platform_server]\n[platform_client]\ndeclare static graph Res {\n    Prefab Map<EResKeyPrefab, PrefabID>\n    Sprite Map<EResKeySprite, SpriteID>\n    Sound Map<EResKeySound, AudioID>\n    CSV Map<EResKeyCSV, CsvID>\n    AnimationController Map<EResKeyAnimationController, AnimationControllerID>\n    Scene Map<EResKeyScene, string>\n    UI Map<EResKeyUI, CustomUIAssetID>\n    Main Map<EResKeyMain, entity>\n    Hud Map<EResKeyHud, CustomUIWidgetID>\n}",
 		// Special enum sections (slice 4).
 		"partial enum Economy.MoneyType {\n    // Coin Gem\n    __Coin6Gem__ = 2\n\n}",
 		"[element entity]\nenum ECustomShop {\n    // Main Shop\n    __Main6Shop__\n\n}",
@@ -273,6 +281,10 @@ type CustomHudWidgetID : Object = 294 {
 		"enum EPhysicalLayer {\n    // 0:Default\n    Default = 0\n\n    // 1:Water Zone\n    __Water6Zone__ = 1\n\n}",
 		"enum EVisibilityLayer {\n    // 0:Default\n    Default = 0\n\n    // 1:Cards\n    Cards = 1\n\n}",
 		"enum EDataTable {\n    // Rank A\n    __Rank6A__ = \"Rank A\"\n\n    // DataB\n    DataB = \"DataB\"\n\n}",
+		// Animation-controller resource + ACState section.
+		"[element AnimationControllerID]\nenum EResAnimationController {\n    PlayerAC\n}",
+		"AnimationController Map<EResKeyAnimationController, AnimationControllerID>",
+		"// PlayerAC\nenum EACStatePlayerAC {\n    // Idle\n    Idle = \"Idle\"\n\n    // Run\n    Run = \"Run\"\n\n}",
 	} {
 		if !strings.Contains(res.HeaderFile, want) {
 			t.Errorf("header missing %q\n---\n%s", want, res.HeaderFile)
@@ -314,6 +326,9 @@ type CustomHudWidgetID : Object = 294 {
 		`"Name": "EPhysicalLayer"`, `"ID": 100004`,
 		`"Name": "EVisibilityLayer"`, `"ID": 100005`,
 		`"Name": "EDataTable"`, `"ID": 100006`,
+		`"Name": "EResAnimationController"`, `"Value": "AbCdEfGh.acfile1"`,
+		`"Name": "EACStatePlayerAC"`, `"ID": 100007`,
+		`"Name": "Idle"`, `"Value": "Idle"`,
 		// Per-package FileSpace + graph.
 		`"Path": "testpkg.fcc"`, `"ID": "testpkg.file99"`,
 	} {

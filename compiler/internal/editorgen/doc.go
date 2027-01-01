@@ -17,7 +17,10 @@
 // graph ID are Math.random per editor process in stock,
 // so those fields are semantically equivalent, never
 // byte-exact; sprite atlas segments and UI widget ids
-// follow editor-session cache state (see diff_test.go).
+// follow editor-session cache state (see diff_test.go) —
+// a never-opened project has no Cache/Atlas, so its
+// generated sprite values stay unpacked (names exact,
+// values differ from stock-packed projects).
 // Slice 4 adds special enum sections (economy shops/money,
 // tags, workflow phases, physical/visibility layers, data
 // tables, AC states) and per-package library files

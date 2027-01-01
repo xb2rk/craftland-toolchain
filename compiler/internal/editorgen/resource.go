@@ -471,10 +471,7 @@ func (rg *resourceGen) soundMapLoad() map[string]string {
 		return rg.soundMap
 	}
 	rg.soundLoaded = true
-	cfgDir := rg.opts.StockConfig
-	if cfgDir == "" && rg.opts.Description != "" {
-		cfgDir = filepath.Join(filepath.Dir(filepath.Dir(rg.opts.Description)), "Config")
-	}
+	cfgDir := stockConfigDir(rg.opts)
 	if cfgDir == "" {
 		return nil
 	}
@@ -571,6 +568,11 @@ func (rg *resourceGen) libResourceID(groupID string, c resChild) (string, bool) 
 		if id, ok := rg.libTextureIndex()[c.fileID]; ok {
 			return id, true
 		}
+		// Stock library index unresolved (no stock
+		// StreamingAssets): the stem fallback is wrong
+		// for textures whose library name differs, so
+		// count it instead of degrading silently.
+		rg.g.stat("resource.libTexture", false)
 		return libStem(c.filePath), true
 	case "effecttype":
 		if strings.HasPrefix(c.fileID, "EffectType_") {

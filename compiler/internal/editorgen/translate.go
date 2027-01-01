@@ -240,8 +240,8 @@ func (g *generator) isComponentExtension(t *DescType) bool {
 	return walk(t)
 }
 
-// translateECAType mirrors TranslateECATypeToFCType for the
-// slice-1 surface (see package doc for deferred branches).
+// translateECAType mirrors TranslateECATypeToFCType
+// (package doc lists the remaining deferred surface).
 func (g *generator) translateECAType(name string) fcTypeResult {
 	if r, ok := g.translateMemo[name]; ok {
 		return r
