@@ -250,28 +250,30 @@ func Generate(opts Options) (*Result, error) {
 	g.resolveIDs(opts.ProjectRoot)
 	g.registerCustomTypes()
 
+	nsName, nsInt := projectNamespace(opts.ProjectRoot)
+	ecads := enumerateECAD(opts.ProjectRoot, nsName)
+
 	// Mirror jG.Generate call order (side effects on
 	// usedModules/aliasMap matter): aliases, tuples,
-	// components, enums, graphs(deferred), events, alias
-	// section, imports.
+	// components, enums, graphs, events, alias section,
+	// imports.
 	g.collectAliases()
 	g.collectTuples()
 	customAlias := g.generateCustomAlias()
 	tupleContent := g.generateTuples()
 	componentContent := g.generateComponents()
 	enumContent := g.generateEnums()
-	g.stat("graph", false)
+	graphContent := g.generateGraphs(ecads)
 	eventContent := g.generateEvents()
 	aliasContent := g.generateAliasSection()
 	importContent := g.generateImports()
 
 	header := strings.Join([]string{
 		importContent, customAlias, aliasContent, tupleContent,
-		componentContent, enumContent, eventContent,
+		componentContent, enumContent, eventContent, graphContent,
 	}, "\n")
 
-	nsName, nsInt := projectNamespace(opts.ProjectRoot)
-	symbolJSON, err := g.generateSymbolFile(nsName, nsInt)
+	symbolJSON, err := g.generateSymbolFile(nsName, nsInt, g.graphSymbols(ecads))
 	if err != nil {
 		return nil, err
 	}
@@ -1155,7 +1157,7 @@ type propSymbol struct {
 	Name string
 }
 
-func (g *generator) generateSymbolFile(nsName string, nsInt int64) (string, error) {
+func (g *generator) generateSymbolFile(nsName string, nsInt int64, graphs []map[string]any) (string, error) {
 	comps := []map[string]any{}
 	for _, c := range g.compEntries {
 		if g.fccComponents[c.key] && !c.partial {
@@ -1212,7 +1214,7 @@ func (g *generator) generateSymbolFile(nsName string, nsInt int64) (string, erro
 		tuples = append(tuples, map[string]any{"Name": name, "ID": t.assignedID})
 		g.stat("symbol.tuple", true)
 	}
-	doc := orderedSymbolDoc(nsName, nsInt, g.uidSeed(), comps, events, enums, tuples)
+	doc := orderedSymbolDoc(nsName, nsInt, g.uidSeed(), comps, events, graphs, enums, tuples)
 	var buf strings.Builder
 	if err := writeJSONIndent(&buf, doc); err != nil {
 		return "", err
@@ -1221,7 +1223,7 @@ func (g *generator) generateSymbolFile(nsName string, nsInt int64) (string, erro
 	return buf.String(), nil
 }
 
-func orderedSymbolDoc(nsName string, nsInt, seed int64, comps, events, enums, tuples []map[string]any) *assetObj {
+func orderedSymbolDoc(nsName string, nsInt, seed int64, comps, events, graphs, enums, tuples []map[string]any) *assetObj {
 	mk := func(pairs ...[2]any) *assetObj {
 		o := &assetObj{vals: map[string]any{}}
 		for _, p := range pairs {
@@ -1234,7 +1236,7 @@ func orderedSymbolDoc(nsName string, nsInt, seed int64, comps, events, enums, tu
 	symbol := mk(
 		[2]any{"Components", comps},
 		[2]any{"Events", events},
-		[2]any{"Graphs", []any{}},
+		[2]any{"Graphs", graphs},
 		[2]any{"Enums", enums},
 		[2]any{"Tuples", tuples},
 	)
@@ -1387,6 +1389,8 @@ func symbolKeyOrder(m map[string]any) []string {
 		return true
 	}
 	switch {
+	case has("ID", "Name", "Props", "Funcs"):
+		return []string{"ID", "Name", "Props", "Funcs"}
 	case has("Name", "ID", "Props"):
 		return []string{"Name", "ID", "Props"}
 	case has("Name", "ID", "Items"):

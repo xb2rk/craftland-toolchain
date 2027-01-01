@@ -4,6 +4,31 @@ import (
 	"strings"
 )
 
+// sanitizeECA is jG.SanitizeString (the generator's own
+// sanitizer, used as graph-name fallback): characters
+// outside [0-9a-zA-Z_] map through %63 of the digit-first
+// alphabet, leading digit gets a single underscore.
+func sanitizeECA(s string) string {
+	if s == "" {
+		return s
+	}
+	const chars = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+	var b strings.Builder
+	b.Grow(len(s) + 1)
+	for _, r := range s {
+		if r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte(chars[int(r)%len(chars)])
+		}
+	}
+	out := b.String()
+	if out != "" && out[0] >= '0' && out[0] <= '9' {
+		out = "_" + out
+	}
+	return out
+}
+
 // sanitize is stock's pb.o (module 63653 in common~ED),
 // the sanitizer GetScriptName ends every path with: each
 // character outside [0-9A-Za-z_] is replaced by the base-62

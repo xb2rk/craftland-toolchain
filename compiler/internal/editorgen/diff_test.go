@@ -34,7 +34,7 @@ var specialEnumNames = map[string]bool{
 }
 
 func isDeferredLibDecl(kind, name string) bool {
-	if kind == "graph" {
+	if kind == "graph" && name == "Res" {
 		return true
 	}
 	if strings.HasPrefix(name, "ERes") || strings.HasPrefix(name, "EACState") {
@@ -139,6 +139,52 @@ func collectProjectFcc(assetsDir string) ([]source.File, error) {
 		return nil
 	})
 	return files, err
+}
+
+func graphEntries(doc map[string]any) []map[string]any {
+	var out []map[string]any
+	spaces, _ := doc["FileSpaces"].([]any)
+	for _, sp := range spaces {
+		space, _ := sp.(map[string]any)
+		sym, _ := space["Symbol"].(map[string]any)
+		items, _ := sym["Graphs"].([]any)
+		for _, it := range items {
+			if entry, ok := it.(map[string]any); ok {
+				out = append(out, entry)
+			}
+		}
+	}
+	return out
+}
+
+// rootGraphEntries returns Graphs from the EditorGenLib.fcc
+// FileSpace only (per-package FileSpaces are deferred).
+func rootGraphEntries(doc map[string]any) []map[string]any {
+	var out []map[string]any
+	spaces, _ := doc["FileSpaces"].([]any)
+	for _, sp := range spaces {
+		space, _ := sp.(map[string]any)
+		if space["Path"] != "EditorGenLib.fcc" {
+			continue
+		}
+		sym, _ := space["Symbol"].(map[string]any)
+		items, _ := sym["Graphs"].([]any)
+		for _, it := range items {
+			if entry, ok := it.(map[string]any); ok {
+				out = append(out, entry)
+			}
+		}
+	}
+	return out
+}
+
+func findGraphIn(entries []map[string]any, name string) (map[string]any, bool) {
+	for _, e := range entries {
+		if e["Name"] == name {
+			return e, true
+		}
+	}
+	return nil, false
 }
 
 func symbolMaps(doc map[string]any) (map[string]map[string]int64, map[string]any) {
@@ -328,9 +374,44 @@ func TestEditorgenFieldDiff(t *testing.T) {
 			if fmt.Sprint(gotNS) != fmt.Sprint(wantNS) {
 				t.Errorf("namespace mismatch: got=%v want=%v", gotNS, wantNS)
 			}
-			t.Logf("symbol tuples exact=%d graphs(deferred) got=%d want=%d",
-				len(gotKinds["Tuples"]),
-				len(gotKinds["Graphs"]), len(wantKinds["Graphs"]))
+			// Graphs: ECAD entries in the root FileSpace
+			// compare fully (ID, Props, Funcs); Res and
+			// per-package FileSpace graphs stay deferred.
+			{
+				gi := 0
+				graphDiffs := 0
+				var sample []string
+				gotGraphs := map[string]map[string]any{}
+				for _, gb := range rootGraphEntries(gotDoc) {
+					gotGraphs[gb["Name"].(string)] = gb
+				}
+				for _, wb := range rootGraphEntries(wantDoc) {
+					gi++
+					name := wb["Name"].(string)
+					if name == "Res" {
+						continue
+					}
+					gb, ok := gotGraphs[name]
+					if !ok || fmt.Sprint(gb) != fmt.Sprint(wb) {
+						graphDiffs++
+						if len(sample) < 3 {
+							sample = append(sample, fmt.Sprintf("%s got=%v want=%v", name, gb, wb))
+						}
+					}
+				}
+				for name := range gotGraphs {
+					if _, checked := findGraphIn(rootGraphEntries(wantDoc), name); !checked {
+						graphDiffs++
+						if len(sample) < 3 {
+							sample = append(sample, fmt.Sprintf("extra graph %s", name))
+						}
+					}
+				}
+				if graphDiffs > 0 {
+					t.Errorf("symbol Graphs diffs: %d %v", graphDiffs, sample)
+				}
+				t.Logf("symbol tuples exact=%d graphs checked=%d (Res deferred)", len(gotKinds["Tuples"]), gi)
+			}
 		})
 	}
 }

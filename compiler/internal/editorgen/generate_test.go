@@ -83,6 +83,25 @@ type Int : Object = 3 {
 	if err := os.WriteFile(filepath.Join(root, "main.gproj"), []byte(`{"nsId":"AbCdEfGh"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// ECAD logic graph: variables + one fna function.
+	ecaDir := filepath.Join(root, "Assets", "ECA")
+	if err := os.MkdirAll(ecaDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	eca := `{
+  "variables": [{"id": "v1", "name": "Count", "type": "Int", "value": null}],
+  "graphData": {"ownerType": "Entity", "componentTypes": "Entity", "isStatic": true, "platform": 1},
+  "blocks": {"blocks": [
+    {"type": "fna", "id": "b1", "fields": {"N": "GetCount"}, "extraState": [{"id": "_a1", "name": "scale", "type": "Int", "isOut": true}]}
+  ]}
+}
+`
+	if err := os.WriteFile(filepath.Join(ecaDir, "Demo.eca"), []byte(eca), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ecaDir, "Demo.eca.meta"), []byte(`{"fileId":"file123"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	res, err := editorgen.Generate(editorgen.Options{ProjectRoot: root, Description: descPath})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
@@ -96,6 +115,10 @@ type Int : Object = 3 {
 		"__Calm6One__ = 3",
 		"event OnPing( amount int)",
 		"tuple Vec {",
+		// ECAD declare graph from the .eca fixture.
+		"// Assets\\ECA\\Demo.eca\n[platform_client]\ndeclare static graph __AssetsA3ECAA3Demoneca__ {",
+		"    // Count\n    Count int",
+		"    // GetCount(out var scale Int)\n    func GetCount( out var scale int) ",
 	} {
 		if !strings.Contains(res.HeaderFile, want) {
 			t.Errorf("header missing %q\n---\n%s", want, res.HeaderFile)
@@ -108,6 +131,8 @@ type Int : Object = 3 {
 	for _, want := range []string{
 		`"Name": "Renamed"`, `"Name": "Mood"`, `"Name": "OnPing"`, `"Name": "Vec"`,
 		`"UIDSeed": 100071`, `"Name": "AbCdEfGh"`,
+		`"ID": "AbCdEfGh.file123"`, `"Name": "__AssetsA3ECAA3Demoneca__"`,
+		`"ID": "v1"`, `"ID": "GetCount"`,
 	} {
 		if !strings.Contains(res.SymbolJSON, want) {
 			t.Errorf("symbol json missing %q\n---\n%s", want, res.SymbolJSON)

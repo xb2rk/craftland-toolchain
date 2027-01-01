@@ -277,7 +277,7 @@ var internalImportAllowlist = map[string][]string{
 	// settings/description inputs and scans project .fcc
 	// custom types via the frontend parser; emits pure
 	// text/JSON. Nothing imports it yet except its cmd.
-	"editorgen": {"contract", "dialect", "frontend/ast", "frontend/parser", "source"},
+	"editorgen": {"contract", "dialect", "frontend/ast", "frontend/parser", "source", "wire"},
 	// assembly: consumes emitted wire (emit/wire), IR facts
 	// sources (ir/sema), frozen IDs (alloc), the editor tier
 	// (toolchain), dialect constants, and contract

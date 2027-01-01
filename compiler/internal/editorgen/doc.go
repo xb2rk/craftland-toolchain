@@ -8,12 +8,16 @@
 //
 // Slice 1 scope: custom enums/components/events/tuples
 // and EDITOR_GEN_ aliases synthesized during type
-// translation, for the root package only. Deferred
-// (counted in Result.Hits, generated empty): ECAD logic
-// declare graphs, resource registration (Res/ERes* — its
-// graph ID is Math.random per editor process in stock, so
-// output is semantically equivalent, never byte-exact),
-// special enum sections, and per-package files.
+// translation, for the root package only. Slice 2 adds
+// ECAD declare graphs parsed directly from .eca sources
+// (variables/graphData/fna blocks — the same signature
+// stock derives during ECA->FC conversion). Deferred
+// (counted in Result.Hits, generated empty): resource
+// registration
+// (Res/ERes* — its graph ID is Math.random per editor
+// process in stock, so output is semantically equivalent,
+// never byte-exact), special enum sections, and
+// per-package files.
 //
 // The package is a pure function of its inputs (no IO
 // beyond file reads in Generate via Options paths); the
