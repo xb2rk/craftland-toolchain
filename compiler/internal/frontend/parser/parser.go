@@ -8,12 +8,19 @@ package parser
 
 import (
 	"fmt"
+	"sync"
 
 	"craftland/compiler/internal/contract"
 	"craftland/compiler/internal/frontend/ast"
 	"craftland/compiler/internal/frontend/lexer"
 	"craftland/compiler/internal/source"
 )
+
+// tokenBufPool recycles token slices across parses: the
+// token array is the lexer's dominant allocation, and the
+// parser never retains it past ParseFile (AST nodes carry
+// copied strings and spans, not token references).
+var tokenBufPool = sync.Pool{New: func() any { return make([]lexer.Token, 0, 1024) }}
 
 // ParseFile lexes and parses one snapshot file, recording every
 // diagnostic (lexical and syntactic) into bag. Diagnostics are
@@ -23,7 +30,9 @@ import (
 // returned tree is non-nil even for broken input (recovery nodes and
 // synthetic tokens fill the gaps); bag.HasErrors() reports failure.
 func ParseFile(file source.File, bag *contract.Bag) *ast.File {
-	toks, diags := lexer.Lex(file.ID, file.Path, file.Bytes)
+	buf := tokenBufPool.Get().([]lexer.Token)
+	toks, diags := lexer.Lex(file.ID, file.Path, file.Bytes, buf)
+	defer tokenBufPool.Put(toks[:0])
 	p := &parser{toks: toks, genericFirst: true}
 	p.diags = append(p.diags, diags...)
 	f := p.sourceFile(file)

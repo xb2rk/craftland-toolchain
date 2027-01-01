@@ -16,8 +16,11 @@ func BenchmarkLex(b *testing.B) {
   }
 }`)
 	b.ReportAllocs()
+	// Pooled buffer across iterations, mirroring parser reuse.
+	var buf []Token
 	for b.Loop() {
-		toks, diags := Lex(1, "bench.fcg", src)
+		toks, diags := Lex(1, "bench.fcg", src, buf)
+		buf = toks
 		if len(diags) != 0 || len(toks) == 0 {
 			b.Fatalf("diags=%d toks=%d", len(diags), len(toks))
 		}
@@ -38,8 +41,10 @@ func BenchmarkLexRealFile(b *testing.B) {
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
+	var buf []Token
 	for b.Loop() {
-		toks, diags := Lex(1, path, src)
+		toks, diags := Lex(1, path, src, buf)
+		buf = toks
 		if len(diags) != 0 || len(toks) == 0 {
 			b.Fatalf("diags=%d toks=%d", len(diags), len(toks))
 		}

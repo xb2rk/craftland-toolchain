@@ -16,6 +16,6 @@ func FuzzLex(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, src []byte) {
 		// Must not panic.
-		_, _ = Lex(1, "fuzz.fcg", src)
+		_, _ = Lex(1, "fuzz.fcg", src, nil)
 	})
 }

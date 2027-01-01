@@ -63,7 +63,7 @@ func TestLexEquivGolden(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			toks, diags := Lex(1, tc.Name+".fcg", []byte(tc.Src))
+			toks, diags := Lex(1, tc.Name+".fcg", []byte(tc.Src), nil)
 			// BOM and multiline-string cases are lexically valid in
 			// both lexers; any diagnostic here is a divergence.
 			if len(diags) != 0 {

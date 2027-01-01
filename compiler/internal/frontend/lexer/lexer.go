@@ -59,8 +59,19 @@ type Lexer struct {
 // Lex tokenizes src into a token stream ending with EOF. Diagnostics
 // are returned for recognition errors (unterminated literals/comments,
 // invalid characters); lexing always completes without panicking.
-func Lex(fileID contract.FileID, path string, src []byte) ([]Token, []contract.Diagnostic) {
-	l := &Lexer{fileID: fileID, path: path, src: src, line: 1, col: 1, toks: make([]Token, 0, len(src)/8+64)}
+//
+// buf is recycled token storage (nil typical for one-shot
+// callers): when its capacity covers the expected token count
+// the returned slice shares its backing array, otherwise a
+// fresh array is allocated. Ownership passes to the caller,
+// which may return the slice (reset to len 0) for reuse after
+// consumption — token strings are independent copies, so
+// retaining the array never aliases the source or other files.
+func Lex(fileID contract.FileID, path string, src []byte, buf []Token) ([]Token, []contract.Diagnostic) {
+	if cap(buf) < len(src)/8+64 {
+		buf = make([]Token, 0, len(src)/8+64)
+	}
+	l := &Lexer{fileID: fileID, path: path, src: src, line: 1, col: 1, toks: buf[:0]}
 	l.run()
 	return l.toks, l.diags
 }

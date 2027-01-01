@@ -7,7 +7,7 @@ import (
 )
 
 func lexSrc(src string) ([]Token, []contract.Diagnostic) {
-	return Lex(1, "t.fcg", []byte(src))
+	return Lex(1, "t.fcg", []byte(src), nil)
 }
 
 func kinds(toks []Token) []Kind {
