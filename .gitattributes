@@ -59,6 +59,11 @@ lab/stock-oracle/release-pin/** -text
 # copies; sha256sums.txt pins the extracted bytes.
 compiler/internal/editorgen/assets/** -text
 
+# Differential lex fixtures: byte-exact sources (incl. an
+# intentional CRLF file) paired with token dumps computed
+# over those exact bytes.
+compiler/internal/frontend/lexer/testdata/tokens/** -text
+
 # Raw fuzz corpus seeds keep their original bytes.
 # compiler/**/testdata/fuzz/** binary
 # wrapper/**/testdata/fuzz/** binary
