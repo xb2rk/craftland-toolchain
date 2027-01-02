@@ -1,4 +1,25 @@
-# Grammar oracle (test-only)
+# Grammar oracle (retired 2027-01-02)
+
+**Trạng thái:** harness này **không còn chạy được** — nó trỏ vào
+`compiler/internal/parser/antlroracle` và `compiler-v2/` đã bị xoá khỏi
+`main` ở đợt big-bang refactor. Bản đóng băng của ANTLR runtime +
+grammar OB55 + oracle harness nằm ở tag `v1.0.0`:
+`archived/compiler-v1/internal/parser/{antlr,gen,grammar,antlroracle}`.
+Checkout tag đó (hoặc `git show v1.0.0:...`) khi cần tra cứu.
+
+**Vì sao không khôi phục vào main:** grammar oracle là OB55 trong khi
+stock binary OB56 thật là oracle chính xác hơn cho mọi probe
+accept/reject/span (xem `lab/stock-oracle/run.sh`); khôi phục ~29k dòng
+ANTLR runtime/generated vào cây chính chỉ để làm test-oracle là đi
+ngược mục tiêu dọn sạch sau big-bang. Bài họcerror-strategy duy nhất
+được mang sang hand parser: lỗi kiểu mismatched-token neo tại token
+lệch; lỗi kiểu no-viable-alternative neo tại token đầu của construct
+(callee khi arg rỗng, toán tử khi thiếu toán hạng, object khi thiếu
+tên member/index, từ khoá vector khi thiếu `{`).
+
+---
+
+# Grammar oracle (test-only, lịch sử)
 
 **WHY:** `compiler-v2` không đưa ANTLR vào production (29.4k dòng generated/runtime của V1, binary 8.23 MB). Tuy nhiên ANTLR đã có trong V1 (`compiler/internal/parser/antlroracle`) là nguồn expected accept/reject + rule inventory độc lập, nên tận dụng làm **oracle lab/test-only** dưới build tag `oracle`.
 

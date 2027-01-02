@@ -156,6 +156,30 @@ func (p *parser) diagf(span contract.Span, format string, args ...any) {
 	p.diag(span, fmt.Sprintf(format, args...))
 }
 
+// reanchorDiagsFrom rewrites the spans of diagnostics
+// recorded since index from to span. ANTLR anchors
+// "no viable alternative" failures at the first token
+// of the failing construct (the callee, the indexed
+// object, the operator), not at the token where a
+// hand parser gives up; the postfix/binary sites in
+// parser_expr.go re-anchor their continuation failures
+// accordingly. Single-token mismatches keep the
+// offending token's span, as ANTLR's mismatched-input
+// errors do.
+func (p *parser) reanchorDiagsFrom(from int, span contract.Span) {
+	for i := from; i < len(p.diags); i++ {
+		p.diags[i].Span = span
+	}
+}
+
+// isSyntheticNil reports whether e is the LitNil operand
+// operand() substitutes after an expected-expression
+// failure (no token consumed for a real sub-expression).
+func isSyntheticNil(e ast.Expr) bool {
+	lit, ok := e.(*ast.LiteralExpr)
+	return ok && lit.Kind == ast.LitNil
+}
+
 // expect consumes the current token when it matches kind; otherwise it
 // records a diagnostic and returns a synthetic token without consuming.
 func (p *parser) expect(kind lexer.Kind) lexer.Token {

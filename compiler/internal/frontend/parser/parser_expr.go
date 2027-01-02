@@ -139,7 +139,25 @@ func (p *parser) exprList() []ast.Expr {
 func (p *parser) vectorV() ast.Expr {
 	head := p.advance()
 	start := head.Span
-	p.expect(lexer.LBrace)
+	if !p.at(lexer.LBrace) {
+		// ANTLR prediction: the operand alternative
+		// (basicLit -> vectorV) fails as a whole when no
+		// '{' follows the keyword, and the error anchors
+		// at the keyword ("no viable alternative at
+		// input 'Vector3'", REA probes 2027-01-02:
+		// bare Vector3 / Vector3.Foo). Diagnose there
+		// and return the synthetic literal without
+		// consuming the brace body.
+		t := p.cur()
+		text := t.Text
+		if len(text) > 32 {
+			text = text[:32] + "..."
+		}
+		p.diagf(start, "expected {, got %s %q", t.Kind, text)
+		v := &ast.VectorLitExpr{Head: head.Text, Span_: start}
+		return v
+	}
+	p.advance()
 	v := &ast.VectorLitExpr{Head: head.Text}
 	end := p.braceElems(func() { v.Elems = p.exprList() })
 	v.Span_ = spanBetween(start, end)
@@ -355,7 +373,7 @@ func (p *parser) parseExpressionInner(minPrec int) ast.Expr {
 			continue
 		}
 		if p.at(lexer.LParen) && precCall >= minPrec {
-			args := p.callArguments()
+			args := p.callArguments(left.Span())
 			end := p.prevSpan()
 			left = &ast.CallExpr{Callee: left, Args: args,
 				Span_: spanBetween(left.Span(), end)}
@@ -366,7 +384,14 @@ func (p *parser) parseExpressionInner(minPrec int) ast.Expr {
 				dotSpan := p.cur().Span
 				p.advance()
 				nameSpan := p.cur().Span
+				diagBefore := len(p.diags)
 				name := p.qualifiedIdent()
+				if name == "" {
+					// Missing member name: ANTLR anchors
+					// at the object start (trailing-dot
+					// probes 2027-01-02).
+					p.reanchorDiagsFrom(diagBefore, left.Span())
+				}
 				left = &ast.MemberExpr{Object: left, Name: name, NameSpan: nameSpan, DotSpan: dotSpan,
 					Span_: spanBetween(left.Span(), p.prevSpan())}
 				continue
@@ -395,7 +420,14 @@ func (p *parser) parseExpressionInner(minPrec int) ast.Expr {
 		} else {
 			p.advance()
 		}
+		diagBefore := len(p.diags)
 		rhs := p.parseExpression(prec + 1)
+		if isSyntheticNil(rhs) {
+			// Missing RHS operand: ANTLR anchors at the
+			// operator token (truncated-expression
+			// probes 2027-01-02).
+			p.reanchorDiagsFrom(diagBefore, opSpan)
+		}
 		left = &ast.BinaryExpr{Op: op, Left: left, Right: rhs, OpSpan: opSpan,
 			Span_: spanBetween(left.Span(), rhs.Span())}
 	}
@@ -477,19 +509,26 @@ func (p *parser) tryGenericPostfix() ([]ast.DomainType, bool) {
 	return nil, false
 }
 
-func (p *parser) callArguments() []ast.Expr {
+func (p *parser) callArguments(anchor contract.Span) []ast.Expr {
 	p.expect(lexer.LParen)
 	var args []ast.Expr
-	p.withTupleAllowed(func() { args = p.callArgumentList() })
+	p.withTupleAllowed(func() { args = p.callArgumentList(anchor) })
 	p.expect(lexer.RParen)
 	return args
 }
 
-func (p *parser) callArgumentList() []ast.Expr {
+func (p *parser) callArgumentList(anchor contract.Span) []ast.Expr {
 	var args []ast.Expr
 	if !p.at(lexer.RParen) {
 		for {
-			args = append(args, p.callArgument())
+			diagBefore := len(p.diags)
+			arg := p.callArgument()
+			if isSyntheticNil(arg) {
+				// Empty arg slot (F(,)/F(,1)): ANTLR
+				// anchors at the callee head.
+				p.reanchorDiagsFrom(diagBefore, anchor)
+			}
+			args = append(args, arg)
 			if !p.at(lexer.Comma) {
 				break
 			}
@@ -517,7 +556,13 @@ func (p *parser) indexExpr(object ast.Expr) ast.Expr {
 	bracket := p.cur().Span
 	p.expect(lexer.LBracket)
 	var inner ast.Expr
+	diagBefore := len(p.diags)
 	p.withTupleAllowed(func() { inner = p.parseExprRetry(followRBracket) })
+	if isSyntheticNil(inner) {
+		// Empty index (xs[]): ANTLR anchors at the
+		// indexed object start.
+		p.reanchorDiagsFrom(diagBefore, object.Span())
+	}
 	end := p.expect(lexer.RBracket).Span
 	return &ast.IndexExpr{Object: object, Index: inner, BracketSpan: bracket,
 		Span_: spanBetween(object.Span(), end)}
