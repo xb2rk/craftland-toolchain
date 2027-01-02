@@ -26,11 +26,8 @@ func main() {
 	config := flag.String("config", "", "stock Config dir (csv/sound/WorkshopAudio.csv; default derived from -description)")
 	lib := flag.String("lib", "", "stock StreamingAssets webgl root (textures/ library index; default derived)")
 	out := flag.String("out", "", "output dir (default <project>/Temp/UGCLanguage/editorGen)")
+	facts := flag.String("facts", "", "write grammar-facts.json to this path and exit (no -project needed; description resolution as below, embedded copy by default)")
 	flag.Parse()
-	if *project == "" {
-		fmt.Fprintln(os.Stderr, "editorgen: -project is required")
-		os.Exit(2)
-	}
 	descPath := *desc
 	if descPath == "" && *release != "" {
 		descPath = filepath.Join(*release, "ECA", "description.ecad")
@@ -42,6 +39,29 @@ func main() {
 	}
 	// descPath may stay empty: editorgen then uses its
 	// vendored embedded description (assets/).
+	if *facts != "" {
+		if descPath != "" {
+			if _, err := os.Stat(descPath); err != nil {
+				fmt.Fprintf(os.Stderr, "editorgen: description not found: %s (%v)\n", descPath, err)
+				os.Exit(1)
+			}
+		}
+		doc, err := editorgen.GrammarFactsJSON(descPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "editorgen:", err)
+			os.Exit(1)
+		}
+		if err := os.WriteFile(*facts, []byte(doc), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, "editorgen:", err)
+			os.Exit(1)
+		}
+		fmt.Fprintf(os.Stderr, "editorgen: wrote grammar facts (%d bytes) to %s\n", len(doc), *facts)
+		return
+	}
+	if *project == "" {
+		fmt.Fprintln(os.Stderr, "editorgen: -project is required (or pass -facts)")
+		os.Exit(2)
+	}
 	if descPath != "" {
 		if _, err := os.Stat(descPath); err != nil {
 			fmt.Fprintf(os.Stderr, "editorgen: description not found: %s (%v)\n", descPath, err)

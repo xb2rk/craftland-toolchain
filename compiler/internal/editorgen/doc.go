@@ -49,4 +49,9 @@
 // on-disk snapshot wins, otherwise (real-shaped project,
 // no EditorSHA pin, not opted out) the tier is generated
 // in memory from the same single-read snapshot files.
+//
+// GrammarFactsJSON exports the spelling/classification
+// surface (lexer tables, description types/events,
+// primitives, wrap-set, platforms) as one pinned JSON
+// document for the formatter to consume byte-exact.
 package editorgen

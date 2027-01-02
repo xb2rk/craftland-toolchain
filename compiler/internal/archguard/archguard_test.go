@@ -278,7 +278,9 @@ var internalImportAllowlist = map[string][]string{
 	// custom types via the frontend parser; emits pure
 	// text/JSON. Imported by its cmd and by backend
 	// (generate-if-missing editor tier in LoadInputs).
-	"editorgen": {"contract", "dialect", "frontend/ast", "frontend/parser", "source", "wire"},
+	// frontend/lexer solely for the grammar-facts export
+	// (keyword/operator spelling tables' single owner).
+	"editorgen": {"contract", "dialect", "frontend/ast", "frontend/lexer", "frontend/parser", "source", "wire"},
 	// assembly: consumes emitted wire (emit/wire), IR facts
 	// sources (ir/sema), frozen IDs (alloc), the editor tier
 	// (toolchain), dialect constants, and contract

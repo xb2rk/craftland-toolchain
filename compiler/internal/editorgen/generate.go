@@ -1144,20 +1144,30 @@ func (g *generator) generateTuples() string {
 // isFCKeyword reports stock's builtin keyword set
 // (module 40607 export A, verbatim): names in this set get
 // underscore-wrapped in generated signatures.
-func isFCKeyword(s string) bool {
-	switch s {
-	case "define", "alias", "enum", "abstract", "component", "struct", "export",
-		"partial", "readonly", "accept", "bridging", "combine", "declare", "element",
-		"import", "from", "static", "graph", "bind", "event", "func", "start", "wait",
-		"async", "if", "else", "for", "in", "while", "break", "continue", "return",
-		"switch", "case", "default", "var", "as", "thisEntity", "globalEntity", "out",
-		"typeof", "try", "catch", "throw", "object", "Type", "bool", "int", "float",
-		"string", "Color", "Quaternion", "List", "Map", "LocString", "entity", "true",
-		"false", "nil":
-		return true
-	}
-	return false
+// wrapNamesList is the stock keyword wrap-set (module
+// 40607 export A, verbatim order): generated names in
+// this set get underscore-wrapped. Single list owner —
+// isFCKeyword and the grammar-facts export both read it.
+var wrapNamesList = []string{
+	"define", "alias", "enum", "abstract", "component", "struct", "export",
+	"partial", "readonly", "accept", "bridging", "combine", "declare", "element",
+	"import", "from", "static", "graph", "bind", "event", "func", "start", "wait",
+	"async", "if", "else", "for", "in", "while", "break", "continue", "return",
+	"switch", "case", "default", "var", "as", "thisEntity", "globalEntity", "out",
+	"typeof", "try", "catch", "throw", "object", "Type", "bool", "int", "float",
+	"string", "Color", "Quaternion", "List", "Map", "LocString", "entity", "true",
+	"false", "nil",
 }
+
+var wrapNameSet = func() map[string]bool {
+	m := make(map[string]bool, len(wrapNamesList))
+	for _, s := range wrapNamesList {
+		m[s] = true
+	}
+	return m
+}()
+
+func isFCKeyword(s string) bool { return wrapNameSet[s] }
 
 func (g *generator) generateCustomAlias() string {
 	if len(g.editorAliases) == 0 {
