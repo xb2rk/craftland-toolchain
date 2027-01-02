@@ -66,19 +66,27 @@ known stock hash, and **refuses to auto-backup or patch an unknown/modified**
 ### Option 2 — Drive `crafttool` directly (bundles / scripted installs)
 
 ```powershell
+# One-command install from this checkout: build the version-stamped slot
+# binary and swap it into both Studio slot names (stock backed up once)
+go run ./tools/cmd/crafttool install --build
+
 # Build a distributable bundle (fcwrap slot binary + fccompile, version-stamped, checksummed zip)
 go run ./tools/cmd/crafttool bundle --out dist --os windows --arch amd64
 
-# Install a bundle zip, a bundle directory, or a bare fccompile binary into the Studio slot
+# Or install a bundle zip, a bundle directory, or a bare fccompile binary into the Studio slot
 go run ./tools/cmd/crafttool install --from dist\craftland-toolchain-<version>-windows-amd64.zip
 go run ./tools/cmd/crafttool install --from path\to\fccompile.exe --slot <slot-dir>
 
 # Roll back to the backed-up stock compiler
 go run ./tools/cmd/crafttool uninstall
+
+# Machine-state diagnosis: slot occupants vs stock pin, FE (app.real.asar)
+# pin drift, embedded-asset integrity, cache quota pressure
+go run ./tools/cmd/crafttool doctor
 ```
 
-`crafttool install` backs the stock slot binary up once (`*.stock.exe` /
-`fccompile.stock.exe`) before swapping, and fails closed if the active ASAR
+`crafttool install` backs the stock slot binaries up once (`*.real.exe`
+siblings, never overwritten) before swapping, and fails closed if the active ASAR
 selection lacks the `publish-route` spec (without its `FCC_BUILD_KIND` label the
 wrapper cannot tell Publish from Preview — pass `-allow-unlabeled-publish` only
 if you really mean it). Run `crafttool install --help` for flags.
@@ -97,8 +105,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install-compiler.ps1
 ```
 
 `install-compiler.ps1 -Slot` additionally installs _into_ the Studio compiler
-slot — that is the publish-path replacement, it asks you to type `REPLACE` to
-confirm, and `-Uninstall` (or copying `fccompile.stock.exe` back) restores stock.
+slot by delegating to `crafttool install --build` — that is the publish-path
+replacement, it asks you to type `REPLACE` to confirm, and `-Uninstall -Slot`
+(or `crafttool uninstall` directly) restores stock.
 
 ### Option 4 — Develop from a clone
 

@@ -196,19 +196,11 @@ function Resolve-StockAsarBackup([string]$RepoRoot, [string]$Studio) {
 
 function Invoke-CompilerInstall([string]$RepoRoot, [string]$Slot) {
   Assert-Command "go"
-  $tempExe = Join-Path $env:TEMP "craftland-fccompile.exe"
-  try {
-    $versionFile = Join-Path $RepoRoot "VERSION"
-    $version = if (Test-Path -LiteralPath $versionFile) { (Get-Content -LiteralPath $versionFile -TotalCount 1).Trim() } else { "dev" }
-    if (-not $version) { $version = "dev" }
-    Invoke-Native "go" @("build", "-trimpath", "-ldflags", "-X craftland/compiler/internal/studiowrap.Version=$version", "-o", $tempExe, "./cmd/fccompile") (Join-Path $RepoRoot "compiler")
-    Invoke-Native "go" @("run", "./cmd/crafttool", "install", "--from", $tempExe, "--slot", $Slot) (Join-Path $RepoRoot "tools")
-    Write-Info "Compiler installed to: $Slot"
-  } finally {
-    if (Test-Path -LiteralPath $tempExe) {
-      Remove-Item -LiteralPath $tempExe -Force -ErrorAction SilentlyContinue
-    }
-  }
+  # One-command path: crafttool builds the version-stamped
+  # slot binary from this checkout and swaps it into both
+  # slot names (stock backed up once to *.real.exe).
+  Invoke-Native "go" @("run", "./cmd/crafttool", "install", "--build", "--slot", $Slot) (Join-Path $RepoRoot "tools")
+  Write-Info "Compiler installed to: $Slot"
 }
 
 function Invoke-CompilerRestore([string]$RepoRoot, [string]$Slot) {

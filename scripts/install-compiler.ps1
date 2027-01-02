@@ -11,19 +11,19 @@
   binary (mode: serve) only if none exists yet.
 
   -Slot additionally installs fccompile INTO the Studio compiler
-  slot (the directory Studio invokes fccompile.exe from; the
-  binary auto-detects slot argv and runs the wrapper),
-  backing the stock binary up to fccompile.stock.exe first.
+  slot (both slot names, stock backed up once to *.real.exe) by
+  delegating to the single slot owner: crafttool install --build.
   This is the dangerous publish-slot replacement: type REPLACE
-  to confirm. Rollback: run with -Uninstall to restore, or copy
-  fccompile.stock.exe back over fccompile.exe yourself.
+  to confirm. Rollback: crafttool uninstall (or this script with
+  -Uninstall -Slot).
 
   -Uninstall removes the installed binaries (and restores the
-  stock slot binary if a backup exists).
+  stock slot binaries via crafttool uninstall).
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File tools\install.ps1
-  powershell -ExecutionPolicy Bypass -File tools\install.ps1 -Slot
+  powershell -ExecutionPolicy Bypass -File scripts\install-compiler.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\install-compiler.ps1 -Slot
+  go run ./tools/cmd/crafttool install --build   # slot-only, one command
 #>
 [CmdletBinding()]
 param(
@@ -48,12 +48,23 @@ if ($Uninstall) {
     }
     if ($SlotDir -or $Slot) {
         $dir = if ($SlotDir) { $SlotDir } else { Resolve-StockReleaseDir }
-        $backup = Join-Path $dir "fccompile.stock.exe"
-        $slotExe = Join-Path $dir "fccompile.exe"
-        if (Test-Path $backup) {
-            Copy-Item $backup $slotExe -Force
-            Write-Host "restored stock compiler at $slotExe"
-        }
+        Push-Location $repoRoot
+        try {
+            & go run ./tools/cmd/crafttool uninstall --slot $dir
+            if ($LASTEXITCODE -ne 0) {
+                # Legacy fallback: pre-crafttool installs of this
+                # script backed up only fccompile.exe to
+                # fccompile.stock.exe.
+                $legacy = Join-Path $dir "fccompile.stock.exe"
+                $slotExe = Join-Path $dir "fccompile.exe"
+                if (Test-Path $legacy) {
+                    Copy-Item $legacy $slotExe -Force
+                    Write-Host "restored stock compiler at $slotExe (legacy fccompile.stock.exe)"
+                } else {
+                    Write-Host "crafttool uninstall found no stock backup in $dir; slot left as-is"
+                }
+            }
+        } finally { Pop-Location }
     }
     Write-Host "uninstall done (PATH entry left in place; remove $InstallDir from PATH manually if desired)"
     return
@@ -109,21 +120,19 @@ try {
 
     if ($Slot) {
         $dir = if ($SlotDir) { $SlotDir } else { Resolve-StockReleaseDir }
-        $slotExe = Join-Path $dir "fccompile.exe"
-        $backup = Join-Path $dir "fccompile.stock.exe"
         Write-Host ""
-        Write-Host "WARNING: installing fccompile into the Studio compiler slot:" -ForegroundColor Yellow
-        Write-Host "  slot:   $slotExe"
-        Write-Host "  backup: $backup (created from current stock binary if absent)"
+        Write-Host "WARNING: installing fccompile into the Studio compiler slot (both names, via crafttool install --build):" -ForegroundColor Yellow
+        Write-Host "  slot:   $dir"
+        Write-Host "  backup: <name>.real.exe siblings (stock backed up once, never overwritten)"
         Write-Host "Mode in fcwrap.json still decides routing (serve default = ours answers preview/editor debug builds with stock fallback; publish/build stay stock unless dangerous mode is unlocked in the project config + slot consent)."
         $confirm = Read-Host "Type REPLACE to continue"
         if ($confirm -ne "REPLACE") { Write-Host "aborted; bin install above is unaffected"; return }
-        if ((Test-Path $slotExe) -and -not (Test-Path $backup)) {
-            Copy-Item $slotExe $backup
-            Write-Host "backed up stock compiler to $backup"
-        }
-        Copy-Item (Join-Path $InstallDir "fccompile.exe") $slotExe -Force
-        Write-Host "installed fccompile into Studio slot. Rollback: scripts\install.ps1 -Uninstall -Slot"
+        Push-Location $repoRoot
+        try {
+            & go run ./tools/cmd/crafttool install --build --slot $dir
+            if ($LASTEXITCODE -ne 0) { throw "crafttool install --build failed" }
+        } finally { Pop-Location }
+        Write-Host "installed fccompile into Studio slot. Rollback: go run ./tools/cmd/crafttool uninstall"
     }
 
     Write-Host ""

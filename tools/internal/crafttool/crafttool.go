@@ -95,6 +95,8 @@ Commands:
                      Build fcwrap (slot) + fccompile, stamp version, zip bundle with checksums
   install --from <zip|dir|binary> [--slot dir]
                      Install the wrapper (fcwrap) into the Studio compiler slot (stock backed up once)
+  install --build [--slot dir]
+                     One-command install from this checkout: build fccompile, then install into the slot
   uninstall [--slot dir]
                      Restore the backed-up stock compiler
   patchmods sync --source <runtime-dir> --dest <dir> [--apply] [--allow-live]
@@ -190,6 +192,10 @@ func cmdDoctor(root string, stdout, stderr io.Writer) int {
 
 	if err := checkReferences(root, stdout, stderr); err != nil {
 		fmt.Fprintf(stdout, "[drift]   %v\n", err)
+		failed = true
+	}
+
+	if checkMachineState(root, stdout, stderr) {
 		failed = true
 	}
 
@@ -491,7 +497,7 @@ are rejected when set explicitly).
 	}
 	fs := flag.NewFlagSet("cache "+command, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	cacheRoot := fs.String("root", "", "cache root (default FC_CACHE_DIR or user cache)")
+	cacheRoot := fs.String("root", "", "cache root (default $CRAFTLAND_CACHE_DIR or user cache)")
 	maxBytes := fs.Int64("max-bytes", -1, "maximum retained bytes (prune)")
 	maxAge := fs.Duration("max-age", 14*24*time.Hour, "evict entries older than this duration (maintain)")
 	logMaxBytes := fs.Int64("log-max-bytes", 8<<20, "rotate active JSONL logs above this size (maintain)")

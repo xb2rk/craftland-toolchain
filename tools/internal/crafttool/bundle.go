@@ -223,14 +223,9 @@ func defaultSlotDir() string {
 	if studio := os.Getenv("CRAFTLAND_STUDIO_DIR"); studio != "" {
 		return filepath.Join(studio, rel)
 	}
-	candidates := []string{}
-	if local := os.Getenv("LOCALAPPDATA"); local != "" {
-		candidates = append(candidates, filepath.Join(local, "Programs", "Craftland Studio", rel))
-	}
-	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
-		if root := os.Getenv(env); root != "" {
-			candidates = append(candidates, filepath.Join(root, "Craftland Studio", rel))
-		}
+	var candidates []string
+	for _, root := range studioInstallRoots() {
+		candidates = append(candidates, filepath.Join(root, rel))
 	}
 	for _, c := range candidates {
 		if st, err := os.Stat(c); err == nil && st.IsDir() {
@@ -275,6 +270,7 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("install", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	from := fs.String("from", "", "bundle zip, bundle directory, or fccompiler binary to install")
+	build := fs.Bool("build", false, "build the slot binary from this checkout, then install it (one-command install)")
 	slot := fs.String("slot", defaultSlotDir(), "Studio compiler slot directory")
 	allowUnlabeled := fs.Bool("allow-unlabeled-publish", false, "install even when the asar active selection lacks publish-route (Studio Build/Publish will not be labeled and will route to the new emitter)")
 	if err := fs.Parse(args); err != nil {
@@ -283,8 +279,8 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
-	if fs.NArg() != 0 || *from == "" {
-		fmt.Fprintln(stderr, "install: usage: crafttool install --from <zip|dir|binary> [--slot <dir>] [--allow-unlabeled-publish]")
+	if fs.NArg() != 0 || (*from == "" && !*build) || (*from != "" && *build) {
+		fmt.Fprintln(stderr, "install: usage: crafttool install (--from <zip|dir|binary> | --build) [--slot <dir>] [--allow-unlabeled-publish]")
 		return 2
 	}
 	if *slot == "" {
@@ -297,10 +293,28 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 	}
-	candidate, cleanup, err := resolveCandidate(*from)
-	if err != nil {
-		fmt.Fprintf(stderr, "install: %v\n", err)
-		return 1
+	var candidate string
+	var cleanup func()
+	if *build {
+		dir, terr := os.MkdirTemp("", "fcslot-build-*")
+		if terr != nil {
+			fmt.Fprintf(stderr, "install: %v\n", terr)
+			return 1
+		}
+		cleanup = func() { os.RemoveAll(dir) }
+		candidate = filepath.Join(dir, "fccompile_external.exe")
+		if berr := buildSlotCandidate(root, candidate, stdout, stderr); berr != nil {
+			cleanup()
+			fmt.Fprintf(stderr, "install: build: %v\n", berr)
+			return 1
+		}
+	} else {
+		var err error
+		candidate, cleanup, err = resolveCandidate(*from)
+		if err != nil {
+			fmt.Fprintf(stderr, "install: %v\n", err)
+			return 1
+		}
 	}
 	defer cleanup()
 	if err := swapInstall(*slot, candidate); err != nil {
@@ -313,7 +327,11 @@ func cmdInstall(root string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "[install] wrote slot config template %s (mode serve; to experiment with publish via dangerous, edit this one file: mode dangerous + allowlist + dangerousEnabled true)\n", filepath.Join(*slot, "fcwrap.json"))
 	}
 	fmt.Fprintf(stdout, "[install] wrapper installed into %s\n", filepath.Join(*slot, "fccompile_external.exe"))
-	fmt.Fprintln(stdout, "[install] rollback: crafttool uninstall (restores fccompile_external.real.exe)")
+	if pin, perr := stockPinFromIndex(root); perr == nil {
+		fmt.Fprintln(stdout, "[install] slot state after install:")
+		_ = classifySlot(*slot, pin, stdout)
+	}
+	fmt.Fprintln(stdout, "[install] rollback: crafttool uninstall (restores fccompile_external.real.exe); verify any time with: crafttool doctor")
 	return 0
 }
 

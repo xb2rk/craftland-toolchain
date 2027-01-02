@@ -13,7 +13,11 @@
           "name": "app.asar",
           "note": "patched; stock-hashes.json pins app.real.asar SHA 32d0f0d4…4ab"
         },
-        { "name": "app.real.asar", "note": "trusted stock backup" }
+        {
+          "name": "app.real.asar",
+          "sha256": "217919F56B484538CDF0C72135431015D625240E373BBE89534BEAD9395E4E12",
+          "note": "trusted stock backup; doctor also cross-checks tools/stock-hashes.json (single FE pin source)"
+        }
       ]
     },
     {
@@ -30,6 +34,15 @@
         },
         {
           "name": "fccompile.real.exe",
+          "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E"
+        },
+        {
+          "name": "fccompile_external.exe",
+          "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E",
+          "note": "slot occupant: stock bytes, or our wrapper once installed (stock then verified via fccompile_external.real.exe sibling pin); doctor slot section reports missing/alternate state per name"
+        },
+        {
+          "name": "fccompile_external.real.exe",
           "sha256": "DAC143C39CBB1AD7B17AAE0D07B9ED64BF1A66A53ECC79668D2A9BAEF9A0261E"
         },
         {
