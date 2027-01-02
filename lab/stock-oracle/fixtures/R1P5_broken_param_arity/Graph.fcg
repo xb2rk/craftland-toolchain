@@ -1,0 +1,5 @@
+import "StdLibrary.fcc" as StdLibrary
+static graph P {
+  func F(a int, b NoSuchType, c int) int { return a }
+  func Run() int { return F(1, 2, 3) }
+}

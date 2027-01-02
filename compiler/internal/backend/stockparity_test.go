@@ -69,6 +69,11 @@ var stockParityDivergences = map[string]string{
 	"I5P2_int_as_bigfloat":            divExit2,
 	"I5P4_float_as_bigfloat":          divExit2,
 	"v1invalid_invalid-enum-assembly": divExit2,
+	// Stock diagnoses the paren callee then panics
+	// dereferencing it (exit 2); candidate rejects
+	// cleanly with the same code/span (REA probe
+	// 2027-01-02, ParseDirectFuncCallExpr2FuncCaller).
+	"R1P4_paren_callee": divExit2,
 }
 
 type oracleSeed struct {
@@ -266,13 +271,21 @@ func supersetPattern(rejected bool, candCodes, candSpans, wantCodes, wantSpans m
 // the classes with a sharp shape it must diverge in
 // exactly that shape. Fixing a gap without deleting the
 // entry fails here instead of passing silently.
-func assertDivergenceStillPresent(t *testing.T, name, reason string, panicVal any, rejected bool, codes, spans, wantCodes, wantSpans map[string]bool) {
+func assertDivergenceStillPresent(t *testing.T, name, reason string, panicVal any, rejected bool, codes, spans, wantCodes, wantSpans map[string]bool, wantExit int) {
 	t.Helper()
-	exact := panicVal == nil && rejected && sameStringSet(codes, wantCodes) && sameStringSet(spans, wantSpans)
+	// Matching codes/spans with a stock panic exit (2) is
+	// still a divergence: the candidate rejects cleanly
+	// where stock crashes after diagnosing (R1P4 paren
+	// callee, REA probe 2027-01-02).
+	exact := panicVal == nil && rejected && wantExit == 1 && sameStringSet(codes, wantCodes) && sameStringSet(spans, wantSpans)
 	if exact {
 		t.Fatalf("stale divergence entry %s (%s): candidate now matches stock exactly; delete the entry", name, reason)
 	}
 	switch reason {
+	case divExit2:
+		if wantExit != 2 || !rejected {
+			t.Fatalf("divergence %s reclassified: entry claims stock panics (exit 2), got wantExit=%d rejected=%v; update the entry", name, wantExit, rejected)
+		}
 	case divAccepts:
 		if rejected || panicVal != nil {
 			t.Fatalf("divergence %s reclassified: entry claims the candidate accepts, got rejected=%v panic=%v; update the entry", name, rejected, panicVal)
@@ -424,7 +437,7 @@ func TestStockDiagnosticParity(t *testing.T) {
 			}
 			if reason, known := stockParityDivergences[seed.Case]; known {
 				seenDivergence[seed.Case] = true
-				assertDivergenceStillPresent(t, seed.Case, reason, panicVal, rejected, codes, spans, wantCodes, wantSpans)
+				assertDivergenceStillPresent(t, seed.Case, reason, panicVal, rejected, codes, spans, wantCodes, wantSpans, row.Exit)
 				t.Logf("known divergence (%s): candidate rejected=%v codes=%v spans=%v; stock exit=%d codes=%v spans=%v panic=%v",
 					reason, rejected, sortedKeys(codes), sortedKeys(spans), row.Exit, row.Codes, row.Spans, panicVal)
 				return

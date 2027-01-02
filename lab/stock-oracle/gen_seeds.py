@@ -173,7 +173,14 @@ LAB_REF = {
     "I6P57_axis_compound_accept": "GRAMMAR §7.6/§10.1 (vector axis compound accept)",
     "I6P58_compound_number_int64": "GRAMMAR §7.6/§8.1 (compound Number+=int64 accept)",
     "I6P59_compound_int_bigfloat": "GRAMMAR §7.6/§8.1 (compound int+=BigFloat reject: result does not fit)",
-    "I6P60_compound_number_bigfloat": "GRAMMAR §7.6/§8.1 (compound Number+=BigFloat accept)",
+    "I6P60_compound_number_bigfloat": "GRAMMAR §8.1 (compound Number+=BigFloat accept)",
+    # R1 (REA sweep 2027-01-02) unmapped-code probes.
+    "R1P1_dup_field": "GRAMMAR §5 (duplicate graph field)",
+    "R1P2_dup_listener": "GRAMMAR §4.8 (duplicate event listener)",
+    "R1P3_userapi_fcc": "GRAMMAR §4 (user API in fcc header)",
+    "R1P4_paren_callee": "GRAMMAR §8.4 (parenthesized callee; stock panics)",
+    "R1P5_broken_param_arity": "GRAMMAR §9 (broken param type truncates signature)",
+    "R1P6_start_not_async": "GRAMMAR §7.4 (start on non-async)",
 }
 
 

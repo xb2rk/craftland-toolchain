@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -109,7 +110,8 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 		var loadErr error
 		ed, stable, volatile, _, loadErr = toolchain.LoadEditorSnapshot(os.DirFS(editorDir), "EditorGenSymbol.json", opts.EditorSHA, toolchain.DefaultEditorContract())
 		if loadErr != nil {
-			return PreparedInputs{}, loadErr
+			absDir, _ := filepath.Abs(editorDir)
+			return PreparedInputs{}, editorLoadError(loadErr, filepath.Join(absDir, "EditorGenSymbol.json"))
 		}
 		editorLibs, err = toolchain.LoadEditorSources(os.DirFS(editorDir), ".", nil)
 		if err != nil {
@@ -140,6 +142,28 @@ func LoadInputs(opts LoadOptions) (PreparedInputs, error) {
 		SourcesDigest: source.DigestFiles(files),
 		SourceCount:   len(files),
 	}, nil
+}
+
+// editorLoadError formats on-disk snapshot load failures
+// in stock shape (REA probes 2027-01-02): unparsable
+// documents present Error_InvalidSymbolFile with the file
+// path and the empty map dump; duplicated symbol entries
+// present Error_SymbolIdentifierDuplicate with both
+// entry sites. Other failures (pin drift, schema type
+// drift — stock panics there) pass through unchanged.
+func editorLoadError(err error, symbolAbsPath string) error {
+	var dup *toolchain.SymbolDuplicateError
+	if errors.As(err, &dup) {
+		slashPath := filepath.ToSlash(symbolAbsPath)
+		return fmt.Errorf("[Error_SymbolIdentifierDuplicate] Duplicate symbol: %s\n\t%s %s (ID=%s) in %s [%s[%d]]; FCC declaration unavailable\n\t%s %s (ID=%s) in %s [%s[%d]]; FCC declaration unavailable",
+			dup.Name,
+			dup.KindSingular, dup.Name, dup.IDText, slashPath, dup.FieldPlural, dup.Index,
+			dup.KindSingular, dup.Name, dup.IDText, slashPath, dup.FieldPlural, dup.PrevIndex)
+	}
+	if errors.Is(err, toolchain.ErrEditorSnapshotInvalid) {
+		return fmt.Errorf("[Error_InvalidSymbolFile] The symbol file parsing failed: %s:\nmap[]", symbolAbsPath)
+	}
+	return err
 }
 
 // shouldGenerateEditorGen reports whether a missing

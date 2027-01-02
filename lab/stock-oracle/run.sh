@@ -15,7 +15,11 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # current candidates ship the same 1.14.1 binary (dac143c3...).
 STOCK="${FC_1140_EXE:-}"
 if [ -z "$STOCK" ]; then
+  # .real.exe first: once our wrapper occupies the slot,
+  # fccompile.exe is no longer stock; the .real backup
+  # always carries the verified stock bytes.
   for cand in \
+    "${LOCALAPPDATA:-}/Programs/Craftland Studio/resources/LocalData/Utilities/UGCLanguage/release/fccompile.real.exe" \
     "${LOCALAPPDATA:-}/Programs/Craftland Studio/resources/LocalData/Utilities/UGCLanguage/release/fccompile.exe" \
     "$HOME/.vscode/extensions/craftlandstudio.ffugclanguage-1.12.1/library/release/fccompile.exe"; do
     if [ -f "$cand" ]; then STOCK="$cand"; break; fi

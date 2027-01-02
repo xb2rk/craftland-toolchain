@@ -1,0 +1,7 @@
+import "StdLibrary.fcc" as StdLibrary
+import "./Defs.fcc" as Defs
+static graph P {
+  event Defs.Tick(amount int) {}
+  event Defs.Tick(amount int) {}
+  func Run() int { return 1 }
+}

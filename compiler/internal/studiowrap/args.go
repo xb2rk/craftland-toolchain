@@ -32,7 +32,7 @@ var flagSpecs = map[string]flagSpec{
 	"--version": {boolFlag: true, delegate: true},
 	"-agent":    {takesValue: true, delegate: true},
 	"-session":  {takesValue: true, delegate: true},
-	"-elog":     {boolFlag: true, delegate: true},
+	"-elogjson": {boolFlag: true, delegate: true}, // stock telemetry flag (REA-verified name)
 }
 
 type invocation struct {

@@ -1,0 +1,2 @@
+import "StdLibrary.fcc" as StdLibrary
+func UserCompute111(x int) int

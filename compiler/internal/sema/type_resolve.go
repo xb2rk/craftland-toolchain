@@ -60,7 +60,16 @@ func (r *Registry) shadowDefineHandle(from Module, dt ast.DomainType) (TypeHandl
 		if imp.decl == nil || imp.decl.Alias != dt.Qualifier {
 			continue
 		}
-		if r.shadowDefines[imp.module][dt.Type.Name] {
+		if _, isShadow := r.shadowDefines[imp.module][dt.Type.Name]; isShadow {
+			// Cyclic/self-referential define chains do
+			// not solve in stock: uses report
+			// TypeUndefined at the use site (REA probes
+			// 2027-01-02 alias_cycle2/alias_self_ref),
+			// unlike solvable shadow defines whose
+			// qualified uses stay silent.
+			if r.shadowDefineCycles(imp.module, dt.Type.Name) {
+				return TypeHandle{}, false
+			}
 			return NamedType(SymbolID{Module: imp.module, Kind: KindType, Name: dt.Type.Name}), true
 		}
 		return TypeHandle{}, false
@@ -68,11 +77,39 @@ func (r *Registry) shadowDefineHandle(from Module, dt ast.DomainType) (TypeHandl
 	return TypeHandle{}, false
 }
 
+// shadowDefineCycles follows bare shadow-define targets
+// within one module and reports whether the chain cycles
+// (including self-reference). Shadow defines carry no
+// DeclInfo (never indexed), so the chain is tracked from
+// the recorded bare targets instead.
+func (r *Registry) shadowDefineCycles(module Module, name string) bool {
+	visited := map[string]bool{}
+	cur := name
+	for {
+		if visited[cur] {
+			return true
+		}
+		visited[cur] = true
+		next := r.shadowDefines[module][cur]
+		if next == "" {
+			return false
+		}
+		if _, ok := r.shadowDefines[module][next]; !ok {
+			return false
+		}
+		cur = next
+	}
+}
+
 // isShadowDefineHandle reports whether h is a permissive
 // broken handle for an unregistered project define.
 func (r *Registry) isShadowDefineHandle(h TypeHandle) bool {
 	p, ok := h.Payload.(*NamedTypePayload)
-	return ok && p.Target.Kind == KindType && r.shadowDefines[p.Target.Module][p.Target.Name]
+	if !ok || p.Target.Kind != KindType {
+		return false
+	}
+	_, isShadow := r.shadowDefines[p.Target.Module][p.Target.Name]
+	return isShadow
 }
 
 // isBrokenHandle reports whether h is permissive-broken:

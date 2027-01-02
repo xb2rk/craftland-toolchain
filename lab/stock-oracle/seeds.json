@@ -2,8 +2,8 @@
   "schema": "craftland-seeds-v1",
   "generatedBy": "lab/stock-oracle/gen_seeds.py",
   "counts": {
-    "total": 187,
-    "run": 187
+    "total": 193,
+    "run": 193
   },
   "seeds": [
     {
@@ -28,7 +28,7 @@
       "files": [
         "Graph.fcg"
       ],
-      "fixtureSha256": "0e6c91b2a95d13d020a5c9f78dcec54e8ba5c8f02826aa25b6259a03b07b0520",
+      "fixtureSha256": "ec3dc4f515cb986f194d5f1b85f9549b2256f906339d348ef8d398114e34b0d5",
       "run": true
     },
     {
@@ -40,7 +40,7 @@
       "files": [
         "Graph.fcg"
       ],
-      "fixtureSha256": "f2ce2f73e54e26620754423b313e98bca116e7ffd29ff6930a129d8eda8a25b1",
+      "fixtureSha256": "5ba6ddf30c94dc56519807fe30c2a2dddbdbf3df3e9522d57c3931ea18815f49",
       "run": true
     },
     {
@@ -52,7 +52,7 @@
       "files": [
         "Graph.fcg"
       ],
-      "fixtureSha256": "ca7461e7bd1c9826857e3a5df79f4f462a146a326cd6b22d620c5e2ad7d60ebc",
+      "fixtureSha256": "325bb8bc54775c34d90bab9d0e807bae3544a625d66d787e050766f3480071fa",
       "run": true
     },
     {
@@ -76,7 +76,7 @@
       "files": [
         "Graph.fcg"
       ],
-      "fixtureSha256": "df0c21a1f1a9ef6a2ecdb0fa092e35c2ec930e1891672c8eb68670f1ddbf73d7",
+      "fixtureSha256": "9a398ddfd46d56e2b1fba2fd18e9e2211655e1dd8fa95b7cd7690a9d1f9477e8",
       "run": true
     },
     {
@@ -88,7 +88,7 @@
       "files": [
         "Graph.fcg"
       ],
-      "fixtureSha256": "5ee198ea20c6e8d385ed4e00f0c70a76a6c4e40c9fa5d35a97ca9245fd0111cb",
+      "fixtureSha256": "d704a031eab544b6f7d4e5b301fcaddff8c4e48ff65ba1dc25ab5b95bd8016dd",
       "run": true
     },
     {
@@ -100,7 +100,7 @@
       "files": [
         "Graph.fcg"
       ],
-      "fixtureSha256": "3c354c23c9380be183cab3e427587a7259bb2f68de8251f24f691af2126ed883",
+      "fixtureSha256": "1f82c34e18fcba2bc8a22168c5a054d6fed3d2ec5fc9d6e66b75741686093513",
       "run": true
     },
     {
@@ -113,7 +113,7 @@
         "Lib.fcg",
         "Main.fcg"
       ],
-      "fixtureSha256": "f7b7137d7e582f07686d23744565fa6e08fbdc60d0164c1df246151ae44d5b84",
+      "fixtureSha256": "cac1e4f3ee690ae1d72da52d5386d21e53435b4f8ab6b8f1146fd1232ce135e2",
       "run": true
     },
     {
@@ -1289,13 +1289,87 @@
     {
       "case": "I6P60_compound_number_bigfloat",
       "source": "lab",
-      "grammarRef": "GRAMMAR §7.6/§8.1 (compound Number+=BigFloat accept)",
+      "grammarRef": "GRAMMAR §8.1 (compound Number+=BigFloat accept)",
       "editorGenKind": "pvz-pin",
       "assetsDir": "lab/stock-oracle/fixtures/I6P60_compound_number_bigfloat",
       "files": [
         "Graph.fcg"
       ],
       "fixtureSha256": "0aee5555f39186ec635e3b1321260fc63d745fe97cc6f2a399d448f89a5e4170",
+      "run": true
+    },
+    {
+      "case": "R1P1_dup_field",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §5 (duplicate graph field)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/R1P1_dup_field",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "288b2c87ce7911d5b851392626f5a8a987f0de2a6d03a601c1d7ddda17dacfd4",
+      "run": true
+    },
+    {
+      "case": "R1P2_dup_listener",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4.8 (duplicate event listener)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/R1P2_dup_listener",
+      "files": [
+        "Defs.fcc",
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "8fc2dd7d09a726744922de390abb3522176f5f88715b282f547232ef661fb9c1",
+      "run": true
+    },
+    {
+      "case": "R1P3_userapi_fcc",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §4 (user API in fcc header)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/R1P3_userapi_fcc",
+      "files": [
+        "Defs.fcc",
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "6f2be2ae0e8127aaae140a0e0a30abe71017a6d0660af963fbf679b8a90ed306",
+      "run": true
+    },
+    {
+      "case": "R1P4_paren_callee",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §8.4 (parenthesized callee; stock panics)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/R1P4_paren_callee",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "3e23dc8346d0d327f7d21097688dd0102ff00aed49cac43679651357a92812cc",
+      "run": true
+    },
+    {
+      "case": "R1P5_broken_param_arity",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §9 (broken param type truncates signature)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/R1P5_broken_param_arity",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "f7cc7fee158cd510d439121e91a6896530dba36161a0e4826861c4087d6af963",
+      "run": true
+    },
+    {
+      "case": "R1P6_start_not_async",
+      "source": "lab",
+      "grammarRef": "GRAMMAR §7.4 (start on non-async)",
+      "editorGenKind": "pvz-pin",
+      "assetsDir": "lab/stock-oracle/fixtures/R1P6_start_not_async",
+      "files": [
+        "Graph.fcg"
+      ],
+      "fixtureSha256": "0c01e2334b35d98f44fdd0689bf4b72eb36109a950c704bf511acfd35245b3aa",
       "run": true
     },
     {

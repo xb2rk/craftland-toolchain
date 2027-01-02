@@ -1,0 +1,5 @@
+import "StdLibrary.fcc" as StdLibrary
+import "./Defs.fcc" as Defs
+static graph P {
+  func Run() int { return Defs.UserCompute111(1) }
+}

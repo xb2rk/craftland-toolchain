@@ -71,6 +71,21 @@ func (r *Registry) Entries(kind Kind, name string) []Entry {
 	return out
 }
 
+// typeNameExists reports whether any top-level type-kind
+// declaration carries name in any origin (visibility
+// ignored). The checker uses it to split "type does not
+// exist anywhere" (undeterminable variable type) from
+// "exists but not visible here" (single diag) in local
+// var declarations.
+func (r *Registry) typeNameExists(name string) bool {
+	for _, kind := range []Kind{KindEnum, KindComponent, KindTuple, KindAlias, KindGraph} {
+		if len(r.Entries(kind, name)) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // Symbols returns every indexed symbol (top-level and member)
 // in index order. The slice is a copy; symbols are values.
 func (r *Registry) Symbols() []Symbol {

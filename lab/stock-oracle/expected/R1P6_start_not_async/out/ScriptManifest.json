@@ -1,0 +1,11 @@
+{
+  "ScriptDepend": {},
+  "ModuleDepend": [
+    "StdLibrary"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/hoangtuan.ngo_ctv/AppData/Local/Temp/opencode/rea-probes/oracle-work/R1P6_start_not_async/Assets/Graph.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

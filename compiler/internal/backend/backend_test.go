@@ -267,6 +267,60 @@ func TestLoadInputsGeneratesEditorGenWhenMissing(t *testing.T) {
 	}
 }
 
+// TestLoadInputsInvalidSymbolFileShape: a corrupted
+// on-disk EditorGenSymbol.json fails load with stock's
+// Error_InvalidSymbolFile shape (REA probe 2027-01-02).
+func TestLoadInputsInvalidSymbolFileShape(t *testing.T) {
+	root := t.TempDir()
+	release, proj := writeReleaseFixture(t, root)
+	egDir := filepath.Join(proj, "Temp", "UGCLanguage", "editorGen")
+	if err := os.MkdirAll(egDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(egDir, "EditorGenSymbol.json"), []byte("{truncated"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := backend.LoadInputs(backend.LoadOptions{AssetsDir: filepath.Join(proj, "Assets"), ReleaseDir: release})
+	if err == nil {
+		t.Fatal("corrupt symbol file accepted")
+	}
+	want := "[Error_InvalidSymbolFile] The symbol file parsing failed: "
+	if !strings.HasPrefix(err.Error(), want) || !strings.Contains(err.Error(), "EditorGenSymbol.json") || !strings.HasSuffix(err.Error(), "map[]") {
+		t.Fatalf("error = %q, want stock InvalidSymbolFile shape", err.Error())
+	}
+}
+
+// TestLoadInputsDuplicateSymbolShape: duplicated symbol
+// entries fail load with stock's
+// Error_SymbolIdentifierDuplicate shape naming both sites.
+func TestLoadInputsDuplicateSymbolShape(t *testing.T) {
+	root := t.TempDir()
+	release, proj := writeReleaseFixture(t, root)
+	egDir := filepath.Join(proj, "Temp", "UGCLanguage", "editorGen")
+	if err := os.MkdirAll(egDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	doc := `{"NameSpace":{"Name":"AAAA","ID":0,"UIDSeed":100001},"FileSpaces":[{"Path":"EditorGenLib.fcc","Symbol":{"Components":[{"Name":"Comp","ID":100050,"Props":[]},{"Name":"Comp","ID":100050,"Props":[]}],"Events":[],"Graphs":[],"Enums":[],"Tuples":[]}}]}`
+	if err := os.WriteFile(filepath.Join(egDir, "EditorGenSymbol.json"), []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := backend.LoadInputs(backend.LoadOptions{AssetsDir: filepath.Join(proj, "Assets"), ReleaseDir: release})
+	if err == nil {
+		t.Fatal("duplicate symbol entries accepted")
+	}
+	msg := err.Error()
+	for _, want := range []string{
+		"[Error_SymbolIdentifierDuplicate] Duplicate symbol: Comp",
+		"component Comp (ID=100050)",
+		"[Components[1]]", "[Components[0]]",
+		"FCC declaration unavailable",
+	} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("error %q missing %q", msg, want)
+		}
+	}
+}
+
 // releaseFixtureEnv points every standard install root at empty
 // temp dirs so resolution can only succeed via an explicit hint
 // (a Program Files machine layout, where the per-user default

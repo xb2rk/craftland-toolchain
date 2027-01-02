@@ -74,7 +74,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 		// cascade a second diagnostic when gathering already
 		// diagnosed the head (unknown object, non-static
 		// graph direct call).
-		if len(cands) == 0 && !pkgAmbiguous && mres.Status != MatchAmbiguous && !gatherDiagged {
+		if len(cands) == 0 && !pkgAmbiguous && mres.Status != MatchAmbiguous && !gatherDiagged && cb.Fail != bindInvalidFuncExp {
 			if id := calleeIdent(callee); id != nil {
 				if c.isValueIdent(id.Name) {
 					// The name resolves to a non-callable
@@ -171,6 +171,12 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 			if kind == DiagKindValueFuncNonValue {
 				// already classified above
 			} else if mode == CallStart || mode == CallWait {
+				// Async-shape failures present under the
+				// call-mode rule in stock presentation
+				// (REA probe 2027-01-02: start/wait on a
+				// non-async callee renders
+				// Error_AsyncCallFuncWithNotAsync).
+				rule = RuleSemaCallMode
 				if anyAsyncCandidate(cands) {
 					kind = DiagKindFuncDefMissAsync
 					diagSpan = c.callerSpan(diagSpan)
@@ -180,6 +186,7 @@ func (c *checker) checkCallNode(node ast.Node, callee ast.Expr, args []ast.Expr,
 					msg = "A non-async function cannot be declared with an async call."
 				}
 			} else if anyAsyncCandidate(cands) {
+				rule = RuleSemaCallMode
 				kind = DiagKindFuncDefMissAsync
 				diagSpan = c.callerSpan(diagSpan)
 				msg = fmt.Sprintf("A function with an asynchronous process must be declared as async: %s", c.callerDisplay())

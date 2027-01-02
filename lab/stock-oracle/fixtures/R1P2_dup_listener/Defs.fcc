@@ -1,0 +1,2 @@
+import "StdLibrary.fcc" as StdLibrary
+event Tick(amount int)

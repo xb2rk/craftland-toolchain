@@ -104,7 +104,15 @@ func (c *checker) checkDuplicateDecls(f *ast.File) {
 	for _, d := range f.HeaderDecls {
 		switch h := d.(type) {
 		case *ast.EnumDecl:
-			note(h.Name.Type.Name, h.Name.Span())
+			// Stock anchors duplicate-enum redefinition
+			// at the declaration keyword, unlike component
+			// duplicates which anchor at the name
+			// (REA probe 2027-01-02).
+			span := h.Span()
+			if span.StartLine == 0 {
+				span = h.Name.Span()
+			}
+			note(h.Name.Type.Name, span)
 		case *ast.AliasDecl:
 			note(h.Name, h.Span())
 		case *ast.DefineTypeDecl:
@@ -116,7 +124,10 @@ func (c *checker) checkDuplicateDecls(f *ast.File) {
 		case *ast.TupleDecl:
 			note(h.Name.Type.Name, h.Name.Span())
 		case *ast.FuncHeaderDecl:
-			note(h.Name, h.NameSpan)
+			// Func headers are not redefinitions: stock
+			// reports each project header as
+			// Error_UserAPIInFCC only (REA probe
+			// 2027-01-02, duplicate headers included).
 		case *ast.EventHeaderDecl:
 			// Duplicate event headers are not redefinitions:
 			// identical signatures dedupe silently and
@@ -388,27 +399,65 @@ func (c *checker) checkFieldDecl(fd *ast.FieldDecl, graphField bool) {
 // probes 2026-12-30 — func/func, field/field, field/func and
 // listener/listener duplicates all reject). Checking
 // continues with the later declaration winning lookups.
+//
+// REA probes 2027-01-02 refine the presentation: same-kind
+// field/func duplicates carry BOTH codes at the second
+// declaration (redefinition from the checker pass,
+// duplicate-identifier from the precompiler pass), while a
+// field/func cross-kind collision carries only the
+// redefinition. Listener duplicates carry only
+// Error_DuplicateIdentifier at the listener keyword span,
+// and only when the event header resolves (an undefined
+// event reports CallUndefEvent per listener instead).
 func (c *checker) checkGraphMemberDuplicates(g *ast.GraphDecl) {
-	seen := map[string]bool{}
-	mark := func(name string, span contract.Span) {
+	type memberKind int
+	const (
+		memberField memberKind = iota
+		memberFunc
+		memberListener
+	)
+	seen := map[string]memberKind{}
+	mark := func(name string, kind memberKind, span contract.Span, listener *ast.EventListenerDecl) {
 		if name == "" {
 			return
 		}
-		if seen[name] {
-			c.diag(RuleSemaDuplicate, span, "duplicate graph member %s", name)
+		prev, dup := seen[name]
+		if !dup {
+			seen[name] = kind
 			return
 		}
-		seen[name] = true
+		if kind == memberListener || prev == memberListener {
+			// Listener-involved collisions present as
+			// duplicate-identifier only (stock
+			// ExitEventDecl site), gated on the header
+			// resolving for listener/listener pairs.
+			if kind == memberListener && prev == memberListener {
+				if _, ok := c.findEventHeader(listener); ok {
+					c.diagk(RuleSemaDuplicate, DiagKindDuplicateIdentifier, listener.Span(),
+						"There is a duplicate identifier defined: %s", name)
+				}
+				return
+			}
+			c.diag(RuleSemaDuplicate, span, "duplicate graph member %s", name)
+			seen[name] = kind
+			return
+		}
+		c.diag(RuleSemaDuplicate, span, "duplicate graph member %s", name)
+		if prev == kind {
+			c.diagk(RuleSemaDuplicate, DiagKindDuplicateIdentifier, span,
+				"There is a duplicate identifier defined: %s", name)
+		}
+		seen[name] = kind
 	}
 	for _, d := range g.Body {
 		switch m := d.(type) {
 		case *ast.FieldDecl:
-			mark(m.Name, m.NameSpan)
+			mark(m.Name, memberField, m.NameSpan, nil)
 		case *ast.FuncDecl:
-			mark(m.Name, m.NameSpan)
+			mark(m.Name, memberFunc, m.NameSpan, nil)
 		case *ast.EventListenerDecl:
 			if len(m.Segments) > 0 {
-				mark(m.Segments[len(m.Segments)-1], m.NameSpan)
+				mark(m.Segments[len(m.Segments)-1], memberListener, m.NameSpan, m)
 			}
 		}
 	}

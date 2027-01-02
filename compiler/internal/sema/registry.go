@@ -141,16 +141,19 @@ type Registry struct {
 	imports       map[Module][]resolvedImport
 	modules       map[Module]bool
 	// shadowDefines holds plain type defines declared in
-	// project files (module -> define name). Stock parses
-	// them but never registers them as types (probes
-	// 2026-12-31: every project define reports
+	// project files (module -> define name -> bare target
+	// name, "" when the target is qualified/generic/absent).
+	// Stock parses them but never registers them as types
+	// (probes 2026-12-31: every project define reports
 	// IdentifierUndefined at its own declaration, used or
 	// not; only builtin metadata defines resolve). The
 	// checker diagnoses each shadow define at its decl;
 	// qualified uses resolve to a permissive broken handle
-	// (shadowDefineHandle) with no use-site diagnostic,
+	// (shadowDefineHandle) with no use-site diagnostic —
+	// except cyclic bare-target chains, which stock
+	// rejects at the use site (REA probes 2027-01-02) —
 	// while bare uses fail like any unknown type.
-	shadowDefines map[Module]map[string]bool
+	shadowDefines map[Module]map[string]string
 	// declInfos holds the normalized per-symbol fact rows
 	// parallel to symbols, computed at Build after imports
 	// resolve (decl_info.go). Nil for hand-assembled
@@ -199,7 +202,7 @@ func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *
 		members:       map[SymbolID][]int{},
 		imports:       map[Module][]resolvedImport{},
 		modules:       map[Module]bool{},
-		shadowDefines: map[Module]map[string]bool{},
+		shadowDefines: map[Module]map[string]string{},
 		hasEditor:     ed != nil,
 	}
 	type pending struct {
@@ -245,9 +248,14 @@ func Build(project, builtin, editor []*ast.File, ed *toolchain.EditorSnapshot) *
 				// defines (KindFuncPoint) register normally.
 				if origin == OriginProject && kind == KindType {
 					if r.shadowDefines[mod] == nil {
-						r.shadowDefines[mod] = map[string]bool{}
+						r.shadowDefines[mod] = map[string]string{}
 					}
-					r.shadowDefines[mod][name] = true
+					bareTarget := ""
+					if def, isDef := d.(*ast.DefineTypeDecl); isDef && def.Domain != nil &&
+						def.Domain.Qualifier == "" && def.Domain.Type.Kind == ast.TypeNamed {
+						bareTarget = def.Domain.Type.Name
+					}
+					r.shadowDefines[mod][name] = bareTarget
 					continue
 				}
 				id := SymbolID{Module: mod, Kind: kind, Name: name}

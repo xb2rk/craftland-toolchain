@@ -2,6 +2,7 @@ package sema
 
 import (
 	"path/filepath"
+	"strings"
 
 	"craftland/compiler/internal/dialect"
 	"craftland/compiler/internal/frontend/ast"
@@ -29,7 +30,16 @@ func (c *checker) resolveCalleeBinding(callee ast.Expr) binding {
 		}
 		return binding{Fail: bindUnresolved}
 	case *ast.ParenExpr:
-		return c.resolveCalleeBinding(cal.Value)
+		// Parenthesized callees are never direct calls in
+		// stock (REA probe 2027-01-02: (F)(), (fp)() and
+		// (Math.Abs)() all report
+		// Error_CallFuncByInvalidFuncExp at the paren,
+		// then stock panics dereferencing the result;
+		// candidate rejects cleanly with the same code
+		// and span). The inner expression is not checked:
+		// stock reports only the invalid-func-exp diag.
+		_ = cal
+		return binding{Fail: bindInvalidFuncExp}
 	default:
 		// Expression callee (index/member chain): bind
 		// through its func type, named funcpoints
@@ -210,16 +220,20 @@ func (c *checker) resolveMemberCallee(m *ast.MemberExpr) binding {
 		// Stock-library qualified calls (e.g. ListLib.New where
 		// ListLib aliases List.fcc): alias resolution has one
 		// owner, Registry.QualifiedImport (qualifiedImport,
-		// incl. part imports). The resolved builtin-tier
-		// module — never the alias spelling — decides candidacy.
-		if qmod := c.reg.qualifiedImport(c.mod, id.Name, m.Name); qmod.Origin == OriginBuiltin {
+		// incl. part imports). The resolved module — never
+		// the alias spelling — decides candidacy. Project
+		// .fcc header funcs bind the same way (stock binds
+		// the call, then rejects at the declaration with
+		// Error_UserAPIInFCC; REA probe 2027-01-02).
+		if qmod := c.reg.qualifiedImport(c.mod, id.Name, m.Name); qmod.Path != "" &&
+			(qmod.Origin == OriginBuiltin || strings.HasSuffix(strings.ToLower(qmod.Path), ".fcc")) {
 			var cands []Candidate
 			for _, e := range c.reg.Entries(KindFunc, m.Name) {
 				if e.Symbol.ID.Module != qmod {
 					continue
 				}
 				if cand, ok2 := c.reg.candidateFromDecl(e.Symbol.ID); ok2 {
-					cand.Builtin = true
+					cand.Builtin = qmod.Origin == OriginBuiltin
 					cands = append(cands, cand)
 				}
 			}

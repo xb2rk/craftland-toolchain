@@ -314,29 +314,33 @@ func (r *Registry) acceptTypes(from Module, decs []ast.Decorator) []TypeHandle {
 }
 
 // buildCandidate resolves one callable signature into a
-// Candidate, or reports false when any param/result type
-// does not resolve. Parameter/result types resolve from the
+// Candidate. Parameter/result types resolve from the
 // declaration's module; HasDefault is set only for basicLit
 // defaults (GRAMMAR §6.3), so non-literal defaults fail to
 // fill during matching, as in stock.
+//
+// Broken signature types truncate like stock (REA probes
+// 2027-01-02): the parameter list ends at the first param
+// whose type does not resolve (calls then arity-mismatch
+// against the truncated list), and an unresolvable result
+// drops to no-result. The declaration itself already
+// diagnosed the broken types in the checker pass.
 func (r *Registry) buildCandidate(target SymbolID, sig ast.Signature, async bool, platform Platform) (Candidate, bool) {
 	from := target.Module
 	cand := Candidate{Target: target, HasTarget: true, Module: target.Module.Path, Async: async, Platform: platform}
 	for _, p := range sig.Params {
 		h, ok := r.resolveType(from, p.Type)
 		if !ok {
-			return Candidate{}, false
+			break
 		}
 		cand.Params = append(cand.Params, CallParam{
 			Type: h, Out: p.Out, HasDefault: isBasicLitDefault(p.Default),
 		})
 	}
 	if sig.Result != nil {
-		h, ok := r.resolveType(from, *sig.Result)
-		if !ok {
-			return Candidate{}, false
+		if h, ok := r.resolveType(from, *sig.Result); ok {
+			cand.Result, cand.HasResult = h, true
 		}
-		cand.Result, cand.HasResult = h, true
 	}
 	return cand, true
 }

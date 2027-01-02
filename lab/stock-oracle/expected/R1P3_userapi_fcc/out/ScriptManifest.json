@@ -1,0 +1,23 @@
+{
+  "ScriptDepend": {
+    "g0": {
+      "Scripts": [
+        "u61z4Fw9QzovVXNlcnMvaG9hbmd0dWFuLm5nb19jdHYvQXBwRGF0YS9Mb2NhbC9UZW1wL29wZW5jb2RlL3JlYS1wcm9iZXMvb3JhY2xlLXdvcmsvUjFQM191c2VyYXBpX2ZjYy9Bc3NldHMvRGVmcy5mY2M=",
+        "u61z4Fw9QzovVXNlcnMvaG9hbmd0dWFuLm5nb19jdHYvQXBwRGF0YS9Mb2NhbC9UZW1wL29wZW5jb2RlL3JlYS1wcm9iZXMvb3JhY2xlLXdvcmsvUjFQM191c2VyYXBpX2ZjYy9Bc3NldHMvRGVmcy5mY2M=",
+        "u61z4Fw9QzovVXNlcnMvaG9hbmd0dWFuLm5nb19jdHYvQXBwRGF0YS9Mb2NhbC9UZW1wL29wZW5jb2RlL3JlYS1wcm9iZXMvb3JhY2xlLXdvcmsvUjFQM191c2VyYXBpX2ZjYy9Bc3NldHMvRGVmcy5mY2M="
+      ],
+      "ComponentItems": null,
+      "PartialPropItems": {},
+      "EnumItems": null,
+      "EventItems": null
+    }
+  },
+  "ModuleDepend": [
+    "StdLibrary"
+  ],
+  "ForceExportScripts": {},
+  "GraphID2Path": {
+    "g0": "C:/Users/hoangtuan.ngo_ctv/AppData/Local/Temp/opencode/rea-probes/oracle-work/R1P3_userapi_fcc/Assets/Graph.fcg"
+  },
+  "ElementEnumValueIDs": {}
+}

@@ -55,8 +55,21 @@ func (c *checker) defineLocalChecked(name string, typ TypeHandle, hasType bool, 
 		return
 	}
 	cur := c.scopes[len(c.scopes)-1]
-	if _, dup := cur[name]; dup {
-		c.diag(RuleSemaDuplicate, span, "duplicate local %s in the same scope", name)
+	if prev, dup := cur[name]; dup {
+		// Stock message embeds both declaration sites in
+		// bracket form (REA probe 2027-01-02, dup
+		// local/param): "Identifier redefinition:" then
+		// [<name> <type> <path>:l:c] for the previous and
+		// current declarations; the trailing location
+		// line repeats the current site.
+		prevSpan := prev.declSpan
+		if prevSpan.StartLine == 0 {
+			prevSpan = span
+		}
+		c.diag(RuleSemaDuplicate, span,
+			"Identifier redefinition:\n\t[%s %s %s] \n\t[%s %s %s]",
+			name, c.typeName(prev.typ), shadowSpanText(prevSpan),
+			name, c.typeName(typ), shadowSpanText(span))
 	} else {
 		c.warnLocalShadow(name, typ, span)
 	}

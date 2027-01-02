@@ -68,10 +68,52 @@ func (c *checker) componentHasBase(name string) bool {
 	return false
 }
 
+// checkDefineTarget reports an unresolvable plain-define
+// target at its own span, skipping bare names that are
+// sibling defines in the same file (stock provenance:
+// REA probes 2027-01-02 alias_undef_rhs/alias_generic_broken
+// vs the I0P1 sibling-target silence).
+func (c *checker) checkDefineTarget(h *ast.DefineTypeDecl) {
+	if h.Domain == nil || c.file == nil {
+		return
+	}
+	siblings := map[string]bool{}
+	for _, d := range c.file.HeaderDecls {
+		if other, ok := d.(*ast.DefineTypeDecl); ok {
+			siblings[other.Name.Name] = true
+		}
+	}
+	target := *h.Domain
+	var args []ast.DomainType
+	if target.Type.Kind == ast.TypeGeneric {
+		args = target.Type.Args
+	} else {
+		args = []ast.DomainType{target}
+	}
+	for _, arg := range args {
+		if arg.Qualifier == "" && siblings[arg.Type.Name] {
+			continue
+		}
+		if _, ok := c.resolveType(arg); !ok {
+			c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, arg.Span(), "unresolved name %s", qualifiedTypeName(arg))
+		}
+	}
+}
+
 func (c *checker) checkHeaderDecl(d ast.Decl) {
 	c.record(d, Resolved{})
 	switch h := d.(type) {
 	case *ast.FuncHeaderDecl:
+		// Stock: defining a user API (func header) in a
+		// project .fcc is unsupported (Error_UserAPIInFCC
+		// at the name, REA probe 2027-01-02) — builtin-tier
+		// headers never reach this project-only checker.
+		// The signature still records so qualified calls
+		// bind silently beside the declaration error.
+		if c.mod.Origin == OriginProject {
+			c.diagk(RuleSemaUserAPIInFCC, DiagKindUserAPIInFCC, h.NameSpan,
+				"Defining user APIs in fcc is not currently supported:%s", h.Name)
+		}
 		c.res.Sigs[h] = c.resolveSignature(h.Sig, h.Async, true)
 	case *ast.EventHeaderDecl:
 		for _, p := range h.Params {
@@ -188,12 +230,16 @@ func (c *checker) checkHeaderDecl(d ast.Decl) {
 		// each reports IdentifierUndefined naming itself
 		// at its declaration (probes 2026-12-31, used or
 		// not); builtin defines arrive via metadata and
-		// never reach this project-header check. Name and
-		// target domains stay unchecked for project
-		// defines (targets naming sibling defines are
-		// silent, probe I0P1 spans).
+		// never reach this project-header check. The
+		// target domain is checked only for names that
+		// are not sibling defines in the same file
+		// (targets naming sibling defines are silent,
+		// probe I0P1 spans; REA probes 2027-01-02:
+		// undefined bare/generic targets report at the
+		// target span beside the keyword diag).
 		if c.mod.Origin == OriginProject {
 			c.diagk(RuleSemaUnresolvedName, DiagKindUndefined, defineKeywordSpan(h), "unresolved name %s", h.Name.Name)
+			c.checkDefineTarget(h)
 			break
 		}
 		if !c.dupDeclNames[h.Name.Name] {

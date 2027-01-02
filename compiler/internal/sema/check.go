@@ -29,6 +29,10 @@ const (
 	RuleSemaBareCollection        contract.RuleID = "sema.bare_collection_literal"
 	RuleSemaDuplicate             contract.RuleID = "sema.duplicate_identifier"
 	RuleSemaTupleRecursiveDefault contract.RuleID = "sema.tuple_recursive_default"
+	// RuleSemaUserAPIInFCC: a func header declaration in a
+	// project .fcc file (stock Error_UserAPIInFCC; REA
+	// sweep 2027-01-02, EnterFuncHeaderDecl site).
+	RuleSemaUserAPIInFCC contract.RuleID = "sema.user_api_in_fcc"
 )
 
 // RuleID is checker diagnostic vocabulary shorthand.
@@ -335,6 +339,16 @@ const (
 	// of a type that already has a partial in the same
 	// file (stock Error_PartialDuplicate).
 	DiagKindPartialDuplicate contract.DiagKind = "partial_duplicate"
+	// DiagKindDuplicateIdentifier: second declaration of
+	// the same name within one graph-member collection
+	// (fields, funcs, event listeners; stock
+	// Error_DuplicateIdentifier, REA sweep 2027-01-02).
+	// Emitted alongside the redefinition diagnostic for
+	// field/func duplicates; alone for listener duplicates.
+	DiagKindDuplicateIdentifier contract.DiagKind = "duplicate_identifier"
+	// DiagKindUserAPIInFCC: func header declaration in a
+	// project .fcc file (stock Error_UserAPIInFCC).
+	DiagKindUserAPIInFCC contract.DiagKind = "user_api_in_fcc"
 
 	// RuleSemaPlatform shapes (by stock meaning).
 	DiagKindPlatformClientOnly contract.DiagKind = "platform_client_only"

@@ -441,6 +441,22 @@ func TestMalformedConfigForcesOff(t *testing.T) {
 	}
 }
 
+// TestElogjsonFlagSpec: stock's telemetry flag is
+// -elogjson (REA sweep of fccompile.exe main flags); the
+// wrapper must recognize it as a known delegate token, not
+// an unknown flag. (Delegation outcome is the same, but the
+// reason string is what telemetry/debug surfaces report.)
+func TestElogjsonFlagSpec(t *testing.T) {
+	inv := parseInvocation([]string{"-elogjson"})
+	if inv.delegateReason != "delegate-token:-elogjson" {
+		t.Fatalf("-elogjson delegateReason = %q, want delegate-token:-elogjson", inv.delegateReason)
+	}
+	inv = parseInvocation([]string{"-elog"})
+	if inv.delegateReason != "unknown-flag:-elog" {
+		t.Fatalf("-elog (not a stock flag) delegateReason = %q, want unknown-flag:-elog", inv.delegateReason)
+	}
+}
+
 func TestUnknownFlagDelegates(t *testing.T) {
 	e := newTestEnv(t, `{"mode":"editor","stockExe":"__STOCK__","cacheRoot":"__CACHE__","telemetryPath":"__TELEMETRY__"}`, nil)
 	stock := &fakeStock{}

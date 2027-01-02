@@ -3,6 +3,7 @@ package toolchain
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -405,6 +406,32 @@ type editorSnapshotDoc struct {
 	FileSpaces []editorSpaceDoc
 }
 
+// ErrEditorSnapshotInvalid marks snapshot bytes stock
+// rejects as Error_InvalidSymbolFile: JSON syntax failures
+// and namespace validation failures (REA probes 2027-01-02:
+// truncated/not-JSON/array/{} documents all present that
+// code). Schema type drift on otherwise-valid JSON shapes
+// panics in stock instead, so it stays unmarked here.
+var ErrEditorSnapshotInvalid = errors.New("toolchain: invalid editor snapshot")
+
+// SymbolDuplicateError reports two entries with the same
+// kind+name inside one FileSpace (stock
+// Error_SymbolIdentifierDuplicate at assembly load, REA
+// probe 2027-01-02). The presentation layer formats the
+// stock-shaped message with the on-disk path.
+type SymbolDuplicateError struct {
+	KindSingular string // "component" | "enum" | "event" | "api" | "graph"
+	FieldPlural  string // "Components" | "Enums" | "Events" | "APIs" | "Graphs"
+	Name         string
+	IDText       string
+	Index        int // index of the later (colliding) entry
+	PrevIndex    int // index of the first entry
+}
+
+func (e *SymbolDuplicateError) Error() string {
+	return fmt.Sprintf("toolchain: duplicate editor symbol %s %s", e.KindSingular, e.Name)
+}
+
 // ParseEditorSnapshot parses EditorGenSymbol.json bytes into the
 // typed snapshot tables. Declaration pairing and prop typing stay
 // with sema. The UIDSeed must be present and within
@@ -413,10 +440,23 @@ type editorSnapshotDoc struct {
 func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, error) {
 	var doc editorSnapshotDoc
 	if err := json.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("toolchain: parse editor snapshot: %w", err)
+		// Nested field type drift (e.g. Components as a
+		// string) panics in stock's loader instead of
+		// presenting InvalidSymbolFile (REA probe
+		// 2027-01-02); keep those errors unmarked. A
+		// top-level type mismatch ([]) still presents as
+		// InvalidSymbolFile in stock.
+		var typeErr *json.UnmarshalTypeError
+		if errors.As(err, &typeErr) && typeErr.Field != "" {
+			return nil, fmt.Errorf("toolchain: parse editor snapshot: %w", err)
+		}
+		return nil, fmt.Errorf("%w: parse editor snapshot: %v", ErrEditorSnapshotInvalid, err)
 	}
 	prefix, seed, err := validateEditorNamespace(doc)
 	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrEditorSnapshotInvalid, err)
+	}
+	if err := checkSymbolDuplicates(doc); err != nil {
 		return nil, err
 	}
 	e := &EditorSnapshot{
@@ -446,6 +486,66 @@ func ParseEditorSnapshot(data []byte, ctr EditorContract) (*EditorSnapshot, erro
 		}
 	}
 	return e, nil
+}
+
+// checkSymbolDuplicates rejects a repeated (kind, name)
+// entry within one FileSpace — stock's assembly load fails
+// the whole compile with Error_SymbolIdentifierDuplicate
+// (REA probe 2027-01-02: duplicated component/enum/graph
+// entries in a valid-shaped document). Detection is by
+// name; duplicate positive IDs across distinct enum names
+// remain tolerated (see addSpace).
+func checkSymbolDuplicates(doc editorSnapshotDoc) error {
+	for _, f := range doc.FileSpaces {
+		seen := map[string]int{}
+		check := func(kindSingular, fieldPlural, name, idText string, idx int) error {
+			if name == "" {
+				return nil
+			}
+			key := fieldPlural + "\x00" + name
+			if prev, dup := seen[key]; dup {
+				return &SymbolDuplicateError{
+					KindSingular: kindSingular, FieldPlural: fieldPlural,
+					Name: name, IDText: idText, Index: idx, PrevIndex: prev,
+				}
+			}
+			seen[key] = idx
+			return nil
+		}
+		for i, c := range f.Symbol.Components {
+			if err := check("component", "Components", c.Name, strconv.FormatInt(int64(c.ID), 10), i); err != nil {
+				return err
+			}
+		}
+		for i, n := range f.Symbol.Enums {
+			if err := check("enum", "Enums", n.Name, strconv.FormatInt(int64(n.ID), 10), i); err != nil {
+				return err
+			}
+		}
+		for i, n := range f.Symbol.Events {
+			if err := check("event", "Events", n.Name, strconv.FormatInt(int64(n.ID), 10), i); err != nil {
+				return err
+			}
+		}
+		for i, n := range f.Symbol.APIs {
+			if err := check("api", "APIs", n.Name, strconv.FormatInt(int64(n.ID), 10), i); err != nil {
+				return err
+			}
+		}
+		for i, g := range f.Symbol.Graphs {
+			var idText string
+			var idStr string
+			if json.Unmarshal(g.ID, &idStr) == nil {
+				idText = idStr
+			} else {
+				idText = string(g.ID)
+			}
+			if err := check("graph", "Graphs", g.Name, idText, i); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // validateEditorNamespace decodes the base64 namespace prefix

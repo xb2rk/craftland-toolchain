@@ -1097,7 +1097,7 @@
       "main": "import \"StdLibrary.fcc\" as StdLibrary\nimport \"./Lib.fcc\" as Lib\nstatic graph P {\n  func Run() int { return 0 }\n}\n",
       "lib": "enum E {\n  A\n}\nenum E {\n  B\n}\n",
       "errors": 1,
-      "span": "Assets/Lib.fcc:4:5"
+      "span": "Assets/Lib.fcc:4:0"
     },
     {
       "id": "dup-alias-decl",

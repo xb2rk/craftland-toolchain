@@ -422,12 +422,18 @@ func (c *checker) checkVarDecl(decl *ast.VarDecl) {
 			c.diagGenericArgFailures(*decl.Type)
 			c.diag(RuleSemaTypeUnknown, decl.Type.Span(), "unknown variable type %s", decl.Type.Type.Name)
 			// No initializer to infer from either: a
-			// failed GENERIC declared type leaves the
-			// variable type undeterminable (stock
+			// failed declared type leaves the variable
+			// type undeterminable — stock pairs
+			// Error_TypeUndefined at the type with
 			// Error_UnableDetermineLocalVarType at the
-			// var name, probe 2026-12-31 f4; bare unknown
-			// types keep only the TypeUndefined diag).
-			if decl.Init == nil && decl.Type.Type.Kind == ast.TypeGeneric {
+			// var name (REA probes 2027-01-02: bare
+			// unknown and generic). A name that exists
+			// in some tier but is merely not visible
+			// here (bare builtin enum without import,
+			// visibility matrix) keeps only the
+			// TypeUndefined diag, as does any declared
+			// type with an initializer.
+			if decl.Init == nil && (decl.Type.Type.Kind == ast.TypeGeneric || !c.reg.typeNameExists(decl.Type.Type.Name)) {
 				c.diagk(RuleSemaTypeUnknown, DiagKindUnableDetermineLocal, decl.NameSpan, "cannot determine type for variable '%s'", decl.Name)
 			}
 		} else {
@@ -724,8 +730,12 @@ func (c *checker) renderCompoundVerdict(st *ast.AssignStmt, op ast.BinaryOp, pla
 		return
 	}
 	// An invalid indexed element type was already diagnosed
-	// at the index read; do not cascade.
-	if place.Indexed() && !place.Type.Valid() {
+	// at the index read; do not cascade. The same gate
+	// covers plain targets/operands: an unresolved target
+	// or RHS type was already diagnosed at its site
+	// (REA probes 2027-01-02: `y += 1` undeclared and
+	// `x += UndefinedVar` report only the undefined name).
+	if !place.Type.Valid() || (!vv.Type.Valid() && vv.Form.Kind != FormNil) {
 		return
 	}
 	targetT := place.Type

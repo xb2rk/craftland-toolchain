@@ -86,7 +86,15 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if !errors.Is(err, errCompileFailed) {
-		fmt.Fprintln(stderr, "fccompile:", err)
+		// Stock-shaped load errors (InvalidSymbolFile,
+		// SymbolIdentifierDuplicate) print bare, exactly
+		// as stock prints them; everything else keeps
+		// the fccompile: prefix.
+		if strings.HasPrefix(err.Error(), "[Error_") {
+			fmt.Fprintln(stderr, err)
+		} else {
+			fmt.Fprintln(stderr, "fccompile:", err)
+		}
 	}
 	return 1
 }
