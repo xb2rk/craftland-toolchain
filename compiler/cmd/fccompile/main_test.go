@@ -11,6 +11,38 @@ import (
 	"craftland/compiler/internal/blobstore"
 )
 
+// TestStripTestArg pins the stock `fc test` surface: a
+// leading "test" token is consumed by the dev CLI (compile
+// then run fctest.exe); anything else passes through.
+func TestStripTestArg(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"test with flags", []string{"test", "-i", "Assets", "-o", "out"}, []string{"-i", "Assets", "-o", "out"}},
+		{"test alone", []string{"test"}, []string{}},
+		{"no test", []string{"-i", "Assets"}, []string{"-i", "Assets"}},
+		{"empty", nil, nil},
+		{"test later is not a subcommand", []string{"-i", "test"}, []string{"-i", "test"}},
+	}
+	for _, tc := range cases {
+		got, isTest := stripTestArg(tc.args)
+		if isTest != (len(tc.args) > 0 && tc.args[0] == "test") {
+			t.Errorf("%s: isTest = %v", tc.name, isTest)
+		}
+		if len(got) != len(tc.want) {
+			t.Errorf("%s: rest = %v, want %v", tc.name, got, tc.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != tc.want[i] {
+				t.Errorf("%s: rest[%d] = %q, want %q", tc.name, i, got[i], tc.want[i])
+			}
+		}
+	}
+}
+
 // TestIsSlotInvocation pins the unified-binary dispatch: stock
 // slot argv (-e/-s/-bnd, separate or = form), FCC_BUILD_KIND,
 // and the fccompile_* slot binary name (an installed slot
@@ -43,6 +75,8 @@ func TestIsSlotInvocation(t *testing.T) {
 		{"external name dev override -release", "fccompile_external.exe", []string{"-i", "Assets", "-release", "rel"}, "", false},
 		{"bare dev name -ver", "fccompile.exe", []string{"-ver"}, "", false},
 		{"dev binary name -ver", "fccompiler.exe", []string{"-ver"}, "", false},
+		{"dev test subcommand", "fccompile.exe", []string{"test", "-i", "Assets", "-o", "out"}, "", false},
+		{"external name test subcommand dev", "fccompile_external.exe", []string{"test", "-i", "Assets", "-o", "out"}, "", false},
 	}
 	for _, tc := range cases {
 		if tc.env != "" {

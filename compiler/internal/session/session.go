@@ -546,7 +546,7 @@ func manifestInput(reg *sema.Registry, tables assembly.SymbolTables, elements *s
 			if i := strings.LastIndexByte(base, '/'); i >= 0 {
 				base = base[i+1:]
 			}
-			name := strings.TrimSuffix(strings.TrimSuffix(base, ".fcc"), ".fcg")
+			name := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(base, ".fcc"), ".fcg"), ".fct")
 			switch target.Origin {
 			case sema.OriginProject:
 				if mod.Origin == sema.OriginProject && target.Path != "" {

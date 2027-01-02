@@ -162,8 +162,10 @@ func inventoryGraphs(files map[string][]byte, msgs map[string]*wire.Msg, manifes
 			fail(RuleInventory, "validate: invalid graph ID %q", gid)
 			return
 		}
-		if !strings.HasSuffix(rel, ".fcg") {
-			fail(RuleInventory, "validate: graph path %q is not an .fcg", rel)
+		// Graph blobs bind .fcg sources and .fct test
+		// files (same graph form; stock emits both).
+		if !strings.HasSuffix(rel, ".fcg") && !strings.HasSuffix(rel, ".fct") {
+			fail(RuleInventory, "validate: graph path %q is not an .fcg/.fct", rel)
 			return
 		}
 		if source := assembly.BlobSourcePath(gid); strings.TrimPrefix(source, "./") != strings.TrimPrefix(rel, "./") {

@@ -41,6 +41,17 @@ func main() {
 	os.Exit(run(os.Args[0], os.Args[1:], os.Stdout, os.Stderr))
 }
 
+// stripTestArg consumes the stock dispatcher token:
+// `fc test -i ... -o ...` compiles then runs the stock
+// test runner (fctest.exe beside this binary) over the
+// bundle — see compileAll's testMode tail.
+func stripTestArg(args []string) ([]string, bool) {
+	if len(args) > 0 && args[0] == "test" {
+		return args[1:], true
+	}
+	return args, false
+}
+
 func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "wrap" {
 		return runWrap(args[1:], stdout, stderr)
@@ -48,6 +59,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "cache" {
 		return runCache(args[1:], stdout, stderr)
 	}
+	args, testMode := stripTestArg(args)
 	if isSlotInvocation(argv0, args) {
 		return runWrap(args, stdout, stderr)
 	}
@@ -83,7 +95,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	if own, oerr := os.Executable(); oerr == nil {
 		exeHint = filepath.Dir(own)
 	}
-	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, *noGenerateEditor, *editorDesc, *editorConfig, *editorLib, *diagnosticsMode, *indexPath, exeHint, stdout, stderr)
+	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, *noGenerateEditor, *editorDesc, *editorConfig, *editorLib, *diagnosticsMode, *indexPath, testMode, exeHint, stdout, stderr)
 	if err == nil {
 		return 0
 	}
@@ -135,6 +147,11 @@ var devOnlyFlags = map[string]bool{
 // only slot argv/env select wrapper mode there. Dev-only
 // flags override the name rule (checked first).
 func isSlotInvocation(argv0 string, args []string) bool {
+	// Stock dispatcher token `fc test ...` is a dev-CLI
+	// surface (compile + fctest.exe), never the Studio slot.
+	if len(args) > 0 && args[0] == "test" {
+		return false
+	}
 	for _, a := range args {
 		if a == "--" {
 			break
@@ -208,7 +225,7 @@ func (execStockRunner) Run(exe string, args []string, dir string, stdout, stderr
 // publishes the verified bundle atomically. Diagnostics are
 // printed to stderr; errCompileFailed distinguishes a rejected
 // compile from I/O or wiring failures.
-func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, noGenerateEditor bool, editorDesc, editorConfig, editorLib string, diagnosticsMode string, indexPath string, exeHint string, stdout, stderr io.Writer) error {
+func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, noGenerateEditor bool, editorDesc, editorConfig, editorLib string, diagnosticsMode string, indexPath string, testMode bool, exeHint string, stdout, stderr io.Writer) error {
 	jsonMode := diagnosticsMode == "json"
 	if diagnosticsMode != "text" && !jsonMode {
 		return fmt.Errorf("fccompile: -diagnostics must be text or json, got %q", diagnosticsMode)
@@ -307,7 +324,52 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 	if !jsonMode {
 		fmt.Fprintf(stdout, "fccompile: wrote %d files to %s\n", len(vb.Files), outDir)
 	}
+	if testMode {
+		runFctest(absOut, releaseFlag, stdout, stderr)
+	}
 	return nil
+}
+
+// runFctest executes the stock test runner over a freshly
+// compiled bundle (stock `fc test` surface). The runner
+// only initializes beside its own stock release files, so
+// candidates are tried in order: beside this binary (the
+// installed slot layout) then inside the release dir the
+// user pointed at. The runner always exits 0 — pass/fail
+// lives in its printed report — so its exit code is only
+// surfaced when the process itself fails to run. A missing
+// runner warns but never fails the (already successful)
+// compile.
+func runFctest(bundleDir, releaseDir string, stdout, stderr io.Writer) {
+	var candidates []string
+	// Release dir first: the runner only initializes beside
+	// its stock release files; the beside-binary copy wins
+	// only in the installed slot layout (same directory).
+	if releaseDir != "" {
+		candidates = append(candidates, filepath.Join(releaseDir, "fctest.exe"))
+	}
+	if own, err := os.Executable(); err == nil {
+		candidates = append(candidates, filepath.Join(filepath.Dir(own), "fctest.exe"))
+	}
+	runner := ""
+	for _, c := range candidates {
+		if _, err := os.Stat(c); err == nil {
+			runner = c
+			break
+		}
+	}
+	if runner == "" {
+		fmt.Fprintln(stderr, "fccompile: test: stock test runner (fctest.exe) not found beside this binary or in the release dir; compile succeeded, tests not run")
+		return
+	}
+	cmd := exec.Command(runner, "-i", bundleDir)
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	if err := cmd.Run(); err != nil {
+		if _, ok := err.(*exec.ExitError); !ok {
+			fmt.Fprintln(stderr, "fccompile: test:", err)
+		}
+	}
 }
 
 // runCache is the cache administration CLI:

@@ -271,7 +271,9 @@ func collectProjectPaths(assetsDir, root string) ([]string, error) {
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(p))
-		if ext != ".fcg" && ext != ".fcc" {
+		// .fct test files ride the same pipeline (stock
+		// compiles them to graph blobs fctest.exe runs).
+		if ext != ".fcg" && ext != ".fcc" && ext != ".fct" {
 			return nil
 		}
 		rel, err := filepath.Rel(root, p)
