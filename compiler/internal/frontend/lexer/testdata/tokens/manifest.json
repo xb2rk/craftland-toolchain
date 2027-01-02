@@ -1,0 +1,77 @@
+{
+ "description": "Differential lex fixtures: source files lexed by the Go compiler lexer via editorgen -tokens. Token kind values are lexer.Kind numbers in declaration order. Regenerate: for each src file run editorgen -tokens with CRAFTLAND_TOOLCHAIN_COMMIT set.",
+ "fixtures": [
+  {
+   "source": "src/comments.fcg",
+   "dump": "expected/comments.json",
+   "tokens": 9,
+   "diagnostics": 0
+  },
+  {
+   "source": "src/crlf.fcg",
+   "dump": "expected/crlf.json",
+   "tokens": 22,
+   "diagnostics": 0
+  },
+  {
+   "source": "src/eos.fcg",
+   "dump": "expected/eos.json",
+   "tokens": 30,
+   "diagnostics": 0
+  },
+  {
+   "source": "src/keywords.fcg",
+   "dump": "expected/keywords.json",
+   "tokens": 86,
+   "diagnostics": 0
+  },
+  {
+   "source": "src/numbers-bad.fcg",
+   "dump": "expected/numbers-bad.json",
+   "tokens": 11,
+   "diagnostics": 1
+  },
+  {
+   "source": "src/numbers.fcg",
+   "dump": "expected/numbers.json",
+   "tokens": 45,
+   "diagnostics": 0
+  },
+  {
+   "source": "src/operators.fcg",
+   "dump": "expected/operators.json",
+   "tokens": 54,
+   "diagnostics": 0
+  },
+  {
+   "source": "src/real-big-number-handler.fcg",
+   "dump": "expected/real-big-number-handler.json",
+   "tokens": 4085,
+   "diagnostics": 0
+  },
+  {
+   "source": "src/real-fusion-config.fcg",
+   "dump": "expected/real-fusion-config.json",
+   "tokens": 270,
+   "diagnostics": 0
+  },
+  {
+   "source": "src/real-mountain-height-luck.fcg",
+   "dump": "expected/real-mountain-height-luck.json",
+   "tokens": 264,
+   "diagnostics": 0
+  },
+  {
+   "source": "src/strings-bad.fcg",
+   "dump": "expected/strings-bad.json",
+   "tokens": 5,
+   "diagnostics": 5
+  },
+  {
+   "source": "src/strings.fcg",
+   "dump": "expected/strings.json",
+   "tokens": 21,
+   "diagnostics": 0
+  }
+ ]
+}

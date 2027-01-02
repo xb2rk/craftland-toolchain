@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "path": "compiler/internal/frontend/lexer/testdata/tokens/src/crlf.fcg",
+  "tokens": [
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 0,
+      "endByte": 6,
+      "line": 1,
+      "column": 1
+    },
+    {
+      "kind": 7,
+      "text": "\"StdLibrary.fcc\"",
+      "startByte": 7,
+      "endByte": 23,
+      "line": 1,
+      "column": 8
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 24,
+      "endByte": 26,
+      "line": 1,
+      "column": 25
+    },
+    {
+      "kind": 3,
+      "text": "StdLibrary",
+      "startByte": 27,
+      "endByte": 37,
+      "line": 1,
+      "column": 28
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 37,
+      "endByte": 39,
+      "line": 1,
+      "column": 38
+    },
+    {
+      "kind": 31,
+      "text": "graph",
+      "startByte": 39,
+      "endByte": 44,
+      "line": 2,
+      "column": 1
+    },
+    {
+      "kind": 3,
+      "text": "Demo",
+      "startByte": 45,
+      "endByte": 49,
+      "line": 2,
+      "column": 7
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 50,
+      "endByte": 51,
+      "line": 2,
+      "column": 12
+    },
+    {
+      "kind": 34,
+      "text": "func",
+      "startByte": 55,
+      "endByte": 59,
+      "line": 3,
+      "column": 3
+    },
+    {
+      "kind": 3,
+      "text": "Run",
+      "startByte": 60,
+      "endByte": 63,
+      "line": 3,
+      "column": 8
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 63,
+      "endByte": 64,
+      "line": 3,
+      "column": 11
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 64,
+      "endByte": 65,
+      "line": 3,
+      "column": 12
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 66,
+      "endByte": 67,
+      "line": 3,
+      "column": 14
+    },
+    {
+      "kind": 3,
+      "text": "x",
+      "startByte": 73,
+      "endByte": 74,
+      "line": 4,
+      "column": 5
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 75,
+      "endByte": 76,
+      "line": 4,
+      "column": 7
+    },
+    {
+      "kind": 4,
+      "text": "1",
+      "startByte": 77,
+      "endByte": 78,
+      "line": 4,
+      "column": 9
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 78,
+      "endByte": 80,
+      "line": 4,
+      "column": 10
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 82,
+      "endByte": 83,
+      "line": 5,
+      "column": 3
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 83,
+      "endByte": 85,
+      "line": 5,
+      "column": 4
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 85,
+      "endByte": 86,
+      "line": 6,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 86,
+      "endByte": 88,
+      "line": 6,
+      "column": 2
+    },
+    {
+      "kind": 1,
+      "text": "",
+      "startByte": 88,
+      "endByte": 88,
+      "line": 7,
+      "column": 1
+    }
+  ],
+  "diagnostics": [],
+  "toolchainCommit": "58ca2332e13becba79ebff98f7923a69656d8571"
+}

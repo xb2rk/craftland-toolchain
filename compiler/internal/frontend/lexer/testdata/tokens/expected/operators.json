@@ -1,0 +1,440 @@
+{
+  "version": 1,
+  "path": "compiler/internal/frontend/lexer/testdata/tokens/src/operators.fcg",
+  "tokens": [
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 0,
+      "endByte": 1,
+      "line": 1,
+      "column": 1
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 2,
+      "endByte": 3,
+      "line": 1,
+      "column": 3
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 4,
+      "endByte": 5,
+      "line": 1,
+      "column": 5
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 6,
+      "endByte": 7,
+      "line": 1,
+      "column": 7
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 8,
+      "endByte": 9,
+      "line": 1,
+      "column": 9
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 10,
+      "endByte": 11,
+      "line": 1,
+      "column": 11
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 12,
+      "endByte": 13,
+      "line": 1,
+      "column": 13
+    },
+    {
+      "kind": 2,
+      "text": ";",
+      "startByte": 14,
+      "endByte": 15,
+      "line": 1,
+      "column": 15
+    },
+    {
+      "kind": 81,
+      "text": ":",
+      "startByte": 16,
+      "endByte": 17,
+      "line": 1,
+      "column": 17
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 18,
+      "endByte": 19,
+      "line": 1,
+      "column": 19
+    },
+    {
+      "kind": 85,
+      "text": ":=",
+      "startByte": 20,
+      "endByte": 22,
+      "line": 1,
+      "column": 21
+    },
+    {
+      "kind": 86,
+      "text": "==",
+      "startByte": 23,
+      "endByte": 25,
+      "line": 2,
+      "column": 1
+    },
+    {
+      "kind": 87,
+      "text": "!=",
+      "startByte": 26,
+      "endByte": 28,
+      "line": 2,
+      "column": 4
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 29,
+      "endByte": 30,
+      "line": 2,
+      "column": 7
+    },
+    {
+      "kind": 89,
+      "text": "<=",
+      "startByte": 31,
+      "endByte": 33,
+      "line": 2,
+      "column": 9
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 34,
+      "endByte": 35,
+      "line": 2,
+      "column": 12
+    },
+    {
+      "kind": 91,
+      "text": ">=",
+      "startByte": 36,
+      "endByte": 38,
+      "line": 2,
+      "column": 14
+    },
+    {
+      "kind": 92,
+      "text": "+",
+      "startByte": 39,
+      "endByte": 40,
+      "line": 3,
+      "column": 1
+    },
+    {
+      "kind": 93,
+      "text": "-",
+      "startByte": 41,
+      "endByte": 42,
+      "line": 3,
+      "column": 3
+    },
+    {
+      "kind": 94,
+      "text": "*",
+      "startByte": 43,
+      "endByte": 44,
+      "line": 3,
+      "column": 5
+    },
+    {
+      "kind": 95,
+      "text": "/",
+      "startByte": 45,
+      "endByte": 46,
+      "line": 3,
+      "column": 7
+    },
+    {
+      "kind": 96,
+      "text": "%",
+      "startByte": 47,
+      "endByte": 48,
+      "line": 3,
+      "column": 9
+    },
+    {
+      "kind": 99,
+      "text": "^",
+      "startByte": 49,
+      "endByte": 50,
+      "line": 3,
+      "column": 11
+    },
+    {
+      "kind": 100,
+      "text": "!",
+      "startByte": 51,
+      "endByte": 52,
+      "line": 3,
+      "column": 13
+    },
+    {
+      "kind": 101,
+      "text": "~",
+      "startByte": 53,
+      "endByte": 54,
+      "line": 3,
+      "column": 15
+    },
+    {
+      "kind": 102,
+      "text": "&&",
+      "startByte": 55,
+      "endByte": 57,
+      "line": 3,
+      "column": 17
+    },
+    {
+      "kind": 103,
+      "text": "||",
+      "startByte": 58,
+      "endByte": 60,
+      "line": 3,
+      "column": 20
+    },
+    {
+      "kind": 104,
+      "text": "++",
+      "startByte": 61,
+      "endByte": 63,
+      "line": 4,
+      "column": 1
+    },
+    {
+      "kind": 105,
+      "text": "--",
+      "startByte": 64,
+      "endByte": 66,
+      "line": 4,
+      "column": 4
+    },
+    {
+      "kind": 106,
+      "text": "+=",
+      "startByte": 67,
+      "endByte": 69,
+      "line": 4,
+      "column": 7
+    },
+    {
+      "kind": 107,
+      "text": "-=",
+      "startByte": 70,
+      "endByte": 72,
+      "line": 4,
+      "column": 10
+    },
+    {
+      "kind": 108,
+      "text": "*=",
+      "startByte": 73,
+      "endByte": 75,
+      "line": 4,
+      "column": 13
+    },
+    {
+      "kind": 109,
+      "text": "/=",
+      "startByte": 76,
+      "endByte": 78,
+      "line": 4,
+      "column": 16
+    },
+    {
+      "kind": 110,
+      "text": "%=",
+      "startByte": 79,
+      "endByte": 81,
+      "line": 4,
+      "column": 19
+    },
+    {
+      "kind": 111,
+      "text": "&=",
+      "startByte": 82,
+      "endByte": 84,
+      "line": 4,
+      "column": 22
+    },
+    {
+      "kind": 112,
+      "text": "^=",
+      "startByte": 85,
+      "endByte": 87,
+      "line": 4,
+      "column": 25
+    },
+    {
+      "kind": 113,
+      "text": "|=",
+      "startByte": 88,
+      "endByte": 90,
+      "line": 4,
+      "column": 28
+    },
+    {
+      "kind": 114,
+      "text": "<<=",
+      "startByte": 91,
+      "endByte": 94,
+      "line": 5,
+      "column": 1
+    },
+    {
+      "kind": 115,
+      "text": ">>=",
+      "startByte": 95,
+      "endByte": 98,
+      "line": 5,
+      "column": 5
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 99,
+      "endByte": 100,
+      "line": 5,
+      "column": 9
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 100,
+      "endByte": 101,
+      "line": 5,
+      "column": 10
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 102,
+      "endByte": 103,
+      "line": 5,
+      "column": 12
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 103,
+      "endByte": 104,
+      "line": 5,
+      "column": 13
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 104,
+      "endByte": 105,
+      "line": 5,
+      "column": 14
+    },
+    {
+      "kind": 3,
+      "text": "a",
+      "startByte": 105,
+      "endByte": 106,
+      "line": 6,
+      "column": 1
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 106,
+      "endByte": 107,
+      "line": 6,
+      "column": 2
+    },
+    {
+      "kind": 3,
+      "text": "b",
+      "startByte": 107,
+      "endByte": 108,
+      "line": 6,
+      "column": 3
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 108,
+      "endByte": 109,
+      "line": 6,
+      "column": 4
+    },
+    {
+      "kind": 3,
+      "text": "identé",
+      "startByte": 109,
+      "endByte": 116,
+      "line": 7,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 116,
+      "endByte": 117,
+      "line": 7,
+      "column": 7
+    },
+    {
+      "kind": 3,
+      "text": "x1",
+      "startByte": 117,
+      "endByte": 119,
+      "line": 8,
+      "column": 1
+    },
+    {
+      "kind": 3,
+      "text": "_y",
+      "startByte": 120,
+      "endByte": 122,
+      "line": 8,
+      "column": 4
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 122,
+      "endByte": 123,
+      "line": 8,
+      "column": 6
+    },
+    {
+      "kind": 1,
+      "text": "",
+      "startByte": 123,
+      "endByte": 123,
+      "line": 9,
+      "column": 1
+    }
+  ],
+  "diagnostics": [],
+  "toolchainCommit": "58ca2332e13becba79ebff98f7923a69656d8571"
+}

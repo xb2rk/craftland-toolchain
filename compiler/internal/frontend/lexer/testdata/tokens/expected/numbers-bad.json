@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "path": "compiler/internal/frontend/lexer/testdata/tokens/src/numbers-bad.fcg",
+  "tokens": [
+    {
+      "kind": 4,
+      "text": "08",
+      "startByte": 0,
+      "endByte": 2,
+      "line": 1,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 2,
+      "endByte": 3,
+      "line": 1,
+      "column": 3
+    },
+    {
+      "kind": 4,
+      "text": "1__000",
+      "startByte": 3,
+      "endByte": 9,
+      "line": 2,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 9,
+      "endByte": 10,
+      "line": 2,
+      "column": 7
+    },
+    {
+      "kind": 4,
+      "text": "100_",
+      "startByte": 10,
+      "endByte": 14,
+      "line": 3,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 14,
+      "endByte": 15,
+      "line": 3,
+      "column": 5
+    },
+    {
+      "kind": 4,
+      "text": "0x_FF",
+      "startByte": 15,
+      "endByte": 20,
+      "line": 4,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 20,
+      "endByte": 21,
+      "line": 4,
+      "column": 6
+    },
+    {
+      "kind": 4,
+      "text": "09",
+      "startByte": 21,
+      "endByte": 23,
+      "line": 5,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 23,
+      "endByte": 24,
+      "line": 5,
+      "column": 3
+    },
+    {
+      "kind": 1,
+      "text": "",
+      "startByte": 24,
+      "endByte": 24,
+      "line": 6,
+      "column": 1
+    }
+  ],
+  "diagnostics": [
+    {
+      "message": "invalid digit in leading-zero integer literal",
+      "startByte": 1,
+      "endByte": 2,
+      "line": 1,
+      "column": 2
+    }
+  ],
+  "toolchainCommit": "58ca2332e13becba79ebff98f7923a69656d8571"
+}

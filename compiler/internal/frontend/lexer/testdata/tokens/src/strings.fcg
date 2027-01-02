@@ -1,0 +1,12 @@
+"hello"
+"with\nescapes\tand\"quote\\"
+""
+'ru'
+'x'
+`raw
+multi
+line`
+"café ☕ unicode"
+#FF00AA
+#abc
+#12345678

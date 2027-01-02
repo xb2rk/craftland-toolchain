@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "path": "compiler/internal/frontend/lexer/testdata/tokens/src/comments.fcg",
+  "tokens": [
+    {
+      "kind": 3,
+      "text": "after",
+      "startByte": 44,
+      "endByte": 49,
+      "line": 3,
+      "column": 13
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 49,
+      "endByte": 50,
+      "line": 3,
+      "column": 18
+    },
+    {
+      "kind": 3,
+      "text": "value",
+      "startByte": 50,
+      "endByte": 55,
+      "line": 4,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 56,
+      "endByte": 78,
+      "line": 4,
+      "column": 7
+    },
+    {
+      "kind": 3,
+      "text": "next",
+      "startByte": 79,
+      "endByte": 83,
+      "line": 5,
+      "column": 15
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 83,
+      "endByte": 84,
+      "line": 5,
+      "column": 19
+    },
+    {
+      "kind": 3,
+      "text": "last",
+      "startByte": 101,
+      "endByte": 105,
+      "line": 7,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 117,
+      "endByte": 118,
+      "line": 7,
+      "column": 17
+    },
+    {
+      "kind": 1,
+      "text": "",
+      "startByte": 118,
+      "endByte": 118,
+      "line": 8,
+      "column": 1
+    }
+  ],
+  "diagnostics": [],
+  "toolchainCommit": "58ca2332e13becba79ebff98f7923a69656d8571"
+}

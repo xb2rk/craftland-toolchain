@@ -1,0 +1,45 @@
+import "Map.fcc" as Map
+import "List.fcc" as List
+import "CSVData.fcc" as CSVData
+import "StdLibrary.fcc" as StdLib
+import "EditorGenLib.fcc" as EditorLib
+
+import "../Utils/BigNumberHandler.fcg" as BigNumberHandler
+
+static graph FusionConfig {
+    _Rarity2PetIds Map<RarityEnum, List<int>>
+    _PetId2Weight Map<int, float>
+
+    event OnAwake() {
+        _Rarity2PetIds = Map<RarityEnum, List<int>>{}
+        _PetId2Weight = Map<int, float>{}
+
+        GetFusionPetsConfigFromCSV()
+    }
+
+    func GetFusionPetsConfigFromCSV() {
+        var fusionPetsConfig List<List<object>> = CSVData.ReadCSV(EResCSV.FusionPets)
+        for i = 0, List.Length(fusionPetsConfig), 1 {
+            var petInfo List<object> = fusionPetsConfig[i]
+
+            var petRarity RarityEnum = petInfo[FusionPetsConfigEnum.Rarity as int] as RarityEnum
+            if !Map.ContainKey(_Rarity2PetIds, petRarity) {
+                _Rarity2PetIds[petRarity] = List<int>{}
+            }
+
+            var petId int = petInfo[FusionPetsConfigEnum.Id as int] as int
+            List.Append(_Rarity2PetIds[petRarity], petId)
+
+            var petWeight float = petInfo[FusionPetsConfigEnum.Weight as int] as float
+            _PetId2Weight[petId] = petWeight
+        }
+    }
+
+    func GetFusionPetsByRarity(rarity RarityEnum) List<int> {
+        return _Rarity2PetIds[rarity]
+    }
+
+    func GetFusionPetWeight(petId int) float {
+        return _PetId2Weight[petId]
+    }
+}

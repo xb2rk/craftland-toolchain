@@ -1,0 +1,2168 @@
+{
+  "version": 1,
+  "path": "compiler/internal/frontend/lexer/testdata/tokens/src/real-fusion-config.fcg",
+  "tokens": [
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 0,
+      "endByte": 6,
+      "line": 1,
+      "column": 1
+    },
+    {
+      "kind": 7,
+      "text": "\"Map.fcc\"",
+      "startByte": 7,
+      "endByte": 16,
+      "line": 1,
+      "column": 8
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 17,
+      "endByte": 19,
+      "line": 1,
+      "column": 18
+    },
+    {
+      "kind": 67,
+      "text": "Map",
+      "startByte": 20,
+      "endByte": 23,
+      "line": 1,
+      "column": 21
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 23,
+      "endByte": 25,
+      "line": 1,
+      "column": 24
+    },
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 25,
+      "endByte": 31,
+      "line": 2,
+      "column": 1
+    },
+    {
+      "kind": 7,
+      "text": "\"List.fcc\"",
+      "startByte": 32,
+      "endByte": 42,
+      "line": 2,
+      "column": 8
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 43,
+      "endByte": 45,
+      "line": 2,
+      "column": 19
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 46,
+      "endByte": 50,
+      "line": 2,
+      "column": 22
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 50,
+      "endByte": 52,
+      "line": 2,
+      "column": 26
+    },
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 52,
+      "endByte": 58,
+      "line": 3,
+      "column": 1
+    },
+    {
+      "kind": 7,
+      "text": "\"CSVData.fcc\"",
+      "startByte": 59,
+      "endByte": 72,
+      "line": 3,
+      "column": 8
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 73,
+      "endByte": 75,
+      "line": 3,
+      "column": 22
+    },
+    {
+      "kind": 3,
+      "text": "CSVData",
+      "startByte": 76,
+      "endByte": 83,
+      "line": 3,
+      "column": 25
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 83,
+      "endByte": 85,
+      "line": 3,
+      "column": 32
+    },
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 85,
+      "endByte": 91,
+      "line": 4,
+      "column": 1
+    },
+    {
+      "kind": 7,
+      "text": "\"StdLibrary.fcc\"",
+      "startByte": 92,
+      "endByte": 108,
+      "line": 4,
+      "column": 8
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 109,
+      "endByte": 111,
+      "line": 4,
+      "column": 25
+    },
+    {
+      "kind": 3,
+      "text": "StdLib",
+      "startByte": 112,
+      "endByte": 118,
+      "line": 4,
+      "column": 28
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 118,
+      "endByte": 120,
+      "line": 4,
+      "column": 34
+    },
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 120,
+      "endByte": 126,
+      "line": 5,
+      "column": 1
+    },
+    {
+      "kind": 7,
+      "text": "\"EditorGenLib.fcc\"",
+      "startByte": 127,
+      "endByte": 145,
+      "line": 5,
+      "column": 8
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 146,
+      "endByte": 148,
+      "line": 5,
+      "column": 27
+    },
+    {
+      "kind": 3,
+      "text": "EditorLib",
+      "startByte": 149,
+      "endByte": 158,
+      "line": 5,
+      "column": 30
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 158,
+      "endByte": 160,
+      "line": 5,
+      "column": 39
+    },
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 162,
+      "endByte": 168,
+      "line": 7,
+      "column": 1
+    },
+    {
+      "kind": 7,
+      "text": "\"../Utils/BigNumberHandler.fcg\"",
+      "startByte": 169,
+      "endByte": 200,
+      "line": 7,
+      "column": 8
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 201,
+      "endByte": 203,
+      "line": 7,
+      "column": 40
+    },
+    {
+      "kind": 3,
+      "text": "BigNumberHandler",
+      "startByte": 204,
+      "endByte": 220,
+      "line": 7,
+      "column": 43
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 220,
+      "endByte": 222,
+      "line": 7,
+      "column": 59
+    },
+    {
+      "kind": 30,
+      "text": "static",
+      "startByte": 224,
+      "endByte": 230,
+      "line": 9,
+      "column": 1
+    },
+    {
+      "kind": 31,
+      "text": "graph",
+      "startByte": 231,
+      "endByte": 236,
+      "line": 9,
+      "column": 8
+    },
+    {
+      "kind": 3,
+      "text": "FusionConfig",
+      "startByte": 237,
+      "endByte": 249,
+      "line": 9,
+      "column": 14
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 250,
+      "endByte": 251,
+      "line": 9,
+      "column": 27
+    },
+    {
+      "kind": 3,
+      "text": "_Rarity2PetIds",
+      "startByte": 257,
+      "endByte": 271,
+      "line": 10,
+      "column": 5
+    },
+    {
+      "kind": 67,
+      "text": "Map",
+      "startByte": 272,
+      "endByte": 275,
+      "line": 10,
+      "column": 20
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 275,
+      "endByte": 276,
+      "line": 10,
+      "column": 23
+    },
+    {
+      "kind": 3,
+      "text": "RarityEnum",
+      "startByte": 276,
+      "endByte": 286,
+      "line": 10,
+      "column": 24
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 286,
+      "endByte": 287,
+      "line": 10,
+      "column": 34
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 288,
+      "endByte": 292,
+      "line": 10,
+      "column": 36
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 292,
+      "endByte": 293,
+      "line": 10,
+      "column": 40
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 293,
+      "endByte": 296,
+      "line": 10,
+      "column": 41
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 296,
+      "endByte": 297,
+      "line": 10,
+      "column": 44
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 297,
+      "endByte": 298,
+      "line": 10,
+      "column": 45
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 298,
+      "endByte": 300,
+      "line": 10,
+      "column": 46
+    },
+    {
+      "kind": 3,
+      "text": "_PetId2Weight",
+      "startByte": 304,
+      "endByte": 317,
+      "line": 11,
+      "column": 5
+    },
+    {
+      "kind": 67,
+      "text": "Map",
+      "startByte": 318,
+      "endByte": 321,
+      "line": 11,
+      "column": 19
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 321,
+      "endByte": 322,
+      "line": 11,
+      "column": 22
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 322,
+      "endByte": 325,
+      "line": 11,
+      "column": 23
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 325,
+      "endByte": 326,
+      "line": 11,
+      "column": 26
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 327,
+      "endByte": 332,
+      "line": 11,
+      "column": 28
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 332,
+      "endByte": 333,
+      "line": 11,
+      "column": 33
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 333,
+      "endByte": 335,
+      "line": 11,
+      "column": 34
+    },
+    {
+      "kind": 33,
+      "text": "event",
+      "startByte": 341,
+      "endByte": 346,
+      "line": 13,
+      "column": 5
+    },
+    {
+      "kind": 3,
+      "text": "OnAwake",
+      "startByte": 347,
+      "endByte": 354,
+      "line": 13,
+      "column": 11
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 354,
+      "endByte": 355,
+      "line": 13,
+      "column": 18
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 355,
+      "endByte": 356,
+      "line": 13,
+      "column": 19
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 357,
+      "endByte": 358,
+      "line": 13,
+      "column": 21
+    },
+    {
+      "kind": 3,
+      "text": "_Rarity2PetIds",
+      "startByte": 368,
+      "endByte": 382,
+      "line": 14,
+      "column": 9
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 383,
+      "endByte": 384,
+      "line": 14,
+      "column": 24
+    },
+    {
+      "kind": 67,
+      "text": "Map",
+      "startByte": 385,
+      "endByte": 388,
+      "line": 14,
+      "column": 26
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 388,
+      "endByte": 389,
+      "line": 14,
+      "column": 29
+    },
+    {
+      "kind": 3,
+      "text": "RarityEnum",
+      "startByte": 389,
+      "endByte": 399,
+      "line": 14,
+      "column": 30
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 399,
+      "endByte": 400,
+      "line": 14,
+      "column": 40
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 401,
+      "endByte": 405,
+      "line": 14,
+      "column": 42
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 405,
+      "endByte": 406,
+      "line": 14,
+      "column": 46
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 406,
+      "endByte": 409,
+      "line": 14,
+      "column": 47
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 409,
+      "endByte": 410,
+      "line": 14,
+      "column": 50
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 410,
+      "endByte": 411,
+      "line": 14,
+      "column": 51
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 411,
+      "endByte": 412,
+      "line": 14,
+      "column": 52
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 412,
+      "endByte": 413,
+      "line": 14,
+      "column": 53
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 413,
+      "endByte": 415,
+      "line": 14,
+      "column": 54
+    },
+    {
+      "kind": 3,
+      "text": "_PetId2Weight",
+      "startByte": 423,
+      "endByte": 436,
+      "line": 15,
+      "column": 9
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 437,
+      "endByte": 438,
+      "line": 15,
+      "column": 23
+    },
+    {
+      "kind": 67,
+      "text": "Map",
+      "startByte": 439,
+      "endByte": 442,
+      "line": 15,
+      "column": 25
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 442,
+      "endByte": 443,
+      "line": 15,
+      "column": 28
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 443,
+      "endByte": 446,
+      "line": 15,
+      "column": 29
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 446,
+      "endByte": 447,
+      "line": 15,
+      "column": 32
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 448,
+      "endByte": 453,
+      "line": 15,
+      "column": 34
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 453,
+      "endByte": 454,
+      "line": 15,
+      "column": 39
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 454,
+      "endByte": 455,
+      "line": 15,
+      "column": 40
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 455,
+      "endByte": 456,
+      "line": 15,
+      "column": 41
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 456,
+      "endByte": 458,
+      "line": 15,
+      "column": 42
+    },
+    {
+      "kind": 3,
+      "text": "GetFusionPetsConfigFromCSV",
+      "startByte": 468,
+      "endByte": 494,
+      "line": 17,
+      "column": 9
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 494,
+      "endByte": 495,
+      "line": 17,
+      "column": 35
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 495,
+      "endByte": 496,
+      "line": 17,
+      "column": 36
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 496,
+      "endByte": 498,
+      "line": 17,
+      "column": 37
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 502,
+      "endByte": 503,
+      "line": 18,
+      "column": 5
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 503,
+      "endByte": 505,
+      "line": 18,
+      "column": 6
+    },
+    {
+      "kind": 34,
+      "text": "func",
+      "startByte": 511,
+      "endByte": 515,
+      "line": 20,
+      "column": 5
+    },
+    {
+      "kind": 3,
+      "text": "GetFusionPetsConfigFromCSV",
+      "startByte": 516,
+      "endByte": 542,
+      "line": 20,
+      "column": 10
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 542,
+      "endByte": 543,
+      "line": 20,
+      "column": 36
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 543,
+      "endByte": 544,
+      "line": 20,
+      "column": 37
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 545,
+      "endByte": 546,
+      "line": 20,
+      "column": 39
+    },
+    {
+      "kind": 49,
+      "text": "var",
+      "startByte": 556,
+      "endByte": 559,
+      "line": 21,
+      "column": 9
+    },
+    {
+      "kind": 3,
+      "text": "fusionPetsConfig",
+      "startByte": 560,
+      "endByte": 576,
+      "line": 21,
+      "column": 13
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 577,
+      "endByte": 581,
+      "line": 21,
+      "column": 30
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 581,
+      "endByte": 582,
+      "line": 21,
+      "column": 34
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 582,
+      "endByte": 586,
+      "line": 21,
+      "column": 35
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 586,
+      "endByte": 587,
+      "line": 21,
+      "column": 39
+    },
+    {
+      "kind": 55,
+      "text": "object",
+      "startByte": 587,
+      "endByte": 593,
+      "line": 21,
+      "column": 40
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 593,
+      "endByte": 594,
+      "line": 21,
+      "column": 46
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 594,
+      "endByte": 595,
+      "line": 21,
+      "column": 47
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 596,
+      "endByte": 597,
+      "line": 21,
+      "column": 49
+    },
+    {
+      "kind": 3,
+      "text": "CSVData",
+      "startByte": 598,
+      "endByte": 605,
+      "line": 21,
+      "column": 51
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 605,
+      "endByte": 606,
+      "line": 21,
+      "column": 58
+    },
+    {
+      "kind": 3,
+      "text": "ReadCSV",
+      "startByte": 606,
+      "endByte": 613,
+      "line": 21,
+      "column": 59
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 613,
+      "endByte": 614,
+      "line": 21,
+      "column": 66
+    },
+    {
+      "kind": 3,
+      "text": "EResCSV",
+      "startByte": 614,
+      "endByte": 621,
+      "line": 21,
+      "column": 67
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 621,
+      "endByte": 622,
+      "line": 21,
+      "column": 74
+    },
+    {
+      "kind": 3,
+      "text": "FusionPets",
+      "startByte": 622,
+      "endByte": 632,
+      "line": 21,
+      "column": 75
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 632,
+      "endByte": 633,
+      "line": 21,
+      "column": 85
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 633,
+      "endByte": 635,
+      "line": 21,
+      "column": 86
+    },
+    {
+      "kind": 40,
+      "text": "for",
+      "startByte": 643,
+      "endByte": 646,
+      "line": 22,
+      "column": 9
+    },
+    {
+      "kind": 3,
+      "text": "i",
+      "startByte": 647,
+      "endByte": 648,
+      "line": 22,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 649,
+      "endByte": 650,
+      "line": 22,
+      "column": 15
+    },
+    {
+      "kind": 4,
+      "text": "0",
+      "startByte": 651,
+      "endByte": 652,
+      "line": 22,
+      "column": 17
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 652,
+      "endByte": 653,
+      "line": 22,
+      "column": 18
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 654,
+      "endByte": 658,
+      "line": 22,
+      "column": 20
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 658,
+      "endByte": 659,
+      "line": 22,
+      "column": 24
+    },
+    {
+      "kind": 3,
+      "text": "Length",
+      "startByte": 659,
+      "endByte": 665,
+      "line": 22,
+      "column": 25
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 665,
+      "endByte": 666,
+      "line": 22,
+      "column": 31
+    },
+    {
+      "kind": 3,
+      "text": "fusionPetsConfig",
+      "startByte": 666,
+      "endByte": 682,
+      "line": 22,
+      "column": 32
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 682,
+      "endByte": 683,
+      "line": 22,
+      "column": 48
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 683,
+      "endByte": 684,
+      "line": 22,
+      "column": 49
+    },
+    {
+      "kind": 4,
+      "text": "1",
+      "startByte": 685,
+      "endByte": 686,
+      "line": 22,
+      "column": 51
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 687,
+      "endByte": 688,
+      "line": 22,
+      "column": 53
+    },
+    {
+      "kind": 49,
+      "text": "var",
+      "startByte": 702,
+      "endByte": 705,
+      "line": 23,
+      "column": 13
+    },
+    {
+      "kind": 3,
+      "text": "petInfo",
+      "startByte": 706,
+      "endByte": 713,
+      "line": 23,
+      "column": 17
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 714,
+      "endByte": 718,
+      "line": 23,
+      "column": 25
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 718,
+      "endByte": 719,
+      "line": 23,
+      "column": 29
+    },
+    {
+      "kind": 55,
+      "text": "object",
+      "startByte": 719,
+      "endByte": 725,
+      "line": 23,
+      "column": 30
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 725,
+      "endByte": 726,
+      "line": 23,
+      "column": 36
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 727,
+      "endByte": 728,
+      "line": 23,
+      "column": 38
+    },
+    {
+      "kind": 3,
+      "text": "fusionPetsConfig",
+      "startByte": 729,
+      "endByte": 745,
+      "line": 23,
+      "column": 40
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 745,
+      "endByte": 746,
+      "line": 23,
+      "column": 56
+    },
+    {
+      "kind": 3,
+      "text": "i",
+      "startByte": 746,
+      "endByte": 747,
+      "line": 23,
+      "column": 57
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 747,
+      "endByte": 748,
+      "line": 23,
+      "column": 58
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 748,
+      "endByte": 750,
+      "line": 23,
+      "column": 59
+    },
+    {
+      "kind": 49,
+      "text": "var",
+      "startByte": 764,
+      "endByte": 767,
+      "line": 25,
+      "column": 13
+    },
+    {
+      "kind": 3,
+      "text": "petRarity",
+      "startByte": 768,
+      "endByte": 777,
+      "line": 25,
+      "column": 17
+    },
+    {
+      "kind": 3,
+      "text": "RarityEnum",
+      "startByte": 778,
+      "endByte": 788,
+      "line": 25,
+      "column": 27
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 789,
+      "endByte": 790,
+      "line": 25,
+      "column": 38
+    },
+    {
+      "kind": 3,
+      "text": "petInfo",
+      "startByte": 791,
+      "endByte": 798,
+      "line": 25,
+      "column": 40
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 798,
+      "endByte": 799,
+      "line": 25,
+      "column": 47
+    },
+    {
+      "kind": 3,
+      "text": "FusionPetsConfigEnum",
+      "startByte": 799,
+      "endByte": 819,
+      "line": 25,
+      "column": 48
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 819,
+      "endByte": 820,
+      "line": 25,
+      "column": 68
+    },
+    {
+      "kind": 3,
+      "text": "Rarity",
+      "startByte": 820,
+      "endByte": 826,
+      "line": 25,
+      "column": 69
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 827,
+      "endByte": 829,
+      "line": 25,
+      "column": 76
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 830,
+      "endByte": 833,
+      "line": 25,
+      "column": 79
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 833,
+      "endByte": 834,
+      "line": 25,
+      "column": 82
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 835,
+      "endByte": 837,
+      "line": 25,
+      "column": 84
+    },
+    {
+      "kind": 3,
+      "text": "RarityEnum",
+      "startByte": 838,
+      "endByte": 848,
+      "line": 25,
+      "column": 87
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 848,
+      "endByte": 850,
+      "line": 25,
+      "column": 97
+    },
+    {
+      "kind": 38,
+      "text": "if",
+      "startByte": 862,
+      "endByte": 864,
+      "line": 26,
+      "column": 13
+    },
+    {
+      "kind": 100,
+      "text": "!",
+      "startByte": 865,
+      "endByte": 866,
+      "line": 26,
+      "column": 16
+    },
+    {
+      "kind": 67,
+      "text": "Map",
+      "startByte": 866,
+      "endByte": 869,
+      "line": 26,
+      "column": 17
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 869,
+      "endByte": 870,
+      "line": 26,
+      "column": 20
+    },
+    {
+      "kind": 3,
+      "text": "ContainKey",
+      "startByte": 870,
+      "endByte": 880,
+      "line": 26,
+      "column": 21
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 880,
+      "endByte": 881,
+      "line": 26,
+      "column": 31
+    },
+    {
+      "kind": 3,
+      "text": "_Rarity2PetIds",
+      "startByte": 881,
+      "endByte": 895,
+      "line": 26,
+      "column": 32
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 895,
+      "endByte": 896,
+      "line": 26,
+      "column": 46
+    },
+    {
+      "kind": 3,
+      "text": "petRarity",
+      "startByte": 897,
+      "endByte": 906,
+      "line": 26,
+      "column": 48
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 906,
+      "endByte": 907,
+      "line": 26,
+      "column": 57
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 908,
+      "endByte": 909,
+      "line": 26,
+      "column": 59
+    },
+    {
+      "kind": 3,
+      "text": "_Rarity2PetIds",
+      "startByte": 927,
+      "endByte": 941,
+      "line": 27,
+      "column": 17
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 941,
+      "endByte": 942,
+      "line": 27,
+      "column": 31
+    },
+    {
+      "kind": 3,
+      "text": "petRarity",
+      "startByte": 942,
+      "endByte": 951,
+      "line": 27,
+      "column": 32
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 951,
+      "endByte": 952,
+      "line": 27,
+      "column": 41
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 953,
+      "endByte": 954,
+      "line": 27,
+      "column": 43
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 955,
+      "endByte": 959,
+      "line": 27,
+      "column": 45
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 959,
+      "endByte": 960,
+      "line": 27,
+      "column": 49
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 960,
+      "endByte": 963,
+      "line": 27,
+      "column": 50
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 963,
+      "endByte": 964,
+      "line": 27,
+      "column": 53
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 964,
+      "endByte": 965,
+      "line": 27,
+      "column": 54
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 965,
+      "endByte": 966,
+      "line": 27,
+      "column": 55
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 966,
+      "endByte": 968,
+      "line": 27,
+      "column": 56
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 980,
+      "endByte": 981,
+      "line": 28,
+      "column": 13
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 981,
+      "endByte": 983,
+      "line": 28,
+      "column": 14
+    },
+    {
+      "kind": 49,
+      "text": "var",
+      "startByte": 997,
+      "endByte": 1000,
+      "line": 30,
+      "column": 13
+    },
+    {
+      "kind": 3,
+      "text": "petId",
+      "startByte": 1001,
+      "endByte": 1006,
+      "line": 30,
+      "column": 17
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 1007,
+      "endByte": 1010,
+      "line": 30,
+      "column": 23
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1011,
+      "endByte": 1012,
+      "line": 30,
+      "column": 27
+    },
+    {
+      "kind": 3,
+      "text": "petInfo",
+      "startByte": 1013,
+      "endByte": 1020,
+      "line": 30,
+      "column": 29
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 1020,
+      "endByte": 1021,
+      "line": 30,
+      "column": 36
+    },
+    {
+      "kind": 3,
+      "text": "FusionPetsConfigEnum",
+      "startByte": 1021,
+      "endByte": 1041,
+      "line": 30,
+      "column": 37
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1041,
+      "endByte": 1042,
+      "line": 30,
+      "column": 57
+    },
+    {
+      "kind": 3,
+      "text": "Id",
+      "startByte": 1042,
+      "endByte": 1044,
+      "line": 30,
+      "column": 58
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1045,
+      "endByte": 1047,
+      "line": 30,
+      "column": 61
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 1048,
+      "endByte": 1051,
+      "line": 30,
+      "column": 64
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 1051,
+      "endByte": 1052,
+      "line": 30,
+      "column": 67
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1053,
+      "endByte": 1055,
+      "line": 30,
+      "column": 69
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 1056,
+      "endByte": 1059,
+      "line": 30,
+      "column": 72
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1059,
+      "endByte": 1061,
+      "line": 30,
+      "column": 75
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 1073,
+      "endByte": 1077,
+      "line": 31,
+      "column": 13
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1077,
+      "endByte": 1078,
+      "line": 31,
+      "column": 17
+    },
+    {
+      "kind": 3,
+      "text": "Append",
+      "startByte": 1078,
+      "endByte": 1084,
+      "line": 31,
+      "column": 18
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 1084,
+      "endByte": 1085,
+      "line": 31,
+      "column": 24
+    },
+    {
+      "kind": 3,
+      "text": "_Rarity2PetIds",
+      "startByte": 1085,
+      "endByte": 1099,
+      "line": 31,
+      "column": 25
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 1099,
+      "endByte": 1100,
+      "line": 31,
+      "column": 39
+    },
+    {
+      "kind": 3,
+      "text": "petRarity",
+      "startByte": 1100,
+      "endByte": 1109,
+      "line": 31,
+      "column": 40
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 1109,
+      "endByte": 1110,
+      "line": 31,
+      "column": 49
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 1110,
+      "endByte": 1111,
+      "line": 31,
+      "column": 50
+    },
+    {
+      "kind": 3,
+      "text": "petId",
+      "startByte": 1112,
+      "endByte": 1117,
+      "line": 31,
+      "column": 52
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 1117,
+      "endByte": 1118,
+      "line": 31,
+      "column": 57
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1118,
+      "endByte": 1120,
+      "line": 31,
+      "column": 58
+    },
+    {
+      "kind": 49,
+      "text": "var",
+      "startByte": 1134,
+      "endByte": 1137,
+      "line": 33,
+      "column": 13
+    },
+    {
+      "kind": 3,
+      "text": "petWeight",
+      "startByte": 1138,
+      "endByte": 1147,
+      "line": 33,
+      "column": 17
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 1148,
+      "endByte": 1153,
+      "line": 33,
+      "column": 27
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1154,
+      "endByte": 1155,
+      "line": 33,
+      "column": 33
+    },
+    {
+      "kind": 3,
+      "text": "petInfo",
+      "startByte": 1156,
+      "endByte": 1163,
+      "line": 33,
+      "column": 35
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 1163,
+      "endByte": 1164,
+      "line": 33,
+      "column": 42
+    },
+    {
+      "kind": 3,
+      "text": "FusionPetsConfigEnum",
+      "startByte": 1164,
+      "endByte": 1184,
+      "line": 33,
+      "column": 43
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1184,
+      "endByte": 1185,
+      "line": 33,
+      "column": 63
+    },
+    {
+      "kind": 3,
+      "text": "Weight",
+      "startByte": 1185,
+      "endByte": 1191,
+      "line": 33,
+      "column": 64
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1192,
+      "endByte": 1194,
+      "line": 33,
+      "column": 71
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 1195,
+      "endByte": 1198,
+      "line": 33,
+      "column": 74
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 1198,
+      "endByte": 1199,
+      "line": 33,
+      "column": 77
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1200,
+      "endByte": 1202,
+      "line": 33,
+      "column": 79
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 1203,
+      "endByte": 1208,
+      "line": 33,
+      "column": 82
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1208,
+      "endByte": 1210,
+      "line": 33,
+      "column": 87
+    },
+    {
+      "kind": 3,
+      "text": "_PetId2Weight",
+      "startByte": 1222,
+      "endByte": 1235,
+      "line": 34,
+      "column": 13
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 1235,
+      "endByte": 1236,
+      "line": 34,
+      "column": 26
+    },
+    {
+      "kind": 3,
+      "text": "petId",
+      "startByte": 1236,
+      "endByte": 1241,
+      "line": 34,
+      "column": 27
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 1241,
+      "endByte": 1242,
+      "line": 34,
+      "column": 32
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1243,
+      "endByte": 1244,
+      "line": 34,
+      "column": 34
+    },
+    {
+      "kind": 3,
+      "text": "petWeight",
+      "startByte": 1245,
+      "endByte": 1254,
+      "line": 34,
+      "column": 36
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1254,
+      "endByte": 1256,
+      "line": 34,
+      "column": 45
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1264,
+      "endByte": 1265,
+      "line": 35,
+      "column": 9
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1265,
+      "endByte": 1267,
+      "line": 35,
+      "column": 10
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1271,
+      "endByte": 1272,
+      "line": 36,
+      "column": 5
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1272,
+      "endByte": 1274,
+      "line": 36,
+      "column": 6
+    },
+    {
+      "kind": 34,
+      "text": "func",
+      "startByte": 1280,
+      "endByte": 1284,
+      "line": 38,
+      "column": 5
+    },
+    {
+      "kind": 3,
+      "text": "GetFusionPetsByRarity",
+      "startByte": 1285,
+      "endByte": 1306,
+      "line": 38,
+      "column": 10
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 1306,
+      "endByte": 1307,
+      "line": 38,
+      "column": 31
+    },
+    {
+      "kind": 3,
+      "text": "rarity",
+      "startByte": 1307,
+      "endByte": 1313,
+      "line": 38,
+      "column": 32
+    },
+    {
+      "kind": 3,
+      "text": "RarityEnum",
+      "startByte": 1314,
+      "endByte": 1324,
+      "line": 38,
+      "column": 39
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 1324,
+      "endByte": 1325,
+      "line": 38,
+      "column": 49
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 1326,
+      "endByte": 1330,
+      "line": 38,
+      "column": 51
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 1330,
+      "endByte": 1331,
+      "line": 38,
+      "column": 55
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 1331,
+      "endByte": 1334,
+      "line": 38,
+      "column": 56
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1334,
+      "endByte": 1335,
+      "line": 38,
+      "column": 59
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 1336,
+      "endByte": 1337,
+      "line": 38,
+      "column": 61
+    },
+    {
+      "kind": 45,
+      "text": "return",
+      "startByte": 1347,
+      "endByte": 1353,
+      "line": 39,
+      "column": 9
+    },
+    {
+      "kind": 3,
+      "text": "_Rarity2PetIds",
+      "startByte": 1354,
+      "endByte": 1368,
+      "line": 39,
+      "column": 16
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 1368,
+      "endByte": 1369,
+      "line": 39,
+      "column": 30
+    },
+    {
+      "kind": 3,
+      "text": "rarity",
+      "startByte": 1369,
+      "endByte": 1375,
+      "line": 39,
+      "column": 31
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 1375,
+      "endByte": 1376,
+      "line": 39,
+      "column": 37
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1376,
+      "endByte": 1378,
+      "line": 39,
+      "column": 38
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1382,
+      "endByte": 1383,
+      "line": 40,
+      "column": 5
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1383,
+      "endByte": 1385,
+      "line": 40,
+      "column": 6
+    },
+    {
+      "kind": 34,
+      "text": "func",
+      "startByte": 1391,
+      "endByte": 1395,
+      "line": 42,
+      "column": 5
+    },
+    {
+      "kind": 3,
+      "text": "GetFusionPetWeight",
+      "startByte": 1396,
+      "endByte": 1414,
+      "line": 42,
+      "column": 10
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 1414,
+      "endByte": 1415,
+      "line": 42,
+      "column": 28
+    },
+    {
+      "kind": 3,
+      "text": "petId",
+      "startByte": 1415,
+      "endByte": 1420,
+      "line": 42,
+      "column": 29
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 1421,
+      "endByte": 1424,
+      "line": 42,
+      "column": 35
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 1424,
+      "endByte": 1425,
+      "line": 42,
+      "column": 38
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 1426,
+      "endByte": 1431,
+      "line": 42,
+      "column": 40
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 1432,
+      "endByte": 1433,
+      "line": 42,
+      "column": 46
+    },
+    {
+      "kind": 45,
+      "text": "return",
+      "startByte": 1443,
+      "endByte": 1449,
+      "line": 43,
+      "column": 9
+    },
+    {
+      "kind": 3,
+      "text": "_PetId2Weight",
+      "startByte": 1450,
+      "endByte": 1463,
+      "line": 43,
+      "column": 16
+    },
+    {
+      "kind": 77,
+      "text": "[",
+      "startByte": 1463,
+      "endByte": 1464,
+      "line": 43,
+      "column": 29
+    },
+    {
+      "kind": 3,
+      "text": "petId",
+      "startByte": 1464,
+      "endByte": 1469,
+      "line": 43,
+      "column": 30
+    },
+    {
+      "kind": 78,
+      "text": "]",
+      "startByte": 1469,
+      "endByte": 1470,
+      "line": 43,
+      "column": 35
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1470,
+      "endByte": 1472,
+      "line": 43,
+      "column": 36
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1476,
+      "endByte": 1477,
+      "line": 44,
+      "column": 5
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1477,
+      "endByte": 1479,
+      "line": 44,
+      "column": 6
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1479,
+      "endByte": 1480,
+      "line": 45,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1480,
+      "endByte": 1482,
+      "line": 45,
+      "column": 2
+    },
+    {
+      "kind": 1,
+      "text": "",
+      "startByte": 1482,
+      "endByte": 1482,
+      "line": 46,
+      "column": 1
+    }
+  ],
+  "diagnostics": [],
+  "toolchainCommit": "58ca2332e13becba79ebff98f7923a69656d8571"
+}

@@ -27,7 +27,15 @@ func main() {
 	lib := flag.String("lib", "", "stock StreamingAssets webgl root (textures/ library index; default derived)")
 	out := flag.String("out", "", "output dir (default <project>/Temp/UGCLanguage/editorGen)")
 	facts := flag.String("facts", "", "write grammar-facts.json to this path and exit (no -project needed; description resolution as below, embedded copy by default)")
+	tokensPath := flag.String("tokens", "", "lex this one source file and write a token dump JSON to stdout and exit (differential fixtures for other implementations)")
 	flag.Parse()
+	if *tokensPath != "" {
+		if err := dumpTokens(*tokensPath, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "editorgen:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	descPath := *desc
 	if descPath == "" && *release != "" {
 		descPath = filepath.Join(*release, "ECA", "description.ecad")

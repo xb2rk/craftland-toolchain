@@ -1,0 +1,6 @@
+import "StdLibrary.fcc" as StdLibrary
+graph Demo {
+  func Run() {
+    x = 1
+  }
+}

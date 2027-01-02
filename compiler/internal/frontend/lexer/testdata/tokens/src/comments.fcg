@@ -1,0 +1,7 @@
+// line comment
+/// doc comment
+/* block */ after
+value /* multi
+line block */ next
+/** doc block */
+last // trailing

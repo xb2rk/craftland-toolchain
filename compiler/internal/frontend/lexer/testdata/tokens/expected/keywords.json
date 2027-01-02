@@ -1,0 +1,696 @@
+{
+  "version": 1,
+  "path": "compiler/internal/frontend/lexer/testdata/tokens/src/keywords.fcg",
+  "tokens": [
+    {
+      "kind": 13,
+      "text": "define",
+      "startByte": 0,
+      "endByte": 6,
+      "line": 1,
+      "column": 1
+    },
+    {
+      "kind": 14,
+      "text": "alias",
+      "startByte": 7,
+      "endByte": 12,
+      "line": 2,
+      "column": 1
+    },
+    {
+      "kind": 15,
+      "text": "enum",
+      "startByte": 13,
+      "endByte": 17,
+      "line": 3,
+      "column": 1
+    },
+    {
+      "kind": 16,
+      "text": "tuple",
+      "startByte": 18,
+      "endByte": 23,
+      "line": 4,
+      "column": 1
+    },
+    {
+      "kind": 17,
+      "text": "abstract",
+      "startByte": 24,
+      "endByte": 32,
+      "line": 5,
+      "column": 1
+    },
+    {
+      "kind": 18,
+      "text": "component",
+      "startByte": 33,
+      "endByte": 42,
+      "line": 6,
+      "column": 1
+    },
+    {
+      "kind": 19,
+      "text": "struct",
+      "startByte": 43,
+      "endByte": 49,
+      "line": 7,
+      "column": 1
+    },
+    {
+      "kind": 20,
+      "text": "export",
+      "startByte": 50,
+      "endByte": 56,
+      "line": 8,
+      "column": 1
+    },
+    {
+      "kind": 21,
+      "text": "partial",
+      "startByte": 57,
+      "endByte": 64,
+      "line": 9,
+      "column": 1
+    },
+    {
+      "kind": 22,
+      "text": "readonly",
+      "startByte": 65,
+      "endByte": 73,
+      "line": 10,
+      "column": 1
+    },
+    {
+      "kind": 23,
+      "text": "accept",
+      "startByte": 74,
+      "endByte": 80,
+      "line": 11,
+      "column": 1
+    },
+    {
+      "kind": 24,
+      "text": "bridging",
+      "startByte": 81,
+      "endByte": 89,
+      "line": 12,
+      "column": 1
+    },
+    {
+      "kind": 25,
+      "text": "combine",
+      "startByte": 90,
+      "endByte": 97,
+      "line": 13,
+      "column": 1
+    },
+    {
+      "kind": 26,
+      "text": "declare",
+      "startByte": 98,
+      "endByte": 105,
+      "line": 14,
+      "column": 1
+    },
+    {
+      "kind": 27,
+      "text": "element",
+      "startByte": 106,
+      "endByte": 113,
+      "line": 15,
+      "column": 1
+    },
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 114,
+      "endByte": 120,
+      "line": 16,
+      "column": 1
+    },
+    {
+      "kind": 29,
+      "text": "from",
+      "startByte": 121,
+      "endByte": 125,
+      "line": 17,
+      "column": 1
+    },
+    {
+      "kind": 30,
+      "text": "static",
+      "startByte": 126,
+      "endByte": 132,
+      "line": 18,
+      "column": 1
+    },
+    {
+      "kind": 31,
+      "text": "graph",
+      "startByte": 133,
+      "endByte": 138,
+      "line": 19,
+      "column": 1
+    },
+    {
+      "kind": 32,
+      "text": "bind",
+      "startByte": 139,
+      "endByte": 143,
+      "line": 20,
+      "column": 1
+    },
+    {
+      "kind": 33,
+      "text": "event",
+      "startByte": 144,
+      "endByte": 149,
+      "line": 21,
+      "column": 1
+    },
+    {
+      "kind": 34,
+      "text": "func",
+      "startByte": 150,
+      "endByte": 154,
+      "line": 22,
+      "column": 1
+    },
+    {
+      "kind": 35,
+      "text": "start",
+      "startByte": 155,
+      "endByte": 160,
+      "line": 23,
+      "column": 1
+    },
+    {
+      "kind": 36,
+      "text": "wait",
+      "startByte": 161,
+      "endByte": 165,
+      "line": 24,
+      "column": 1
+    },
+    {
+      "kind": 37,
+      "text": "async",
+      "startByte": 166,
+      "endByte": 171,
+      "line": 25,
+      "column": 1
+    },
+    {
+      "kind": 38,
+      "text": "if",
+      "startByte": 172,
+      "endByte": 174,
+      "line": 26,
+      "column": 1
+    },
+    {
+      "kind": 39,
+      "text": "else",
+      "startByte": 175,
+      "endByte": 179,
+      "line": 27,
+      "column": 1
+    },
+    {
+      "kind": 40,
+      "text": "for",
+      "startByte": 180,
+      "endByte": 183,
+      "line": 28,
+      "column": 1
+    },
+    {
+      "kind": 41,
+      "text": "in",
+      "startByte": 184,
+      "endByte": 186,
+      "line": 29,
+      "column": 1
+    },
+    {
+      "kind": 42,
+      "text": "while",
+      "startByte": 187,
+      "endByte": 192,
+      "line": 30,
+      "column": 1
+    },
+    {
+      "kind": 43,
+      "text": "break",
+      "startByte": 193,
+      "endByte": 198,
+      "line": 31,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 198,
+      "endByte": 199,
+      "line": 31,
+      "column": 6
+    },
+    {
+      "kind": 44,
+      "text": "continue",
+      "startByte": 199,
+      "endByte": 207,
+      "line": 32,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 207,
+      "endByte": 208,
+      "line": 32,
+      "column": 9
+    },
+    {
+      "kind": 45,
+      "text": "return",
+      "startByte": 208,
+      "endByte": 214,
+      "line": 33,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 214,
+      "endByte": 215,
+      "line": 33,
+      "column": 7
+    },
+    {
+      "kind": 46,
+      "text": "switch",
+      "startByte": 215,
+      "endByte": 221,
+      "line": 34,
+      "column": 1
+    },
+    {
+      "kind": 47,
+      "text": "case",
+      "startByte": 222,
+      "endByte": 226,
+      "line": 35,
+      "column": 1
+    },
+    {
+      "kind": 48,
+      "text": "default",
+      "startByte": 227,
+      "endByte": 234,
+      "line": 36,
+      "column": 1
+    },
+    {
+      "kind": 49,
+      "text": "var",
+      "startByte": 235,
+      "endByte": 238,
+      "line": 37,
+      "column": 1
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 239,
+      "endByte": 241,
+      "line": 38,
+      "column": 1
+    },
+    {
+      "kind": 51,
+      "text": "thisEntity",
+      "startByte": 242,
+      "endByte": 252,
+      "line": 39,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 252,
+      "endByte": 253,
+      "line": 39,
+      "column": 11
+    },
+    {
+      "kind": 52,
+      "text": "globalEntity",
+      "startByte": 253,
+      "endByte": 265,
+      "line": 40,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 265,
+      "endByte": 266,
+      "line": 40,
+      "column": 13
+    },
+    {
+      "kind": 53,
+      "text": "out",
+      "startByte": 266,
+      "endByte": 269,
+      "line": 41,
+      "column": 1
+    },
+    {
+      "kind": 54,
+      "text": "typeof",
+      "startByte": 270,
+      "endByte": 276,
+      "line": 42,
+      "column": 1
+    },
+    {
+      "kind": 55,
+      "text": "object",
+      "startByte": 277,
+      "endByte": 283,
+      "line": 43,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 283,
+      "endByte": 284,
+      "line": 43,
+      "column": 7
+    },
+    {
+      "kind": 56,
+      "text": "Type",
+      "startByte": 284,
+      "endByte": 288,
+      "line": 44,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 288,
+      "endByte": 289,
+      "line": 44,
+      "column": 5
+    },
+    {
+      "kind": 57,
+      "text": "bool",
+      "startByte": 289,
+      "endByte": 293,
+      "line": 45,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 293,
+      "endByte": 294,
+      "line": 45,
+      "column": 5
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 294,
+      "endByte": 297,
+      "line": 46,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 297,
+      "endByte": 298,
+      "line": 46,
+      "column": 4
+    },
+    {
+      "kind": 59,
+      "text": "int64",
+      "startByte": 298,
+      "endByte": 303,
+      "line": 47,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 303,
+      "endByte": 304,
+      "line": 47,
+      "column": 6
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 304,
+      "endByte": 309,
+      "line": 48,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 309,
+      "endByte": 310,
+      "line": 48,
+      "column": 6
+    },
+    {
+      "kind": 61,
+      "text": "string",
+      "startByte": 310,
+      "endByte": 316,
+      "line": 49,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 316,
+      "endByte": 317,
+      "line": 49,
+      "column": 7
+    },
+    {
+      "kind": 62,
+      "text": "Color",
+      "startByte": 317,
+      "endByte": 322,
+      "line": 50,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 322,
+      "endByte": 323,
+      "line": 50,
+      "column": 6
+    },
+    {
+      "kind": 63,
+      "text": "Vector2",
+      "startByte": 323,
+      "endByte": 330,
+      "line": 51,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 330,
+      "endByte": 331,
+      "line": 51,
+      "column": 8
+    },
+    {
+      "kind": 64,
+      "text": "Vector3",
+      "startByte": 331,
+      "endByte": 338,
+      "line": 52,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 338,
+      "endByte": 339,
+      "line": 52,
+      "column": 8
+    },
+    {
+      "kind": 65,
+      "text": "Quaternion",
+      "startByte": 339,
+      "endByte": 349,
+      "line": 53,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 349,
+      "endByte": 350,
+      "line": 53,
+      "column": 11
+    },
+    {
+      "kind": 66,
+      "text": "List",
+      "startByte": 350,
+      "endByte": 354,
+      "line": 54,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 354,
+      "endByte": 355,
+      "line": 54,
+      "column": 5
+    },
+    {
+      "kind": 67,
+      "text": "Map",
+      "startByte": 355,
+      "endByte": 358,
+      "line": 55,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 358,
+      "endByte": 359,
+      "line": 55,
+      "column": 4
+    },
+    {
+      "kind": 68,
+      "text": "LocString",
+      "startByte": 359,
+      "endByte": 368,
+      "line": 56,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 368,
+      "endByte": 369,
+      "line": 56,
+      "column": 10
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 369,
+      "endByte": 375,
+      "line": 57,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 375,
+      "endByte": 376,
+      "line": 57,
+      "column": 7
+    },
+    {
+      "kind": 11,
+      "text": "true",
+      "startByte": 376,
+      "endByte": 380,
+      "line": 58,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 380,
+      "endByte": 381,
+      "line": 58,
+      "column": 5
+    },
+    {
+      "kind": 11,
+      "text": "false",
+      "startByte": 381,
+      "endByte": 386,
+      "line": 59,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 386,
+      "endByte": 387,
+      "line": 59,
+      "column": 6
+    },
+    {
+      "kind": 12,
+      "text": "nil",
+      "startByte": 387,
+      "endByte": 390,
+      "line": 60,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 390,
+      "endByte": 391,
+      "line": 60,
+      "column": 4
+    },
+    {
+      "kind": 3,
+      "text": "SomeIdentifier",
+      "startByte": 391,
+      "endByte": 405,
+      "line": 61,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 405,
+      "endByte": 406,
+      "line": 61,
+      "column": 15
+    },
+    {
+      "kind": 1,
+      "text": "",
+      "startByte": 406,
+      "endByte": 406,
+      "line": 62,
+      "column": 1
+    }
+  ],
+  "diagnostics": [],
+  "toolchainCommit": "58ca2332e13becba79ebff98f7923a69656d8571"
+}

@@ -1,0 +1,2120 @@
+{
+  "version": 1,
+  "path": "compiler/internal/frontend/lexer/testdata/tokens/src/real-mountain-height-luck.fcg",
+  "tokens": [
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 0,
+      "endByte": 6,
+      "line": 1,
+      "column": 1
+    },
+    {
+      "kind": 7,
+      "text": "\"StdLibrary.fcc\"",
+      "startByte": 7,
+      "endByte": 23,
+      "line": 1,
+      "column": 8
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 24,
+      "endByte": 26,
+      "line": 1,
+      "column": 25
+    },
+    {
+      "kind": 3,
+      "text": "StdLib",
+      "startByte": 27,
+      "endByte": 33,
+      "line": 1,
+      "column": 28
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 33,
+      "endByte": 35,
+      "line": 1,
+      "column": 34
+    },
+    {
+      "kind": 28,
+      "text": "import",
+      "startByte": 35,
+      "endByte": 41,
+      "line": 2,
+      "column": 1
+    },
+    {
+      "kind": 7,
+      "text": "\"EditorGenLib.fcc\"",
+      "startByte": 42,
+      "endByte": 60,
+      "line": 2,
+      "column": 8
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 61,
+      "endByte": 63,
+      "line": 2,
+      "column": 27
+    },
+    {
+      "kind": 3,
+      "text": "EditorLib",
+      "startByte": 64,
+      "endByte": 73,
+      "line": 2,
+      "column": 30
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 73,
+      "endByte": 75,
+      "line": 2,
+      "column": 39
+    },
+    {
+      "kind": 30,
+      "text": "static",
+      "startByte": 235,
+      "endByte": 241,
+      "line": 6,
+      "column": 1
+    },
+    {
+      "kind": 31,
+      "text": "graph",
+      "startByte": 242,
+      "endByte": 247,
+      "line": 6,
+      "column": 8
+    },
+    {
+      "kind": 3,
+      "text": "MountainHeightLuckConfig",
+      "startByte": 248,
+      "endByte": 272,
+      "line": 6,
+      "column": 14
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 273,
+      "endByte": 274,
+      "line": 6,
+      "column": 39
+    },
+    {
+      "kind": 3,
+      "text": "MAX_BONUS_PERCENT",
+      "startByte": 280,
+      "endByte": 297,
+      "line": 7,
+      "column": 5
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 298,
+      "endByte": 301,
+      "line": 7,
+      "column": 23
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 302,
+      "endByte": 303,
+      "line": 7,
+      "column": 27
+    },
+    {
+      "kind": 4,
+      "text": "15",
+      "startByte": 304,
+      "endByte": 306,
+      "line": 7,
+      "column": 29
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 306,
+      "endByte": 308,
+      "line": 7,
+      "column": 31
+    },
+    {
+      "kind": 3,
+      "text": "RAY_START_OFFSET",
+      "startByte": 312,
+      "endByte": 328,
+      "line": 8,
+      "column": 5
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 329,
+      "endByte": 334,
+      "line": 8,
+      "column": 22
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 335,
+      "endByte": 336,
+      "line": 8,
+      "column": 28
+    },
+    {
+      "kind": 5,
+      "text": "0.25",
+      "startByte": 337,
+      "endByte": 341,
+      "line": 8,
+      "column": 30
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 341,
+      "endByte": 343,
+      "line": 8,
+      "column": 34
+    },
+    {
+      "kind": 3,
+      "text": "RAY_DISTANCE",
+      "startByte": 347,
+      "endByte": 359,
+      "line": 9,
+      "column": 5
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 360,
+      "endByte": 365,
+      "line": 9,
+      "column": 18
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 366,
+      "endByte": 367,
+      "line": 9,
+      "column": 24
+    },
+    {
+      "kind": 5,
+      "text": "1.5",
+      "startByte": 368,
+      "endByte": 371,
+      "line": 9,
+      "column": 26
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 371,
+      "endByte": 373,
+      "line": 9,
+      "column": 29
+    },
+    {
+      "kind": 3,
+      "text": "MAX_GROUND_GAP",
+      "startByte": 377,
+      "endByte": 391,
+      "line": 10,
+      "column": 5
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 392,
+      "endByte": 397,
+      "line": 10,
+      "column": 20
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 398,
+      "endByte": 399,
+      "line": 10,
+      "column": 26
+    },
+    {
+      "kind": 5,
+      "text": "0.8",
+      "startByte": 400,
+      "endByte": 403,
+      "line": 10,
+      "column": 28
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 403,
+      "endByte": 405,
+      "line": 10,
+      "column": 31
+    },
+    {
+      "kind": 3,
+      "text": "TRACK_INTERVAL_MS",
+      "startByte": 409,
+      "endByte": 426,
+      "line": 11,
+      "column": 5
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 427,
+      "endByte": 430,
+      "line": 11,
+      "column": 23
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 431,
+      "endByte": 432,
+      "line": 11,
+      "column": 27
+    },
+    {
+      "kind": 4,
+      "text": "200",
+      "startByte": 433,
+      "endByte": 436,
+      "line": 11,
+      "column": 29
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 436,
+      "endByte": 438,
+      "line": 11,
+      "column": 32
+    },
+    {
+      "kind": 3,
+      "text": "POSITION_Y_EPSILON",
+      "startByte": 442,
+      "endByte": 460,
+      "line": 12,
+      "column": 5
+    },
+    {
+      "kind": 60,
+      "text": "float",
+      "startByte": 461,
+      "endByte": 466,
+      "line": 12,
+      "column": 24
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 467,
+      "endByte": 468,
+      "line": 12,
+      "column": 30
+    },
+    {
+      "kind": 5,
+      "text": "0.005",
+      "startByte": 469,
+      "endByte": 474,
+      "line": 12,
+      "column": 32
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 474,
+      "endByte": 476,
+      "line": 12,
+      "column": 37
+    },
+    {
+      "kind": 34,
+      "text": "func",
+      "startByte": 482,
+      "endByte": 486,
+      "line": 14,
+      "column": 5
+    },
+    {
+      "kind": 3,
+      "text": "GetMarkers",
+      "startByte": 487,
+      "endByte": 497,
+      "line": 14,
+      "column": 10
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 497,
+      "endByte": 498,
+      "line": 14,
+      "column": 20
+    },
+    {
+      "kind": 3,
+      "text": "levelId",
+      "startByte": 498,
+      "endByte": 505,
+      "line": 14,
+      "column": 21
+    },
+    {
+      "kind": 58,
+      "text": "int",
+      "startByte": 506,
+      "endByte": 509,
+      "line": 14,
+      "column": 29
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 509,
+      "endByte": 510,
+      "line": 14,
+      "column": 32
+    },
+    {
+      "kind": 53,
+      "text": "out",
+      "startByte": 511,
+      "endByte": 514,
+      "line": 14,
+      "column": 34
+    },
+    {
+      "kind": 49,
+      "text": "var",
+      "startByte": 515,
+      "endByte": 518,
+      "line": 14,
+      "column": 38
+    },
+    {
+      "kind": 3,
+      "text": "baseMarker",
+      "startByte": 519,
+      "endByte": 529,
+      "line": 14,
+      "column": 42
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 530,
+      "endByte": 536,
+      "line": 14,
+      "column": 53
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 536,
+      "endByte": 537,
+      "line": 14,
+      "column": 59
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 537,
+      "endByte": 543,
+      "line": 14,
+      "column": 60
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 543,
+      "endByte": 544,
+      "line": 14,
+      "column": 66
+    },
+    {
+      "kind": 79,
+      "text": ",",
+      "startByte": 544,
+      "endByte": 545,
+      "line": 14,
+      "column": 67
+    },
+    {
+      "kind": 53,
+      "text": "out",
+      "startByte": 546,
+      "endByte": 549,
+      "line": 14,
+      "column": 69
+    },
+    {
+      "kind": 49,
+      "text": "var",
+      "startByte": 550,
+      "endByte": 553,
+      "line": 14,
+      "column": 73
+    },
+    {
+      "kind": 3,
+      "text": "topMarker",
+      "startByte": 554,
+      "endByte": 563,
+      "line": 14,
+      "column": 77
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 564,
+      "endByte": 570,
+      "line": 14,
+      "column": 87
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 570,
+      "endByte": 571,
+      "line": 14,
+      "column": 93
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 571,
+      "endByte": 577,
+      "line": 14,
+      "column": 94
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 577,
+      "endByte": 578,
+      "line": 14,
+      "column": 100
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 578,
+      "endByte": 579,
+      "line": 14,
+      "column": 101
+    },
+    {
+      "kind": 57,
+      "text": "bool",
+      "startByte": 580,
+      "endByte": 584,
+      "line": 14,
+      "column": 103
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 585,
+      "endByte": 586,
+      "line": 14,
+      "column": 108
+    },
+    {
+      "kind": 3,
+      "text": "baseMarker",
+      "startByte": 596,
+      "endByte": 606,
+      "line": 15,
+      "column": 9
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 607,
+      "endByte": 608,
+      "line": 15,
+      "column": 20
+    },
+    {
+      "kind": 12,
+      "text": "nil",
+      "startByte": 609,
+      "endByte": 612,
+      "line": 15,
+      "column": 22
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 612,
+      "endByte": 614,
+      "line": 15,
+      "column": 25
+    },
+    {
+      "kind": 3,
+      "text": "topMarker",
+      "startByte": 622,
+      "endByte": 631,
+      "line": 16,
+      "column": 9
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 632,
+      "endByte": 633,
+      "line": 16,
+      "column": 19
+    },
+    {
+      "kind": 12,
+      "text": "nil",
+      "startByte": 634,
+      "endByte": 637,
+      "line": 16,
+      "column": 21
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 637,
+      "endByte": 639,
+      "line": 16,
+      "column": 24
+    },
+    {
+      "kind": 38,
+      "text": "if",
+      "startByte": 647,
+      "endByte": 649,
+      "line": 17,
+      "column": 9
+    },
+    {
+      "kind": 3,
+      "text": "levelId",
+      "startByte": 650,
+      "endByte": 657,
+      "line": 17,
+      "column": 12
+    },
+    {
+      "kind": 86,
+      "text": "==",
+      "startByte": 658,
+      "endByte": 660,
+      "line": 17,
+      "column": 20
+    },
+    {
+      "kind": 4,
+      "text": "1",
+      "startByte": 661,
+      "endByte": 662,
+      "line": 17,
+      "column": 23
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 663,
+      "endByte": 664,
+      "line": 17,
+      "column": 25
+    },
+    {
+      "kind": 3,
+      "text": "baseMarker",
+      "startByte": 678,
+      "endByte": 688,
+      "line": 18,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 689,
+      "endByte": 690,
+      "line": 18,
+      "column": 24
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 691,
+      "endByte": 708,
+      "line": 18,
+      "column": 26
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 708,
+      "endByte": 709,
+      "line": 18,
+      "column": 43
+    },
+    {
+      "kind": 3,
+      "text": "Level1LuckBase",
+      "startByte": 709,
+      "endByte": 723,
+      "line": 18,
+      "column": 44
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 724,
+      "endByte": 726,
+      "line": 18,
+      "column": 59
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 727,
+      "endByte": 733,
+      "line": 18,
+      "column": 62
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 733,
+      "endByte": 734,
+      "line": 18,
+      "column": 68
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 734,
+      "endByte": 740,
+      "line": 18,
+      "column": 69
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 740,
+      "endByte": 741,
+      "line": 18,
+      "column": 75
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 741,
+      "endByte": 743,
+      "line": 18,
+      "column": 76
+    },
+    {
+      "kind": 3,
+      "text": "topMarker",
+      "startByte": 755,
+      "endByte": 764,
+      "line": 19,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 765,
+      "endByte": 766,
+      "line": 19,
+      "column": 23
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 767,
+      "endByte": 784,
+      "line": 19,
+      "column": 25
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 784,
+      "endByte": 785,
+      "line": 19,
+      "column": 42
+    },
+    {
+      "kind": 3,
+      "text": "Level1LuckTop",
+      "startByte": 785,
+      "endByte": 798,
+      "line": 19,
+      "column": 43
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 799,
+      "endByte": 801,
+      "line": 19,
+      "column": 57
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 802,
+      "endByte": 808,
+      "line": 19,
+      "column": 60
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 808,
+      "endByte": 809,
+      "line": 19,
+      "column": 66
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 809,
+      "endByte": 815,
+      "line": 19,
+      "column": 67
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 815,
+      "endByte": 816,
+      "line": 19,
+      "column": 73
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 816,
+      "endByte": 818,
+      "line": 19,
+      "column": 74
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 826,
+      "endByte": 827,
+      "line": 20,
+      "column": 9
+    },
+    {
+      "kind": 39,
+      "text": "else",
+      "startByte": 828,
+      "endByte": 832,
+      "line": 20,
+      "column": 11
+    },
+    {
+      "kind": 38,
+      "text": "if",
+      "startByte": 833,
+      "endByte": 835,
+      "line": 20,
+      "column": 16
+    },
+    {
+      "kind": 3,
+      "text": "levelId",
+      "startByte": 836,
+      "endByte": 843,
+      "line": 20,
+      "column": 19
+    },
+    {
+      "kind": 86,
+      "text": "==",
+      "startByte": 844,
+      "endByte": 846,
+      "line": 20,
+      "column": 27
+    },
+    {
+      "kind": 4,
+      "text": "2",
+      "startByte": 847,
+      "endByte": 848,
+      "line": 20,
+      "column": 30
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 849,
+      "endByte": 850,
+      "line": 20,
+      "column": 32
+    },
+    {
+      "kind": 3,
+      "text": "baseMarker",
+      "startByte": 864,
+      "endByte": 874,
+      "line": 21,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 875,
+      "endByte": 876,
+      "line": 21,
+      "column": 24
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 877,
+      "endByte": 894,
+      "line": 21,
+      "column": 26
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 894,
+      "endByte": 895,
+      "line": 21,
+      "column": 43
+    },
+    {
+      "kind": 3,
+      "text": "Level2LuckBase",
+      "startByte": 895,
+      "endByte": 909,
+      "line": 21,
+      "column": 44
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 910,
+      "endByte": 912,
+      "line": 21,
+      "column": 59
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 913,
+      "endByte": 919,
+      "line": 21,
+      "column": 62
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 919,
+      "endByte": 920,
+      "line": 21,
+      "column": 68
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 920,
+      "endByte": 926,
+      "line": 21,
+      "column": 69
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 926,
+      "endByte": 927,
+      "line": 21,
+      "column": 75
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 927,
+      "endByte": 929,
+      "line": 21,
+      "column": 76
+    },
+    {
+      "kind": 3,
+      "text": "topMarker",
+      "startByte": 941,
+      "endByte": 950,
+      "line": 22,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 951,
+      "endByte": 952,
+      "line": 22,
+      "column": 23
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 953,
+      "endByte": 970,
+      "line": 22,
+      "column": 25
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 970,
+      "endByte": 971,
+      "line": 22,
+      "column": 42
+    },
+    {
+      "kind": 3,
+      "text": "Level2LuckTop",
+      "startByte": 971,
+      "endByte": 984,
+      "line": 22,
+      "column": 43
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 985,
+      "endByte": 987,
+      "line": 22,
+      "column": 57
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 988,
+      "endByte": 994,
+      "line": 22,
+      "column": 60
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 994,
+      "endByte": 995,
+      "line": 22,
+      "column": 66
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 995,
+      "endByte": 1001,
+      "line": 22,
+      "column": 67
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1001,
+      "endByte": 1002,
+      "line": 22,
+      "column": 73
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1002,
+      "endByte": 1004,
+      "line": 22,
+      "column": 74
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1012,
+      "endByte": 1013,
+      "line": 23,
+      "column": 9
+    },
+    {
+      "kind": 39,
+      "text": "else",
+      "startByte": 1014,
+      "endByte": 1018,
+      "line": 23,
+      "column": 11
+    },
+    {
+      "kind": 38,
+      "text": "if",
+      "startByte": 1019,
+      "endByte": 1021,
+      "line": 23,
+      "column": 16
+    },
+    {
+      "kind": 3,
+      "text": "levelId",
+      "startByte": 1022,
+      "endByte": 1029,
+      "line": 23,
+      "column": 19
+    },
+    {
+      "kind": 86,
+      "text": "==",
+      "startByte": 1030,
+      "endByte": 1032,
+      "line": 23,
+      "column": 27
+    },
+    {
+      "kind": 4,
+      "text": "3",
+      "startByte": 1033,
+      "endByte": 1034,
+      "line": 23,
+      "column": 30
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 1035,
+      "endByte": 1036,
+      "line": 23,
+      "column": 32
+    },
+    {
+      "kind": 3,
+      "text": "baseMarker",
+      "startByte": 1050,
+      "endByte": 1060,
+      "line": 24,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1061,
+      "endByte": 1062,
+      "line": 24,
+      "column": 24
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 1063,
+      "endByte": 1080,
+      "line": 24,
+      "column": 26
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1080,
+      "endByte": 1081,
+      "line": 24,
+      "column": 43
+    },
+    {
+      "kind": 3,
+      "text": "Level3LuckBase",
+      "startByte": 1081,
+      "endByte": 1095,
+      "line": 24,
+      "column": 44
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1096,
+      "endByte": 1098,
+      "line": 24,
+      "column": 59
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 1099,
+      "endByte": 1105,
+      "line": 24,
+      "column": 62
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 1105,
+      "endByte": 1106,
+      "line": 24,
+      "column": 68
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 1106,
+      "endByte": 1112,
+      "line": 24,
+      "column": 69
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1112,
+      "endByte": 1113,
+      "line": 24,
+      "column": 75
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1113,
+      "endByte": 1115,
+      "line": 24,
+      "column": 76
+    },
+    {
+      "kind": 3,
+      "text": "topMarker",
+      "startByte": 1127,
+      "endByte": 1136,
+      "line": 25,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1137,
+      "endByte": 1138,
+      "line": 25,
+      "column": 23
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 1139,
+      "endByte": 1156,
+      "line": 25,
+      "column": 25
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1156,
+      "endByte": 1157,
+      "line": 25,
+      "column": 42
+    },
+    {
+      "kind": 3,
+      "text": "Level3LuckTop",
+      "startByte": 1157,
+      "endByte": 1170,
+      "line": 25,
+      "column": 43
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1171,
+      "endByte": 1173,
+      "line": 25,
+      "column": 57
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 1174,
+      "endByte": 1180,
+      "line": 25,
+      "column": 60
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 1180,
+      "endByte": 1181,
+      "line": 25,
+      "column": 66
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 1181,
+      "endByte": 1187,
+      "line": 25,
+      "column": 67
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1187,
+      "endByte": 1188,
+      "line": 25,
+      "column": 73
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1188,
+      "endByte": 1190,
+      "line": 25,
+      "column": 74
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1198,
+      "endByte": 1199,
+      "line": 26,
+      "column": 9
+    },
+    {
+      "kind": 39,
+      "text": "else",
+      "startByte": 1200,
+      "endByte": 1204,
+      "line": 26,
+      "column": 11
+    },
+    {
+      "kind": 38,
+      "text": "if",
+      "startByte": 1205,
+      "endByte": 1207,
+      "line": 26,
+      "column": 16
+    },
+    {
+      "kind": 3,
+      "text": "levelId",
+      "startByte": 1208,
+      "endByte": 1215,
+      "line": 26,
+      "column": 19
+    },
+    {
+      "kind": 86,
+      "text": "==",
+      "startByte": 1216,
+      "endByte": 1218,
+      "line": 26,
+      "column": 27
+    },
+    {
+      "kind": 4,
+      "text": "4",
+      "startByte": 1219,
+      "endByte": 1220,
+      "line": 26,
+      "column": 30
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 1221,
+      "endByte": 1222,
+      "line": 26,
+      "column": 32
+    },
+    {
+      "kind": 3,
+      "text": "baseMarker",
+      "startByte": 1236,
+      "endByte": 1246,
+      "line": 27,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1247,
+      "endByte": 1248,
+      "line": 27,
+      "column": 24
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 1249,
+      "endByte": 1266,
+      "line": 27,
+      "column": 26
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1266,
+      "endByte": 1267,
+      "line": 27,
+      "column": 43
+    },
+    {
+      "kind": 3,
+      "text": "Level4LuckBase",
+      "startByte": 1267,
+      "endByte": 1281,
+      "line": 27,
+      "column": 44
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1282,
+      "endByte": 1284,
+      "line": 27,
+      "column": 59
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 1285,
+      "endByte": 1291,
+      "line": 27,
+      "column": 62
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 1291,
+      "endByte": 1292,
+      "line": 27,
+      "column": 68
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 1292,
+      "endByte": 1298,
+      "line": 27,
+      "column": 69
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1298,
+      "endByte": 1299,
+      "line": 27,
+      "column": 75
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1299,
+      "endByte": 1301,
+      "line": 27,
+      "column": 76
+    },
+    {
+      "kind": 3,
+      "text": "topMarker",
+      "startByte": 1313,
+      "endByte": 1322,
+      "line": 28,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1323,
+      "endByte": 1324,
+      "line": 28,
+      "column": 23
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 1325,
+      "endByte": 1342,
+      "line": 28,
+      "column": 25
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1342,
+      "endByte": 1343,
+      "line": 28,
+      "column": 42
+    },
+    {
+      "kind": 3,
+      "text": "Level4LuckTop",
+      "startByte": 1343,
+      "endByte": 1356,
+      "line": 28,
+      "column": 43
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1357,
+      "endByte": 1359,
+      "line": 28,
+      "column": 57
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 1360,
+      "endByte": 1366,
+      "line": 28,
+      "column": 60
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 1366,
+      "endByte": 1367,
+      "line": 28,
+      "column": 66
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 1367,
+      "endByte": 1373,
+      "line": 28,
+      "column": 67
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1373,
+      "endByte": 1374,
+      "line": 28,
+      "column": 73
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1374,
+      "endByte": 1376,
+      "line": 28,
+      "column": 74
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1384,
+      "endByte": 1385,
+      "line": 29,
+      "column": 9
+    },
+    {
+      "kind": 39,
+      "text": "else",
+      "startByte": 1386,
+      "endByte": 1390,
+      "line": 29,
+      "column": 11
+    },
+    {
+      "kind": 38,
+      "text": "if",
+      "startByte": 1391,
+      "endByte": 1393,
+      "line": 29,
+      "column": 16
+    },
+    {
+      "kind": 3,
+      "text": "levelId",
+      "startByte": 1394,
+      "endByte": 1401,
+      "line": 29,
+      "column": 19
+    },
+    {
+      "kind": 86,
+      "text": "==",
+      "startByte": 1402,
+      "endByte": 1404,
+      "line": 29,
+      "column": 27
+    },
+    {
+      "kind": 4,
+      "text": "5",
+      "startByte": 1405,
+      "endByte": 1406,
+      "line": 29,
+      "column": 30
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 1407,
+      "endByte": 1408,
+      "line": 29,
+      "column": 32
+    },
+    {
+      "kind": 3,
+      "text": "baseMarker",
+      "startByte": 1422,
+      "endByte": 1432,
+      "line": 30,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1433,
+      "endByte": 1434,
+      "line": 30,
+      "column": 24
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 1435,
+      "endByte": 1452,
+      "line": 30,
+      "column": 26
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1452,
+      "endByte": 1453,
+      "line": 30,
+      "column": 43
+    },
+    {
+      "kind": 3,
+      "text": "Level5LuckBase",
+      "startByte": 1453,
+      "endByte": 1467,
+      "line": 30,
+      "column": 44
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1468,
+      "endByte": 1470,
+      "line": 30,
+      "column": 59
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 1471,
+      "endByte": 1477,
+      "line": 30,
+      "column": 62
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 1477,
+      "endByte": 1478,
+      "line": 30,
+      "column": 68
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 1478,
+      "endByte": 1484,
+      "line": 30,
+      "column": 69
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1484,
+      "endByte": 1485,
+      "line": 30,
+      "column": 75
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1485,
+      "endByte": 1487,
+      "line": 30,
+      "column": 76
+    },
+    {
+      "kind": 3,
+      "text": "topMarker",
+      "startByte": 1499,
+      "endByte": 1508,
+      "line": 31,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1509,
+      "endByte": 1510,
+      "line": 31,
+      "column": 23
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 1511,
+      "endByte": 1528,
+      "line": 31,
+      "column": 25
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1528,
+      "endByte": 1529,
+      "line": 31,
+      "column": 42
+    },
+    {
+      "kind": 3,
+      "text": "Level5LuckTop",
+      "startByte": 1529,
+      "endByte": 1542,
+      "line": 31,
+      "column": 43
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1543,
+      "endByte": 1545,
+      "line": 31,
+      "column": 57
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 1546,
+      "endByte": 1552,
+      "line": 31,
+      "column": 60
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 1552,
+      "endByte": 1553,
+      "line": 31,
+      "column": 66
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 1553,
+      "endByte": 1559,
+      "line": 31,
+      "column": 67
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1559,
+      "endByte": 1560,
+      "line": 31,
+      "column": 73
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1560,
+      "endByte": 1562,
+      "line": 31,
+      "column": 74
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1570,
+      "endByte": 1571,
+      "line": 32,
+      "column": 9
+    },
+    {
+      "kind": 39,
+      "text": "else",
+      "startByte": 1572,
+      "endByte": 1576,
+      "line": 32,
+      "column": 11
+    },
+    {
+      "kind": 38,
+      "text": "if",
+      "startByte": 1577,
+      "endByte": 1579,
+      "line": 32,
+      "column": 16
+    },
+    {
+      "kind": 3,
+      "text": "levelId",
+      "startByte": 1580,
+      "endByte": 1587,
+      "line": 32,
+      "column": 19
+    },
+    {
+      "kind": 86,
+      "text": "==",
+      "startByte": 1588,
+      "endByte": 1590,
+      "line": 32,
+      "column": 27
+    },
+    {
+      "kind": 4,
+      "text": "6",
+      "startByte": 1591,
+      "endByte": 1592,
+      "line": 32,
+      "column": 30
+    },
+    {
+      "kind": 75,
+      "text": "{",
+      "startByte": 1593,
+      "endByte": 1594,
+      "line": 32,
+      "column": 32
+    },
+    {
+      "kind": 3,
+      "text": "baseMarker",
+      "startByte": 1608,
+      "endByte": 1618,
+      "line": 33,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1619,
+      "endByte": 1620,
+      "line": 33,
+      "column": 24
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 1621,
+      "endByte": 1638,
+      "line": 33,
+      "column": 26
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1638,
+      "endByte": 1639,
+      "line": 33,
+      "column": 43
+    },
+    {
+      "kind": 3,
+      "text": "Level6LuckBase",
+      "startByte": 1639,
+      "endByte": 1653,
+      "line": 33,
+      "column": 44
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1654,
+      "endByte": 1656,
+      "line": 33,
+      "column": 59
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 1657,
+      "endByte": 1663,
+      "line": 33,
+      "column": 62
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 1663,
+      "endByte": 1664,
+      "line": 33,
+      "column": 68
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 1664,
+      "endByte": 1670,
+      "line": 33,
+      "column": 69
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1670,
+      "endByte": 1671,
+      "line": 33,
+      "column": 75
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1671,
+      "endByte": 1673,
+      "line": 33,
+      "column": 76
+    },
+    {
+      "kind": 3,
+      "text": "topMarker",
+      "startByte": 1685,
+      "endByte": 1694,
+      "line": 34,
+      "column": 13
+    },
+    {
+      "kind": 84,
+      "text": "=",
+      "startByte": 1695,
+      "endByte": 1696,
+      "line": 34,
+      "column": 23
+    },
+    {
+      "kind": 3,
+      "text": "EResSceneNewScene",
+      "startByte": 1697,
+      "endByte": 1714,
+      "line": 34,
+      "column": 25
+    },
+    {
+      "kind": 82,
+      "text": ".",
+      "startByte": 1714,
+      "endByte": 1715,
+      "line": 34,
+      "column": 42
+    },
+    {
+      "kind": 3,
+      "text": "Level6LuckTop",
+      "startByte": 1715,
+      "endByte": 1728,
+      "line": 34,
+      "column": 43
+    },
+    {
+      "kind": 50,
+      "text": "as",
+      "startByte": 1729,
+      "endByte": 1731,
+      "line": 34,
+      "column": 57
+    },
+    {
+      "kind": 69,
+      "text": "entity",
+      "startByte": 1732,
+      "endByte": 1738,
+      "line": 34,
+      "column": 60
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 1738,
+      "endByte": 1739,
+      "line": 34,
+      "column": 66
+    },
+    {
+      "kind": 3,
+      "text": "Entity",
+      "startByte": 1739,
+      "endByte": 1745,
+      "line": 34,
+      "column": 67
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 1745,
+      "endByte": 1746,
+      "line": 34,
+      "column": 73
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1746,
+      "endByte": 1748,
+      "line": 34,
+      "column": 74
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1756,
+      "endByte": 1757,
+      "line": 35,
+      "column": 9
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1757,
+      "endByte": 1759,
+      "line": 35,
+      "column": 10
+    },
+    {
+      "kind": 45,
+      "text": "return",
+      "startByte": 1767,
+      "endByte": 1773,
+      "line": 36,
+      "column": 9
+    },
+    {
+      "kind": 3,
+      "text": "baseMarker",
+      "startByte": 1774,
+      "endByte": 1784,
+      "line": 36,
+      "column": 16
+    },
+    {
+      "kind": 87,
+      "text": "!=",
+      "startByte": 1785,
+      "endByte": 1787,
+      "line": 36,
+      "column": 27
+    },
+    {
+      "kind": 12,
+      "text": "nil",
+      "startByte": 1788,
+      "endByte": 1791,
+      "line": 36,
+      "column": 30
+    },
+    {
+      "kind": 102,
+      "text": "&&",
+      "startByte": 1792,
+      "endByte": 1794,
+      "line": 36,
+      "column": 34
+    },
+    {
+      "kind": 3,
+      "text": "topMarker",
+      "startByte": 1795,
+      "endByte": 1804,
+      "line": 36,
+      "column": 37
+    },
+    {
+      "kind": 87,
+      "text": "!=",
+      "startByte": 1805,
+      "endByte": 1807,
+      "line": 36,
+      "column": 47
+    },
+    {
+      "kind": 12,
+      "text": "nil",
+      "startByte": 1808,
+      "endByte": 1811,
+      "line": 36,
+      "column": 50
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1811,
+      "endByte": 1813,
+      "line": 36,
+      "column": 53
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1817,
+      "endByte": 1818,
+      "line": 37,
+      "column": 5
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1818,
+      "endByte": 1820,
+      "line": 37,
+      "column": 6
+    },
+    {
+      "kind": 76,
+      "text": "}",
+      "startByte": 1820,
+      "endByte": 1821,
+      "line": 38,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 1821,
+      "endByte": 1823,
+      "line": 38,
+      "column": 2
+    },
+    {
+      "kind": 1,
+      "text": "",
+      "startByte": 1823,
+      "endByte": 1823,
+      "line": 39,
+      "column": 1
+    }
+  ],
+  "diagnostics": [],
+  "toolchainCommit": "58ca2332e13becba79ebff98f7923a69656d8571"
+}

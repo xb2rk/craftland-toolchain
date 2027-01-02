@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "path": "compiler/internal/frontend/lexer/testdata/tokens/src/eos.fcg",
+  "tokens": [
+    {
+      "kind": 3,
+      "text": "foo",
+      "startByte": 0,
+      "endByte": 3,
+      "line": 1,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 3,
+      "endByte": 4,
+      "line": 1,
+      "column": 4
+    },
+    {
+      "kind": 34,
+      "text": "func",
+      "startByte": 4,
+      "endByte": 8,
+      "line": 2,
+      "column": 1
+    },
+    {
+      "kind": 3,
+      "text": "bar",
+      "startByte": 9,
+      "endByte": 12,
+      "line": 3,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": ";",
+      "startByte": 13,
+      "endByte": 14,
+      "line": 3,
+      "column": 5
+    },
+    {
+      "kind": 3,
+      "text": "baz",
+      "startByte": 15,
+      "endByte": 18,
+      "line": 4,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 18,
+      "endByte": 19,
+      "line": 4,
+      "column": 4
+    },
+    {
+      "kind": 38,
+      "text": "if",
+      "startByte": 19,
+      "endByte": 21,
+      "line": 5,
+      "column": 1
+    },
+    {
+      "kind": 73,
+      "text": "(",
+      "startByte": 22,
+      "endByte": 23,
+      "line": 6,
+      "column": 1
+    },
+    {
+      "kind": 74,
+      "text": ")",
+      "startByte": 24,
+      "endByte": 25,
+      "line": 7,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 25,
+      "endByte": 26,
+      "line": 7,
+      "column": 2
+    },
+    {
+      "kind": 3,
+      "text": "x",
+      "startByte": 26,
+      "endByte": 27,
+      "line": 8,
+      "column": 1
+    },
+    {
+      "kind": 90,
+      "text": ">",
+      "startByte": 28,
+      "endByte": 29,
+      "line": 8,
+      "column": 3
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 29,
+      "endByte": 30,
+      "line": 8,
+      "column": 4
+    },
+    {
+      "kind": 3,
+      "text": "y",
+      "startByte": 30,
+      "endByte": 31,
+      "line": 9,
+      "column": 1
+    },
+    {
+      "kind": 88,
+      "text": "<",
+      "startByte": 32,
+      "endByte": 33,
+      "line": 9,
+      "column": 3
+    },
+    {
+      "kind": 45,
+      "text": "return",
+      "startByte": 34,
+      "endByte": 40,
+      "line": 10,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 40,
+      "endByte": 41,
+      "line": 10,
+      "column": 7
+    },
+    {
+      "kind": 4,
+      "text": "1",
+      "startByte": 41,
+      "endByte": 42,
+      "line": 11,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 42,
+      "endByte": 43,
+      "line": 11,
+      "column": 2
+    },
+    {
+      "kind": 92,
+      "text": "+",
+      "startByte": 43,
+      "endByte": 44,
+      "line": 12,
+      "column": 1
+    },
+    {
+      "kind": 4,
+      "text": "2",
+      "startByte": 45,
+      "endByte": 46,
+      "line": 13,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 46,
+      "endByte": 47,
+      "line": 13,
+      "column": 2
+    },
+    {
+      "kind": 51,
+      "text": "thisEntity",
+      "startByte": 47,
+      "endByte": 57,
+      "line": 14,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 57,
+      "endByte": 58,
+      "line": 14,
+      "column": 11
+    },
+    {
+      "kind": 52,
+      "text": "globalEntity",
+      "startByte": 58,
+      "endByte": 70,
+      "line": 15,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 70,
+      "endByte": 71,
+      "line": 15,
+      "column": 13
+    },
+    {
+      "kind": 7,
+      "text": "\"str\"",
+      "startByte": 71,
+      "endByte": 76,
+      "line": 16,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 76,
+      "endByte": 77,
+      "line": 16,
+      "column": 6
+    },
+    {
+      "kind": 1,
+      "text": "",
+      "startByte": 77,
+      "endByte": 77,
+      "line": 17,
+      "column": 1
+    }
+  ],
+  "diagnostics": [],
+  "toolchainCommit": "58ca2332e13becba79ebff98f7923a69656d8571"
+}

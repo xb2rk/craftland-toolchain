@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "path": "compiler/internal/frontend/lexer/testdata/tokens/src/strings-bad.fcg",
+  "tokens": [
+    {
+      "kind": 3,
+      "text": "cd",
+      "startByte": 4,
+      "endByte": 6,
+      "line": 2,
+      "column": 1
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 7,
+      "endByte": 8,
+      "line": 2,
+      "column": 4
+    },
+    {
+      "kind": 3,
+      "text": "ZZ",
+      "startByte": 9,
+      "endByte": 11,
+      "line": 3,
+      "column": 2
+    },
+    {
+      "kind": 2,
+      "text": "\n",
+      "startByte": 11,
+      "endByte": 12,
+      "line": 3,
+      "column": 4
+    },
+    {
+      "kind": 1,
+      "text": "",
+      "startByte": 16,
+      "endByte": 16,
+      "line": 5,
+      "column": 3
+    }
+  ],
+  "diagnostics": [
+    {
+      "message": "unterminated string literal",
+      "startByte": 0,
+      "endByte": 3,
+      "line": 1,
+      "column": 1
+    },
+    {
+      "message": "unterminated string literal",
+      "startByte": 6,
+      "endByte": 7,
+      "line": 2,
+      "column": 3
+    },
+    {
+      "message": "invalid color literal",
+      "startByte": 8,
+      "endByte": 9,
+      "line": 3,
+      "column": 1
+    },
+    {
+      "message": "unexpected character '@'",
+      "startByte": 12,
+      "endByte": 13,
+      "line": 4,
+      "column": 1
+    },
+    {
+      "message": "unterminated string literal",
+      "startByte": 14,
+      "endByte": 16,
+      "line": 5,
+      "column": 1
+    }
+  ],
+  "toolchainCommit": "58ca2332e13becba79ebff98f7923a69656d8571"
+}
