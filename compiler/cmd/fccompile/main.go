@@ -63,6 +63,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	editorDesc := flags.String("editor-desc", "", "description.ecad path for headless editorGen generation (default: embedded stock copy)")
 	editorConfig := flags.String("editor-config", "", "stock Config dir for headless editorGen generation (default: derived/embedded)")
 	editorLib := flags.String("editor-lib", "", "stock StreamingAssets webgl root for headless editorGen generation (default: derived)")
+	diagnosticsMode := flags.String("diagnostics", "text", "diagnostics format: text (stock-shaped, default) or json (structured document on stdout, for editors)")
 	debugMode := flags.Bool("debug", false, "stock -d debug mode: keep StdLibrary log/assert calls instead of stripping them")
 	cacheEnabled := flags.Bool("cache", true, "enable the L3 exact-bundle cache")
 	cacheRoot := flags.String("cache-root", "", "cache root (default $CRAFTLAND_CACHE_DIR or <user cache>/craftland-toolchain/cache)")
@@ -81,7 +82,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	if own, oerr := os.Executable(); oerr == nil {
 		exeHint = filepath.Dir(own)
 	}
-	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, *noGenerateEditor, *editorDesc, *editorConfig, *editorLib, exeHint, stdout, stderr)
+	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, *noGenerateEditor, *editorDesc, *editorConfig, *editorLib, *diagnosticsMode, exeHint, stdout, stderr)
 	if err == nil {
 		return 0
 	}
@@ -114,6 +115,7 @@ var devOnlyFlags = map[string]bool{
 	"-editor-desc": true, "--editor-desc": true,
 	"-editor-config": true, "--editor-config": true,
 	"-editor-lib": true, "--editor-lib": true,
+	"-diagnostics": true, "--diagnostics": true,
 	"-cache": true, "--cache": true,
 	"-cache-root": true, "--cache-root": true,
 	"-debug": true, "--debug": true,
@@ -204,7 +206,11 @@ func (execStockRunner) Run(exe string, args []string, dir string, stdout, stderr
 // publishes the verified bundle atomically. Diagnostics are
 // printed to stderr; errCompileFailed distinguishes a rejected
 // compile from I/O or wiring failures.
-func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, noGenerateEditor bool, editorDesc, editorConfig, editorLib string, exeHint string, stdout, stderr io.Writer) error {
+func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, noGenerateEditor bool, editorDesc, editorConfig, editorLib string, diagnosticsMode string, exeHint string, stdout, stderr io.Writer) error {
+	jsonMode := diagnosticsMode == "json"
+	if diagnosticsMode != "text" && !jsonMode {
+		return fmt.Errorf("fccompile: -diagnostics must be text or json, got %q", diagnosticsMode)
+	}
 	loadOpts := backend.LoadOptions{
 		AssetsDir:       assetsDir,
 		ReleaseDir:      releaseFlag,
@@ -221,6 +227,9 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 	}
 	in, err := backend.LoadInputs(loadOpts)
 	if err != nil {
+		if jsonMode {
+			fmt.Fprint(stdout, backend.RenderDiagnosticsErrorJSON(err.Error()))
+		}
 		return err
 	}
 
@@ -247,17 +256,24 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 	assetsAbs, _ := filepath.Abs(assetsDir)
 	if cerr != nil {
 		if errors.Is(cerr, backend.ErrCompileFailed) {
-			if rendered, ok := backend.RenderStockDiagnosticsForAssets(vb.Diagnostics, cwd, "", assetsAbs); ok {
+			if jsonMode {
+				fmt.Fprint(stdout, backend.RenderDiagnosticsJSON(vb.Diagnostics, cwd, false))
+			} else if rendered, ok := backend.RenderStockDiagnosticsForAssets(vb.Diagnostics, cwd, "", assetsAbs); ok {
 				fmt.Fprint(stderr, rendered)
 			} else {
 				fmt.Fprint(stderr, backend.RenderDiagnosticRecords(vb.Diagnostics, cwd, "", 0))
 			}
 			return errCompileFailed
 		}
+		if jsonMode {
+			fmt.Fprint(stdout, backend.RenderDiagnosticsErrorJSON(cerr.Error()))
+		}
 		return cerr
 	}
-	if rendered, ok := backend.RenderStockDiagnosticsForAssets(vb.Diagnostics, cwd, "", assetsAbs); ok {
-		fmt.Fprint(stderr, rendered)
+	if !jsonMode {
+		if rendered, ok := backend.RenderStockDiagnosticsForAssets(vb.Diagnostics, cwd, "", assetsAbs); ok {
+			fmt.Fprint(stderr, rendered)
+		}
 	}
 
 	absOut, err := filepath.Abs(outDir)
@@ -265,13 +281,21 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 		return err
 	}
 	if err := backend.Publish(absOut, vb); err != nil {
+		if jsonMode {
+			fmt.Fprint(stdout, backend.RenderDiagnosticsErrorJSON(err.Error()))
+		}
 		return err
+	}
+	if jsonMode {
+		fmt.Fprint(stdout, backend.RenderDiagnosticsJSON(vb.Diagnostics, cwd, true))
 	}
 	if cacheStore != nil {
 		h, m, s := cacheStore.Counters()
 		fmt.Fprintf(stderr, "fccompile: cache hits=%d misses=%d stores=%d\n", h, m, s)
 	}
-	fmt.Fprintf(stdout, "fccompile: wrote %d files to %s\n", len(vb.Files), outDir)
+	if !jsonMode {
+		fmt.Fprintf(stdout, "fccompile: wrote %d files to %s\n", len(vb.Files), outDir)
+	}
 	return nil
 }
 

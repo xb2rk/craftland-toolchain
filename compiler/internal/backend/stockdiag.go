@@ -175,7 +175,11 @@ func IsSyntaxDiagnostic(d contract.Diagnostic) bool {
 	return d.Rule == contract.RuleFrontendParseError || d.Rule == contract.RuleFrontendLexError
 }
 
-func sortedShownDiagnostics(diags []contract.Diagnostic) []contract.Diagnostic {
+// sortedAllDiagnostics is the shared presentation order:
+// synthetic abort markers dropped, sorted by span then
+// rule/kind/message. No error cap (the text renderer adds
+// the stock 20-error cap on top; JSON consumers want all).
+func sortedAllDiagnostics(diags []contract.Diagnostic) []contract.Diagnostic {
 	shown := make([]contract.Diagnostic, 0, len(diags))
 	for _, d := range diags {
 		if IsSyntheticAbortDiagnostic(d) {
@@ -193,6 +197,11 @@ func sortedShownDiagnostics(diags []contract.Diagnostic) []contract.Diagnostic {
 			cmp.Compare(a.Message, b.Message),
 		)
 	})
+	return shown
+}
+
+func sortedShownDiagnostics(diags []contract.Diagnostic) []contract.Diagnostic {
+	shown := sortedAllDiagnostics(diags)
 	// Stock caps presented errors at 20 (probes
 	// 2026-12-31: 30-func/30-file broken inputs print
 	// exactly 20 Error_ records); warnings are uncapped.
