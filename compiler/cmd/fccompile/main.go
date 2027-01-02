@@ -64,6 +64,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	editorConfig := flags.String("editor-config", "", "stock Config dir for headless editorGen generation (default: derived/embedded)")
 	editorLib := flags.String("editor-lib", "", "stock StreamingAssets webgl root for headless editorGen generation (default: derived)")
 	diagnosticsMode := flags.String("diagnostics", "text", "diagnostics format: text (stock-shaped, default) or json (structured document on stdout, for editors)")
+	indexPath := flags.String("index", "", "write the registry symbol index JSON to this path after a successful compile (for editors)")
 	debugMode := flags.Bool("debug", false, "stock -d debug mode: keep StdLibrary log/assert calls instead of stripping them")
 	cacheEnabled := flags.Bool("cache", true, "enable the L3 exact-bundle cache")
 	cacheRoot := flags.String("cache-root", "", "cache root (default $CRAFTLAND_CACHE_DIR or <user cache>/craftland-toolchain/cache)")
@@ -82,7 +83,7 @@ func run(argv0 string, args []string, stdout, stderr io.Writer) int {
 	if own, oerr := os.Executable(); oerr == nil {
 		exeHint = filepath.Dir(own)
 	}
-	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, *noGenerateEditor, *editorDesc, *editorConfig, *editorLib, *diagnosticsMode, exeHint, stdout, stderr)
+	err := compileAll(*assetsDir, *outDir, *releaseDir, *editorDir, *mirrorSHA, *editorSHA, *cacheEnabled, *cacheRoot, *debugMode, *noGenerateEditor, *editorDesc, *editorConfig, *editorLib, *diagnosticsMode, *indexPath, exeHint, stdout, stderr)
 	if err == nil {
 		return 0
 	}
@@ -116,6 +117,7 @@ var devOnlyFlags = map[string]bool{
 	"-editor-config": true, "--editor-config": true,
 	"-editor-lib": true, "--editor-lib": true,
 	"-diagnostics": true, "--diagnostics": true,
+	"-index": true, "--index": true,
 	"-cache": true, "--cache": true,
 	"-cache-root": true, "--cache-root": true,
 	"-debug": true, "--debug": true,
@@ -206,11 +208,12 @@ func (execStockRunner) Run(exe string, args []string, dir string, stdout, stderr
 // publishes the verified bundle atomically. Diagnostics are
 // printed to stderr; errCompileFailed distinguishes a rejected
 // compile from I/O or wiring failures.
-func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, noGenerateEditor bool, editorDesc, editorConfig, editorLib string, diagnosticsMode string, exeHint string, stdout, stderr io.Writer) error {
+func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA string, cacheEnabled bool, cacheRootFlag string, debugMode bool, noGenerateEditor bool, editorDesc, editorConfig, editorLib string, diagnosticsMode string, indexPath string, exeHint string, stdout, stderr io.Writer) error {
 	jsonMode := diagnosticsMode == "json"
 	if diagnosticsMode != "text" && !jsonMode {
 		return fmt.Errorf("fccompile: -diagnostics must be text or json, got %q", diagnosticsMode)
 	}
+	wantIndex := indexPath != ""
 	loadOpts := backend.LoadOptions{
 		AssetsDir:       assetsDir,
 		ReleaseDir:      releaseFlag,
@@ -247,10 +250,11 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 	}
 
 	vb, cerr := backend.New().Compile(in, backend.CompileOptions{
-		Mode:     session.ModeFull,
-		Manifest: true,
-		Cache:    cacheStore,
-		Debug:    debugMode,
+		Mode:      session.ModeFull,
+		Manifest:  true,
+		Cache:     cacheStore,
+		Debug:     debugMode,
+		WantIndex: wantIndex,
 	})
 	cwd, _ := os.Getwd()
 	assetsAbs, _ := filepath.Abs(assetsDir)
@@ -285,6 +289,13 @@ func compileAll(assetsDir, outDir, releaseFlag, editorFlag, mirrorSHA, editorSHA
 			fmt.Fprint(stdout, backend.RenderDiagnosticsErrorJSON(err.Error()))
 		}
 		return err
+	}
+	if wantIndex {
+		if len(vb.Index) == 0 {
+			fmt.Fprintln(stderr, "fccompile: -index requested but no symbol index was produced (compile must reach the checker)")
+		} else if werr := os.WriteFile(indexPath, []byte(backend.RenderSymbolIndexJSON(vb.Index, in.Root)), 0o644); werr != nil {
+			return werr
+		}
 	}
 	if jsonMode {
 		fmt.Fprint(stdout, backend.RenderDiagnosticsJSON(vb.Diagnostics, cwd, true))

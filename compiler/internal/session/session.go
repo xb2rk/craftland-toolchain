@@ -74,6 +74,10 @@ type Request struct {
 	// silently serving stale bundles. Empty = no namespace
 	// part (direct session callers/tests).
 	CacheNamespace string
+	// WantIndex asks for the registry symbol index on the
+	// result (editor consumers). It bypasses the L3 hit,
+	// which stores no registry.
+	WantIndex bool
 }
 
 // Result is the compile outcome: a fail-closed empty bundle
@@ -90,6 +94,11 @@ type Result struct {
 	// queries from this compile's own registry. Nil on abort
 	// paths that never reached a completed check.
 	ReturnOracle sema.ReturnClassOracle
+	// Index is the registry symbol index, populated only
+	// when Request.WantIndex was set (and the pipeline ran;
+	// L3 hits are bypassed in that case, abort paths stay
+	// nil).
+	Index []sema.IndexEntry
 }
 
 // parseAll parses files in parallel (per-file Bags, merged in
@@ -262,7 +271,9 @@ func (p *pipeline) setup() *Result {
 
 	// L3 exact-bundle lookup: keyed by everything that can
 	// change the output; a hit skips the whole pipeline.
-	if p.req.Cache != nil {
+	// WantIndex bypasses the hit: the stored bundle carries
+	// no registry to index.
+	if p.req.Cache != nil && !p.req.WantIndex {
 		p.cacheKey = l3CacheKey(p.req, p.gen)
 		if bundle, oracle, err := loadCacheEntry(p.req.Cache, p.cacheKey); err == nil {
 			r := Result{Bundle: bundle, Diags: &contract.Bag{}, ReturnOracle: oracle, CacheHit: true}
@@ -472,6 +483,9 @@ func (p *pipeline) validateMode() *Result {
 func (p *pipeline) finish() *Result {
 	oracle := newReturnOracle(p.reg)
 	result := Result{Bundle: p.out, Diags: p.bag, ReturnOracle: oracle}
+	if p.req.WantIndex {
+		result.Index = p.reg.Index()
+	}
 	if p.req.Cache != nil {
 		_ = publishCacheEntry(p.req.Cache, p.cacheKey, p.out, oracle) // best-effort publish
 	}

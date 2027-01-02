@@ -325,6 +325,10 @@ type VerifiedBundle struct {
 	Proof           Proof                 `json:"proof"`
 	Diagnostics     []contract.Diagnostic `json:"diagnostics,omitempty"`
 	Validation      ValidationResult      `json:"validation"`
+	// Index is the registry symbol index when the compile
+	// asked for one (CompileOptions.WantIndex); not
+	// serialized — RenderSymbolIndexJSON is its wire form.
+	Index []sema.IndexEntry `json:"-"`
 
 	// oracle is this compile's return-class witness oracle
 	// (parity binding); not serialized, exposed via

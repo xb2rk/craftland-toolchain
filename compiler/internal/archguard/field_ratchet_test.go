@@ -91,8 +91,8 @@ var fieldRatchet = map[string]int{
 	// session composition envelopes: growing Request means a
 	// new compile input source that must argue its
 	// single-read provenance here.
-	"session.Request": 10, // +Cache L3 store seam +Workers (stage-pool cap; output-invariant tuning knob, not an input source) +Debug (stock -d; keyed in L3) +CacheNamespace (ProducerVersion; busts L3 across bumps)
-	"session.Result":  4,  // +ReturnOracle same-compile parity oracle +CacheHit L3 outcome flag (output-invariant reporting, not an input)
+	"session.Request": 11, // +Cache L3 store seam +Workers (stage-pool cap; output-invariant tuning knob, not an input source) +Debug (stock -d; keyed in L3) +CacheNamespace (ProducerVersion; busts L3 across bumps) +WantIndex (editor index reporting; output-invariant, bypasses L3 hits)
+	"session.Result":  5,  // +ReturnOracle same-compile parity oracle +CacheHit L3 outcome flag (output-invariant reporting, not an input) +Index registry symbol rows (WantIndex only)
 	// assembly output envelope.
 	"assembly.ScriptManifest": 5,
 }

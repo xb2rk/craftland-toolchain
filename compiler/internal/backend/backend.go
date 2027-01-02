@@ -32,6 +32,9 @@ type CompileOptions struct {
 	// instead of stripped. It changes output bytes, so it
 	// enters bundle identity and the session L3 key.
 	Debug bool
+	// WantIndex asks the session for its registry symbol
+	// index (editor consumers); bypasses L3 hits.
+	WantIndex bool
 }
 
 // Backend is the compile adapter over session. It is stateless;
@@ -72,11 +75,13 @@ func (b *Backend) Compile(in PreparedInputs, opts CompileOptions) (VerifiedBundl
 		Workers:        opts.Workers,
 		Debug:          opts.Debug,
 		CacheNamespace: ProducerVersion,
+		WantIndex:      opts.WantIndex,
 	})
 	vb := VerifiedBundle{
 		Producer:        ProducerName,
 		ProducerVersion: ProducerVersion,
 		Diagnostics:     res.Diags.Items(),
+		Index:           res.Index,
 		oracle:          res.ReturnOracle,
 		cacheHit:        res.CacheHit,
 	}
